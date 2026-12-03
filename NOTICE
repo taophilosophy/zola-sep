@@ -12,11 +12,15 @@ of Philosophy, SEP）的正文、译文或图片。演示内容为自写占位�
 
 2. MathJax
    - 许可：Apache-2.0
-   - 用途：数学公式排版；主题只提供按需加载与重排逻辑，不随本仓库分发 MathJax 源码。
+   - 用途：数学公式排版；`static/mathjax/tex-svg.js` 为随主题分发的离线构建。
 
-3. LXGW WenKai / LXGW WenKai Screen / LXGW WenKai Mono
-   - 许可：SIL Open Font License 1.1
-   - 用途：推荐字体；主题默认不打包字体文件，使用方自行提供并遵守 OFL。
+3. LXGW WenKai Screen 1.7.0
+   - 许可：SIL Open Font License 1.1（全文见 `static/fonts/OFL.txt`）
+   - 用途：中文正文字体；`static/fonts/` 为 97 个 unicode-range 子集。
+
+4. littlefoot 4.1.4
+   - 许可：MIT
+   - 用途：脚注气泡；`static/js/littlefoot.js` 与 `static/css/littlefoot.css` 随主题分发。
 
 4. SEP 英文原文与译文
    - 许可：Creative Commons Attribution-NonCommercial-ShareAlike 4.0

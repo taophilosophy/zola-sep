@@ -1,135 +1,112 @@
 # SEP CN 主题（zola-sep）
 
-Zola 版的 SEP-CN 阅读站主题。结构对齐既有 SEP-CN 阅读站：**顶部导航 + 左栏全站目录 + 正文 + 右栏页内 TOC**；配色与阅读功能按 SEP 实现。
+Zola 版 SEP-CN 阅读站主题。结构对齐既有 SEP-CN 阅读站：**顶部导航 + 左栏全站目录 + 正文 + 右栏页内 TOC**；配色与阅读功能按 SEP 实现。
 
 > 非官方主题，与斯坦福大学或《斯坦福哲学百科全书》（SEP）无隶属关系。本仓库不包含 SEP 正文、译文或图片；演示内容均为自写占位文本。
-
-## 结构
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│  SEP CN 主题        首页   演示   GitHub      搜索  深浅色  │
-├──────────────┬──────────────────────────────┬────────────────┤
-│  全站目录     │  题区横幅                     │  本页目录       │
-│  卷 / 章      │  标题 / 作者 / pubinfo        │  h2 / h3       │
-│  当前项高亮   │  正文                         │  滚动高亮       │
-│              │  版本钉                       │                │
-├──────────────┴──────────────────────────────┴────────────────┤
-│  页脚：品牌 / 链接 / 许可 / 非官方声明                       │
-└──────────────────────────────────────────────────────────────┘
-```
-
-窄屏（≤960px）左栏变为抽屉；≤1280px 右栏隐藏，正文占满。
 
 ## 功能
 
 | 功能 | 说明 |
 | ---- | ---- |
-| 三栏布局 | 顶栏、左栏目录、右栏 `page.toc`，与既有阅读站一致 |
-| SEP 配色 | 羊皮纸底 `#F2ECE8`、cardinal 红 `#8C1515`、题区横幅、页脚版本钉 |
-| 深浅色 | `data-theme` + localStorage；默认跟随系统 |
-| 搜索 | Pagefind 1.6 扩展版，按需加载；中文分词；索引缺失时给出提示 |
-| 数学 | MathJax 4.x 按需加载（`/mathjax/tex-svg.js`），不进首屏 |
-| 版本钉 | 读取 `extra.version`，展示首发、实质修订、存档版与 SHA-256 前缀 |
+| 三栏布局 | 顶栏、左栏目录、右栏 `page.toc`；窄屏左栏变抽屉，≤1280px 右栏隐藏 |
+| SEP 配色 | 羊皮纸底 `#F2ECE8`、cardinal 红 `#8C1515`；`data-theme` 深浅色，localStorage 记忆 |
+| 原生多语言 | 依赖 Zola `[languages]`；`lang` 决定 `<html lang>` 与结构文案；顶栏含语言切换 |
+| 内置资源 | MathJax `tex-svg.js`、LXGW WenKai Screen（97 个 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
+| 脚注 | Zola GitHub 式脚注 → 主题内 DOM 适配 → littlefoot 气泡；无 JS 时回退为文末脚注 |
+| 版本钉 | `extra.version`：存档版、首发、实质修订；作者取 `extra.authors` |
+| 页脚 | 全文 SHA-256 与“在 GitHub 编辑此页”（`extra.edit_base` + `extra.source`） |
+| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围 |
 | 长文优化 | 视口外段落 `content-visibility: auto`；打印样式完整展开 |
-
-## 快速开始
-
-把主题作为 git submodule 放进内容仓：
-
-```sh
-git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep
-git submodule update --init --recursive
-```
-
-在内容仓 `zola.toml` 中启用：
-
-```toml
-theme = "zola-sep"
-
-[extra]
-brand = "SEP CN 主题"
-tagline = "Zola 版 SEP 阅读站主题"
-github = "https://github.com/taophilosophy/SEP-CN"
-
-[[extra.nav]]
-text = "首页"
-url = "/"
-
-[[extra.nav]]
-text = "分类目录"
-url = "/mu-lu-s/"
-
-[extra.sep]
-show_toc = true
-```
-
-内容目录按 Zola section 组织；卷/章由 `_index.md` 形成层级，左栏据此递归渲染。词条页的 front matter 见下节。主题不提供中英对照面板。
-
-## 数据契约
-
-主题只读 front matter 与 Zola section 树，**不读**内容仓的 `zh/`、`en/`、`baseline/`、`SUMMARY.md`。
-
-| 字段 | 类型 | 用途 |
-| ---- | ---- | ---- |
-| `title` | string | 页面标题、目录、`<title>` |
-| `description` | string | 摘要与 meta description |
-| `[extra].lang` | `"zh"` / `"en"` | `<html lang>`、字体与标点策略、版本钉文案 |
-| `[extra].authors` | array | 题区作者行 |
-| `[extra].pubinfo` | string（可含 HTML） | 题区斜体 pubinfo |
-| `[extra.version].source_url` | string | 版本钉原文链接 |
-| `[extra.version].edition` | string | 存档版名 |
-| `[extra.version].first_published` | string | 首发日期 |
-| `[extra.version].substantive_revision` | string | 实质修订日期 |
-| `[extra.version].sha256` | string | 源 HTML 的 SHA-256；主题只显示前 12 位 |
-
-## 搜索
-
-主题只提供 Pagefind 前端；索引在构建后生成：
-
-```sh
-zola build
-pagefind --site public --exclude-selectors "header, footer, .sep-toc, .sep-sidebar"
-```
-
-搜索按钮按需 `import('/pagefind/pagefind.js')`，不生成索引时会在面板内提示。不要启用 Zola 内置 `build_search_index`：预编译 Zola 0.23.6 不支持 `zh`，且单文件索引不适合 4,000+ 页。
-
-## 数学
-
-主题在检测到 `$…$` 或 `.math-tex` 时加载 `BASE_URL/mathjax/tex-svg.js`。内容仓需把 MathJax 4.1.3 的 `tex-svg.js` 放到 `static/mathjax/`（或等价路径）。正文中的 `$` 与 `_` 建议由内容仓的构建器保护，避免被 Markdown 解析器吞掉。
-
-## 本地开发
-
-```sh
-zola serve
-```
-
-演示站即本仓库根目录：`zola.toml` + `content/demo/`。改模板与 CSS 后刷新即可。
 
 ## 目录结构
 
 ```text
-.
+zola-sep/
 ├─ theme.toml
-├─ zola.toml                 # 演示站配置；作为主题使用时由内容仓配置覆盖
 ├─ templates/
-│  ├─ base.html
-│  ├─ index.html
-│  ├─ section.html
-│  ├─ page.html
-│  ├─ 404.html
-│  ├─ macros/{sidebar,toc}.html
-│  └─ partials/{head,header,sidebar,toc,entry-meta,version-pin,footer,search}.html
+│  ├─ base.html  index.html  page.html  section.html  404.html
+│  ├─ components.html          # Tera v2 组件：sidebar、toc
+│  ├─ anchor-link.html
+│  └─ partials/                # head/header/sidebar/toc/footer/search/entry-*
 ├─ static/
-│  ├─ css/{tokens,base,layout,components,print}.css
-│  └─ js/{theme,nav,toc,search,math}.js
-└─ content/demo/             # 自写占位文本
+│  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
+│  ├─ js/{theme,nav,toc,search,math,footnotes,littlefoot}.js
+│  ├─ fonts/                   # LXGW WenKai Screen 子集 + OFL.txt
+│  └─ mathjax/tex-svg.js
+├─ content/                    # 演示站内容（安装主题时不复制）
+└─ zola.toml                   # 演示站配置
 ```
 
-## 版本
+## 安装
 
-`v0.1.0`：结构骨架、SEP 配色、版本钉、Pagefind 搜索入口、MathJax 按需加载。**不做中英文比较阅读**（2026-12-03 用户裁定）；后续只做单语阅读版式与打印细化。
+```sh
+git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep
+```
+
+```toml
+# zola.toml
+theme = "zola-sep"
+default_language = "zh"
+
+[markdown]
+bottom_footnotes = true
+insert_anchor_links = "right"
+
+[[extra.nav]]
+key = "nav_home"
+path = "@/_index.md"
+```
+
+## 配置
+
+| 键 | 必填 | 说明 |
+| ---- | ---- | ---- |
+| `[languages.<code>].title/description` | 是 | 每语言站点名与描述（`config.title` 随语言变化）；**不要再设顶层 `title`**，否则与默认语言冲突 |
+| `[translations]` | 是 | 默认语言的结构文案；其他语言放 `[languages.<code>.translations]` |
+| `[extra].brand` | 否 | 顶栏与页脚站点名，缺省取 `config.title` |
+| `[extra].tagline` | 否 | 页脚副标题 |
+| `[extra].github` | 否 | 页脚 GitHub / Issues / LICENSE 链接前缀 |
+| `[extra].edit_base` | 否 | “在 GitHub 编辑此页”前缀，与 `extra.source` 拼接 |
+| `[extra].nav[]` | 否 | `key`（翻译键）或 `text`；`path`（`@/` 页）或 `url`；`langs = ["zh"]` 限定语言 |
+| `[extra.sep].show_toc` | 否 | 是否渲染右栏 TOC |
+
+主题需要的翻译键：`skip menu topnav language search theme_toggle catalog toc subsections entries site theme issues license home footer_note footer_disclaimer search_placeholder search_hint search_foot close updated authors edit_page version_translated version_mirror first_published substantive_revision`，以及站点导航用到的 `nav_*`。缺键会让 `trans()` 报错，默认语言与各译文语言都要定义。
+
+## 内容约定（GitBook 兼容）
+
+- `README.md` → section 首页；`SUMMARY.md` 只作目录顺序来源，不发布。
+- `<dir>/<slug>.md` → `/<dir>/<slug>/`；`zh` 为默认语言，`en` 输出在 `/en/`。
+- 词条 front matter：
+
+```toml
++++
+title = "…"
+template = "page.html"
+[extra]
+lang = "zh"
+source = "zh/a/abduction.md"
+authors = ["Douven, Igor"]
+[extra.version]
+source_url = "https://plato.stanford.edu/entries/abduction/"
+edition = "Winter 2025"
+first_published = "2011年3月9日"
+substantive_revision = "2025年6月18日"
+sha256 = "…"
++++
+```
+
+## 覆盖与扩展
+
+Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。改样式优先在站点加 `static/css/site.css` 并在 `templates/partials/head.html` 覆盖后引入，不要直接改主题子模块。
+
+## 开发
+
+```sh
+zola build      # 构建演示站
+zola check      # 链接检查
+zola serve      # 本地预览
+```
 
 ## 许可
 
-主题代码以 **BSD-2-Clause** 发布，见 `LICENSE`；第三方材料与字体许可见 `NOTICE`。SEP 英文原文与译文为 CC BY-NC-SA 4.0，版权归原作者与 SEP 所有。
+BSD-2-Clause。字体为 LXGW WenKai Screen（SIL OFL 1.1，见 `static/fonts/OFL.txt`）；MathJax 为 Apache-2.0；littlefoot 为 MIT。详见 `NOTICE`。
