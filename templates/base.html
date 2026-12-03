@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="{{ lang | default(value=config.default_language) }}" data-theme="light">
+<head>
+  {% include "partials/head.html" %}
+</head>
+<body class="sep-body">
+  <a class="sep-skip" href="#sep-main">跳到正文</a>
+  {% include "partials/header.html" %}
+
+  <div class="sep-shell">
+    {% block sidebar %}
+      {% include "partials/sidebar.html" %}
+    {% endblock sidebar %}
+
+    <main id="sep-main" class="sep-main" tabindex="-1">
+      {% block content %}{% endblock content %}
+    </main>
+
+    {% block toc %}
+      {% include "partials/toc.html" %}
+    {% endblock toc %}
+  </div>
+
+  {% include "partials/footer.html" %}
+  {% include "partials/search.html" %}
+
+  <script type="module" src="{{ get_url(path='js/theme.js') }}"></script>
+  <script type="module" src="{{ get_url(path='js/nav.js') }}"></script>
+  <script type="module" src="{{ get_url(path='js/toc.js') }}"></script>
+  <script type="module" src="{{ get_url(path='js/search.js') }}"></script>
+  <script type="module" src="{{ get_url(path='js/math.js') }}"></script>
+  {% block scripts %}{% endblock scripts %}
+</body>
+</html>

@@ -1,0 +1,9 @@
+{% set current = "" %}
+{% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
+<aside class="sep-sidebar" id="sep-sidebar" aria-label="全站目录">
+  <div class="sep-sidebar-inner">
+    <p class="sep-sidebar-kicker">目录</p>
+    {{<sep.sidebar path="_index.md" current={current} />}}
+  </div>
+</aside>
+<div class="sep-sidebar-scrim" data-nav-close hidden></div>

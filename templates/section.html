@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<article class="sep-entry sep-section">
+  <header class="sep-entry-header">
+    <div class="sep-entry-banner"><span class="sep-entry-banner-brand">SEP CN 主题</span> · 卷册与目录</div>
+    <h1 class="sep-entry-title">{{ section.title }}</h1>
+    {% if section.description %}<p class="sep-section-desc">{{ section.description }}</p>{% endif %}
+  </header>
+
+  {% if section.content %}
+  <div class="sep-entry-body">{{ section.content | safe }}</div>
+  {% endif %}
+
+  {% if section.subsections %}
+  <section class="sep-section-block">
+    <h2>子卷</h2>
+    <ul class="sep-card-list">
+      {% for sub in section.subsections %}
+        {% set child = get_section(path=sub) %}
+        <li class="sep-card">
+          <a href="{{ child.permalink }}">{{ child.title }}</a>
+          {% if child.description %}<p>{{ child.description }}</p>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if section.pages %}
+  <section class="sep-section-block">
+    <h2>条目</h2>
+    <ul class="sep-card-list">
+      {% for p in section.pages %}
+        <li class="sep-card">
+          <a href="{{ p.permalink }}">{{ p.title }}</a>
+          {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</article>
+{% endblock content %}

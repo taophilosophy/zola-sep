@@ -1,0 +1,44 @@
+{# Tera v2 组件：全局注册，无需 import；卫生上下文，变量显式传入。 #}
+
+{% component sep.sidebar(path, current) %}
+  <ul class="sep-nav">
+    {{<sep.sidebar_items path={path} current={current} />}}
+  </ul>
+{% endcomponent sep.sidebar %}
+
+{% component sep.sidebar_items(path, current) %}
+  {% set s = get_section(path=path) %}
+  {% for sub in s.subsections %}
+    {% set child = get_section(path=sub) %}
+    <li class="sep-nav-group{% if current is starting_with(pat=child.path) %} is-current{% endif %}">
+      <a class="sep-nav-group-link" href="{{ child.permalink }}"{% if current == child.path %} aria-current="page"{% endif %}>{{ child.title }}</a>
+      {% if child.subsections or child.pages %}
+      <ul class="sep-nav-children">
+        {{<sep.sidebar_items path={sub} current={current} />}}
+      </ul>
+      {% endif %}
+    </li>
+  {% endfor %}
+  {% for p in s.pages %}
+    <li><a href="{{ p.permalink }}"{% if current == p.path %} class="is-active" aria-current="page"{% endif %}>{{ p.title }}</a></li>
+  {% endfor %}
+{% endcomponent sep.sidebar_items %}
+
+{% component sep.toc(items) %}
+  <ul class="sep-toc-list">
+    {{<sep.toc_items items={items} />}}
+  </ul>
+{% endcomponent sep.toc %}
+
+{% component sep.toc_items(items) %}
+  {% for h in items %}
+    {% if h.level == 1 %}
+      {{<sep.toc_items items={h.children} />}}
+    {% else %}
+      <li class="sep-toc-item sep-toc-h{{ h.level }}">
+        <a href="#{{ h.id }}">{{ h.title }}</a>
+        {% if h.children %}{{<sep.toc items={h.children} />}}{% endif %}
+      </li>
+    {% endif %}
+  {% endfor %}
+{% endcomponent sep.toc_items %}

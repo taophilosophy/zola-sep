@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="{{ config.default_language }}" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — {{ config.title }}</title>
+  <link rel="stylesheet" href="{{ get_url(path='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ get_url(path='css/base.css') }}">
+  <link rel="stylesheet" href="{{ get_url(path='css/layout.css') }}">
+  <link rel="stylesheet" href="{{ get_url(path='css/components.css') }}">
+</head>
+<body class="sep-body">
+  <main class="sep-main sep-404">
+    <p class="sep-404-code">404</p>
+    <h1>页面不存在</h1>
+    <p>可能是卷册路径调整或链接过期。可以回到首页，或使用顶部搜索。</p>
+    <p><a class="sep-btn sep-btn-primary" href="{{ config.base_url }}">回到首页</a></p>
+  </main>
+  <script type="module" src="{{ get_url(path='js/theme.js') }}"></script>
+</body>
+</html>

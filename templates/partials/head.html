@@ -1,0 +1,29 @@
+{% set page_title = config.title %}
+{% if page is defined and page.title %}{% set page_title = page.title ~ " — " ~ config.title %}{% elif section is defined and section.title %}{% set page_title = section.title ~ " — " ~ config.title %}{% endif %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }}</title>
+<meta name="description" content="{% if page is defined and page.description %}{{ page.description }}{% elif section is defined and section.description %}{{ section.description }}{% else %}{{ config.description }}{% endif %}">
+<link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
+<meta name="color-scheme" content="light dark">
+<meta name="sep-base" content="{{ config.base_url }}">
+
+<script>
+  (function () {
+    try {
+      var query = new URLSearchParams(window.location.search).get('theme');
+      var saved = query === 'light' || query === 'dark' ? query : localStorage.getItem('sep-theme');
+      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = saved || (dark ? 'dark' : 'light');
+      document.documentElement.classList.toggle('sep-at-top', window.scrollY < 8);
+    } catch (e) {
+      document.documentElement.dataset.theme = 'light';
+    }
+  })();
+</script>
+
+<link rel="stylesheet" href="{{ get_url(path='css/tokens.css') }}">
+<link rel="stylesheet" href="{{ get_url(path='css/base.css') }}">
+<link rel="stylesheet" href="{{ get_url(path='css/layout.css') }}">
+<link rel="stylesheet" href="{{ get_url(path='css/components.css') }}">
+<link rel="stylesheet" href="{{ get_url(path='css/print.css') }}" media="print">

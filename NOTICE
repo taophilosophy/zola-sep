@@ -1,0 +1,29 @@
+SEP CN 主题（zola-sep）
+Copyright (c) 2026 ykla and contributors
+
+本仓库是 Zola 主题代码，不包含《斯坦福哲学百科全书》（Stanford Encyclopedia
+of Philosophy, SEP）的正文、译文或图片。演示内容为自写占位文本。
+
+第三方材料：
+
+1. Pagefind
+   - 许可：MIT
+   - 用途：主题的静态全文搜索前端；索引由使用方在构建后生成，不随本仓库分发。
+
+2. MathJax
+   - 许可：Apache-2.0
+   - 用途：数学公式排版；主题只提供按需加载与重排逻辑，不随本仓库分发 MathJax 源码。
+
+3. LXGW WenKai / LXGW WenKai Screen / LXGW WenKai Mono
+   - 许可：SIL Open Font License 1.1
+   - 用途：推荐字体；主题默认不打包字体文件，使用方自行提供并遵守 OFL。
+
+4. SEP 英文原文与译文
+   - 许可：Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+     International（CC BY-NC-SA 4.0）
+   - 版权归原作者与 SEP 所有；本仓库不包含该等内容。
+
+品牌声明：
+
+“SEP CN 主题”是非官方主题，供 SEP-CN 双语阅读站使用；与斯坦福大学或
+《斯坦福哲学百科全书》无隶属关系，不使用 SEP 徽标或官方视觉资产。

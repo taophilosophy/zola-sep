@@ -1,0 +1,30 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  zola:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Zola 0.23.6
+        run: |
+          curl -sL https://github.com/getzola/zola/releases/download/v0.23.6/zola-v0.23.6-x86_64-unknown-linux-gnu.tar.gz | tar xz
+          sudo install -m 0755 zola /usr/local/bin/zola
+
+      - name: Build
+        run: zola build
+
+      - name: Smoke test
+        run: |
+          test -f public/index.html
+          test -f public/demo/entry/index.html
+          test -f public/demo/entry-en/index.html
+          grep -q "SEP CN 主题" public/index.html
+          grep -q "本页目录" public/demo/entry/index.html

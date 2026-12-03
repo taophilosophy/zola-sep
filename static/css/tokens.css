@@ -1,0 +1,70 @@
+/* SEP CN 主题 — 设计令牌
+   亮色取自 SEP 2013 模板实测：cardinal #8C1515 / 羊皮纸 #F2ECE8 / 墨色 #1A1A1A
+   暗色为同结构适配；所有颜色只在此文件定义。 */
+
+:root {
+  color-scheme: light;
+
+  --sep-cardinal: #8c1515;
+  --sep-cardinal-deep: #4a0d0d;
+  --sep-cardinal-soft: rgba(140, 21, 21, 0.08);
+
+  --sep-paper: #f2ece8;
+  --sep-paper-raised: #f9f5f3;
+  --sep-paper-soft: #edebe9;
+  --sep-ink: #1a1a1a;
+  --sep-ink-muted: #505050;
+  --sep-ink-faint: #6b5f58;
+  --sep-hairline: #d8d8d8;
+  --sep-hairline-strong: #c9beb7;
+
+  --sep-band: var(--sep-cardinal);
+  --sep-bg: var(--sep-paper);
+  --sep-bg-raised: var(--sep-paper-raised);
+  --sep-bg-soft: var(--sep-paper-soft);
+  --sep-text: var(--sep-ink);
+  --sep-text-muted: var(--sep-ink-muted);
+  --sep-link: var(--sep-cardinal);
+  --sep-link-hover: #6f1010;
+
+  --sep-font-sans: "Source Sans 3", "Source Sans Pro", "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  --sep-font-zh: "LXGW WenKai Screen", "LXGW WenKai", var(--sep-font-sans);
+  --sep-font-mono: "LXGW WenKai Mono", ui-monospace, "Cascadia Mono", Consolas,
+    "Courier New", monospace;
+
+  --sep-header-h: 60px;
+  --sep-sidebar-w: 280px;
+  --sep-toc-w: 236px;
+  --sep-content-w: 760px;
+  --sep-shell-max: 1440px;
+  --sep-gap: 32px;
+
+  --sep-radius: 2px;
+  --sep-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+  --sep-shadow-lg: 0 12px 40px rgba(40, 24, 27, 0.18);
+  --sep-ring: 0 0 0 3px rgba(140, 21, 21, 0.2);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sep-cardinal: #e08d8b;
+  --sep-cardinal-deep: #4a0d0d;
+  --sep-cardinal-soft: rgba(224, 141, 139, 0.14);
+
+  --sep-paper: #171210;
+  --sep-paper-raised: #1e1815;
+  --sep-paper-soft: #262019;
+  --sep-ink: #f1ece8;
+  --sep-ink-muted: #b8ada6;
+  --sep-ink-faint: #8a7f78;
+  --sep-hairline: #3a2f2a;
+  --sep-hairline-strong: #4a3b34;
+
+  --sep-band: #4a0d0d;
+  --sep-link-hover: #f0a5a3;
+  --sep-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  --sep-shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
+  --sep-ring: 0 0 0 3px rgba(224, 141, 139, 0.25);
+}

@@ -1,0 +1,272 @@
+/* 基础排版：SEP 羊皮纸 + cardinal 渐变 + 中文正文 */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--sep-header-h) + 16px);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    linear-gradient(180deg, var(--sep-band) 0%, var(--sep-bg) 340px) no-repeat fixed;
+  background-color: var(--sep-bg);
+  color: var(--sep-text);
+  font-family: var(--sep-font-zh);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+a {
+  color: var(--sep-link);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--sep-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--sep-ring);
+  border-radius: var(--sep-radius);
+}
+
+::selection {
+  background: var(--sep-cardinal);
+  color: #fff;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 1.6em 0 0.6em;
+  color: var(--sep-text);
+  font-family: var(--sep-font-sans);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: clamp(1.9rem, 1.6rem + 1vw, 2.5rem);
+}
+
+h2 {
+  padding-bottom: 0.28em;
+  border-bottom: 1px solid var(--sep-hairline);
+  font-size: 1.55rem;
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+h4 {
+  font-size: 1.08rem;
+}
+
+p,
+ul,
+ol,
+dl,
+blockquote,
+table,
+pre,
+figure {
+  margin: 0 0 1.1em;
+}
+
+ul,
+ol {
+  padding-left: 1.5em;
+}
+
+li + li {
+  margin-top: 0.25em;
+}
+
+blockquote {
+  margin-left: 0;
+  padding: 0.4em 0 0.4em 1.1em;
+  border-left: 3px solid var(--sep-hairline-strong);
+  color: var(--sep-text-muted);
+}
+
+hr {
+  height: 1px;
+  margin: 2em 0;
+  border: 0;
+  background: var(--sep-hairline);
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--sep-font-mono);
+  font-size: 0.92em;
+}
+
+code {
+  padding: 0.12em 0.32em;
+  border: 1px solid var(--sep-hairline);
+  border-radius: var(--sep-radius);
+  background: var(--sep-bg-raised);
+  color: var(--sep-text);
+}
+
+pre {
+  overflow: auto;
+  padding: 1em 1.15em;
+  border: 1px solid var(--sep-hairline);
+  border-radius: var(--sep-radius);
+  background: var(--sep-bg-raised);
+  line-height: 1.6;
+}
+
+pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+th,
+td {
+  padding: 0.5em 0.7em;
+  border: 1px solid var(--sep-hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--sep-bg-soft);
+  font-weight: 600;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+figure {
+  margin: 1.6em 0;
+}
+
+figcaption {
+  margin-top: 0.4em;
+  color: var(--sep-text-muted);
+  font-size: 0.88em;
+  text-align: center;
+}
+
+/* 长正文：视口外跳过渲染，避免移动端首屏布局爆炸 */
+@media screen {
+  .sep-entry-body > :nth-child(n + 20) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 120px;
+  }
+}
+
+/* 标题锚点（Zola insert_anchor_links = "right"） */
+.sep-entry-body .zola-anchor {
+  margin-left: 0.35em;
+  color: var(--sep-ink-faint);
+  font-size: 0.78em;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.sep-entry-body h2:hover .zola-anchor,
+.sep-entry-body h3:hover .zola-anchor,
+.sep-entry-body h4:hover .zola-anchor,
+.sep-entry-body .zola-anchor:focus-visible {
+  opacity: 1;
+}
+
+/* 脚注 */
+.footnote-definition {
+  margin-top: 1em;
+  padding-top: 0.6em;
+  border-top: 1px solid var(--sep-hairline);
+  font-size: 0.92em;
+}
+
+.footnote-definition-label {
+  margin-right: 0.4em;
+  color: var(--sep-link);
+  font-family: var(--sep-font-sans);
+  font-weight: 600;
+}
+
+.footnote-reference a {
+  padding: 0 0.1em;
+}
+
+.sep-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sep-skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 0.5em 0.8em;
+  background: var(--sep-bg-raised);
+  border: 1px solid var(--sep-hairline);
+  transform: translateY(-160%);
+}
+
+.sep-skip:focus {
+  transform: translateY(0);
+}
+
+/* 题名由题区统一渲染；正文首个 H1 是源文件标题，避免重复 */
+.sep-entry-body > h1:first-child {
+  display: none;
+}
+
+.sep-entry-body {
+  overflow-wrap: break-word;
+}

@@ -1,0 +1,45 @@
+base_url = "https://taophilosophy.github.io/zola-sep/"
+title = "SEP CN 主题"
+description = "Zola 版 SEP 阅读站主题：顶部导航、左栏目录、右页内 TOC 与 SEP 配色。"
+default_language = "zh"
+
+compile_sass = false
+build_search_index = false
+generate_feeds = false
+generate_sitemap = true
+generate_robots_txt = true
+
+[markdown]
+bottom_footnotes = true
+smart_punctuation = false
+insert_anchor_links = "right"
+
+[slugify]
+paths = "safe"
+anchors = "safe"
+
+[link_checker]
+internal_level = "error"
+external_level = "warn"
+
+[extra]
+brand = "SEP CN 主题"
+tagline = "Zola 版 SEP 阅读站主题"
+github = "https://github.com/taophilosophy/zola-sep"
+license = "BSD-2-Clause"
+description = "结构对齐 VitePress：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
+
+[[extra.nav]]
+text = "首页"
+path = "@/_index.md"
+
+[[extra.nav]]
+text = "演示"
+path = "@/demo/_index.md"
+
+[[extra.nav]]
+text = "GitHub"
+url = "https://github.com/taophilosophy/zola-sep"
+
+[extra.sep]
+show_toc = true

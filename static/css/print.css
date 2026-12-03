@@ -1,0 +1,56 @@
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+
+  .sep-header,
+  .sep-sidebar,
+  .sep-toc,
+  .sep-footer,
+  .sep-search,
+  .sep-skip,
+  .sep-sidebar-scrim {
+    display: none !important;
+  }
+
+  .sep-shell {
+    display: block;
+    width: 100%;
+    padding: 0;
+  }
+
+  .sep-main {
+    padding: 0;
+  }
+
+  .sep-entry,
+  .sep-hero,
+  .sep-home-body {
+    max-width: none;
+  }
+
+  .sep-entry-banner {
+    box-shadow: none;
+  }
+
+  a {
+    color: #000;
+    text-decoration: none;
+  }
+
+  .sep-entry-body {
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+
+  .sep-entry-body h2,
+  .sep-entry-body h3 {
+    break-after: avoid;
+  }
+
+  .sep-version-pin {
+    break-inside: avoid;
+  }
+}
