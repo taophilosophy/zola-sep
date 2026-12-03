@@ -27,7 +27,7 @@ brand = "SEP CN 主题"
 tagline = "Zola 版 SEP 阅读站主题"
 github = "https://github.com/taophilosophy/zola-sep"
 license = "BSD-2-Clause"
-description = "结构对齐 VitePress：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
+description = "结构对齐 SEP-CN 阅读站：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
 
 [[extra.nav]]
 text = "首页"
