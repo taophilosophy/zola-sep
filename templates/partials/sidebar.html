@@ -1,6 +1,6 @@
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
-{% if current == "" or current == "/" %}{% set current = config.default_language %}{% endif %}
+{% if current == "" or current == "/" %}{% set current = "/" ~ config.default_language ~ "/" %}{% endif %}
 <aside class="sep-sidebar" id="sep-sidebar" aria-label="全站目录">
   <div class="sep-sidebar-inner">
     <p class="sep-sidebar-kicker">目录</p>
