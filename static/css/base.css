@@ -270,3 +270,8 @@ figcaption {
 .sep-entry-body {
   overflow-wrap: break-word;
 }
+
+/* 首页保留正文 H1 */
+.sep-home .sep-entry-body > h1:first-child {
+  display: block;
+}

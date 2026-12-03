@@ -3,7 +3,7 @@
 {% block content %}
 <article class="sep-entry">
   <header class="sep-entry-header">
-    <div class="sep-entry-banner"><span class="sep-entry-banner-brand">SEP CN 主题</span> · 阅读版式</div>
+    <div class="sep-entry-banner"><span class="sep-entry-banner-brand">{{ config.extra.sep?.banner | default(value="SEP CN 主题") }}</span></div>
     <h1 class="sep-entry-title">{{ page.title }}</h1>
     {% include "partials/entry-meta.html" %}
   </header>

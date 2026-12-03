@@ -1,22 +1,9 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="sep-hero">
-  <p class="sep-hero-kicker">Zola Theme · SEP-CN</p>
-  <h1 class="sep-hero-title"><span>SEP</span> CN 主题</h1>
-  <p class="sep-hero-lead">{{ config.extra.description | default(value=config.description) }}</p>
-  <div class="sep-hero-actions">
-    <a class="sep-btn sep-btn-primary" href="{{ get_url(path='@/demo/_index.md') }}">查看演示</a>
-    <a class="sep-btn" href="{{ config.extra.github }}">GitHub</a>
+<div class="sep-entry sep-home">
+  <div class="sep-entry-body">
+    {{ section.content | safe }}
   </div>
-  <ul class="sep-hero-points">
-    <li><strong>结构</strong>：顶部导航 + 左栏目录 + 右页内 TOC，对齐既有 VitePress 阅读站。</li>
-    <li><strong>配色</strong>：SEP 羊皮纸底、cardinal 红、题区横幅、页脚版本钉。</li>
-    <li><strong>功能</strong>：三栏阅读、Pagefind 搜索、MathJax 按需加载、深浅色。</li>
-  </ul>
-</section>
-
-{% if section.content %}
-<div class="sep-entry-body sep-home-body">{{ section.content | safe }}</div>
-{% endif %}
+</div>
 {% endblock content %}

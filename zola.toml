@@ -43,3 +43,4 @@ url = "https://github.com/taophilosophy/zola-sep"
 
 [extra.sep]
 show_toc = true
+banner = "SEP CN 主题"
