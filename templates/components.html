@@ -21,7 +21,9 @@
     </li>
   {% endfor %}
   {% for p in s.pages %}
+    {% if not p.extra?.hidden %}
     <li><a href="{{ p.permalink }}"{% if current == p.path %} class="is-active" aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {% endif %}
   {% endfor %}
 {% endcomponent sep.sidebar_items %}
 

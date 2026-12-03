@@ -31,10 +31,12 @@
     <h2>{{ trans(key="entries") }}</h2>
     <ul class="sep-card-list">
       {% for p in section.pages %}
+        {% if not p.extra?.hidden %}
         <li class="sep-card">
           <a href="{{ p.permalink }}">{{ p.title }}</a>
           {% if p.description %}<p>{{ p.description }}</p>{% endif %}
         </li>
+        {% endif %}
       {% endfor %}
     </ul>
   </section>
