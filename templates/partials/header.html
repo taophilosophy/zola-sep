@@ -10,6 +10,9 @@
 
     <nav class="sep-topnav" aria-label="{{ trans(key='topnav') }}">
       {% for item in config.extra.nav %}
+      {% set visible = true %}
+      {% if item.langs is defined and not (lang in item.langs) %}{% set visible = false %}{% endif %}
+      {% if visible %}
       {% set href = item.url | default(value="") %}
       {% set external = false %}
       {% if item.path is defined %}
@@ -17,7 +20,10 @@
       {% elif href is starting_with(pat="http") %}
         {% set external = true %}
       {% endif %}
-      <a href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ item.text }}</a>
+      {% set label = item.text | default(value="") %}
+      {% if item.key is defined %}{% set label = trans(key=item.key) %}{% endif %}
+      <a href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+      {% endif %}
       {% endfor %}
     </nav>
 

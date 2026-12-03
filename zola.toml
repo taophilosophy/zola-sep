@@ -43,6 +43,8 @@ search_hint = "输入关键词开始搜索。索引由 Pagefind 生成。"
 search_foot = "Pagefind · 中文分词 · 结果按相关度排序"
 close = "关闭"
 updated = "最后更新"
+nav_home = "首页"
+nav_demo = "演示"
 version_translated = "译自"
 version_mirror = "SEP 英文原文镜像"
 first_published = "首发"
@@ -81,6 +83,8 @@ search_hint = "Type to search. Index built by Pagefind."
 search_foot = "Pagefind · ranked by relevance"
 close = "Close"
 updated = "Last updated"
+nav_home = "Home"
+nav_demo = "Demo"
 version_translated = "Translated from"
 version_mirror = "Mirror of the SEP English original"
 first_published = "First published"
@@ -96,11 +100,11 @@ license = "BSD-2-Clause"
 description = "结构对齐 SEP-CN 阅读站：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
 
 [[extra.nav]]
-text = "首页"
+key = "nav_home"
 path = "@/_index.md"
 
 [[extra.nav]]
-text = "演示"
+key = "nav_demo"
 path = "@/demo/_index.md"
 
 [[extra.nav]]
