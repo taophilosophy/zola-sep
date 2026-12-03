@@ -12,7 +12,7 @@
     {% set child = get_section(path=sub) %}
     <li class="sep-nav-group{% if current is starting_with(pat=child.path) %} is-current{% endif %}">
       <a class="sep-nav-group-link" href="{{ child.permalink }}"{% if current == child.path %} aria-current="page"{% endif %}>{{ child.title }}</a>
-      {% if child.subsections or child.pages %}
+      {% if current is starting_with(pat=child.path) and (child.subsections or child.pages) %}
       <ul class="sep-nav-children">
         {{<sep.sidebar_items path={sub} current={current} />}}
       </ul>
