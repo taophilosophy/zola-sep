@@ -1,5 +1,7 @@
+{% set html_lang = config.default_language %}
+{% if page is defined and page.extra?.lang is defined %}{% set html_lang = page.extra?.lang %}{% elif section is defined and section.extra?.lang is defined %}{% set html_lang = section.extra?.lang %}{% endif %}
 <!DOCTYPE html>
-<html lang="{{ lang | default(value=config.default_language) }}" data-theme="light">
+<html lang="{{ html_lang }}" data-theme="light">
 <head>
   {% include "partials/head.html" %}
 </head>
