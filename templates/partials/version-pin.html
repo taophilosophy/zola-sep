@@ -2,12 +2,11 @@
 {% set v = page.extra?.version %}
 <div class="sep-version-pin">
   {% if page.lang == "en" %}
-  <span>SEP 英文原文镜像{% if v.edition %}（{{ v.edition }} 版）{% endif %}</span>
+  <span>{{ trans(key="version_mirror") }}{% if v.edition %} ({{ v.edition }}){% endif %}</span>
   {% else %}
-  <span>译自 <a href="{{ v.source_url }}" target="_blank" rel="noopener">SEP 英文原文</a>{% if v.edition %}（{{ v.edition }} 版）{% endif %}</span>
+  <span>{{ trans(key="version_translated") }} <a href="{{ v.source_url }}" target="_blank" rel="noopener">SEP 英文原文</a>{% if v.edition %}（{{ v.edition }} 版）{% endif %}</span>
   {% endif %}
-  {% if v.first_published %}<span>首发 {{ v.first_published }}</span>{% endif %}
-  {% if v.substantive_revision %}<span>实质修订 {{ v.substantive_revision }}</span>{% endif %}
-  {% if v.sha256 %}<span class="sep-version-sha" title="抓取源 HTML 的 SHA-256，可回溯核验">SHA-256 {{ v.sha256 | truncate(length=12, end="…") }}</span>{% endif %}
+  {% if v.first_published %}<span>{{ trans(key="first_published") }} {{ v.first_published }}</span>{% endif %}
+  {% if v.substantive_revision %}<span>{{ trans(key="substantive_revision") }} {{ v.substantive_revision }}</span>{% endif %}
 </div>
 {% endif %}

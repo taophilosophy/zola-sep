@@ -1,15 +1,14 @@
 <header class="sep-header">
   <div class="sep-header-inner">
-    <button class="sep-icon-btn sep-menu-btn" type="button" aria-label="打开目录" aria-controls="sep-sidebar" aria-expanded="false" data-nav-toggle>
+    <button class="sep-icon-btn sep-menu-btn" type="button" aria-label="{{ trans(key='menu') }}" aria-controls="sep-sidebar" aria-expanded="false" data-nav-toggle>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
 
     <a class="sep-brand" href="{{ config.base_url }}" aria-label="{{ config.extra.brand | default(value=config.title) }}">
-      <span class="sep-brand-mark">SEP</span>
-      <span class="sep-brand-text">CN 主题</span>
+      <span class="sep-brand-text">{{ config.extra.brand | default(value=config.title) }}</span>
     </a>
 
-    <nav class="sep-topnav" aria-label="顶部导航">
+    <nav class="sep-topnav" aria-label="{{ trans(key='topnav') }}">
       {% for item in config.extra.nav %}
       {% set href = item.url | default(value="") %}
       {% set external = false %}
@@ -23,10 +22,32 @@
     </nav>
 
     <div class="sep-actions">
-      <button class="sep-icon-btn" type="button" aria-label="搜索" data-search-open>
+      {% if page is defined and config.languages %}
+      <div class="sep-lang" role="group" aria-label="{{ trans(key='language') }}">
+        <span class="sep-lang-item is-active" aria-current="true">{{ lang | upper }}</span>
+        {% for code, cfg in config.languages %}
+        {% set_global target = "" %}
+        {% for t in page.translations %}{% if t.lang == code %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
+        {% if target == "" %}{% set home = get_section(path="_index.md", lang=code) %}{% set_global target = home.permalink %}{% endif %}
+        <a class="sep-lang-item" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ code | upper }}</a>
+        {% endfor %}
+      </div>
+      {% elif section is defined and config.languages %}
+      <div class="sep-lang" role="group" aria-label="{{ trans(key='language') }}">
+        <span class="sep-lang-item is-active" aria-current="true">{{ lang | upper }}</span>
+        {% for code, cfg in config.languages %}
+        {% set_global target = "" %}
+        {% for t in section.translations %}{% if t.lang == code %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
+        {% if target == "" %}{% set home = get_section(path="_index.md", lang=code) %}{% set_global target = home.permalink %}{% endif %}
+        <a class="sep-lang-item" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ code | upper }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <button class="sep-icon-btn" type="button" aria-label="{{ trans(key='search') }}" data-search-open>
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
-      <button class="sep-icon-btn" type="button" aria-label="切换深浅色" data-theme-toggle>
+      <button class="sep-icon-btn" type="button" aria-label="{{ trans(key='theme_toggle') }}" data-theme-toggle>
         <svg class="sep-icon-sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <svg class="sep-icon-moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
       </button>

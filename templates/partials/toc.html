@@ -1,16 +1,16 @@
 {% if config.extra?.sep?.show_toc %}
   {% if page is defined and page.toc %}
-  <aside class="sep-toc" aria-label="本页目录">
+  <aside class="sep-toc" aria-label="{{ trans(key='toc') }}">
     <div class="sep-toc-inner">
-      <p class="sep-toc-kicker">本页目录</p>
-      {{<sep.toc items={page.toc} />}}
+      <p class="sep-toc-kicker">{{ trans(key='toc') }}</p>
+      {{<toc_list items={page.toc} />}}
     </div>
   </aside>
   {% elif section is defined and section.toc %}
-  <aside class="sep-toc" aria-label="本页目录">
+  <aside class="sep-toc" aria-label="{{ trans(key='toc') }}">
     <div class="sep-toc-inner">
-      <p class="sep-toc-kicker">本页目录</p>
-      {{<sep.toc items={section.toc} />}}
+      <p class="sep-toc-kicker">{{ trans(key='toc') }}</p>
+      {{<toc_list items={section.toc} />}}
     </div>
   </aside>
   {% endif %}

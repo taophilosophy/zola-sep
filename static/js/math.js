@@ -3,9 +3,10 @@ if (body) {
   const text = body.textContent || '';
   const hasMath = body.querySelector('.math-tex, .math-display') || /\$[^$\n]+\$/.test(text);
   if (hasMath && !window.MathJax) {
+    const cfgMeta = document.querySelector('meta[name="sep-mathjax"]');
     const baseMeta = document.querySelector('meta[name="sep-base"]');
     const siteBase = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
-    const src = new URL('mathjax/tex-svg.js', siteBase).href;
+    const src = cfgMeta && cfgMeta.content ? cfgMeta.content : new URL('mathjax/tex-svg.js', siteBase).href;
 
     window.MathJax = {
       tex: {

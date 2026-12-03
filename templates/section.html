@@ -3,7 +3,6 @@
 {% block content %}
 <article class="sep-entry sep-section" data-pagefind-body>
   <header class="sep-entry-header">
-    <div class="sep-entry-banner"><span class="sep-entry-banner-brand">{{ config.extra.sep?.banner | default(value="SEP CN 主题") }}</span></div>
     <h1 class="sep-entry-title" data-pagefind-meta="title">{{ section.title }}</h1>
     {% if section.description %}<p class="sep-section-desc">{{ section.description }}</p>{% endif %}
   </header>
@@ -14,7 +13,7 @@
 
   {% if section.subsections %}
   <section class="sep-section-block">
-    <h2>子卷</h2>
+    <h2>{{ trans(key="subsections") }}</h2>
     <ul class="sep-card-list">
       {% for sub in section.subsections %}
         {% set child = get_section(path=sub) %}
@@ -29,7 +28,7 @@
 
   {% if section.pages %}
   <section class="sep-section-block">
-    <h2>条目</h2>
+    <h2>{{ trans(key="entries") }}</h2>
     <ul class="sep-card-list">
       {% for p in section.pages %}
         <li class="sep-card">

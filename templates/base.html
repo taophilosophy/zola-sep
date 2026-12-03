@@ -1,12 +1,11 @@
-{% set html_lang = config.default_language %}
-{% if page is defined and page.extra?.lang is defined %}{% set html_lang = page.extra?.lang %}{% elif section is defined and section.extra?.lang is defined %}{% set html_lang = section.extra?.lang %}{% endif %}
+{% set html_lang = lang | default(value=config.default_language) %}
 <!DOCTYPE html>
 <html lang="{{ html_lang }}" data-theme="light">
 <head>
   {% include "partials/head.html" %}
 </head>
 <body class="sep-body">
-  <a class="sep-skip" href="#sep-main">跳到正文</a>
+  <a class="sep-skip" href="#sep-main">{{ trans(key="skip") }}</a>
   {% include "partials/header.html" %}
 
   <div class="sep-shell">
@@ -31,6 +30,7 @@
   <script type="module" src="{{ get_url(path='js/toc.js') }}"></script>
   <script type="module" src="{{ get_url(path='js/search.js') }}"></script>
   <script type="module" src="{{ get_url(path='js/math.js') }}"></script>
+  <script type="module" src="{{ get_url(path='js/footnotes.js') }}"></script>
   {% block scripts %}{% endblock scripts %}
 </body>
 </html>

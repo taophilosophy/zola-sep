@@ -1,7 +1,9 @@
 {% if page.extra?.authors is defined or page.extra?.pubinfo is defined %}
 <div class="sep-entry-meta">
   {% if page.extra?.authors is defined %}
-  <p class="sep-entry-authors">{{ page.extra?.authors | join(sep="、") }}</p>
+  <p class="sep-entry-authors"><span class="sep-meta-label">{{ trans(key="authors") }}</span>
+    {% if page.lang == "en" %}{{ page.extra?.authors | join(sep=", ") }}{% else %}{{ page.extra?.authors | join(sep="、") }}{% endif %}
+  </p>
   {% endif %}
   {% if page.extra?.pubinfo is defined %}
   <p class="sep-entry-pubinfo">{{ page.extra?.pubinfo | safe }}</p>

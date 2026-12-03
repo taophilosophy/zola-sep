@@ -1,13 +1,13 @@
-<dialog class="sep-search" id="sep-search" aria-label="全站搜索">
+<dialog class="sep-search" id="sep-search" aria-label="{{ trans(key='search') }}">
   <form method="dialog" class="sep-search-head">
     <label class="sep-search-field">
-      <span class="sep-sr-only">搜索</span>
+      <span class="sep-sr-only">{{ trans(key='search') }}</span>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      <input type="search" name="q" placeholder="搜索词条、术语或卷册…" autocomplete="off" data-search-input>
+      <input type="search" name="q" placeholder="{{ trans(key='search_placeholder') }}" autocomplete="off" data-search-input>
     </label>
-    <button class="sep-btn" value="close">关闭</button>
+    <button class="sep-btn" value="close">{{ trans(key='close') }}</button>
   </form>
-  <p class="sep-search-status" data-search-status>输入关键词开始搜索。索引由 Pagefind 生成。</p>
+  <p class="sep-search-status" data-search-status>{{ trans(key='search_hint') }}</p>
   <ol class="sep-search-results" data-search-results></ol>
-  <p class="sep-search-foot">Pagefind · 中文分词 · 结果按相关度排序</p>
+  <p class="sep-search-foot">{{ trans(key='search_foot') }}</p>
 </dialog>

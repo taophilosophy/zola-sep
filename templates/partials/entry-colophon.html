@@ -1,0 +1,12 @@
+{% set v = page.extra?.version %}
+{% set has_hash = v is defined and v.sha256 %}
+{% if has_hash or (config.extra.edit_base and page.extra?.source) %}
+<footer class="sep-entry-colophon">
+  {% if has_hash %}
+  <p class="sep-colophon-hash"><span class="sep-colophon-label">SHA-256</span> <code>{{ v.sha256 }}</code></p>
+  {% endif %}
+  {% if config.extra.edit_base and page.extra?.source %}
+  <p class="sep-colophon-edit"><a href="{{ config.extra.edit_base }}{{ page.extra?.source }}" target="_blank" rel="noopener">{{ trans(key="edit_page") }}</a></p>
+  {% endif %}
+</footer>
+{% endif %}

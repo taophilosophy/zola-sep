@@ -1,26 +1,26 @@
 <footer class="sep-footer">
   <div class="sep-footer-inner">
     <div class="sep-footer-brand">
-      <a href="{{ config.base_url }}"><span class="sep-brand-mark">SEP</span> <span class="sep-brand-text">CN 主题</span></a>
+      <a href="{{ config.base_url }}"><span class="sep-brand-text">{{ config.extra.brand | default(value=config.title) }}</span></a>
       <p>{{ config.extra.tagline | default(value=config.description) }}</p>
     </div>
 
     <div class="sep-footer-links">
       <div>
-        <h4>站点</h4>
+        <h4>{{ trans(key='site') }}</h4>
         <ul>
-          <li><a href="{{ config.base_url }}">首页</a></li>
+          <li><a href="{{ config.base_url }}">{{ trans(key='home') }}</a></li>
         </ul>
       </div>
       <div>
-        <h4>主题</h4>
+        <h4>{{ trans(key='theme') }}</h4>
         <ul>
           <li><a href="{{ config.extra.github }}">GitHub</a></li>
-          <li><a href="{{ config.extra.github }}/issues">问题反馈</a></li>
+          <li><a href="{{ config.extra.github }}/issues">{{ trans(key='issues') }}</a></li>
         </ul>
       </div>
       <div>
-        <h4>许可</h4>
+        <h4>{{ trans(key='license') }}</h4>
         <ul>
           <li><a href="{{ config.extra.github }}/blob/main/LICENSE">BSD-2-Clause</a></li>
           <li><a href="{{ config.extra.github }}/blob/main/NOTICE">NOTICE</a></li>
@@ -29,8 +29,8 @@
     </div>
 
     <div class="sep-footer-credits">
-      <p>SEP CN 主题 · Zola 版 SEP 阅读站主题</p>
-      <p>非官方主题，与斯坦福大学或《斯坦福哲学百科全书》无隶属关系。</p>
+      <p>{{ config.extra.brand | default(value=config.title) }} · {{ trans(key='footer_note') }}</p>
+      <p>{{ trans(key='footer_disclaimer') }}</p>
     </div>
   </div>
 </footer>

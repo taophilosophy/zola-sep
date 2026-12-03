@@ -1,10 +1,11 @@
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
-{% if current == "" or current == "/" %}{% set current = "/" ~ config.default_language ~ "/" %}{% endif %}
-<aside class="sep-sidebar" id="sep-sidebar" aria-label="全站目录">
+{% set on_home = false %}
+{% if section is defined and section.ancestors | length == 0 %}{% set on_home = true %}{% endif %}
+<aside class="sep-sidebar" id="sep-sidebar" aria-label="{{ trans(key='catalog') }}">
   <div class="sep-sidebar-inner">
-    <p class="sep-sidebar-kicker">目录</p>
-    {{<sep.sidebar path="_index.md" current={current} />}}
+    <p class="sep-sidebar-kicker">{{ trans(key='catalog') }}</p>
+    {{<sep.sidebar path="_index.md" current={current} expand_first={on_home} />}}
   </div>
 </aside>
 <div class="sep-sidebar-scrim" data-nav-close hidden></div>

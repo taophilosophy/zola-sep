@@ -275,3 +275,105 @@ html[data-theme="dark"] .sep-btn-primary {
 .sep-404 h1 {
   margin-top: 0.2em;
 }
+
+/* ---- 语言切换 ---- */
+.sep-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 999px;
+  font-family: var(--sep-font-sans);
+}
+.sep-lang-item {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--sep-ink-muted);
+  text-decoration: none;
+  line-height: 1.5;
+}
+.sep-lang-item:hover {
+  color: var(--sep-cardinal);
+  background: var(--sep-cardinal-soft);
+}
+.sep-lang-item.is-active {
+  color: var(--sep-cardinal);
+  background: var(--sep-cardinal-soft);
+  font-weight: 600;
+}
+
+/* ---- 最后更新 ---- */
+.sep-entry-updated {
+  margin: 28px 0 0;
+  font-family: var(--sep-font-sans);
+  font-size: 12.5px;
+  color: var(--sep-ink-faint);
+}
+
+/* ---- 脚注：回退态（无 JS）与 littlefoot 气泡 ---- */
+.sep-entry-body .footnotes {
+  margin-top: 2.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--sep-hairline);
+}
+.sep-entry-body .footnotes ol {
+  margin: 0;
+  padding-left: 1.35rem;
+}
+.sep-entry-body .footnote {
+  margin: 0.45rem 0;
+  font-size: 0.9em;
+  color: var(--sep-ink-muted);
+}
+.sep-entry-body .footnote p {
+  margin: 0.2rem 0;
+}
+.footnote-backref {
+  margin-left: 0.35em;
+  color: var(--sep-cardinal);
+  text-decoration: none;
+}
+.sep-entry-body sup.footnote-reference a {
+  padding: 0 0.15em;
+  font-family: var(--sep-font-sans);
+  font-size: 0.72em;
+  text-decoration: none;
+}
+
+.littlefoot__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0 0.12em;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sep-cardinal);
+  vertical-align: super;
+  cursor: pointer;
+}
+.littlefoot__button svg {
+  width: 72%;
+  height: auto;
+}
+.littlefoot__popover {
+  max-width: min(30rem, calc(100vw - 2rem));
+  border: 1px solid var(--sep-hairline-strong);
+  border-radius: 6px;
+  background: var(--sep-bg-raised);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-size: 0.9rem;
+  line-height: 1.62;
+}
+.littlefoot__content {
+  padding: 0.85rem 1rem;
+}
+.littlefoot__tooltip {
+  background: var(--sep-bg-raised);
+  border: 1px solid var(--sep-hairline-strong);
+}
