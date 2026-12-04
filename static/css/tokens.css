@@ -36,8 +36,10 @@
   --sep-header-h: 60px;
   --sep-sidebar-w: 280px;
   --sep-toc-w: 236px;
-  --sep-content-w: 760px;
-  --sep-shell-max: 1440px;
+  /* 2026-11-24 裁定沿用到 Zola：正文列 min(75vw, 1200px)；
+     壳宽放开到 100%，避免 1440 封顶把 75vw 物理压死（specs/037）。 */
+  --sep-content-w: min(75vw, 1200px);
+  --sep-shell-max: 100%;
   --sep-gap: 32px;
 
   --sep-radius: 2px;
@@ -67,4 +69,13 @@ html[data-theme="dark"] {
   --sep-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
   --sep-shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
   --sep-ring: 0 0 0 3px rgba(224, 141, 139, 0.25);
+}
+
+/* 中等视口收窄两栏，把宽度让给正文（037 多档视口结论的 Zola 版）：
+   ≥1500 维持 280/236；以下 224/200。224 是品牌全称不截断的下限。 */
+@media (max-width: 1499px) {
+  :root {
+    --sep-sidebar-w: 224px;
+    --sep-toc-w: 200px;
+  }
 }

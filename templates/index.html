@@ -3,6 +3,7 @@
 {% block content %}
 <div class="sep-entry sep-home">
   <div class="sep-entry-body" data-pagefind-body>
+    <span hidden data-pagefind-filter="lang:{{ section.lang }}"></span>
     {{ section.content | safe }}
   </div>
 </div>

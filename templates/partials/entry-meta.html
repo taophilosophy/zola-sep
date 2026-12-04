@@ -1,12 +1,32 @@
-{% if page.extra?.authors is defined or page.extra?.pubinfo is defined %}
+{% set has_authors = page.extra?.authors is defined and page.extra.authors | length > 0 %}
+{% set v = page.extra?.version %}
+{% set has_version = v is defined and (v.edition or v.first_published or v.substantive_revision) %}
+{% set has_pubinfo = page.extra?.pubinfo is defined %}
+{% if has_authors or has_version or has_pubinfo %}
 <div class="sep-entry-meta">
-  {% if page.extra?.authors is defined %}
+  {% if has_authors %}
   <p class="sep-entry-authors"><span class="sep-meta-label">{{ trans(key="authors") }}</span>
-    {% if page.lang == "en" %}{{ page.extra?.authors | join(sep=", ") }}{% else %}{{ page.extra?.authors | join(sep="、") }}{% endif %}
+    {% if page.lang == "en" %}{{ page.extra.authors | join(sep=", ") }}{% else %}{{ page.extra.authors | join(sep="、") }}{% endif %}
   </p>
   {% endif %}
-  {% if page.extra?.pubinfo is defined %}
-  <p class="sep-entry-pubinfo">{{ page.extra?.pubinfo | safe }}</p>
+
+  {% if has_version %}
+    {% if page.lang == "en" %}
+    <p class="sep-entry-source">{{ trans(key="version_mirror") }}{% if v.edition %} ({{ v.edition }} edition){% endif %}</p>
+    {% else %}
+    {% set_global source_href = v.source_url %}
+    {% set_global source_external = true %}
+    {% if page.translations is defined %}
+      {% for t in page.translations %}{% if t.lang == "en" %}{% set_global source_href = t.permalink %}{% set_global source_external = false %}{% endif %}{% endfor %}
+    {% endif %}
+    <p class="sep-entry-source">{{ trans(key="version_translated") }} <a href="{{ source_href }}"{% if source_external %} target="_blank" rel="noopener"{% endif %}>{{ trans(key="version_original") }}</a>{% if v.edition %}{% if v.edition is ending_with(pat="版") %}（{{ v.edition }}）{% else %}（{{ v.edition }} 版）{% endif %}{% endif %}</p>
+    {% endif %}
+    {% if v.first_published %}<p class="sep-entry-pubinfo">{{ trans(key="first_published") }} {{ v.first_published }}</p>{% endif %}
+    {% if v.substantive_revision %}<p class="sep-entry-pubinfo">{{ trans(key="substantive_revision") }} {{ v.substantive_revision }}</p>{% endif %}
+  {% endif %}
+
+  {% if has_pubinfo %}
+  <p class="sep-entry-pubinfo">{{ page.extra.pubinfo | safe }}</p>
   {% endif %}
 </div>
 {% endif %}

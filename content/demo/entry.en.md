@@ -8,7 +8,7 @@ authors = ["Demo Author"]
 pubinfo = "First published 2026-12-03; demo text, not SEP content"
 [extra.version]
 source_url = "https://plato.stanford.edu/"
-edition = "demo edition"
+edition = "demo"
 first_published = "2026-12-03"
 substantive_revision = "2026-12-03"
 sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

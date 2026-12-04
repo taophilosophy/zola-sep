@@ -8,7 +8,7 @@ if (links.length) {
   }
 
   const headings = Array.from(
-    document.querySelectorAll('.sep-entry-body h2[id], .sep-entry-body h3[id], .sep-entry-body h4[id]')
+    document.querySelectorAll('.sep-entry-body h2[id], .sep-entry-body h3[id]')
   );
 
   let activeId = '';
@@ -17,7 +17,11 @@ if (links.length) {
     if (id === activeId) return;
     activeId = id;
     for (const link of links) link.classList.remove('is-active');
-    for (const link of byId.get(id) || []) link.classList.add('is-active');
+    const current = byId.get(id) || [];
+    for (const link of current) link.classList.add('is-active');
+    if (current.length && current[0].offsetParent) {
+      current[0].scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function update() {

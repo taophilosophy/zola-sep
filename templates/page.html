@@ -9,13 +9,9 @@
 
   <div class="sep-entry-body" data-pagefind-body>
     {{ page.content | safe }}
+    <span hidden data-pagefind-filter="lang:{{ page.lang }}"></span>
   </div>
 
-  {% if page.updated %}
-  <p class="sep-entry-updated">{{ trans(key="updated") }} <time datetime="{{ page.updated }}">{{ page.updated | date(format="%Y-%m-%d") }}</time></p>
-  {% endif %}
-
-  {% include "partials/version-pin.html" %}
-  {% include "partials/entry-colophon.html" %}
+  {% include "partials/doc-footer.html" %}
 </article>
 {% endblock content %}

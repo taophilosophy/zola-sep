@@ -1,6 +1,10 @@
 const root = document.documentElement;
 const toggle = document.querySelector('[data-theme-toggle]');
 
+if (/Mac|iPhone|iPad|iPod/.test(navigator.platform)) {
+  root.classList.add('sep-mac');
+}
+
 function applyTheme(theme) {
   root.dataset.theme = theme;
   try {

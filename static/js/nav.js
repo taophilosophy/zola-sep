@@ -34,3 +34,8 @@ if (desktop.addEventListener) {
     if (event.matches) setNavOpen(false);
   });
 }
+
+const active = document.querySelector('.sep-sidebar a.is-active');
+if (active && desktop.matches) {
+  active.scrollIntoView({ block: 'nearest' });
+}

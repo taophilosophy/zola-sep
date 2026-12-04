@@ -1,0 +1,39 @@
+{% set has_edit = config.extra.edit_base and page.extra?.source %}
+{% if has_edit or page.updated or page.lower or page.higher %}
+<footer class="sep-doc-footer">
+  {% if has_edit or page.updated %}
+  <div class="sep-doc-info">
+    {% if has_edit %}
+    <a class="sep-edit-link" href="{{ config.extra.edit_base }}{{ page.extra.source }}" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+      {{ trans(key="edit_page") }}
+    </a>
+    {% endif %}
+    {% if page.updated %}
+    <p class="sep-last-updated">{{ trans(key="updated") }} <time datetime="{{ page.updated }}">{{ page.updated | date(format="%Y-%m-%d") }}</time></p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if page.lower or page.higher %}
+  <nav class="sep-pager" aria-label="{{ trans(key='pager') }}">
+    <div>
+      {% if page.lower %}
+      <a class="sep-pager-link prev" href="{{ page.lower.permalink }}">
+        <span class="sep-pager-desc">{{ trans(key="prev_page") }}</span>
+        <span class="sep-pager-title">{{ page.lower.title }}</span>
+      </a>
+      {% endif %}
+    </div>
+    <div>
+      {% if page.higher %}
+      <a class="sep-pager-link next" href="{{ page.higher.permalink }}">
+        <span class="sep-pager-desc">{{ trans(key="next_page") }}</span>
+        <span class="sep-pager-title">{{ page.higher.title }}</span>
+      </a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+</footer>
+{% endif %}

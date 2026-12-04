@@ -140,38 +140,34 @@ html[data-theme="dark"] .sep-btn-primary {
   color: var(--sep-text-muted);
 }
 
-.sep-version-pin {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 40px;
-  padding: 12px 0;
-  border-top: 1px solid var(--sep-hairline);
-  border-bottom: 1px solid var(--sep-hairline);
-  color: var(--sep-ink-faint);
-  font-family: var(--sep-font-sans);
-  font-size: 0.78rem;
-  line-height: 1.6;
-}
-
-.sep-version-pin a {
-  color: var(--sep-link);
-}
-
-.sep-version-sha {
-  font-family: var(--sep-font-mono);
-  font-size: 0.74rem;
-}
-
 .sep-search {
-  width: min(92vw, 700px);
-  max-height: min(78vh, 720px);
+  /* VitePress VPLocalSearchBox：桌面 min(100vw-3.75rem, 56.25rem)，
+     移动端整屏无圆角（48rem 断点）。 */
+  width: min(calc(100vw - 3.75rem), 900px);
+  max-height: min(calc(100vh - 8rem), 900px);
   padding: 0;
   border: 1px solid var(--sep-hairline-strong);
-  border-radius: var(--sep-radius);
+  border-radius: 6px;
   background: var(--sep-bg);
   color: var(--sep-text);
   box-shadow: var(--sep-shadow-lg);
+}
+
+.sep-search[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 768px) {
+  .sep-search {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
 }
 
 .sep-search::backdrop {
@@ -216,6 +212,8 @@ html[data-theme="dark"] .sep-btn-primary {
 }
 
 .sep-search-results {
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
   padding: 8px 10px 12px;
   overflow-y: auto;
@@ -227,7 +225,8 @@ html[data-theme="dark"] .sep-btn-primary {
   border-radius: var(--sep-radius);
 }
 
-.sep-search-result:hover {
+.sep-search-result:hover,
+.sep-search-result.is-selected {
   background: var(--sep-cardinal-soft);
 }
 
@@ -274,14 +273,6 @@ html[data-theme="dark"] .sep-btn-primary {
 
 .sep-404 h1 {
   margin-top: 0.2em;
-}
-
-/* ---- 最后更新 ---- */
-.sep-entry-updated {
-  margin: 28px 0 0;
-  font-family: var(--sep-font-sans);
-  font-size: 12.5px;
-  color: var(--sep-ink-faint);
 }
 
 /* ---- 脚注：回退态（无 JS）与 littlefoot 气泡 ---- */

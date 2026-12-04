@@ -18,24 +18,55 @@ html.sep-at-top .sep-header {
 html.sep-at-top .sep-brand,
 html.sep-at-top .sep-brand-text,
 html.sep-at-top .sep-topnav a,
-html.sep-at-top .sep-icon-btn {
+html.sep-at-top .sep-icon-btn,
+html.sep-at-top .sep-lang-trigger {
   color: #f9f5f3;
 }
 
 html.sep-at-top .sep-brand:hover,
 html.sep-at-top .sep-topnav a:hover,
-html.sep-at-top .sep-icon-btn:hover {
+html.sep-at-top .sep-icon-btn:hover,
+html.sep-at-top .sep-lang-trigger:hover {
   color: #ffffff;
 }
 
+html.sep-at-top .sep-search-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f9f5f3;
+}
+
+html.sep-at-top .sep-search-keys {
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+/* 顶栏与正文同栅格：品牌居左栏（左侧 TOC）中线，搜索起于左栏末端再右移
+   10%，语言/夜间/GitHub 居右栏（右侧 TOC）中线。与 VitePress 顶栏的
+   栏宽让位一致，只是把标题组按用户裁定改为栏内居中。 */
 .sep-header-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--sep-sidebar-w) minmax(0, 1fr) var(--sep-toc-w);
   align-items: center;
-  gap: 18px;
+  gap: var(--sep-gap);
   width: min(100%, var(--sep-shell-max));
   height: 100%;
   margin: 0 auto;
   padding: 0 24px;
+}
+
+.sep-header-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sep-header-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 18px;
+  padding-left: 10%;
 }
 
 .sep-brand {
@@ -87,9 +118,57 @@ html.sep-at-top .sep-icon-btn:hover {
 
 .sep-actions {
   display: flex;
+  min-width: 0;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  margin-left: auto;
+}
+
+/* VitePress VPNavBarSearchButton：桌面是带快捷键提示的搜索按钮，移动端收成图标 */
+.sep-search-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sep-bg-soft);
+  color: var(--sep-text-muted);
+  font-family: var(--sep-font-sans);
+  font-size: 0.8125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sep-search-btn:hover {
+  background: var(--sep-cardinal-soft);
+  color: var(--sep-link);
+}
+
+.sep-search-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 4px;
+  color: var(--sep-ink-faint);
+  font-size: 0.72rem;
+}
+
+.sep-search-keys kbd {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.sep-mac .sep-key-mod::before {
+  content: "⌘";
+}
+
+.sep-key-mod::before {
+  content: "Ctrl";
 }
 
 .sep-icon-btn {
@@ -261,14 +340,25 @@ html[data-theme="dark"] .sep-icon-sun {
   margin: 0;
 }
 
+.sep-entry-meta p + p {
+  margin-top: 2px;
+}
+
 .sep-entry-authors {
   font-family: var(--sep-font-sans);
+}
+
+.sep-entry-source,
+.sep-entry-pubinfo {
+  font-family: var(--sep-font-sans);
+  font-size: 0.86rem;
 }
 
 .sep-entry-pubinfo {
   font-style: italic;
 }
 
+.sep-entry-source a,
 .sep-entry-pubinfo a {
   color: var(--sep-link);
 }
@@ -493,6 +583,14 @@ html[data-theme="dark"] .sep-icon-sun {
   .sep-toc {
     display: none;
   }
+
+  .sep-header-inner {
+    grid-template-columns: var(--sep-sidebar-w) minmax(0, 1fr) auto;
+  }
+
+  .sep-actions {
+    justify-content: flex-end;
+  }
 }
 
 @media (max-width: 960px) {
@@ -501,12 +599,57 @@ html[data-theme="dark"] .sep-icon-sun {
     padding: 0 18px;
   }
 
+  .sep-header-inner {
+    display: flex;
+    gap: 10px;
+    padding: 0 18px;
+  }
+
+  .sep-header-brand {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+
+  .sep-header-main {
+    flex: 0 0 auto;
+    gap: 8px;
+    padding-left: 0;
+  }
+
+  .sep-search-btn {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: transparent;
+  }
+
+  html.sep-at-top .sep-search-btn {
+    background: transparent;
+  }
+
+  .sep-search-text,
+  .sep-search-keys {
+    display: none;
+  }
+
+  .sep-actions {
+    flex: 0 0 auto;
+  }
+
   .sep-menu-btn {
     display: inline-flex;
   }
 
   .sep-topnav {
     display: none;
+  }
+
+  .sep-entry,
+  .sep-hero,
+  .sep-home-body,
+  .sep-404 {
+    max-width: 100%;
   }
 
   .sep-sidebar {
@@ -571,25 +714,95 @@ html[data-theme="dark"] .sep-icon-sun {
   letter-spacing: 0.04em;
 }
 
-/* 页脚版本信息 + 编辑链接 */
-.sep-entry-colophon {
+/* 文末区，结构对齐 VitePress VPDocFooter：
+   上一行左“编辑此页”／右“翻译项目最后更新”，下一行上一篇/下一篇卡片。 */
+.sep-doc-footer {
+  margin-top: 4rem;
+}
+
+.sep-doc-info {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 36px;
-  padding-top: 14px;
-  border-top: 1px solid var(--sep-hairline);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 0.875rem;
 }
 
 .sep-edit-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--sep-text-muted);
+  color: var(--sep-link);
   font-family: var(--sep-font-sans);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 2.2857143;
   text-decoration: none;
 }
 
 .sep-edit-link:hover {
-  color: var(--sep-cardinal);
+  color: var(--sep-link-hover);
+  text-decoration: none;
+}
+
+.sep-last-updated {
+  margin: 0;
+  color: var(--sep-ink-faint);
+  font-family: var(--sep-font-sans);
+  font-size: 0.875rem;
+}
+
+.sep-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--sep-hairline);
+}
+
+.sep-pager-link {
+  display: block;
+  padding: 0.6875rem 1rem 0.8125rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.sep-pager-link:hover {
+  border-color: var(--sep-cardinal);
+  text-decoration: none;
+}
+
+.sep-pager-link.next {
+  text-align: end;
+}
+
+.sep-pager-desc {
+  display: block;
+  color: var(--sep-text-muted);
+  font-family: var(--sep-font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.6666667;
+}
+
+.sep-pager-title {
+  display: block;
+  color: var(--sep-link);
+  font-family: var(--sep-font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4285714;
+}
+
+@media (max-width: 640px) {
+  .sep-doc-info {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sep-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

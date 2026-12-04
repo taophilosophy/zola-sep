@@ -2,43 +2,44 @@
 {% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
 <header class="sep-header">
   <div class="sep-header-inner">
-    <button class="sep-icon-btn sep-menu-btn" type="button" aria-label="{{ trans(key='menu') }}" aria-controls="sep-sidebar" aria-expanded="false" data-nav-toggle>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    </button>
+    <div class="sep-header-brand">
+      <button class="sep-icon-btn sep-menu-btn" type="button" aria-label="{{ trans(key='menu') }}" aria-controls="sep-sidebar" aria-expanded="false" data-nav-toggle>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <a class="sep-brand" href="{{ config.base_url }}" aria-label="{{ config.extra.brand | default(value=config.title) }}">
+        {% if config.extra.logo %}<img class="sep-brand-logo" src="{{ get_url(path=config.extra.logo) }}" alt="" width="26" height="26" decoding="async">{% endif %}
+        <span class="sep-brand-text">{{ config.extra.brand | default(value=config.title) }}</span>
+      </a>
+    </div>
 
-    <a class="sep-brand" href="{{ config.base_url }}" aria-label="{{ config.extra.brand | default(value=config.title) }}">
-      {% if config.extra.logo %}<img class="sep-brand-logo" src="{{ get_url(path=config.extra.logo) }}" alt="" width="26" height="26" decoding="async">{% endif %}
-      <span class="sep-brand-text">{{ config.extra.brand | default(value=config.title) }}</span>
-    </a>
+    <div class="sep-header-main">
+      <button class="sep-search-btn" type="button" aria-label="{{ trans(key='search') }}" aria-keyshortcuts="/ control+k meta+k" data-search-open>
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="sep-search-text">{{ trans(key='search') }}</span>
+        <span class="sep-search-keys" aria-hidden="true"><kbd class="sep-key-mod"></kbd><kbd>K</kbd></span>
+      </button>
 
-    <nav class="sep-topnav" aria-label="{{ trans(key='topnav') }}">
-      {% for item in config.extra.nav %}
-      {% set visible = true %}
-      {% if item.langs is defined and not (lang in item.langs) %}{% set visible = false %}{% endif %}
-      {% if visible %}
-      {% set href = item.url | default(value="") %}
-      {% set external = false %}
-      {% if item.path is defined %}
-        {% set href = get_url(path=item.path) %}
-      {% elif href is starting_with(pat="http") %}
-        {% set external = true %}
-      {% endif %}
-      {% set label = item.text | default(value="") %}
-      {% if item.key is defined %}{% set label = trans(key=item.key) %}{% endif %}
-      <a href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
-      {% endif %}
-      {% endfor %}
-    </nav>
+      <nav class="sep-topnav" aria-label="{{ trans(key='topnav') }}">
+        {% for item in config.extra.nav %}
+        {% set visible = true %}
+        {% if item.langs is defined and not (lang in item.langs) %}{% set visible = false %}{% endif %}
+        {% if visible %}
+        {% set href = item.url | default(value="") %}
+        {% set external = false %}
+        {% if item.path is defined %}
+          {% set href = get_url(path=item.path) %}
+        {% elif href is starting_with(pat="http") %}
+          {% set external = true %}
+        {% endif %}
+        {% set label = item.text | default(value="") %}
+        {% if item.key is defined %}{% set label = trans(key=item.key) %}{% endif %}
+        <a href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+        {% endif %}
+        {% endfor %}
+      </nav>
+    </div>
 
     <div class="sep-actions">
-      <button class="sep-icon-btn" type="button" aria-label="{{ trans(key='search') }}" data-search-open>
-        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      </button>
-      <button class="sep-icon-btn" type="button" aria-label="{{ trans(key='theme_toggle') }}" data-theme-toggle>
-        <svg class="sep-icon-sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <svg class="sep-icon-moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-      </button>
-
       {% if config.languages %}
       <details class="sep-lang">
         <summary class="sep-lang-trigger" aria-label="{{ trans(key='language') }}">
@@ -47,14 +48,33 @@
         </summary>
         <ul class="sep-lang-menu">
           <li><span class="sep-lang-option is-active" aria-current="true">{{ trans(key="lang_" ~ lang) }}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          {% if lang != config.default_language %}
+          {% set_global target = "" %}
+          {% for t in trs %}{% if t.lang == config.default_language %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
+          {% if target == "" %}{% set home = get_section(path="_index.md", lang=config.default_language) %}{% set_global target = home.permalink %}{% endif %}
+          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ trans(key="lang_" ~ config.default_language) }}</a></li>
+          {% endif %}
           {% for code, cfg in config.languages %}
+          {% if code != lang and code != config.default_language %}
           {% set_global target = "" %}
           {% for t in trs %}{% if t.lang == code %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=code) %}{% set_global target = home.permalink %}{% endif %}
           <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ trans(key="lang_" ~ code) }}</a></li>
+          {% endif %}
           {% endfor %}
         </ul>
       </details>
+      {% endif %}
+
+      <button class="sep-icon-btn" type="button" aria-label="{{ trans(key='theme_toggle') }}" data-theme-toggle>
+        <svg class="sep-icon-sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <svg class="sep-icon-moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      </button>
+
+      {% if config.extra.github %}
+      <a class="sep-icon-btn sep-social" href="{{ config.extra.github }}" target="_blank" rel="noopener" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 2.87-.39c.97 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+      </a>
       {% endif %}
     </div>
   </div>

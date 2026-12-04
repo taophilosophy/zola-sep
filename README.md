@@ -8,14 +8,14 @@ Zola 版 SEP-CN 阅读站主题。结构对齐既有 SEP-CN 阅读站：**顶部
 
 | 功能 | 说明 |
 | ---- | ---- |
-| 三栏布局 | 顶栏、左栏目录、右栏 `page.toc`；窄屏左栏变抽屉，≤1280px 右栏隐藏 |
+| 三栏布局 | 顶栏、左栏目录、右栏 `page.toc`；窄屏左栏变抽屉，≤1280px 右栏隐藏；正文列 `min(75vw, 1200px)`（037 裁定沿用） |
 | SEP 配色 | 羊皮纸底 `#F2ECE8`、cardinal 红 `#8C1515`；`data-theme` 深浅色，localStorage 记忆 |
 | 原生多语言 | 依赖 Zola `[languages]`；`lang` 决定 `<html lang>` 与结构文案；顶栏含语言切换 |
 | 内置资源 | MathJax `tex-svg.js`、LXGW WenKai Screen（97 个 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 脚注 | Zola GitHub 式脚注 → 主题内 DOM 适配 → littlefoot 气泡；无 JS 时回退为文末脚注 |
-| 版本钉 | `extra.version`：存档版、首发、实质修订；作者取 `extra.authors` |
-| 页脚 | 全文 SHA-256 与“在 GitHub 编辑此页”（`extra.edit_base` + `extra.source`） |
-| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围 |
+| 题区元信息 | 作者、`extra.version` 的译自/镜像说明、首发、实质修订按序排在标题下；右栏 TOC 只取 2–3 级 |
+| 文末区 | 对齐 VitePress VPDocFooter：编辑此页、翻译项目最后更新、上一篇/下一篇（Zola `page.lower`/`page.higher`） |
+| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，`data-pagefind-filter="lang:<code>"` 按语言过滤；Ctrl/⌘+K 与 `/` 打开，结果支持方向键与回车 |
 | 长文优化 | 视口外段落 `content-visibility: auto`；打印样式完整展开 |
 
 ## 目录结构

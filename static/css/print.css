@@ -46,7 +46,7 @@
     break-after: avoid;
   }
 
-  .sep-version-pin {
+  .sep-doc-footer {
     break-inside: avoid;
   }
 }

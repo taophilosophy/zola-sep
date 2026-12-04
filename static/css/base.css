@@ -17,7 +17,7 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    linear-gradient(180deg, var(--sep-band) 0%, var(--sep-bg) 340px) no-repeat fixed;
+    linear-gradient(180deg, var(--sep-band) 0%, var(--sep-bg) 340px) no-repeat;
   background-color: var(--sep-bg);
   color: var(--sep-text);
   font-family: var(--sep-font-zh);
@@ -263,7 +263,7 @@ figcaption {
 }
 
 /* 题名由题区统一渲染；正文首个 H1 是源文件标题，避免重复 */
-.sep-entry-body > h1:first-child {
+.sep-entry-body > h1:first-of-type {
   display: none;
 }
 
@@ -272,6 +272,6 @@ figcaption {
 }
 
 /* 首页保留正文 H1 */
-.sep-home .sep-entry-body > h1:first-child {
+.sep-home .sep-entry-body > h1:first-of-type {
   display: block;
 }

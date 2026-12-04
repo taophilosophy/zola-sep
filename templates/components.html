@@ -37,10 +37,10 @@
   {% for h in items %}
     {% if h.level == 1 %}
       {{<toc_items items={h.children} />}}
-    {% else %}
+    {% elif h.level <= 3 %}
       <li class="sep-toc-item sep-toc-h{{ h.level }}">
         <a href="#{{ h.id }}">{{ h.title }}</a>
-        {% if h.children %}{{<toc_list items={h.children} />}}{% endif %}
+        {% if h.level < 3 and h.children %}{{<toc_list items={h.children} />}}{% endif %}
       </li>
     {% endif %}
   {% endfor %}
