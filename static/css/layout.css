@@ -344,64 +344,145 @@ html[data-theme="dark"] .sep-icon-sun {
 }
 
 .sep-footer {
-  margin-top: 48px;
+  margin-top: 64px;
   border-top: 1px solid var(--sep-hairline);
-  background: var(--sep-bg-raised);
 }
 
 .sep-footer-inner {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.4fr);
-  gap: 28px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   width: min(100%, var(--sep-shell-max));
   margin: 0 auto;
-  padding: 40px 24px 28px;
+  padding: 22px 24px 26px;
+  font-family: var(--sep-font-sans);
+  text-align: center;
 }
 
-.sep-footer-brand p {
-  margin: 8px 0 0;
+.sep-footer-inner p {
+  margin: 0;
+}
+
+.sep-footer-message {
   color: var(--sep-text-muted);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
 }
 
 .sep-footer-links {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-
-.sep-footer-links h4 {
-  margin: 0 0 8px;
-  font-size: 0.82rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.sep-footer-links ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  color: var(--sep-ink-faint);
+  font-size: 0.8rem;
 }
 
 .sep-footer-links a {
   color: var(--sep-text-muted);
-  font-size: 0.9rem;
+  text-decoration: none;
 }
 
 .sep-footer-links a:hover {
-  color: var(--sep-link);
+  color: var(--sep-cardinal);
 }
 
-.sep-footer-credits {
-  grid-column: 1 / -1;
-  padding-top: 18px;
-  border-top: 1px solid var(--sep-hairline);
+.sep-footer-copyright {
   color: var(--sep-ink-faint);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
 }
 
-.sep-footer-credits p {
-  margin: 2px 0;
+/* 品牌 logo */
+.sep-brand-logo {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.sep-brand {
+  align-items: center;
+  gap: 0.5em;
+}
+
+/* 语言切换（VitePress 风格下拉，details 原生实现） */
+.sep-lang {
+  position: relative;
+}
+
+.sep-lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--sep-radius);
+  color: var(--sep-text-muted);
+  font-family: var(--sep-font-sans);
+  font-size: 0.82rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.sep-lang-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.sep-lang-trigger:hover,
+.sep-lang[open] .sep-lang-trigger {
+  color: var(--sep-text);
+  background: var(--sep-bg-soft);
+}
+
+.sep-lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 150px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 8px;
+  background: var(--sep-bg-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  list-style: none;
+}
+
+.sep-lang-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--sep-text-muted);
+  font-family: var(--sep-font-sans);
+  font-size: 0.82rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sep-lang-option:hover {
+  background: var(--sep-bg-soft);
+  color: var(--sep-text);
+}
+
+.sep-lang-option.is-active {
+  color: var(--sep-cardinal);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .sep-lang-current {
+    display: none;
+  }
+
+  .sep-lang-trigger {
+    padding: 0 6px;
+  }
 }
 
 @media (max-width: 1280px) {
@@ -492,38 +573,23 @@ html[data-theme="dark"] .sep-icon-sun {
 
 /* 页脚版本信息 + 编辑链接 */
 .sep-entry-colophon {
-  margin-top: 34px;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 36px;
   padding-top: 14px;
   border-top: 1px solid var(--sep-hairline);
+}
+
+.sep-edit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sep-text-muted);
   font-family: var(--sep-font-sans);
-  font-size: 12px;
-  color: var(--sep-ink-faint);
-}
-
-.sep-entry-colophon p {
-  margin: 0.35em 0;
-}
-
-.sep-colophon-label {
-  margin-right: 0.5em;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-size: 11px;
-  color: var(--sep-ink-muted);
-}
-
-.sep-colophon-hash code {
-  font-family: var(--sep-font-mono);
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-  color: var(--sep-ink-muted);
-}
-
-.sep-colophon-edit a {
-  color: var(--sep-cardinal);
+  font-size: 0.82rem;
   text-decoration: none;
 }
 
-.sep-colophon-edit a:hover {
-  text-decoration: underline;
+.sep-edit-link:hover {
+  color: var(--sep-cardinal);
 }

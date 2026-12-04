@@ -276,35 +276,6 @@ html[data-theme="dark"] .sep-btn-primary {
   margin-top: 0.2em;
 }
 
-/* ---- 语言切换 ---- */
-.sep-lang {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--sep-hairline);
-  border-radius: 999px;
-  font-family: var(--sep-font-sans);
-}
-.sep-lang-item {
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  color: var(--sep-ink-muted);
-  text-decoration: none;
-  line-height: 1.5;
-}
-.sep-lang-item:hover {
-  color: var(--sep-cardinal);
-  background: var(--sep-cardinal-soft);
-}
-.sep-lang-item.is-active {
-  color: var(--sep-cardinal);
-  background: var(--sep-cardinal-soft);
-  font-weight: 600;
-}
-
 /* ---- 最后更新 ---- */
 .sep-entry-updated {
   margin: 28px 0 0;
