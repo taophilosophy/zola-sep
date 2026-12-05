@@ -215,13 +215,16 @@ html[data-theme="dark"] .sep-btn-primary {
 
 /* ———————————————————————————————— 窄屏导航屏 ———————————————————————————————— */
 
-/* 盖住顶栏以下的整个视口、位于顶栏之下：汉堡按钮保持可点，再点即收起 */
+/* 盖住顶栏以下的整个视口、位于顶栏之下：汉堡按钮保持可点，再点即收起。
+   顶部 4rem 保留站点色带，避免打开导航屏后顶栏白字落在纸色背景上、整页“变白”。 */
 .sep-nav-screen {
   position: fixed;
   inset: 0;
   z-index: 55;
   padding: calc(var(--sep-header-h) + 1px) 2rem 0;
-  background: var(--sep-bg);
+  background:
+    linear-gradient(180deg, var(--sep-band) 0, var(--sep-band) var(--sep-header-h), var(--sep-bg) var(--sep-header-h)) no-repeat,
+    var(--sep-bg);
   overflow-y: auto;
   overscroll-behavior: contain;
   animation: sep-screen-in 0.25s ease;
@@ -335,13 +338,11 @@ html[data-theme="dark"] .sep-btn-primary {
 
 /* ———————————————————————————————— 页内大纲下拉（窄屏本地导航条） ———————————————————————————————— */
 
-.sep-outline {
-  position: relative;
-}
-
+/* 面板相对本地导航条定位；<60rem 时铺满整条，避免被“本页目录”按钮的
+   窄盒宽限制成一条细缝（2026-12-06 用户报缺陷）。 */
 .sep-outline-panel {
   position: absolute;
-  top: 2.5rem;
+  top: calc(100% + 2px);
   inset-inline: 1rem;
   z-index: 35;
   display: grid;
@@ -364,7 +365,7 @@ html[data-theme="dark"] .sep-btn-primary {
 
 @media (min-width: 60rem) {
   .sep-outline-panel {
-    inset-inline: calc(var(--sep-sidebar-w) + 2rem) auto;
+    inset-inline: auto 2rem;
     width: 20rem;
   }
 }

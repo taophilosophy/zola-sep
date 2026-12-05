@@ -74,7 +74,7 @@
 <head>
   {% include "partials/head.html" %}
 </head>
-<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}">
+<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ trans(key='footnote_back') | default(value='') }}">
   <a class="sep-skip" href="#sep-main">{{ trans(key="skip") }}</a>
   {% if has_navbar %}{% include "partials/header.html" %}{% endif %}
 

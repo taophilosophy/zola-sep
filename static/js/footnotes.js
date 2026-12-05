@@ -3,7 +3,9 @@
 const body = document.querySelector('.sep-entry-body');
 
 if (body) {
-  const refs = Array.from(body.querySelectorAll('sup.footnote-reference > a[href^="#"]'));
+  // Zola 0.23 的脚注链接是绝对 URL（…/#fn-…），不能再用 href^="#" 选择；
+  // 统一从 URL 的 hash 取定义 id，站内站外都成立。
+  const refs = Array.from(body.querySelectorAll('sup.footnote-reference > a[href]'));
 
   if (refs.length) {
     const container = document.createElement('div');
@@ -12,7 +14,9 @@ if (body) {
     const seen = new Map();
 
     refs.forEach((link, index) => {
-      const label = decodeURIComponent((link.getAttribute('href') || '').slice(1));
+      const href = link.getAttribute('href') || '';
+      const hash = new URL(href, window.location.href).hash;
+      const label = decodeURIComponent(hash.slice(1));
       if (!label || seen.has(label)) return;
       const n = index + 1;
       seen.set(label, n);
@@ -32,13 +36,15 @@ if (body) {
       li.className = 'footnote';
       li.id = 'fn:' + n;
       def.querySelectorAll('.footnote-definition-label').forEach((el) => el.remove());
+      // Zola 原生回链（↩）随定义一起搬过来会重复，先移除
+      def.querySelectorAll('a[href*="#fr-"]').forEach((el) => el.remove());
       li.append(...Array.from(def.childNodes));
       def.remove();
 
       const back = document.createElement('a');
       back.href = '#fnref:' + n;
       back.className = 'footnote-backref';
-      back.setAttribute('aria-label', '返回正文');
+      back.setAttribute('aria-label', document.body.dataset.footnoteBack || 'Back to reference');
       back.textContent = '↩';
       (li.querySelector('p:last-of-type') || li).append(back);
 
@@ -47,6 +53,8 @@ if (body) {
 
     if (list.children.length) {
       container.append(list);
+      // 定义已搬入新列表；Zola 原生的空脚注区一并清掉
+      body.querySelectorAll('.footnotes').forEach((el) => el.remove());
       body.append(container);
 
       const meta = document.querySelector('meta[name="sep-base"]');

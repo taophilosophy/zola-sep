@@ -13,8 +13,12 @@ function applyTheme(theme) {
     /* 隐私模式忽略 */
   }
   if (toggle) {
-    toggle.setAttribute('aria-label', theme === 'dark' ? '切换到浅色' : '切换到深色');
-    toggle.setAttribute('title', theme === 'dark' ? '浅色' : '深色');
+    // 文案由模板按当前语言注入，脚本只做状态切换，避免英文页出现中文 aria-label
+    const label = theme === 'dark' ? toggle.dataset.labelLight : toggle.dataset.labelDark;
+    if (label) {
+      toggle.setAttribute('aria-label', label);
+      toggle.setAttribute('title', label);
+    }
   }
 }
 

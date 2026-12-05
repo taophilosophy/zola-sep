@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.3 — 2026-12-06
+
+- 窄屏（用户 2026-12-06 缺陷清单）：
+  - 顶栏品牌长题在 `<48rem` 自动换行（三行封顶），320px 可完整显示“斯坦福哲学百科全书”。
+  - “本页目录”浮动面板改以本地导航条为定位上下文：`<60rem` 铺满整条（390px 实测 343px，原 107px），`≥60rem` 右侧 20rem。
+  - 导航屏背景保留顶部 4rem `--sep-band` 色带，浅色主题下顶栏白字不再落到纸色背景上。
+- 题区元信息统一为 `0.9rem`、去掉斜体（作者／译自／首发／修订同一字号）。
+- 英文界面文案：主题按钮 aria/title 由 `data-label-light`／`data-label-dark` 注入；脚注回链 aria 取 `body[data-footnote-back]`；新增翻译键 `theme_to_light`、`theme_to_dark`、`footnote_back`。
+- 修复顶栏快捷键提示与搜索弹窗共用 `.sep-search-keys` 导致 `48–60rem` 溢出：顶栏改用 `.sep-search-shortcut`。
+- 修复 littlefoot 从未初始化：Zola 0.23 脚注链接为绝对 URL，原选择器 `a[href^="#"]` 恒空；改为从 URL hash 取定义 id，并清理 Zola 原生空脚注区与重复回链。
+
 ## 0.3.1 — 2026-12-05
 
 - 合规复核（对照 Zola 0.23.6 官方文档、Tera v2 与 Pagefind 文档）后的修正：
