@@ -16,7 +16,6 @@ const siteBase = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace
 const QUERY_KEY = 'sep-search-query';
 const DETAILED_KEY = 'sep-search-detailed';
 const RESULT_LIMIT = 20;
-const pageLang = document.documentElement.lang || '';
 const textNoResults = dialog ? dialog.dataset.textNoResults || '' : '';
 const textError = dialog ? dialog.dataset.textError || '' : '';
 
@@ -215,7 +214,7 @@ async function runSearch(query) {
   }
 
   try {
-    const search = await pf.search(q, pageLang ? { filters: { lang: pageLang } } : undefined);
+    const search = await pf.search(q);
     if (current !== seq) return;
     // 大词条（术语表、人名表、分类目录）的片段一两秒一份；只取前 10 页，条目仍截到 RESULT_LIMIT
     const hits = search.results.slice(0, Math.min(RESULT_LIMIT, 10));

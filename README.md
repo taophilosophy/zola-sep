@@ -21,7 +21,7 @@ Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部
 | 徽标与图片 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图按主题择一显示 |
 | 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标，与 VitePress、Zola 官方文档站同路 |
 | 文末区 | 对齐 VitePress VPDocFooter：编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
-| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围、`data-pagefind-filter="lang:<code>"` 按语言过滤；结果按“词条 › 小节”面包屑列出，详细列表显示摘录，↑↓ 选择、回车打开、Esc 关闭 |
+| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 由 Pagefind 自动分索引（只搜当前语言）；结果按“词条 › 小节”面包屑列出，详细列表显示摘录，↑↓ 选择、回车打开、Esc 关闭 |
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索均按当前语言取内容，缺译文的导航项退回默认语言 |
 | 内置资源 | MathJax `tex-svg.js`、LXGW WenKai Screen（unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
@@ -85,7 +85,7 @@ path = "@/_index.md"
 | `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
 | `[extra.sep].og_image` | 否 | 同 `[extra].og_image`，页面级优先 |
 
-主题需要的翻译键：`skip topnav language search theme_toggle catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close`。
+主题需要的翻译键：`skip topnav language search theme_toggle catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close`。
 缺键会让 `trans()` 报错，默认语言与各译文语言都要定义。
 
 ## 页面开关（对齐 VitePress front matter）

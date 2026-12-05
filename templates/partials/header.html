@@ -41,7 +41,7 @@
           <li><span class="sep-lang-option is-active" aria-current="true">{{ trans(key="lang_" ~ lang) }}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
           {% if lang != config.default_language %}
           {% set_global target = "" %}
-          {% for t in trs %}{% if t.lang == config.default_language %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
+          {% for t in trs %}{% if t.lang == config.default_language or t.lang == "" %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=config.default_language) %}{% set_global target = home.permalink %}{% endif %}
           <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ trans(key="lang_" ~ config.default_language) }}</a></li>
           {% endif %}

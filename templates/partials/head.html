@@ -5,10 +5,10 @@
 {% if doc_description %}<meta name="description" content="{{ doc_description }}">{% endif %}
 <link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
 {% if page is defined and page.translations %}
-{% for t in page.translations %}{% if t.lang != lang %}<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
+{% for t in page.translations %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ t.permalink }}">
 {% endif %}{% endfor %}
 {% elif section is defined and section.translations %}
-{% for t in section.translations %}{% if t.lang != lang %}<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
+{% for t in section.translations %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ t.permalink }}">
 {% endif %}{% endfor %}
 {% endif %}
 

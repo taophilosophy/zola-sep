@@ -70,7 +70,7 @@
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
 {%- set html_lang = lang | default(value=config.default_language) -%}
 <!DOCTYPE html>
-<html lang="{{ html_lang }}" data-theme="light"{% if not is_home %} class="has-local-nav"{% endif %}>
+<html lang="{{ html_lang }}" data-theme="light"{% if has_navbar and not is_home %} class="has-local-nav"{% endif %}>
 <head>
   {% include "partials/head.html" %}
 </head>

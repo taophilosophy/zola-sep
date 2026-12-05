@@ -2,7 +2,6 @@
 
 {% block content %}
 <article class="sep-entry sep-section"{% if section.content %} data-pagefind-body{% else %} data-pagefind-ignore{% endif %}>
-  <span hidden data-pagefind-filter="lang:{{ section.lang }}"></span>
   <header class="sep-entry-header">
     <h1 class="sep-entry-title" data-pagefind-meta="title">{{ section.title }}</h1>
     {% if section.description %}<p class="sep-section-desc">{{ section.description }}</p>{% endif %}
@@ -17,7 +16,7 @@
     <h2>{{ trans(key="subsections") }}</h2>
     <ul class="sep-card-list">
       {% for sub in section.subsections %}
-        {% set child = get_section(path=sub) %}
+        {% set child = get_section(path=sub, lang=lang) %}
         <li class="sep-card">
           <a href="{{ child.permalink }}">{{ child.title }}</a>
           {% if child.description %}<p>{{ child.description }}</p>{% endif %}

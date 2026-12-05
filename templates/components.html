@@ -230,11 +230,11 @@
    只给 src 出一张图；同时给 dark 与 light 出深浅色两张，由主题样式择一显示。 #}
 {% component image(src: string, alt: string = "", dark: string = "", light: string = "", lazy: bool = true) -%}
   {%- if dark and light -%}
-    {%- set meta = get_image_metadata(path=light, allow_missing=true) -%}
-    <img class="sep-image dark" src="{{ get_url(path=dark) | safe }}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}><img class="sep-image light" src="{{ get_url(path=light) | safe }}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}>
+    {%- set dmeta = get_image_metadata(path=dark, allow_missing=true) -%}
+    <img class="sep-image dark" src="{% if dark is starting_with(pat="http") or dark is starting_with(pat="//") %}{{ dark }}{% else %}{{ get_url(path=dark) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}><img class="sep-image light" src="{% if light is starting_with(pat="http") or light is starting_with(pat="//") %}{{ light }}{% else %}{{ get_url(path=light) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}>
   {%- else -%}
     {%- set meta = get_image_metadata(path=src, allow_missing=true) -%}
-    <img class="sep-image" src="{{ get_url(path=src) | safe }}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}>
+    <img class="sep-image" src="{% if src is starting_with(pat="http") or src is starting_with(pat="//") %}{{ src }}{% else %}{{ get_url(path=src) }}{% endif %}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}>
   {%- endif -%}
 {%- endcomponent image %}
 

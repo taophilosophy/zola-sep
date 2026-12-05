@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 — 2026-12-05
+
+- 合规复核（对照 Zola 0.23.6 官方文档、Tera v2 与 Pagefind 文档）后的修正：
+  - `section.html` 的子分区取数补 `lang`（英文分区页此前会串到默认语言的子分区卡片）。
+  - `hreflang` 与语言菜单对“默认语言条目 `lang` 为空串”的文档契约做兼容（0.23.6 实测是真实语言码，两种都接受）。
+  - 去掉冗余的 Pagefind `lang` 过滤与隐藏标记：Pagefind 按 `<html lang>` 自动分索引并只搜当前语言（官方文档）。
+  - `image` 组件的 `src/dark/light` 接受绝对 URL。
+  - 锚点 `aria-label` 本地化（新增翻译键 `anchor_link`）；`html.has-local-nav` 只在渲染顶栏时挂。
+- 演示站新增“英文分区页子分区卡片全在 /en/”验收项。
+
 ## 0.3.0 — 2026-12-05
 
 - 版面改按 FreeBSD-ask `.vitepress/theme/custom.css`：侧栏 17rem／≥1200px 18rem／≥1440px `clamp(18rem, 15vw, 22rem)`；

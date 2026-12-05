@@ -9,7 +9,6 @@
 
   <div class="sep-entry-body" data-pagefind-body>
     {{ page.content | safe }}
-    <span hidden data-pagefind-filter="lang:{{ page.lang }}"></span>
   </div>
 
   {% if layout != 'page' %}{% include "partials/doc-footer.html" %}{% endif %}
