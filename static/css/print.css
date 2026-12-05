@@ -6,34 +6,48 @@
   }
 
   .sep-header,
+  .sep-nav-screen,
+  .sep-local-nav,
   .sep-sidebar,
   .sep-toc,
   .sep-footer,
   .sep-search,
   .sep-skip,
-  .sep-sidebar-scrim {
+  .sep-sidebar-scrim,
+  .sep-nav-caret {
     display: none !important;
   }
 
-  .sep-shell {
-    display: block;
+  .sep-layout {
+    display: block !important;
     width: 100%;
+    max-width: none;
+    margin: 0;
     padding: 0;
   }
 
   .sep-main {
+    max-width: none;
+    min-width: 0;
+  }
+
+  .sep-doc {
     padding: 0;
   }
 
   .sep-entry,
-  .sep-hero,
-  .sep-home-body {
+  .sep-hero {
     max-width: none;
   }
 
   a {
     color: #000;
     text-decoration: none;
+  }
+
+  a.external-link::after,
+  .sep-external::after {
+    display: none;
   }
 
   .sep-entry-body {
@@ -44,6 +58,12 @@
   .sep-entry-body h2,
   .sep-entry-body h3 {
     break-after: avoid;
+  }
+
+  .sep-entry-body blockquote.markdown-alert,
+  .sep-entry-body details {
+    break-inside: avoid;
+    background: #fff;
   }
 
   .sep-doc-footer {

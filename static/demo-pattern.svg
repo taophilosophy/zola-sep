@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="示例图案">
+  <rect width="640" height="360" fill="#f2ece8"/>
+  <rect x="0" y="0" width="640" height="14" fill="#8c1515"/>
+  <g fill="none" stroke="#8c1515" stroke-width="6" opacity="0.55">
+    <circle cx="140" cy="180" r="64"/>
+    <circle cx="320" cy="180" r="64"/>
+    <circle cx="500" cy="180" r="64"/>
+  </g>
+  <text x="320" y="330" text-anchor="middle" font-family="serif" font-size="22" fill="#505050">SEP CN · demo pattern</text>
+</svg>

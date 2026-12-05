@@ -1,17 +1,36 @@
-{% set page_title = config.title %}
-{% if page is defined and page.title %}{% set page_title = page.title ~ " — " ~ config.title %}{% elif section is defined and section.title %}{% set page_title = section.title ~ " — " ~ config.title %}{% endif %}
+{% set page_title = doc_title ~ " — " ~ config.title %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page_title }}</title>
-<meta name="description" content="{% if page is defined and page.description %}{{ page.description }}{% elif section is defined and section.description %}{{ section.description }}{% else %}{{ config.description }}{% endif %}">
+{% if doc_description %}<meta name="description" content="{{ doc_description }}">{% endif %}
 <link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
 {% if page is defined and page.translations %}
-{% for t in page.translations %}<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
-{% endfor %}
+{% for t in page.translations %}{% if t.lang != lang %}<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
+{% endif %}{% endfor %}
 {% elif section is defined and section.translations %}
-{% for t in section.translations %}<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
-{% endfor %}
+{% for t in section.translations %}{% if t.lang != lang %}<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
+{% endif %}{% endfor %}
 {% endif %}
+
+{# Open Graph 与 Twitter 卡片。说明：VitePress 默认主题并不生成这类标签
+   （vuejs/vitepress#504 仍是开放的功能请求），这是站点自身的分享预览需要。
+   og:type 首页为 website，其余为 article；图片取本页 [extra].image，其次主题配置 [extra.sep].og_image。 #}
+{% set og_image = fm.image | default(value=config.extra.og_image | default(value=sep_cfg.og_image | default(value=""))) %}
+{% if og_image and not (og_image is starting_with(pat="http")) and not (og_image is starting_with(pat="//")) %}{% set og_image = get_url(path=og_image) %}{% endif %}
+{% set og_type = "website" %}
+{% if is_page %}{% set og_type = "article" %}{% endif %}
+<meta property="og:type" content="{{ og_type }}">
+<meta property="og:title" content="{{ doc_title }}">
+{% if doc_description %}<meta property="og:description" content="{{ doc_description }}">{% endif %}
+<meta property="og:url" content="{{ current_url | default(value=config.base_url) }}">
+<meta property="og:site_name" content="{{ config.title }}">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">
+<meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
+<meta property="og:locale" content="{{ trans(key='og_locale') }}">
+<meta name="twitter:title" content="{{ doc_title }}">
+{% if doc_description %}<meta name="twitter:description" content="{{ doc_description }}">{% endif %}
+{% if og_image %}<meta name="twitter:image" content="{{ og_image }}">{% endif %}
+
 <meta name="color-scheme" content="light dark">
 <meta name="sep-base" content="{{ config.base_url }}">
 <meta name="sep-mathjax" content="{{ get_url(path='mathjax/tex-svg.js') }}">
@@ -29,6 +48,9 @@
     }
   })();
 </script>
+
+{# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。 #}
+<style>:root{--sep-alert-note:"{{ trans(key='alert_note') }}";--sep-alert-tip:"{{ trans(key='alert_tip') }}";--sep-alert-important:"{{ trans(key='alert_important') }}";--sep-alert-warning:"{{ trans(key='alert_warning') }}";--sep-alert-caution:"{{ trans(key='alert_caution') }}"}</style>
 
 <link rel="stylesheet" href="{{ get_url(path='css/fonts.css') }}">
 <link rel="stylesheet" href="{{ get_url(path='css/tokens.css') }}">

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 — 2026-12-05
+
+- 版面改按 FreeBSD-ask `.vitepress/theme/custom.css`：侧栏 17rem／≥1200px 18rem／≥1440px `clamp(18rem, 15vw, 22rem)`；
+  正文列 `min(68rem, 100%)`；版心 90／110／120…130rem 三档（≥1920px 110rem、≥2560px 130rem）；右栏 ≥1280px 出现。
+  撤掉 75vw／1200px 封顶。
+- 侧栏：分组可折叠（折叠按钮、ARIA 状态），状态记入 sessionStorage；当前页分组及祖先自动展开；
+  分区可用 `[extra] sidebar = "open"/"closed"` 控制。修复英文页侧栏取到默认语言内容的缺陷（`get_section` 需带 `lang`）。
+- 窄屏本地导航条：打开目录、本页大纲下拉（原生 `<details>`）与回到顶部；<48rem 的导航屏列出导航链接（分组为手风琴）。
+- 顶部导航：支持 `items` 下拉分组、嵌套分组、当前页高亮；外链标记与图标。
+- 逐页开关：`sidebar/aside/outline/prev/next/edit_link/last_updated/layout/navbar/page_class/image`。
+- 提示块（GitHub alerts）、`badge`/`image`/`figure` 组件、外链图标（`external_links_class`）、
+  分享卡片 OG/Twitter meta（含 `og_image`）。
+- 搜索框重写：结果按“词条 › 小节”面包屑、详细列表（localStorage 记忆）、限并发渐进渲染、
+  查询记忆、清空/关闭按钮、快捷键提示；`data-pagefind-ignore` 标记标题锚点，标题与摘录不再带 `#`。
+- 移除 `content-visibility: auto`（长词条页里占位高度会让大纲高亮错位）；移除 CSS 隐藏正文 H1 的兜底规则，
+  构建器已剥离重复 H1，分类目录等页面的分区 H1 现在正常显示。
+- 主题仓补 `.gitattributes`（`* text=auto eol=lf`），全仓行尾归一为 LF。
+
 ## 0.2.0 — 2026-12-04
 
 - 版面：正文列 `min(75vw, 1200px)`、壳宽放开；1500px 以下左右栏收窄为 224/200px。

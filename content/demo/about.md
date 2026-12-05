@@ -6,7 +6,6 @@ weight = 90
 lang = "zh"
 +++
 
-# 关于本主题
 
 SEP CN 主题是 Zola 版的 SEP 阅读站主题。结构对齐既有 VitePress 站点：顶部导航、左栏全站目录、正文、右栏页内 TOC；配色与阅读功能按 SEP 实现。
 

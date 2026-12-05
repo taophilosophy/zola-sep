@@ -12,6 +12,6 @@
     <span hidden data-pagefind-filter="lang:{{ page.lang }}"></span>
   </div>
 
-  {% include "partials/doc-footer.html" %}
+  {% if layout != 'page' %}{% include "partials/doc-footer.html" %}{% endif %}
 </article>
 {% endblock content %}

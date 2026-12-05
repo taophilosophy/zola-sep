@@ -21,10 +21,18 @@ jobs:
       - name: Build
         run: zola build
 
+      - name: Check links
+        run: zola check --skip-external-links
+
       - name: Smoke test
         run: |
           test -f public/index.html
-          test -f public/demo/entry/index.html
-          test -f public/demo/entry-en/index.html
+          test -f public/demo/components/index.html
+          test -f public/en/demo/components/index.html
           grep -q "SEP CN 主题" public/index.html
           grep -q "本页目录" public/demo/entry/index.html
+          grep -q "markdown-alert-note" public/demo/components/index.html
+          grep -q "sep-badge" public/demo/components/index.html
+          grep -q "sep-local-nav" public/demo/entry/index.html
+          grep -q "sep-nav-group" public/demo/entry/index.html
+          grep -q "og:title" public/demo/entry/index.html

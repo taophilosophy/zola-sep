@@ -10,7 +10,7 @@ html {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--sep-header-h) + 16px);
+  scroll-padding-top: calc(var(--sep-sticky-h, var(--sep-header-h)) + 1rem);
 }
 
 body {
@@ -193,14 +193,6 @@ figcaption {
   text-align: center;
 }
 
-/* 长正文：视口外跳过渲染，避免移动端首屏布局爆炸 */
-@media screen {
-  .sep-entry-body > :nth-child(n + 20) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 120px;
-  }
-}
-
 /* 标题锚点（Zola insert_anchor_links = "right"） */
 .sep-entry-body .zola-anchor {
   margin-left: 0.35em;
@@ -262,16 +254,8 @@ figcaption {
   transform: translateY(0);
 }
 
-/* 题名由题区统一渲染；正文首个 H1 是源文件标题，避免重复 */
-.sep-entry-body > h1:first-of-type {
-  display: none;
-}
+/* 题名由 front matter 与题区统一渲染，正文不再写一级标题（内容约定，见 README）。 */
 
 .sep-entry-body {
   overflow-wrap: break-word;
-}
-
-/* 首页保留正文 H1 */
-.sep-home .sep-entry-body > h1:first-of-type {
-  display: block;
 }

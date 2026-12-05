@@ -1,6 +1,8 @@
 /* SEP CN 主题 — 设计令牌
    亮色取自 SEP 2013 模板实测：cardinal #8C1515 / 羊皮纸 #F2ECE8 / 墨色 #1A1A1A
-   暗色为同结构适配；所有颜色只在此文件定义。 */
+   暗色为同结构适配；所有颜色只在此文件定义。
+   版面令牌（2026-12-05 起）取自 FreeBSD-ask 仓库 .vitepress/theme/custom.css：
+   纯 rem 制，不用视口百分比——侧栏宽是唯一杠杆，顶栏、正文让位都由它推导。 */
 
 :root {
   color-scheme: light;
@@ -33,19 +35,44 @@
   --sep-font-mono: "LXGW WenKai Mono", ui-monospace, "Cascadia Mono", Consolas,
     "Courier New", monospace;
 
-  --sep-header-h: 60px;
-  --sep-sidebar-w: 280px;
-  --sep-toc-w: 236px;
-  /* 2026-11-24 裁定沿用到 Zola：正文列 min(75vw, 1200px)；
-     壳宽放开到 100%，避免 1440 封顶把 75vw 物理压死（specs/037）。 */
-  --sep-content-w: min(75vw, 1200px);
-  --sep-shell-max: 100%;
-  --sep-gap: 32px;
+  /* 顶栏与窄屏本地导航条的高度（VitePress --vp-nav-height 为 4rem） */
+  --sep-header-h: 4rem;
+  --sep-local-nav-h: 2.75rem;
+
+  /* 版面：--sep-sidebar-w 只在 ≥60rem 参与布局。
+     左栏宽度：<1200px 为 17rem；≥1200px 为 18rem；≥1440px 随视口 15vw，夹在 18–22rem。 */
+  --sep-sidebar-w: 17rem;
+  /* 正文文字列最大宽度（rem 为绝对单位，不随视口百分比漂移） */
+  --sep-doc-max: 68rem;
+  /* 版心上限：默认 90rem；≥1920px 为 110rem；≥2560px 为 130rem（见文件末尾） */
+  --sep-layout-max: 90rem;
+  /* 右栏：外层 16rem 含 2rem 左内边距，可见宽 14rem */
+  --sep-aside-w: 16rem;
+  --sep-aside-w-visible: 14rem;
+  /* 顶栏导航菜单与右侧动作组的间距 */
+  --sep-nav-menu-gap: 1.5rem;
+  /* VitePress 的统一留白 */
+  --sep-pad: 2rem;
 
   --sep-radius: 2px;
   --sep-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
   --sep-shadow-lg: 0 12px 40px rgba(40, 24, 27, 0.18);
   --sep-ring: 0 0 0 3px rgba(140, 21, 21, 0.2);
+
+  /* 外链图标（Feather arrows “arrow-up-right” 形） */
+  --sep-icon-external-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M7 17 17 7M7 7h10v10'/%3E%3C/svg%3E");
+
+  /* 提示块与徽标的五类色：注意／提示／重要／警告／谨慎 */
+  --sep-c-note: #3178c6;
+  --sep-c-note-soft: rgba(49, 120, 198, 0.1);
+  --sep-c-tip: #2f9e60;
+  --sep-c-tip-soft: rgba(47, 158, 96, 0.1);
+  --sep-c-important: #8250df;
+  --sep-c-important-soft: rgba(130, 80, 223, 0.1);
+  --sep-c-warning: #b35900;
+  --sep-c-warning-soft: rgba(179, 89, 0, 0.1);
+  --sep-c-caution: #c0392b;
+  --sep-c-caution-soft: rgba(192, 57, 43, 0.1);
 }
 
 html[data-theme="dark"] {
@@ -69,13 +96,38 @@ html[data-theme="dark"] {
   --sep-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
   --sep-shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
   --sep-ring: 0 0 0 3px rgba(224, 141, 139, 0.25);
+  --sep-c-note: #79b8ff;
+  --sep-c-note-soft: rgba(121, 184, 255, 0.14);
+  --sep-c-tip: #4fc08d;
+  --sep-c-tip-soft: rgba(79, 192, 141, 0.14);
+  --sep-c-important: #b392f0;
+  --sep-c-important-soft: rgba(179, 146, 240, 0.14);
+  --sep-c-warning: #f0a74a;
+  --sep-c-warning-soft: rgba(240, 167, 74, 0.14);
+  --sep-c-caution: #f08d8b;
+  --sep-c-caution-soft: rgba(240, 141, 139, 0.14);
 }
 
-/* 中等视口收窄两栏，把宽度让给正文（037 多档视口结论的 Zola 版）：
-   ≥1500 维持 280/236；以下 224/200。224 是品牌全称不截断的下限。 */
-@media (max-width: 1499px) {
+@media (min-width: 75rem) {
   :root {
-    --sep-sidebar-w: 224px;
-    --sep-toc-w: 200px;
+    --sep-sidebar-w: 18rem;
+  }
+}
+
+@media (min-width: 90rem) {
+  :root {
+    --sep-sidebar-w: clamp(18rem, 15vw, 22rem);
+  }
+}
+
+@media (min-width: 120rem) {
+  :root {
+    --sep-layout-max: 110rem;
+  }
+}
+
+@media (min-width: 160rem) {
+  :root {
+    --sep-layout-max: 130rem;
   }
 }

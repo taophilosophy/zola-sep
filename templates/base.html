@@ -1,20 +1,93 @@
-{% set html_lang = lang | default(value=config.default_language) %}
+{# 页面级布局开关，对齐 VitePress 的 front matter：sidebar / aside / outline / prev / next /
+   edit_link / last_updated / layout / navbar / page_class / image，写在 Zola 页面的 [extra] 里
+   （Zola 自有机制；键名随 Zola 用 snake_case）。本页没写时取主题配置 [extra.sep] 的同名键。
+   这些变量必须在 base.html 顶层计算：Tera 的 include 是单向的，被包含模板里设置的变量带不出来。
+   全程用 {%- -%} 收白，避免 doctype 之前出现空行。 #}
+{%- set is_home = false -%}
+{%- set fm = {} -%}
+{%- set doc_title = config.title -%}
+{%- set doc_description = config.description | default(value="") -%}
+{%- set is_page = false -%}
+{%- if page is defined -%}
+  {%- set is_page = true -%}
+  {%- set fm = page.extra | default(value={}) -%}
+  {%- if page.title %}{% set doc_title = page.title %}{% endif -%}
+  {%- if page.description %}{% set doc_description = page.description %}{% endif -%}
+{%- elif section is defined -%}
+  {%- set fm = section.extra | default(value={}) -%}
+  {%- if section.title %}{% set doc_title = section.title %}{% endif -%}
+  {%- if section.description %}{% set doc_description = section.description %}{% endif -%}
+  {%- if section.relative_path == "_index.md" %}{% set is_home = true %}{% endif -%}
+{%- endif -%}
+{%- set sep_cfg = config.extra.sep | default(value={}) -%}
+{%- set layout = fm.layout | default(value="doc") -%}
+{%- set has_navbar = fm.navbar | default(value=true) -%}
+{%- set toc_source = [] -%}
+{%- if page is defined and page.toc -%}
+  {%- set toc_source = page.toc -%}
+{%- elif section is defined and section.toc -%}
+  {%- set toc_source = section.toc -%}
+{%- endif -%}
+{%- set has_outline_source = toc_source | length > 0 -%}
+{# 侧栏：layout = "page" 与 sidebar = false 关闭；首页默认展开整棵目录。 #}
+{%- set has_sidebar = false -%}
+{%- if (sep_cfg.sidebar | default(value=true)) and layout != "page" -%}
+  {%- if fm.sidebar | default(value=true) %}{% set has_sidebar = true %}{% endif -%}
+{%- endif -%}
+{# 右栏：首页与 layout = "page" 没有；aside 可为 true / false / "left"。 #}
+{%- set has_aside = false -%}
+{%- set aside_left = false -%}
+{%- if not is_home and layout != "page" -%}
+  {%- set want_aside = fm.aside | default(value=sep_cfg.aside | default(value=true)) -%}
+  {%- if want_aside != false -%}
+    {%- set has_aside = true -%}
+    {%- if want_aside == "left" %}{% set aside_left = true %}{% endif -%}
+  {%- endif -%}
+{%- endif -%}
+{# 大纲级别：false 关闭；数字 N 只取 N 级；[2, 4] 取区间；"deep" 取 2–6 级。 #}
+{%- set outline_min = 2 -%}
+{%- set outline_max = 3 -%}
+{%- if layout == "page" or not has_outline_source -%}
+  {%- set outline_max = 0 -%}
+{%- else -%}
+  {%- set outline = fm.outline | default(value=sep_cfg.outline | default(value=[2, 3])) -%}
+  {%- if outline is array and outline | length > 0 -%}
+    {%- set outline_min = outline[0] -%}
+    {%- set outline_max = outline[0] -%}
+    {%- if outline | length > 1 %}{% set outline_max = outline[1] %}{% endif -%}
+  {%- elif outline == "deep" -%}
+    {%- set outline_max = 6 -%}
+  {%- elif outline is number -%}
+    {%- set outline_min = outline -%}
+    {%- set outline_max = outline -%}
+  {%- elif outline == false -%}
+    {%- set outline_max = 0 -%}
+  {%- endif -%}
+{%- endif -%}
+{%- set has_outline = outline_max >= outline_min -%}
+{# 文末：编辑链接与更新时间可逐页或全站关闭。 #}
+{%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
+{%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
+{%- set html_lang = lang | default(value=config.default_language) -%}
 <!DOCTYPE html>
-<html lang="{{ html_lang }}" data-theme="light">
+<html lang="{{ html_lang }}" data-theme="light"{% if not is_home %} class="has-local-nav"{% endif %}>
 <head>
   {% include "partials/head.html" %}
 </head>
-<body class="sep-body">
+<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}">
   <a class="sep-skip" href="#sep-main">{{ trans(key="skip") }}</a>
-  {% include "partials/header.html" %}
+  {% if has_navbar %}{% include "partials/header.html" %}{% endif %}
 
-  <div class="sep-shell">
-    {% block sidebar %}
-      {% include "partials/sidebar.html" %}
-    {% endblock sidebar %}
+  {# 窄屏本地导航：打开侧栏的按钮、本页大纲下拉与回到顶部；≥80rem 由右栏大纲接管。 #}
+  {% if has_navbar and not is_home %}{% include "partials/local-nav.html" %}{% endif %}
+
+  <div class="sep-layout">
+    {% if has_sidebar %}{% include "partials/sidebar.html" %}{% endif %}
 
     <main id="sep-main" class="sep-main" tabindex="-1">
+      <div class="sep-doc">
       {% block content %}{% endblock content %}
+      </div>
     </main>
 
     {% block toc %}

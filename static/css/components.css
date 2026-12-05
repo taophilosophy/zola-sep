@@ -1,4 +1,6 @@
-/* 组件：按钮、卡片、题区、版本钉、搜索、404 */
+/* 组件：按钮、卡片、搜索、导航下拉与导航屏、页内大纲下拉、提示块、徽标、图片、脚注 */
+
+/* ———————————————————————————————— 按钮与卡片 ———————————————————————————————— */
 
 .sep-btn {
   display: inline-flex;
@@ -95,10 +97,6 @@ html[data-theme="dark"] .sep-btn-primary {
   margin: 0;
 }
 
-.sep-home-body {
-  margin-top: 20px;
-}
-
 .sep-card-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -140,14 +138,505 @@ html[data-theme="dark"] .sep-btn-primary {
   color: var(--sep-text-muted);
 }
 
-.sep-search {
-  /* VitePress VPLocalSearchBox：桌面 min(100vw-3.75rem, 56.25rem)，
-     移动端整屏无圆角（48rem 断点）。 */
-  width: min(calc(100vw - 3.75rem), 900px);
-  max-height: min(calc(100vh - 8rem), 900px);
+/* ———————————————————————————————— 导航下拉 ———————————————————————————————— */
+
+/* 面板贴在触发文字下方；顶栏在页面贴顶时透明，面板自身始终实底 */
+.sep-flyout-menu {
+  position: absolute;
+  top: calc(var(--sep-header-h) / 2 + 1.25rem);
+  inset-inline-end: 0;
+  z-index: 70;
+  min-width: 8rem;
+  max-height: calc(100vh - var(--sep-header-h));
+  padding: 0.75rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 0.75rem;
+  background: var(--sep-bg-raised);
+  box-shadow: var(--sep-shadow-lg);
+  overflow-y: auto;
+  white-space: nowrap;
+}
+
+.sep-menu,
+.sep-menu ul {
+  margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+.sep-menu-link a {
+  display: block;
+  padding: 0 0.75rem;
+  border-radius: 0.375rem;
+  color: var(--sep-text);
+  font-family: var(--sep-font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 2.2857143;
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.25s, color 0.25s;
+}
+
+.sep-menu-link a:hover {
+  background: var(--sep-bg-soft);
+  color: var(--sep-cardinal);
+}
+
+.sep-menu-link a.is-active {
+  color: var(--sep-cardinal);
+}
+
+.sep-menu-group + .sep-menu-group,
+.sep-menu-group + .sep-menu-link,
+.sep-menu-link + .sep-menu-group {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sep-hairline);
+}
+
+.sep-menu-title {
+  margin: 0 0 0.25rem;
+  padding: 0 0.75rem;
+  color: var(--sep-text-muted);
+  font-family: var(--sep-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 2.2857143;
+  white-space: nowrap;
+}
+
+.sep-menu ul.has-groups {
+  margin-inline: 0.75rem 0;
+  padding-inline-start: 0.25rem;
+  border-inline-start: 1px solid var(--sep-hairline);
+}
+
+/* ———————————————————————————————— 窄屏导航屏 ———————————————————————————————— */
+
+/* 盖住顶栏以下的整个视口、位于顶栏之下：汉堡按钮保持可点，再点即收起 */
+.sep-nav-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  padding: calc(var(--sep-header-h) + 1px) 2rem 0;
+  background: var(--sep-bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: sep-screen-in 0.25s ease;
+}
+
+.sep-nav-screen[hidden] {
+  display: none;
+}
+
+@keyframes sep-screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .sep-nav-screen {
+    display: none;
+  }
+}
+
+.sep-nav-screen-list {
+  max-width: 18rem;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.sep-screen-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem 0 0.6875rem;
+  border: 0;
+  border-bottom: 1px solid var(--sep-hairline);
+  background: none;
+  color: var(--sep-text);
+  font-family: var(--sep-font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.7142857;
+  text-align: start;
+  text-decoration: none;
+  list-style: none;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+
+.sep-screen-btn::-webkit-details-marker {
+  display: none;
+}
+
+.sep-screen-btn:hover,
+.sep-screen-btn.is-active,
+.sep-screen-group.is-active > .sep-screen-btn,
+.sep-screen-group[open] > .sep-screen-btn {
+  color: var(--sep-cardinal);
+}
+
+.sep-screen-icon {
+  flex: none;
+  transition: transform 0.25s;
+}
+
+.sep-screen-group[open] > .sep-screen-btn {
+  padding-bottom: 0.375rem;
+}
+
+.sep-screen-group[open] .sep-screen-icon {
+  transform: rotate(45deg);
+}
+
+.sep-screen-group[open] {
+  padding-bottom: 0.625rem;
+}
+
+.sep-screen-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sep-screen-items .sep-menu-link a {
+  margin-inline-start: 0.75rem;
+  padding: 0;
+  border-radius: 0;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.sep-screen-items .sep-menu-link a:hover {
+  background: transparent;
+}
+
+.sep-screen-items .sep-menu-link + .sep-menu-link,
+.sep-screen-items .sep-menu-group + .sep-menu-link,
+.sep-screen-items .sep-menu-link + .sep-menu-group,
+.sep-screen-items .sep-menu-group + .sep-menu-group {
+  margin-top: 0;
+  padding-top: 0.25rem;
+  border-top: 0;
+}
+
+.sep-screen-items .sep-menu-title {
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: normal;
+}
+
+/* ———————————————————————————————— 页内大纲下拉（窄屏本地导航条） ———————————————————————————————— */
+
+.sep-outline {
+  position: relative;
+}
+
+.sep-outline-panel {
+  position: absolute;
+  top: 2.5rem;
+  inset-inline: 1rem;
+  z-index: 35;
+  display: grid;
+  gap: 1px;
   border: 1px solid var(--sep-hairline-strong);
-  border-radius: 6px;
+  border-radius: 0.5rem;
+  background: var(--sep-bg-soft);
+  max-height: calc(100vh - var(--sep-header-h) - var(--sep-local-nav-h) - 1.75rem);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--sep-shadow-lg);
+  font-family: var(--sep-font-sans);
+}
+
+@media (min-width: 48rem) {
+  .sep-outline-panel {
+    inset-inline: 2rem;
+  }
+}
+
+@media (min-width: 60rem) {
+  .sep-outline-panel {
+    inset-inline: calc(var(--sep-sidebar-w) + 2rem) auto;
+    width: 20rem;
+  }
+}
+
+.sep-outline-top {
+  display: block;
+  padding: 0 1rem;
+  background: var(--sep-bg-soft);
+  color: var(--sep-cardinal);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 3.4285714;
+  text-decoration: none;
+}
+
+.sep-outline-top:hover {
+  color: var(--sep-link-hover);
+  text-decoration: none;
+}
+
+.sep-outline-list {
+  padding: 0.5rem 1rem 0.75rem;
+  background: var(--sep-bg-soft);
+  font-size: 0.8125rem;
+}
+
+.sep-outline-list .sep-toc-item a {
+  padding: 2px 0;
+  color: var(--sep-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  text-decoration: none;
+}
+
+.sep-outline-list .sep-toc-item a:hover {
+  color: var(--sep-link);
+  text-decoration: none;
+}
+
+/* ———————————————————————————————— 提示块 ———————————————————————————————— */
+
+/* Zola 的 [markdown] github_alerts = true 让解析器识别
+       > [!NOTE]  > [!TIP]  > [!IMPORTANT]  > [!WARNING]  > [!CAUTION]
+   并产出 <blockquote class="markdown-alert-note">…。结构由 Zola 负责，
+   这里只给外观：对齐 VitePress 自定义容器（整圈描边＋浅底＋粗体标题），
+   标题文案取 head.html 注入的语言变量。 */
+.sep-entry-body blockquote.markdown-alert,
+.sep-section-block blockquote.markdown-alert {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 0.5rem;
+  background: var(--sep-bg-soft);
+  color: var(--sep-text);
+  font-family: var(--sep-font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.7142857;
+}
+
+.sep-entry-body blockquote.markdown-alert > :first-child,
+.sep-section-block blockquote.markdown-alert > :first-child {
+  margin-top: 0;
+}
+
+.sep-entry-body blockquote.markdown-alert > :last-child,
+.sep-section-block blockquote.markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+.sep-entry-body blockquote.markdown-alert p,
+.sep-section-block blockquote.markdown-alert p {
+  color: inherit;
+}
+
+.markdown-alert::before {
+  content: "";
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.markdown-alert-note {
+  border-color: var(--sep-c-note);
+  background: var(--sep-c-note-soft);
+}
+
+.markdown-alert-note::before {
+  content: var(--sep-alert-note);
+  color: var(--sep-c-note);
+}
+
+.markdown-alert-tip {
+  border-color: var(--sep-c-tip);
+  background: var(--sep-c-tip-soft);
+}
+
+.markdown-alert-tip::before {
+  content: var(--sep-alert-tip);
+  color: var(--sep-c-tip);
+}
+
+.markdown-alert-important {
+  border-color: var(--sep-c-important);
+  background: var(--sep-c-important-soft);
+}
+
+.markdown-alert-important::before {
+  content: var(--sep-alert-important);
+  color: var(--sep-c-important);
+}
+
+.markdown-alert-warning {
+  border-color: var(--sep-c-warning);
+  background: var(--sep-c-warning-soft);
+}
+
+.markdown-alert-warning::before {
+  content: var(--sep-alert-warning);
+  color: var(--sep-c-warning);
+}
+
+.markdown-alert-caution {
+  border-color: var(--sep-c-caution);
+  background: var(--sep-c-caution-soft);
+}
+
+.markdown-alert-caution::before {
+  content: var(--sep-alert-caution);
+  color: var(--sep-c-caution);
+}
+
+/* 折叠块：正文里直接写原生 <details><summary>，外观对齐 VitePress 的 details 容器 */
+.sep-entry-body details {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 0.5rem;
+  background: var(--sep-bg-soft);
+  color: var(--sep-text);
+  font-family: var(--sep-font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.7142857;
+}
+
+.sep-entry-body details > :last-child {
+  margin-bottom: 0;
+}
+
+.sep-entry-body details summary {
+  margin: 0 0 0.5rem;
+  color: var(--sep-text);
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sep-entry-body details > summary ~ * {
+  margin-top: 0.5rem;
+}
+
+/* ———————————————————————————————— 徽标 ———————————————————————————————— */
+
+.sep-badge {
+  display: inline-block;
+  margin-inline-start: 0.125rem;
+  padding: 0 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: var(--sep-text-muted);
+  background: var(--sep-bg-soft);
+  font-family: var(--sep-font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.8333333;
+  white-space: nowrap;
+  transform: translateY(-0.125rem);
+  vertical-align: middle;
+}
+
+.sep-badge.small {
+  padding: 0 0.375rem;
+  font-size: 0.625rem;
+  line-height: 1.8;
+  transform: translateY(-0.5rem);
+}
+
+.sep-badge.note,
+.sep-badge.tip,
+.sep-badge.important,
+.sep-badge.warning,
+.sep-badge.caution {
+  border-color: currentColor;
+}
+
+.sep-badge.note {
+  color: var(--sep-c-note);
+  background: var(--sep-c-note-soft);
+}
+
+.sep-badge.tip {
+  color: var(--sep-c-tip);
+  background: var(--sep-c-tip-soft);
+}
+
+.sep-badge.important {
+  color: var(--sep-c-important);
+  background: var(--sep-c-important-soft);
+}
+
+.sep-badge.warning {
+  color: var(--sep-c-warning);
+  background: var(--sep-c-warning-soft);
+}
+
+.sep-badge.caution {
+  color: var(--sep-c-caution);
+  background: var(--sep-c-caution-soft);
+}
+
+/* ———————————————————————————————— 外链图标 ———————————————————————————————— */
+
+/* 站点在 [markdown] 设 external_links_class = "external-link"（Zola 官方选项），
+   解析器会给正文外链加该类；这里用 ::after ＋ mask 画图标，与 VitePress、Zola 文档站同路，不用脚本。
+   模板里的外链（导航）加 sep-external 同样处理。 */
+:is(.sep-entry-body a.external-link, .sep-external)::after {
+  content: "";
+  display: inline;
+  margin-inline-start: 0.25rem;
+  padding-inline-start: 0.6875rem;
+  background: currentColor;
+  color: currentColor;
+  flex-shrink: 0;
+  --icon: var(--sep-icon-external-link);
+  -webkit-mask-image: var(--icon);
+  mask-image: var(--icon);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* 链接里包着图片或图标时不画；no-icon 可显式关闭 */
+:is(.sep-entry-body a.external-link, .sep-external):is(.no-icon, :has(img, svg))::after {
+  display: none;
+}
+
+/* ———————————————————————————————— 图片 ———————————————————————————————— */
+
+.sep-image {
+  height: auto;
+}
+
+/* 深浅色双图：两张都输出，按当前主题只显示一张（VitePress VPImage 的做法）。
+   正文里直接写 <img class="dark"> / <img class="light"> 也适用。 */
+html[data-theme="light"] .sep-entry-body img.dark,
+html[data-theme="dark"] .sep-entry-body img.light {
+  display: none;
+}
+
+/* ———————————————————————————————— 搜索 ———————————————————————————————— */
+
+/* 对齐 VitePress VPLocalSearchBox：桌面 min(100vw − 3.75rem, 56.25rem)，移动端整屏 */
+.sep-search {
+  width: min(calc(100vw - 3.75rem), 56.25rem);
+  max-width: none;
+  max-height: min(calc(100vh - 8rem), 56.25rem);
+  margin: 4rem auto;
+  padding: 0.75rem;
+  border: 1px solid var(--sep-hairline-strong);
+  border-radius: 0.375rem;
   background: var(--sep-bg);
   color: var(--sep-text);
   box-shadow: var(--sep-shadow-lg);
@@ -156,15 +645,16 @@ html[data-theme="dark"] .sep-btn-primary {
 .sep-search[open] {
   display: flex;
   flex-direction: column;
+  gap: 1rem;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 47.99rem) {
   .sep-search {
     width: 100vw;
-    max-width: 100vw;
     height: 100vh;
     max-height: none;
     margin: 0;
+    padding: 0.75rem;
     border: 0;
     border-radius: 0;
   }
@@ -175,27 +665,82 @@ html[data-theme="dark"] .sep-btn-primary {
   backdrop-filter: blur(2px);
 }
 
-.sep-search-head {
+.sep-search-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--sep-hairline);
+  padding: 0 0.75rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 0.25rem;
+  cursor: text;
 }
 
-.sep-search-field {
+.sep-search-bar:focus-within {
+  border-color: var(--sep-cardinal);
+}
+
+.sep-search-icon {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
+  flex: none;
+  margin: 0.5rem;
   color: var(--sep-ink-faint);
 }
 
-.sep-search-field input {
+@media (max-width: 47.99rem) {
+  .sep-search-bar {
+    padding: 0 0.5rem;
+  }
+
+  .sep-search-icon {
+    display: none;
+  }
+}
+
+.sep-search-actions {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+}
+
+@media (any-pointer: coarse) {
+  .sep-search-actions {
+    gap: 0.5rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  .sep-search-actions-before {
+    display: none;
+  }
+}
+
+/* 弹窗内的图标按钮 */
+.sep-search .sep-search-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--sep-text-muted);
+  cursor: pointer;
+}
+
+.sep-search .sep-search-btn:not([disabled]):hover,
+.sep-search .sep-search-toggle[aria-pressed="true"] {
+  color: var(--sep-cardinal);
+}
+
+.sep-search .sep-search-clear:disabled {
+  opacity: 0.37;
+  cursor: default;
+}
+
+.sep-search input[type="search"] {
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  padding: 8px 0;
+  padding: 0.375rem 0.75rem;
   border: 0;
   background: transparent;
   color: var(--sep-text);
@@ -204,58 +749,196 @@ html[data-theme="dark"] .sep-btn-primary {
   outline: none;
 }
 
-.sep-search-status {
-  margin: 0;
-  padding: 12px 18px 4px;
-  color: var(--sep-ink-faint);
-  font-size: 0.84rem;
+@media (max-width: 47.99rem) {
+  .sep-search input[type="search"] {
+    padding: 0.375rem 0.25rem;
+  }
+}
+
+.sep-search input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+.sep-search-loading {
+  visibility: hidden;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.5rem;
+  border: 2px solid var(--sep-hairline);
+  border-top-color: var(--sep-cardinal);
+  border-radius: 50%;
+}
+
+.sep-search-loading.is-active {
+  visibility: visible;
+  animation: sep-search-loading 0.8s linear infinite;
+}
+
+@keyframes sep-search-loading {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .sep-search-results {
-  flex: 1 1 auto;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.375rem;
   min-height: 0;
   margin: 0;
-  padding: 8px 10px 12px;
+  padding: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
+.sep-search-results:empty {
+  display: none;
+}
+
 .sep-search-result {
-  padding: 10px 12px;
-  border-radius: var(--sep-radius);
-}
-
-.sep-search-result:hover,
-.sep-search-result.is-selected {
-  background: var(--sep-cardinal-soft);
-}
-
-.sep-search-result a {
-  font-family: var(--sep-font-sans);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 2px solid var(--sep-hairline);
+  border-radius: 0.25rem;
+  color: var(--sep-text);
   text-decoration: none;
 }
 
-.sep-search-result p {
-  margin: 3px 0 0;
+.sep-search-result > div {
+  width: 100%;
+  margin: 0.75rem;
+  overflow: hidden;
+}
+
+@media (max-width: 47.99rem) {
+  .sep-search-result > div {
+    margin: 0.5rem;
+  }
+}
+
+.sep-search-result.is-selected {
+  border-color: var(--sep-cardinal);
+}
+
+.sep-search-titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.125rem 0;
+  font-family: var(--sep-font-sans);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.sep-search-mark {
+  color: var(--sep-cardinal);
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.sep-search-title {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   color: var(--sep-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.55;
 }
 
-.sep-search-result mark {
-  padding: 0 0.1em;
+/* 面包屑：上级标题后跟一个箭头 */
+.sep-search-title:not(.main)::after {
+  content: "›";
+  opacity: 0.5;
+}
+
+.sep-search-title.main {
+  color: var(--sep-text);
+  font-weight: 500;
+}
+
+.sep-search-result.is-selected .sep-search-title,
+.sep-search-result.is-selected .sep-search-mark {
+  color: var(--sep-cardinal);
+}
+
+/* 摘录：只在“详细列表”打开时显示，未选中时淡出 */
+.sep-search-excerpt {
+  display: none;
+  max-height: 8.75rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  opacity: 0.5;
+  color: var(--sep-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.sep-search.is-detailed .sep-search-excerpt {
+  display: block;
+}
+
+.sep-search-result.is-selected .sep-search-excerpt {
+  opacity: 1;
+}
+
+.sep-search-excerpt mark {
+  padding: 0 0.125rem;
+  border-radius: 0.125rem;
   background: var(--sep-cardinal-soft);
-  color: var(--sep-link);
+  color: var(--sep-cardinal);
 }
 
-.sep-search-foot {
-  margin: 0;
-  padding: 8px 18px 12px;
-  border-top: 1px solid var(--sep-hairline);
-  color: var(--sep-ink-faint);
-  font-size: 0.74rem;
+.sep-search-empty {
+  padding: 0.75rem;
+  color: var(--sep-text-muted);
+  font-size: 0.9rem;
+  text-align: center;
+  list-style: none;
 }
+
+.sep-search-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--sep-text-muted);
+  font-family: var(--sep-font-sans);
+  font-size: 0.8rem;
+  line-height: 1.09375;
+  opacity: 0.75;
+}
+
+.sep-search-keys span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (max-width: 47.99rem) {
+  .sep-search-keys {
+    display: none;
+  }
+}
+
+.sep-search-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0.1875rem 0.375rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 0.25rem;
+  background: var(--sep-bg-soft);
+  box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.1);
+  font-family: inherit;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* ———————————————————————————————— 404 ———————————————————————————————— */
 
 .sep-404 {
   padding: 12vh 0;
@@ -275,29 +958,35 @@ html[data-theme="dark"] .sep-btn-primary {
   margin-top: 0.2em;
 }
 
-/* ---- 脚注：回退态（无 JS）与 littlefoot 气泡 ---- */
+/* ———————————————————————————————— 脚注：回退态（无 JS）与 littlefoot 气泡 ———————————————————————————————— */
+
 .sep-entry-body .footnotes {
   margin-top: 2.6rem;
   padding-top: 1rem;
   border-top: 1px solid var(--sep-hairline);
 }
+
 .sep-entry-body .footnotes ol {
   margin: 0;
   padding-left: 1.35rem;
 }
+
 .sep-entry-body .footnote {
   margin: 0.45rem 0;
   font-size: 0.9em;
   color: var(--sep-ink-muted);
 }
+
 .sep-entry-body .footnote p {
   margin: 0.2rem 0;
 }
+
 .footnote-backref {
   margin-left: 0.35em;
   color: var(--sep-cardinal);
   text-decoration: none;
 }
+
 .sep-entry-body sup.footnote-reference a {
   padding: 0 0.15em;
   font-family: var(--sep-font-sans);
@@ -319,10 +1008,12 @@ html[data-theme="dark"] .sep-btn-primary {
   vertical-align: super;
   cursor: pointer;
 }
+
 .littlefoot__button svg {
   width: 72%;
   height: auto;
 }
+
 .littlefoot__popover {
   max-width: min(30rem, calc(100vw - 2rem));
   border: 1px solid var(--sep-hairline-strong);
@@ -332,9 +1023,11 @@ html[data-theme="dark"] .sep-btn-primary {
   font-size: 0.9rem;
   line-height: 1.62;
 }
+
 .littlefoot__content {
   padding: 0.85rem 1rem;
 }
+
 .littlefoot__tooltip {
   background: var(--sep-bg-raised);
   border: 1px solid var(--sep-hairline-strong);

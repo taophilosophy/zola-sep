@@ -1,49 +1,85 @@
-const links = Array.from(document.querySelectorAll('.sep-toc a[href^="#"]'));
+// 页内大纲的当前项高亮，对齐 VitePress 的 useActiveAnchor：右栏与窄屏下拉共用同一套链接。
+// 判定：取文档位置不晚于“滚动位置＋标题的 scroll-margin-top＋4px”的最后一个标题；
+// 页面顶部不高亮；滚到底时取最后一个标题。右栏不可见（<80rem）时不跟随滚动。
+
+const links = Array.from(document.querySelectorAll('.sep-toc a[href^="#"], .sep-outline a[href^="#"]'));
+
 if (links.length) {
-  const byId = new Map();
+  const byHash = new Map();
   for (const link of links) {
-    const id = decodeURIComponent(link.hash.slice(1));
-    if (!byId.has(id)) byId.set(id, []);
-    byId.get(id).push(link);
+    const hash = decodeURIComponent(link.hash.slice(1));
+    if (!byHash.has(hash)) byHash.set(hash, []);
+    byHash.get(hash).push(link);
   }
 
   const headings = Array.from(
-    document.querySelectorAll('.sep-entry-body h2[id], .sep-entry-body h3[id]')
-  );
+    document.querySelectorAll('.sep-entry-body h1[id], .sep-entry-body h2[id], .sep-entry-body h3[id], .sep-entry-body h4[id], .sep-entry-body h5[id], .sep-entry-body h6[id]')
+  ).filter((heading) => byHash.has(heading.id));
+  const asideVisible = window.matchMedia('(min-width: 80rem)');
 
-  let activeId = '';
+  let activeHash = null;
 
-  function setActive(id) {
-    if (id === activeId) return;
-    activeId = id;
+  function absoluteTop(element) {
+    let top = 0;
+    for (let node = element; node && node !== document.body; node = node.offsetParent) top += node.offsetTop;
+    return top;
+  }
+
+  function activate(hash) {
+    if (hash === activeHash) return;
+    activeHash = hash;
+    const current = hash ? byHash.get(decodeURIComponent(hash.slice(1))) || [] : [];
     for (const link of links) link.classList.remove('is-active');
-    const current = byId.get(id) || [];
     for (const link of current) link.classList.add('is-active');
-    if (current.length && current[0].offsetParent) {
-      current[0].scrollIntoView({ block: 'nearest' });
-    }
+    const follow = current.find((link) => link.closest('.sep-toc'));
+    if (follow && follow.offsetParent) follow.scrollIntoView({ block: 'nearest' });
   }
 
   function update() {
-    if (!headings.length) return;
-    let current = headings[0];
-    for (const heading of headings) {
-      if (heading.getBoundingClientRect().top <= 132) current = heading;
-      else break;
+    if (!headings.length || !asideVisible.matches) return;
+    const scrollY = window.scrollY;
+    const atBottom = scrollY + window.innerHeight - document.body.offsetHeight >= 0;
+    const marks = headings
+      .map((element) => ({
+        hash: '#' + element.id,
+        top: absoluteTop(element),
+        margin: Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0
+      }))
+      .filter((mark) => !Number.isNaN(mark.top))
+      .sort((a, b) => a.top - b.top);
+    if (!marks.length || scrollY < 1) {
+      activate(null);
+      return;
     }
-    setActive(current.id);
+    if (atBottom) {
+      activate(marks[marks.length - 1].hash);
+      return;
+    }
+    let chosen = null;
+    for (const mark of marks) {
+      if (mark.top > scrollY + mark.margin + 4) break;
+      chosen = mark.hash;
+    }
+    activate(chosen);
   }
 
   let ticking = false;
-  window.addEventListener('scroll', () => {
-    if (!ticking) {
-      ticking = true;
-      window.requestAnimationFrame(() => {
-        update();
-        ticking = false;
-      });
-    }
-  }, { passive: true });
+  function schedule() {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(() => {
+      update();
+      ticking = false;
+    });
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  if (asideVisible.addEventListener) asideVisible.addEventListener('change', update);
+  document.querySelector('.sep-toc')?.addEventListener('click', (event) => {
+    const hash = event.target instanceof Element ? event.target.closest('a')?.hash : null;
+    if (hash) activate(hash);
+  });
 
   update();
 }

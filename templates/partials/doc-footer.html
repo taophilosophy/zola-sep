@@ -1,7 +1,59 @@
-{% set has_edit = config.extra.edit_base and page.extra?.source %}
-{% if has_edit or page.updated or page.lower or page.higher %}
+{# 文末区（对齐 VitePress VPDocFooter）：编辑此页在左、更新时间在右，上一篇／下一篇卡片在下一行。
+   逐页开关写在 [extra]：edit_link = false、last_updated = false 关闭；
+   prev / next 为 false 时隐藏，为字符串时只换文案，为 { text, link, target } 时整个自定义，不写则取相邻页。 #}
+{% set has_edit = show_edit and config.extra.edit_base and page.extra?.source %}
+{% set has_updated = show_updated and page.updated %}
+
+{% set auto_prev_link = "" %}
+{% set auto_prev_label = "" %}
+{% if page.lower %}
+  {% set auto_prev_link = page.lower.permalink %}
+  {% set auto_prev_label = page.lower.title | default(value="") %}
+{% endif %}
+{% set auto_next_link = "" %}
+{% set auto_next_label = "" %}
+{% if page.higher %}
+  {% set auto_next_link = page.higher.permalink %}
+  {% set auto_next_label = page.higher.title | default(value="") %}
+{% endif %}
+
+{% set prev = page.extra?.prev | default(value=true) %}
+{% set prev_link = "" %}
+{% set prev_label = "" %}
+{% set prev_target = "" %}
+{% if prev is map %}
+  {% set prev_link = prev.link | default(value=auto_prev_link) %}
+  {% set prev_label = prev.text | default(value=auto_prev_label) %}
+  {% set prev_target = prev.target | default(value="") %}
+{% elif prev == false %}
+{% elif prev is string %}
+  {% set prev_link = auto_prev_link %}
+  {% set prev_label = prev %}
+{% else %}
+  {% set prev_link = auto_prev_link %}
+  {% set prev_label = auto_prev_label %}
+{% endif %}
+
+{% set next = page.extra?.next | default(value=true) %}
+{% set next_link = "" %}
+{% set next_label = "" %}
+{% set next_target = "" %}
+{% if next is map %}
+  {% set next_link = next.link | default(value=auto_next_link) %}
+  {% set next_label = next.text | default(value=auto_next_label) %}
+  {% set next_target = next.target | default(value="") %}
+{% elif next == false %}
+{% elif next is string %}
+  {% set next_link = auto_next_link %}
+  {% set next_label = next %}
+{% else %}
+  {% set next_link = auto_next_link %}
+  {% set next_label = auto_next_label %}
+{% endif %}
+
+{% if has_edit or has_updated or (prev_link and prev_label) or (next_link and next_label) %}
 <footer class="sep-doc-footer">
-  {% if has_edit or page.updated %}
+  {% if has_edit or has_updated %}
   <div class="sep-doc-info">
     {% if has_edit %}
     <a class="sep-edit-link" href="{{ config.extra.edit_base }}{{ page.extra.source }}" target="_blank" rel="noopener">
@@ -9,27 +61,27 @@
       {{ trans(key="edit_page") }}
     </a>
     {% endif %}
-    {% if page.updated %}
+    {% if has_updated %}
     <p class="sep-last-updated">{{ trans(key="updated") }} <time datetime="{{ page.updated }}">{{ page.updated | date(format="%Y-%m-%d") }}</time></p>
     {% endif %}
   </div>
   {% endif %}
 
-  {% if page.lower or page.higher %}
+  {% if (prev_link and prev_label) or (next_link and next_label) %}
   <nav class="sep-pager" aria-label="{{ trans(key='pager') }}">
     <div>
-      {% if page.lower %}
-      <a class="sep-pager-link prev" href="{{ page.lower.permalink }}">
+      {% if prev_link and prev_label %}
+      <a class="sep-pager-link prev" href="{{ prev_link }}"{% if prev_target %} target="{{ prev_target }}"{% endif %}>
         <span class="sep-pager-desc">{{ trans(key="prev_page") }}</span>
-        <span class="sep-pager-title">{{ page.lower.title }}</span>
+        <span class="sep-pager-title">{{ prev_label }}</span>
       </a>
       {% endif %}
     </div>
     <div>
-      {% if page.higher %}
-      <a class="sep-pager-link next" href="{{ page.higher.permalink }}">
+      {% if next_link and next_label %}
+      <a class="sep-pager-link next" href="{{ next_link }}"{% if next_target %} target="{{ next_target }}"{% endif %}>
         <span class="sep-pager-desc">{{ trans(key="next_page") }}</span>
-        <span class="sep-pager-title">{{ page.higher.title }}</span>
+        <span class="sep-pager-title">{{ next_label }}</span>
       </a>
       {% endif %}
     </div>

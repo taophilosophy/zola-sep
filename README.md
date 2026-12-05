@@ -1,22 +1,30 @@
 # SEP CN 主题（zola-sep）
 
-Zola 版 SEP-CN 阅读站主题。结构对齐既有 SEP-CN 阅读站：**顶部导航 + 左栏全站目录 + 正文 + 右栏页内 TOC**；配色与阅读功能按 SEP 实现。
+Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部导航 + 左侧目录 + 正文 + 右侧页内大纲**，
+窄屏有本地导航条（打开目录、本页大纲下拉、回到顶部）与导航屏。配色与阅读功能按 SEP 实现，
+版面尺寸取自 FreeBSD-ask 仓库 `.vitepress/theme/custom.css` 的纯 rem 制。
 
-> 非官方主题，与斯坦福大学或《斯坦福哲学百科全书》（SEP）无隶属关系。本仓库不包含 SEP 正文、译文或图片；演示内容均为自写占位文本。
+> 非官方主题，与斯坦福大学或《斯坦福哲学百科全书》（SEP）无隶属关系。本仓库不包含 SEP 正文、译文或图片；
+> 演示内容均为自写占位文本。
 
 ## 功能
 
 | 功能 | 说明 |
 | ---- | ---- |
-| 三栏布局 | 顶栏、左栏目录、右栏 `page.toc`；窄屏左栏变抽屉，≤1280px 右栏隐藏；正文列 `min(75vw, 1200px)`（037 裁定沿用） |
-| SEP 配色 | 羊皮纸底 `#F2ECE8`、cardinal 红 `#8C1515`；`data-theme` 深浅色，localStorage 记忆 |
-| 原生多语言 | 依赖 Zola `[languages]`；`lang` 决定 `<html lang>` 与结构文案；顶栏含语言切换 |
-| 内置资源 | MathJax `tex-svg.js`、LXGW WenKai Screen（97 个 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
-| 脚注 | Zola GitHub 式脚注 → 主题内 DOM 适配 → littlefoot 气泡；无 JS 时回退为文末脚注 |
-| 题区元信息 | 作者、`extra.version` 的译自/镜像说明、首发、实质修订按序排在标题下；右栏 TOC 只取 2–3 级 |
-| 文末区 | 对齐 VitePress VPDocFooter：编辑此页、翻译项目最后更新、上一篇/下一篇（Zola `page.lower`/`page.higher`） |
-| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，`data-pagefind-filter="lang:<code>"` 按语言过滤；Ctrl/⌘+K 与 `/` 打开，结果支持方向键与回车 |
-| 长文优化 | 视口外段落 `content-visibility: auto`；打印样式完整展开 |
+| 三栏布局 | 固定侧栏（≥60rem）＋正文＋右栏大纲（≥80rem）；正文列 `min(68rem, 100%)`，版心 90/110/130rem 三档，侧栏 17/18rem、≥90rem 为 `clamp(18rem, 15vw, 22rem)` |
+| 顶栏 | 品牌居侧栏列中线；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
+| 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持（进入当前分组时按 VitePress 语义自动展开） |
+| 顶部导航分组 | `[[extra.nav]]` 带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
+| 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
+| 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野 |
+| 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与 VitePress 容器等价的外观（注意/提示/重要/警告/谨慎） |
+| 徽标与图片 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图按主题择一显示 |
+| 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标，与 VitePress、Zola 官方文档站同路 |
+| 文末区 | 对齐 VitePress VPDocFooter：编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
+| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围、`data-pagefind-filter="lang:<code>"` 按语言过滤；结果按“词条 › 小节”面包屑列出，详细列表显示摘录，↑↓ 选择、回车打开、Esc 关闭 |
+| 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
+| 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索均按当前语言取内容，缺译文的导航项退回默认语言 |
+| 内置资源 | MathJax `tex-svg.js`、LXGW WenKai Screen（unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 
 ## 目录结构
 
@@ -25,9 +33,9 @@ zola-sep/
 ├─ theme.toml
 ├─ templates/
 │  ├─ base.html  index.html  page.html  section.html  404.html
-│  ├─ components.html          # Tera v2 组件：sidebar、toc
+│  ├─ components.html          # Tera 组件：导航、侧栏、大纲、badge、image、figure
 │  ├─ anchor-link.html
-│  └─ partials/                # head/header/sidebar/toc/footer/search/entry-*
+│  └─ partials/                # head/header/local-nav/sidebar/toc/doc-footer/footer/search
 ├─ static/
 │  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
 │  ├─ js/{theme,nav,toc,search,math,footnotes,littlefoot}.js
@@ -50,7 +58,10 @@ default_language = "zh"
 
 [markdown]
 bottom_footnotes = true
+lazy_async_image = true
 insert_anchor_links = "right"
+external_links_class = "external-link"   # 外链图标
+github_alerts = true                     # 提示块
 
 [[extra.nav]]
 key = "nav_home"
@@ -61,43 +72,72 @@ path = "@/_index.md"
 
 | 键 | 必填 | 说明 |
 | ---- | ---- | ---- |
-| `[languages.<code>].title/description` | 是 | 每语言站点名与描述（`config.title` 随语言变化）；**不要再设顶层 `title`**，否则与默认语言冲突 |
+| `[languages.<code>].title/description` | 是 | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
 | `[translations]` | 是 | 默认语言的结构文案；其他语言放 `[languages.<code>.translations]` |
 | `[extra].brand` | 否 | 顶栏与页脚站点名，缺省取 `config.title` |
 | `[extra].tagline` | 否 | 页脚副标题 |
-| `[extra].github` | 否 | 页脚 GitHub / Issues / LICENSE 链接前缀 |
+| `[extra].github` | 否 | 页脚 GitHub / Issues 链接前缀 |
 | `[extra].edit_base` | 否 | “在 GitHub 编辑此页”前缀，与 `extra.source` 拼接 |
-| `[extra].nav[]` | 否 | `key`（翻译键）或 `text`；`path`（`@/` 页）或 `url`；`langs = ["zh"]` 限定语言 |
-| `[extra.sep].show_toc` | 否 | 是否渲染右栏 TOC |
+| `[extra].og_image` | 否 | 分享卡片图（绝对 URL 或 `static/` 内路径，建议 1200×630 PNG） |
+| `[extra.nav[]]` | 否 | `key`（翻译键）或 `text`；`path`（`@/` 页）或 `url`；`langs = ["zh"]` 限定语言；`items` 变为下拉分组（可嵌套、可给子项 `target`） |
+| `[extra.sep].outline` | 否 | 大纲级别：`false`、数字、`[2, 4]` 或 `"deep"`（默认 `[2, 3]`） |
+| `[extra.sep].sidebar` / `.aside` | 否 | 全站关闭侧栏／右栏（`aside = "left"` 可放左） |
+| `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
+| `[extra.sep].og_image` | 否 | 同 `[extra].og_image`，页面级优先 |
 
-主题需要的翻译键：`skip menu topnav language search theme_toggle catalog toc subsections entries site theme issues license home footer_note footer_disclaimer search_placeholder search_hint search_foot close updated authors edit_page version_translated version_mirror first_published substantive_revision`，以及站点导航用到的 `nav_*`。缺键会让 `trans()` 报错，默认语言与各译文语言都要定义。
+主题需要的翻译键：`skip topnav language search theme_toggle catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close`。
+缺键会让 `trans()` 报错，默认语言与各译文语言都要定义。
 
-## 内容约定（GitBook 兼容）
+## 页面开关（对齐 VitePress front matter）
 
-- `README.md` → section 首页；`SUMMARY.md` 只作目录顺序来源，不发布。
-- `<dir>/<slug>.md` → `/<dir>/<slug>/`；`zh` 为默认语言，`en` 输出在 `/en/`。
-- 词条 front matter：
+写在页面的 `[extra]` 里；键名随 Zola 用 snake_case。不写则取主题配置或内置默认。
 
-```toml
-+++
-title = "…"
-template = "page.html"
-[extra]
-lang = "zh"
-source = "zh/a/abduction.md"
-authors = ["Douven, Igor"]
-[extra.version]
-source_url = "https://plato.stanford.edu/entries/abduction/"
-edition = "Winter 2025"
-first_published = "2011年3月9日"
-substantive_revision = "2025年6月18日"
-sha256 = "…"
-+++
+| 键 | 取值 | 说明 |
+| ---- | ---- | ---- |
+| `layout` | `"doc"`（默认）／`"page"` | `page`：无侧栏、无右栏、无文末区 |
+| `navbar` | `false` | 隐藏顶栏与本地导航条 |
+| `sidebar` | `false` | 隐藏侧栏 |
+| `aside` | `true`／`false`／`"left"` | 右栏（或左栏）大纲 |
+| `outline` | `false`／`2`／`[2, 4]`／`"deep"` | 大纲级别 |
+| `prev` / `next` | `false`／字符串／`{ text, link, target }` | 上/下一篇：隐藏、只换文案、整个自定义 |
+| `edit_link` | `false` | 隐藏“编辑此页” |
+| `last_updated` | `false` | 隐藏更新时间 |
+| `page_class` | 字符串 | 追加到 `<body>` 的类名 |
+| `image` | URL 或 `static/` 路径 | 本页分享卡片图 |
+
+分区可在 `_index.md` 的 `[extra]` 用 `sidebar = "open"` / `"closed"` 控制该分组在侧栏里的默认展开/折叠。
+
+## 正文约定与组件
+
+- 题名由题区统一渲染，正文**不要写一级标题**（一级标题留给分区内的大结构，如分类目录的分区标题）。
+- 提示块用 Zola 原生的 GitHub alerts：`> [!NOTE]`（≡ VitePress `::: info`）、`> [!TIP]`、`> [!IMPORTANT]`、
+  `> [!WARNING]`、`> [!CAUTION]`（≡ `::: danger`）；`::: details` 用原生 `<details><summary>`。
+  主题不解析 `:::` 语法（那需要预处理器，Zola 没有对应机制）。
+- 组件（内容启用 Tera 模板时可用；`skip_content_templating` 的正文不可用）：
+
+```markdown
+行内徽标：{{<badge text="新" type="tip" />}}（type：note/tip/important/warning/caution）
+
+{{<figure src="assets/pic.png" alt="说明" caption="图注写入 figcaption" />}}
+
+{{<image src="assets/light.png" alt="说明" dark="assets/dark.png" light="assets/light.png" />}}
 ```
+
+- 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
+
+## 与 VitePress 的差异
+
+- 不解析 `:::` 容器语法（改用 GitHub alerts 与原生 `<details>`，见上）。
+- 没有隐式的“图片下一行 `*说明*`”图注语法（用 `figure` 组件或原生 `<img>`＋`<figcaption>`）。
+- 搜索的 `Ctrl+P` / `Ctrl+N` 选择只在 Mac 上生效（VitePress 同）；↑↓ 在所有平台可用。
+- 不做 SPA 路由与预取（Zola 是多页应用）。
+- 侧栏只内联“当前分组”的子项（旧站 2026-10-30 裁定沿用）：大站每页不必背整本目录；
+  其它分组为指向分区页的链接，需要展开的分组可在该分区 `_index.md` 写 `[extra] sidebar = "closed"`。
 
 ## 覆盖与扩展
 
-Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。改样式优先在站点加 `static/css/site.css` 并在 `templates/partials/head.html` 覆盖后引入，不要直接改主题子模块。
+Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。改样式优先在站点加
+`static/css/site.css` 并在覆盖后的 `templates/partials/head.html` 里引入，不要直接改主题子模块。
 
 ## 开发
 
@@ -107,6 +147,9 @@ zola check      # 链接检查
 zola serve      # 本地预览
 ```
 
+演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
+
 ## 许可
 
-BSD-2-Clause。字体为 LXGW WenKai Screen（SIL OFL 1.1，见 `static/fonts/OFL.txt`）；MathJax 为 Apache-2.0；littlefoot 为 MIT。详见 `NOTICE`。
+BSD-2-Clause。字体为 LXGW WenKai Screen（SIL OFL 1.1，见 `static/fonts/OFL.txt`）；MathJax 为 Apache-2.0；
+littlefoot 为 MIT；版面尺寸与若干交互参照 VitePress 默认主题（MIT）与 FreeBSD-ask 的 `.vitepress` 配置。详见 `NOTICE`。

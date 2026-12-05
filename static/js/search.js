@@ -1,43 +1,92 @@
+// 搜索弹窗，对齐 VitePress 本地搜索框（VPLocalSearchBox）的行为：
+// 结果按“词条 › 小节”面包屑列出；↑↓ 循环选择，回车打开，Esc 关闭；
+// “详细列表”开关显示摘录并记入 localStorage；查询记入 sessionStorage；
+// Mac 上 Ctrl+P / Ctrl+N 选择上一条／下一条。检索后端是 Pagefind
+//（Zola 内置搜索索引不含中文分词，需自行编译，故用 Pagefind）。
+
+const root = document.documentElement;
 const dialog = document.getElementById('sep-search');
 const input = dialog ? dialog.querySelector('[data-search-input]') : null;
-const status = dialog ? dialog.querySelector('[data-search-status]') : null;
-const results = dialog ? dialog.querySelector('[data-search-results]') : null;
+const list = dialog ? dialog.querySelector('[data-search-results]') : null;
+const loading = dialog ? dialog.querySelector('[data-search-loading]') : null;
+const clearButton = dialog ? dialog.querySelector('[data-search-clear]') : null;
+const detailedButton = dialog ? dialog.querySelector('[data-search-detailed]') : null;
 const baseMeta = document.querySelector('meta[name="sep-base"]');
 const siteBase = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
 const QUERY_KEY = 'sep-search-query';
+const DETAILED_KEY = 'sep-search-detailed';
+const RESULT_LIMIT = 20;
 const pageLang = document.documentElement.lang || '';
+const textNoResults = dialog ? dialog.dataset.textNoResults || '' : '';
+const textError = dialog ? dialog.dataset.textError || '' : '';
 
 let pagefind = null;
-let loadError = false;
+let loadFailed = false;
 let timer = 0;
 let seq = 0;
 let items = [];
 let selected = -1;
+let ignoreMouse = true;
+let searching = false;
+let detailed = false;
 
-function setStatus(text) {
-  if (status) status.textContent = text;
+try {
+  detailed = localStorage.getItem(DETAILED_KEY) === '1';
+} catch (e) {
+  /* 隐私模式忽略 */
+}
+
+function setBusy(busy) {
+  searching = busy;
+  if (loading) loading.classList.toggle('is-active', searching);
+  if (list) list.setAttribute('aria-busy', searching ? 'true' : 'false');
+}
+
+function setDetailed(value) {
+  detailed = value;
+  if (dialog) dialog.classList.toggle('is-detailed', detailed);
+  if (detailedButton) detailedButton.setAttribute('aria-pressed', String(detailed));
+  try {
+    localStorage.setItem(DETAILED_KEY, detailed ? '1' : '0');
+  } catch (e) {
+    /* 隐私模式忽略 */
+  }
+}
+
+function updateClear() {
+  if (clearButton) clearButton.disabled = !(input && input.value.length > 0);
 }
 
 async function ensurePagefind() {
   if (pagefind) return pagefind;
-  if (loadError) return null;
+  if (loadFailed) return null;
   try {
     pagefind = await import(new URL('pagefind/pagefind.js', siteBase).href);
     if (typeof pagefind.init === 'function') await pagefind.init();
     return pagefind;
   } catch (error) {
-    loadError = true;
-    setStatus('搜索索引尚未生成：构建后运行 pagefind --site public。');
+    loadFailed = true;
     return null;
   }
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+/* Pagefind 的每条结果带 sub_results（页面本身＋命中的各小节）。按 VitePress 的粒度
+   展平成“一条结果＝一个小节”：面包屑是词条标题，主标题是小节标题。
+   大词条（术语表、分类目录）的片段很大，data() 要一两秒；调用方限并发、先到先渲染，
+   不把首屏结果压在一次 Promise.all 上。 */
+function entriesOf(data, room) {
+  const entries = [];
+  const pageTitle = (data.meta && data.meta.title) || data.url;
+  const subs = Array.isArray(data.sub_results) ? data.sub_results : [];
+  if (subs.length > 1) {
+    for (const sub of subs.slice(1)) {
+      if (entries.length >= room) break;
+      entries.push({ href: sub.url, title: sub.title, parents: [pageTitle], excerpt: sub.excerpt || '' });
+    }
+  } else if (room > 0) {
+    entries.push({ href: data.url, title: pageTitle, parents: [], excerpt: data.excerpt || '' });
+  }
+  return entries;
 }
 
 function setSelected(index) {
@@ -47,39 +96,90 @@ function setSelected(index) {
     return;
   }
   selected = (index + items.length) % items.length;
-  Array.from(results.children).forEach((node, i) => {
+  Array.from(list.children).forEach((node, i) => {
     const active = i === selected;
     node.classList.toggle('is-selected', active);
     node.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   if (input) input.setAttribute('aria-activedescendant', 'sep-search-item-' + selected);
-  const node = results.children[selected];
+  const node = list.children[selected];
   if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
 }
 
 function renderResults(data) {
-  if (!results) return;
-  results.innerHTML = '';
+  if (!list) return;
+  list.innerHTML = '';
   items = data;
-  selected = -1;
+  const query = input ? input.value.trim() : '';
+
+  if (!data.length) {
+    setSelected(-1);
+    if (query) {
+      const empty = document.createElement('li');
+      empty.className = 'sep-search-empty';
+      empty.textContent = textNoResults + ' ';
+      const strong = document.createElement('strong');
+      strong.textContent = query;
+      empty.append(strong);
+      list.append(empty);
+    }
+    return;
+  }
+
   data.forEach((item, index) => {
     const li = document.createElement('li');
-    li.className = 'sep-search-result';
     li.id = 'sep-search-item-' + index;
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', 'false');
 
-    const a = document.createElement('a');
-    a.href = item.url;
-    a.textContent = item.meta && item.meta.title ? item.meta.title : item.url;
+    const link = document.createElement('a');
+    link.className = 'sep-search-result';
+    link.href = item.href;
+    link.setAttribute('aria-label', [...item.parents, item.title].join(' > '));
+    link.dataset.index = String(index);
 
-    const p = document.createElement('p');
-    p.innerHTML = item.excerpt || '';
-    li.append(a, p);
-    li.addEventListener('mouseenter', () => setSelected(index));
-    li.addEventListener('click', () => closeSearch());
-    results.append(li);
+    const box = document.createElement('div');
+    const titles = document.createElement('div');
+    titles.className = 'sep-search-titles';
+    const mark = document.createElement('span');
+    mark.className = 'sep-search-mark';
+    mark.textContent = '#';
+    titles.append(mark);
+    for (const parent of item.parents) {
+      const part = document.createElement('span');
+      part.className = 'sep-search-title';
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = parent;
+      part.append(text);
+      titles.append(part);
+    }
+    const main = document.createElement('span');
+    main.className = 'sep-search-title main';
+    const mainText = document.createElement('span');
+    mainText.className = 'text';
+    mainText.textContent = item.title;
+    main.append(mainText);
+    titles.append(main);
+    box.append(titles);
+
+    if (item.excerpt) {
+      const wrap = document.createElement('div');
+      wrap.className = 'sep-search-excerpt';
+      wrap.innerHTML = item.excerpt;
+      box.append(wrap);
+    }
+
+    link.append(box);
+    link.addEventListener('mouseenter', () => {
+      if (!ignoreMouse) setSelected(index);
+    });
+    link.addEventListener('focus', () => setSelected(index));
+    link.addEventListener('click', () => closeSearch());
+    li.append(link);
+    list.append(li);
   });
+  setSelected(0);
 }
 
 async function runSearch(query) {
@@ -89,34 +189,66 @@ async function runSearch(query) {
   } catch (e) {
     /* 隐私模式忽略 */
   }
+  updateClear();
+  if (!list) return;
+  const current = ++seq;
+
   if (!q) {
-    if (results) results.innerHTML = '';
+    list.innerHTML = '';
     items = [];
     setSelected(-1);
-    setStatus('输入关键词开始搜索。索引由 Pagefind 生成。');
     return;
   }
-  const pf = await ensurePagefind();
-  if (!pf) return;
 
-  const current = ++seq;
-  setStatus('搜索中…');
+  setBusy(true);
+  const pf = await ensurePagefind();
+  if (current !== seq) return;
+  if (!pf) {
+    setBusy(false);
+    items = [];
+    list.innerHTML = '';
+    const empty = document.createElement('li');
+    empty.className = 'sep-search-empty';
+    empty.textContent = textError;
+    list.append(empty);
+    return;
+  }
+
   try {
     const search = await pf.search(q, pageLang ? { filters: { lang: pageLang } } : undefined);
     if (current !== seq) return;
-    const hits = search.results.slice(0, 12);
-    const data = await Promise.all(hits.map((hit) => hit.data()));
+    // 大词条（术语表、人名表、分类目录）的片段一两秒一份；只取前 10 页，条目仍截到 RESULT_LIMIT
+    const hits = search.results.slice(0, Math.min(RESULT_LIMIT, 10));
+    const batch = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < hits.length) {
+        const index = next++;
+        let data;
+        try {
+          data = await hits[index].data();
+        } catch (error) {
+          continue;
+        }
+        if (current !== seq) return;
+        batch.push(...entriesOf(data, RESULT_LIMIT - batch.length));
+        if (batch.length >= RESULT_LIMIT) return;
+        renderResults(batch.slice(0, RESULT_LIMIT));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, hits.length) }, worker));
     if (current !== seq) return;
-    if (!data.length) {
-      if (results) results.innerHTML = '';
-      items = [];
-      setStatus(`没有找到“${q}”。`);
-      return;
-    }
-    setStatus(`找到 ${search.results.length} 条结果`);
-    renderResults(data);
+    renderResults(batch.slice(0, RESULT_LIMIT));
   } catch (error) {
-    setStatus('搜索失败，请稍后重试。');
+    if (current !== seq) return;
+    items = [];
+    list.innerHTML = '';
+    const empty = document.createElement('li');
+    empty.className = 'sep-search-empty';
+    empty.textContent = textError;
+    list.append(empty);
+  } finally {
+    if (current === seq) setBusy(false);
   }
 }
 
@@ -134,6 +266,7 @@ function openSearch() {
     } catch (e) {
       /* 隐私模式忽略 */
     }
+    updateClear();
     input.focus();
     input.select();
     if (input.value) runSearch(input.value);
@@ -146,6 +279,10 @@ function closeSearch() {
   else dialog.removeAttribute('open');
 }
 
+function isMacCtrl(event) {
+  return event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && root.classList.contains('sep-mac');
+}
+
 document.querySelectorAll('[data-search-open]').forEach((button) => {
   button.addEventListener('click', openSearch);
 });
@@ -153,31 +290,58 @@ document.querySelectorAll('[data-search-open]').forEach((button) => {
 if (input) {
   input.addEventListener('input', () => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => runSearch(input.value), 180);
+    timer = window.setTimeout(() => runSearch(input.value), 200);
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
+      ignoreMouse = true;
       setSelected(selected + 1);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
+      ignoreMouse = true;
       setSelected(selected - 1);
-    } else if (event.key === 'Home' && items.length) {
-      event.preventDefault();
-      setSelected(0);
-    } else if (event.key === 'End' && items.length) {
-      event.preventDefault();
-      setSelected(items.length - 1);
     } else if (event.key === 'Enter') {
+      if (event.isComposing) return;
       event.preventDefault();
-      window.clearTimeout(timer);
-      if (selected >= 0 && results.children[selected]) {
-        const link = results.children[selected].querySelector('a');
-        if (link) window.location.assign(link.href);
-      } else {
-        runSearch(input.value);
+      const item = items[selected];
+      if (item) {
+        closeSearch();
+        window.location.assign(item.href);
       }
+    } else if ((event.key === 'p' || event.key === 'P') && isMacCtrl(event)) {
+      event.preventDefault();
+      ignoreMouse = true;
+      setSelected(selected - 1);
+    } else if ((event.key === 'n' || event.key === 'N') && isMacCtrl(event)) {
+      event.preventDefault();
+      ignoreMouse = true;
+      setSelected(selected + 1);
     }
+  });
+}
+
+if (list) {
+  list.addEventListener('mousemove', () => {
+    ignoreMouse = false;
+  });
+}
+
+if (clearButton) {
+  clearButton.addEventListener('click', () => {
+    if (!input) return;
+    window.setTimeout(() => {
+      input.value = '';
+      input.focus();
+      runSearch('');
+    });
+  });
+}
+
+if (detailedButton) {
+  detailedButton.addEventListener('click', () => {
+    // 有结果即可切换（VitePress 要求先有选中项；这里放宽，避免结果刚渲染时的竞态）
+    if (items.length) setDetailed(!detailed);
   });
 }
 
@@ -186,11 +350,13 @@ if (dialog) {
     if (event.target === dialog) closeSearch();
   });
   dialog.addEventListener('close', () => {
-    if (results) results.innerHTML = '';
+    if (list) list.innerHTML = '';
     items = [];
     selected = -1;
   });
 }
+
+setDetailed(detailed);
 
 document.addEventListener('keydown', (event) => {
   const target = event.target;

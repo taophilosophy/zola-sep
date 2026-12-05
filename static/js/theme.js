@@ -39,3 +39,6 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 updateTopState();
+
+// 渐进增强标记：CSS 与验收脚本据此判断脚本已生效
+root.classList.add('sep-js');
