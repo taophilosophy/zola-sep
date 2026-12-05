@@ -268,7 +268,7 @@ function openSearch() {
     updateClear();
     input.focus();
     input.select();
-    if (input.value) runSearch(input.value);
+    if (input.value) void runSearch(input.value);
   }
 }
 
@@ -332,7 +332,7 @@ if (clearButton) {
     window.setTimeout(() => {
       input.value = '';
       input.focus();
-      runSearch('');
+      void runSearch('');
     });
   });
 }

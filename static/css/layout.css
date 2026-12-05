@@ -92,6 +92,7 @@ html.sep-at-top .sep-search-keys {
 @media (min-width: 60rem) {
   body.has-sidebar .sep-header-title {
     justify-content: center;
+    padding-inline-end: var(--sep-pad);
   }
 }
 
@@ -1166,5 +1167,25 @@ body.aside-left .sep-toc {
 
   .sep-pager {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ≥1920px（1080p）：左右 TOC 的外缘各距屏幕 7.5%（用户 2026-12-05 要求）。
+   左侧栏文字列从 7.5% 起排，右栏 TOC 文字列右缘止于 92.5%；顶栏与正文的让位同步，
+   搜索框仍与正文左缘对齐。此时正文列略窄于 68rem（1088→约 1043px），是 7.5% 边距的代价。 */
+@media (min-width: 120rem) {
+  body.has-sidebar .sep-layout {
+    padding-inline-start: calc(var(--sep-side-margin) + var(--sep-sidebar-w) - var(--sep-pad));
+    padding-inline-end: var(--sep-side-margin);
+  }
+
+  body.has-sidebar .sep-sidebar {
+    padding-inline-start: var(--sep-side-margin);
+    width: calc(var(--sep-side-margin) + var(--sep-sidebar-w) - var(--sep-pad));
+  }
+
+  body.has-sidebar .sep-header-inner {
+    width: calc(100% - 2 * var(--sep-side-margin));
+    padding-inline: 0 var(--sep-pad);
   }
 }

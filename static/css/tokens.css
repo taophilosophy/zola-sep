@@ -48,6 +48,8 @@
   --sep-layout-max: 90rem;
   /* 版心相对视口的左偏移：视口窄于版心时取 0（顶栏、正文、侧栏三处共用，保证搜索框与正文左缘对齐） */
   --sep-layout-offset: max(0px, calc((100% - var(--sep-layout-max)) / 2));
+  /* ≥1920px（1080p）时改用 7.5% 边距：左右 TOC 的外缘分别距屏幕左右 7.5% */
+  --sep-side-margin: var(--sep-layout-offset);
   /* 右栏：外层 16rem 含 2rem 左内边距，可见宽 14rem */
   --sep-aside-w: 16rem;
   --sep-aside-w-visible: 14rem;
@@ -125,6 +127,7 @@ html[data-theme="dark"] {
 @media (min-width: 120rem) {
   :root {
     --sep-layout-max: 110rem;
+    --sep-side-margin: 7.5%;
   }
 }
 
