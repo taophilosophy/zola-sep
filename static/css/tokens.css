@@ -46,6 +46,8 @@
   --sep-doc-max: 68rem;
   /* 版心上限：默认 90rem；≥1920px 为 110rem；≥2560px 为 130rem（见文件末尾） */
   --sep-layout-max: 90rem;
+  /* 版心相对视口的左偏移：视口窄于版心时取 0（顶栏、正文、侧栏三处共用，保证搜索框与正文左缘对齐） */
+  --sep-layout-offset: max(0px, calc((100% - var(--sep-layout-max)) / 2));
   /* 右栏：外层 16rem 含 2rem 左内边距，可见宽 14rem */
   --sep-aside-w: 16rem;
   --sep-aside-w-visible: 14rem;

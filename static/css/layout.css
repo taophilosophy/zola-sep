@@ -556,8 +556,8 @@ html.has-local-nav {
 
 @media (min-width: 90rem) {
   body.has-sidebar .sep-layout {
-    padding-inline-start: calc((100% - var(--sep-layout-max)) / 2 + var(--sep-sidebar-w));
-    padding-inline-end: calc((100% - var(--sep-layout-max)) / 2);
+    padding-inline-start: calc(var(--sep-layout-offset) + var(--sep-sidebar-w));
+    padding-inline-end: var(--sep-layout-offset);
   }
 }
 
@@ -733,8 +733,8 @@ html.sep-nav-open {
 /* ≥1440px：侧栏列贴版心左缘，内边距把文字列推到与顶栏标题盒对齐 */
 @media (min-width: 90rem) {
   body.has-sidebar .sep-sidebar {
-    padding-inline-start: max(2rem, calc((100% - (var(--sep-layout-max) - 4rem)) / 2));
-    width: calc((100% - (var(--sep-layout-max) - 4rem)) / 2 + var(--sep-sidebar-w) - 2rem);
+    padding-inline-start: calc(var(--sep-layout-offset) + var(--sep-pad));
+    width: calc(var(--sep-layout-offset) + var(--sep-sidebar-w));
   }
 }
 
