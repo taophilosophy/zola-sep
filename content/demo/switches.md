@@ -16,8 +16,8 @@ last_updated = false
 本页在 `[extra]` 里关掉了侧栏（`sidebar = false`）、右栏（`aside = false`）、页内大纲（`outline = false`）、
 上一篇／下一篇（`prev`／`next` = false）、编辑链接（`edit_link = false`）与更新时间（`last_updated = false`）。
 
-开关对齐 VitePress 的 front matter，写在 Zola 页面的 `[extra]` 里；键名随 Zola 用 snake_case。
-没有侧栏的文档页用 VitePress 默认的窄列（43rem）居中排版。
+开关对齐页面级 front matter，写在 Zola 页面的 `[extra]` 里；键名随 Zola 用 snake_case。
+没有侧栏的文档页用旧站默认的窄列（43rem）居中排版。
 
 ## 仍然可用的东西
 

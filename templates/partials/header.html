@@ -1,5 +1,5 @@
 {# 顶栏：<48rem 为汉堡（开导航屏）＋品牌＋图标；≥48rem 显示导航链接；≥60rem 品牌居左栏中线。
-   栅格与 VitePress 顶栏同源：标题盒宽 = 侧栏宽 − 2rem，搜索紧随其后再让 2rem 与正文列盒左缘对齐。 #}
+   栅格与阅读站顶栏同源：标题盒宽 = 侧栏宽 − 2rem，搜索紧随其后再让 2rem 与正文列盒左缘对齐。 #}
 {% set trs = [] %}
 {% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
 <header class="sep-header">

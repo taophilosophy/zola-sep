@@ -410,7 +410,7 @@ html[data-theme="dark"] .sep-btn-primary {
 /* Zola 的 [markdown] github_alerts = true 让解析器识别
        > [!NOTE]  > [!TIP]  > [!IMPORTANT]  > [!WARNING]  > [!CAUTION]
    并产出 <blockquote class="markdown-alert-note">…。结构由 Zola 负责，
-   这里只给外观：对齐 VitePress 自定义容器（整圈描边＋浅底＋粗体标题），
+   这里只给外观：对齐提示块容器（整圈描边＋浅底＋粗体标题），
    标题文案取 head.html 注入的语言变量。 */
 .sep-entry-body blockquote.markdown-alert,
 .sep-section-block blockquote.markdown-alert {
@@ -497,7 +497,7 @@ html[data-theme="dark"] .sep-btn-primary {
   color: var(--sep-c-caution);
 }
 
-/* 折叠块：正文里直接写原生 <details><summary>，外观对齐 VitePress 的 details 容器 */
+/* 折叠块：正文里直接写原生 <details><summary>，外观对齐 details 容器 */
 .sep-entry-body details {
   margin: 1rem 0;
   padding: 0.5rem 1rem;
@@ -588,7 +588,7 @@ html[data-theme="dark"] .sep-btn-primary {
 /* ———————————————————————————————— 外链图标 ———————————————————————————————— */
 
 /* 站点在 [markdown] 设 external_links_class = "external-link"（Zola 官方选项），
-   解析器会给正文外链加该类；这里用 ::after ＋ mask 画图标，与 VitePress、Zola 文档站同路，不用脚本。
+   解析器会给正文外链加该类；这里用 ::after ＋ mask 画图标，与 Zola 文档站同路，不用脚本。
    模板里的外链（导航）加 sep-external 同样处理。 */
 :is(.sep-entry-body a.external-link, .sep-external)::after {
   content: "";
@@ -620,7 +620,7 @@ html[data-theme="dark"] .sep-btn-primary {
   height: auto;
 }
 
-/* 深浅色双图：两张都输出，按当前主题只显示一张（VitePress VPImage 的做法）。
+/* 深浅色双图：两张都输出，按当前主题只显示一张（深浅色双图的做法）。
    正文里直接写 <img class="dark"> / <img class="light"> 也适用。 */
 html[data-theme="light"] .sep-entry-body img.dark,
 html[data-theme="dark"] .sep-entry-body img.light {
@@ -629,7 +629,7 @@ html[data-theme="dark"] .sep-entry-body img.light {
 
 /* ———————————————————————————————— 搜索 ———————————————————————————————— */
 
-/* 对齐 VitePress VPLocalSearchBox：桌面 min(100vw − 3.75rem, 56.25rem)，移动端整屏 */
+/* 对齐阅读站搜索弹窗：桌面 min(100vw − 3.75rem, 56.25rem)，移动端整屏 */
 .sep-search {
   width: min(calc(100vw - 3.75rem), 56.25rem);
   max-width: none;

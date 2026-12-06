@@ -1,4 +1,4 @@
-// 搜索弹窗，对齐 VitePress 本地搜索框（VPLocalSearchBox）的行为：
+// 搜索弹窗，对齐旧站本地搜索框的行为：
 // 结果按“词条 › 小节”面包屑列出；↑↓ 循环选择，回车打开，Esc 关闭；
 // “详细列表”开关显示摘录并记入 localStorage；查询记入 sessionStorage；
 // Mac 上 Ctrl+P / Ctrl+N 选择上一条／下一条。检索后端是 Pagefind
@@ -69,7 +69,7 @@ async function ensurePagefind() {
   }
 }
 
-/* Pagefind 的每条结果带 sub_results（页面本身＋命中的各小节）。按 VitePress 的粒度
+/* Pagefind 的每条结果带 sub_results（页面本身＋命中的各小节）。按旧站的粒度
    展平成“一条结果＝一个小节”：面包屑是词条标题，主标题是小节标题。
    大词条（术语表、分类目录）的片段很大，data() 要一两秒；调用方限并发、先到先渲染，
    不把首屏结果压在一次 Promise.all 上。 */
@@ -339,7 +339,7 @@ if (clearButton) {
 
 if (detailedButton) {
   detailedButton.addEventListener('click', () => {
-    // 有结果即可切换（VitePress 要求先有选中项；这里放宽，避免结果刚渲染时的竞态）
+    // 有结果即可切换（旧站要求先有选中项；这里放宽，避免结果刚渲染时的竞态）
     if (items.length) setDetailed(!detailed);
   });
 }

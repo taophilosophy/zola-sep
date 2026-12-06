@@ -8,4 +8,4 @@ layout = "page"
 +++
 
 This page sets `layout = "page"` in `[extra]`: no sidebar, no aside, no outline and no footer
-(no edit link, last-updated line or pager) — the counterpart of VitePress `layout: page`.
+(no edit link, last-updated line or pager) — the counterpart of the reading site page layout.

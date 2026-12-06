@@ -10,7 +10,7 @@ Zola's `[markdown] github_alerts = true` makes the parser recognise GitHub-style
 the generated `<blockquote class="markdown-alert-…">` markup.
 
 > [!NOTE]
-> A note block, the counterpart of VitePress `::: info`.
+> A note block.
 
 > [!TIP]
 > A tip block, the counterpart of `::: tip`.

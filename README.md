@@ -1,8 +1,8 @@
 # SEP CN 主题（zola-sep）
 
-Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部导航 + 左侧目录 + 正文 + 右侧页内大纲**，
+Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部导航 + 左侧目录 + 正文 + 右侧页内大纲**，
 窄屏有本地导航条（打开目录、本页大纲下拉、回到顶部）与导航屏。配色与阅读功能按 SEP 实现，
-版面尺寸取自 FreeBSD-ask 仓库 `.vitepress/theme/custom.css` 的纯 rem 制。
+版面尺寸取自 FreeBSD-ask 仓库阅读站主题的纯 rem 制。
 
 > 非官方主题，与斯坦福大学或《斯坦福哲学百科全书》（SEP）无隶属关系。本仓库不包含 SEP 正文、译文或图片；
 > 演示内容均为自写占位文本。
@@ -15,14 +15,14 @@ Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
 | 站点身份 | 根目录 `sep-site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值 |
 | 404 | Zola 0.23.6 只生成根 404.html，页面静态列出全部配置语言（zh/en），无脚本依赖 |
-| 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持（进入当前分组时按 VitePress 语义自动展开） |
+| 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持（进入当前分组时按旧站语义自动展开） |
 | 顶部导航分组 | `[[nav]]`（`sep-site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野 |
-| 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与 VitePress 容器等价的外观（注意/提示/重要/警告/谨慎） |
+| 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观（注意/提示/重要/警告/谨慎） |
 | 徽标与图片 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图按主题择一显示 |
-| 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标，与 VitePress、Zola 官方文档站同路 |
-| 文末区 | 对齐 VitePress VPDocFooter：编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
+| 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标，与 Zola 官方文档站同路 |
+| 文末区 | 对齐阅读站文末区：编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
 | 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 由 Pagefind 自动分索引（只搜当前语言）；结果按“词条 › 小节”面包屑列出，详细列表显示摘录，↑↓ 选择、回车打开、Esc 关闭 |
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索均按当前语言取内容，缺译文的导航项退回默认语言 |
@@ -127,7 +127,7 @@ labels = { zh = "分类目录" }
 主题自带翻译键（`i18n/zh.toml`、`i18n/en.toml`）：`skip topnav language search theme_toggle theme_to_light theme_to_dark footnote_back catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close not_found_title not_found_body not_found_home`。
 新增语言时复制 `i18n/en.toml` 为 `i18n/<code>.toml` 并整份翻译；不要只写差量。
 
-## 页面开关（对齐 VitePress front matter）
+## 页面开关（页面级 front matter）
 
 写在页面的 `[extra]` 里；键名随 Zola 用 snake_case。不写则取主题配置或内置默认。
 
@@ -149,7 +149,7 @@ labels = { zh = "分类目录" }
 ## 正文约定与组件
 
 - 题名由题区统一渲染，正文**不要写一级标题**（一级标题留给分区内的大结构，如分类目录的分区标题）。
-- 提示块用 Zola 原生的 GitHub alerts：`> [!NOTE]`（≡ VitePress `::: info`）、`> [!TIP]`、`> [!IMPORTANT]`、
+- 提示块用 Zola 原生的 GitHub alerts：`> [!NOTE]`、`> [!TIP]`、`> [!IMPORTANT]`、
   `> [!WARNING]`、`> [!CAUTION]`（≡ `::: danger`）；`::: details` 用原生 `<details><summary>`。
   主题不解析 `:::` 语法（那需要预处理器，Zola 没有对应机制）。
 - 组件（内容启用 Tera 模板时可用；`skip_content_templating` 的正文不可用）：
@@ -164,11 +164,11 @@ labels = { zh = "分类目录" }
 
 - 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
 
-## 与 VitePress 的差异
+## 已知取舍
 
 - 不解析 `:::` 容器语法（改用 GitHub alerts 与原生 `<details>`，见上）。
 - 没有隐式的“图片下一行 `*说明*`”图注语法（用 `figure` 组件或原生 `<img>`＋`<figcaption>`）。
-- 搜索的 `Ctrl+P` / `Ctrl+N` 选择只在 Mac 上生效（VitePress 同）；↑↓ 在所有平台可用。
+- 搜索的 `Ctrl+P` / `Ctrl+N` 选择只在 Mac 上生效（与旧站相同）；↑↓ 在所有平台可用。
 - 不做 SPA 路由与预取（Zola 是多页应用）。
 - 侧栏只内联“当前分组”的子项（旧站 2026-10-30 裁定沿用）：大站每页不必背整本目录；
   其它分组为指向分区页的链接，需要展开的分组可在该分区 `_index.md` 写 `[extra] sidebar = "closed"`。
@@ -191,4 +191,4 @@ zola serve      # 本地预览
 ## 许可
 
 BSD-2-Clause。字体为 LXGW WenKai Screen（SIL OFL 1.1，见 `static/fonts/OFL.txt`）；MathJax 为 Apache-2.0；
-littlefoot 为 MIT；版面尺寸与若干交互参照 VitePress 默认主题（MIT）与 FreeBSD-ask 的 `.vitepress` 配置。详见 `NOTICE`。
+littlefoot 为 MIT；版面尺寸与若干交互参照既有阅读站主题与 FreeBSD-ask 的主题配置。详见 `NOTICE`。

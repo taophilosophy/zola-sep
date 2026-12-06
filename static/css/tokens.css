@@ -1,7 +1,7 @@
 /* SEP CN 主题 — 设计令牌
    亮色取自 SEP 2013 模板实测：cardinal #8C1515 / 羊皮纸 #F2ECE8 / 墨色 #1A1A1A
    暗色为同结构适配；所有颜色只在此文件定义。
-   版面令牌（2026-12-05 起）取自 FreeBSD-ask 仓库 .vitepress/theme/custom.css：
+   版面令牌（2026-12-05 起）取自 FreeBSD-ask 仓库阅读站主题：
    纯 rem 制，不用视口百分比——侧栏宽是唯一杠杆，顶栏、正文让位都由它推导。 */
 
 :root {
@@ -35,7 +35,7 @@
   --sep-font-mono: "LXGW WenKai Mono", ui-monospace, "Cascadia Mono", Consolas,
     "Courier New", monospace;
 
-  /* 顶栏与窄屏本地导航条的高度（VitePress --vp-nav-height 为 4rem） */
+  /* 顶栏与窄屏本地导航条的高度（顶栏高 4rem） */
   --sep-header-h: 4rem;
   --sep-local-nav-h: 2.75rem;
 
@@ -55,7 +55,7 @@
   --sep-aside-w-visible: 14rem;
   /* 顶栏导航菜单与右侧动作组的间距 */
   --sep-nav-menu-gap: 1.5rem;
-  /* VitePress 的统一留白 */
+  /* 统一留白 */
   --sep-pad: 2rem;
 
   --sep-radius: 2px;

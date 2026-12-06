@@ -177,7 +177,7 @@
 
 {# ———————————————————————————————— 侧栏 ———————————————————————————————— #}
 
-{# 侧栏目录。分组规则（对齐 VitePress 侧栏）：
+{# 侧栏目录。分组规则（对齐三栏阅读站侧栏）：
      - 当前页所在的分组及其祖先：展开，子项全部渲染；
      - section 在 [extra] 写 sidebar = "open" / "closed"：子项渲染，默认展开／折叠；
      - expand_all = true（首页）：全部分组的子项都渲染并展开；
@@ -243,7 +243,7 @@
 
 {# ———————————————————————————————— 正文组件 ———————————————————————————————— #}
 
-{# 徽标（VitePress Badge）：type 取 info/note/tip/important/warning/caution/danger。 #}
+{# 徽标（徽标）：type 取 info/note/tip/important/warning/caution/danger。 #}
 {% component badge(text: string = "", type: string = "tip", small: bool = false) -%}
 <span class="sep-badge {{ type }}{% if small %} small{% endif %}">{% if body is defined %}{{ body }}{% else %}{{ text }}{% endif %}</span>
 {%- endcomponent badge %}

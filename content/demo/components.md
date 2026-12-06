@@ -7,16 +7,16 @@ lang = "zh"
 +++
 
 Zola 的 `[markdown] github_alerts = true` 让解析器识别 GitHub 式提示块，结构由 Zola 产出
-（`<blockquote class="markdown-alert-…">`），主题只负责外观。与 VitePress 容器一一对应：
+（`<blockquote class="markdown-alert-…">`），主题只负责外观。与提示块一一对应：
 
 > [!NOTE]
-> 这是 note 提示块，对应 VitePress 的 `::: info`。
+> 这是 note 提示块。
 
 > [!TIP]
 > 这是 tip 提示块，对应 `::: tip`。
 
 > [!IMPORTANT]
-> 这是 important 提示块，对应 VitePress 的 `::: important`。
+> 这是 important 提示块。
 
 > [!WARNING]
 > 这是 warning 提示块，对应 `::: warning`。

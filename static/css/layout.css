@@ -1,4 +1,4 @@
-/* 版式骨架，对齐 VitePress 默认主题的布局模型：
+/* 版式骨架，对齐三栏阅读站的布局模型：
    顶栏（<48rem 带汉堡与导航屏）→ 窄屏本地导航条（<80rem）→
    固定侧栏（≥60rem）＋ 正文 ＋ 右栏页内 TOC（≥80rem）。
    断点与宽度令牌见 tokens.css（75/90/120/160rem 四档在令牌里切换）。 */
@@ -148,7 +148,7 @@ html.sep-at-top .sep-search-shortcut {
   object-fit: contain;
 }
 
-/* 搜索按钮（VitePress VPNavBarSearchButton）：<60rem 只留图标 */
+/* 搜索按钮（顶栏搜索按钮）：<60rem 只留图标 */
 .sep-search-btn {
   display: inline-flex;
   flex: 0 0 auto;
@@ -340,7 +340,7 @@ html[data-theme="dark"] .sep-icon-sun {
   }
 }
 
-/* 动作组内的分隔线（VitePress：导航｜语言 ‖ 深浅色） */
+/* 动作组内的分隔线（导航｜语言 ‖ 深浅色） */
 @media (min-width: 48rem) {
   .sep-actions > :first-child::before,
   .sep-actions > [data-theme-toggle]::before {
@@ -356,7 +356,7 @@ html[data-theme="dark"] .sep-icon-sun {
   }
 }
 
-/* 语言切换（VitePress 风格下拉，details 原生实现） */
+/* 语言切换（阅读站风格下拉，details 原生实现） */
 .sep-lang {
   position: relative;
 }
@@ -563,7 +563,7 @@ html.has-local-nav {
   }
 }
 
-/* 没有侧栏的文档页：窄版心居中（VitePress 47rem／49rem 列宽） */
+/* 没有侧栏的文档页：窄版心居中（旧站 47rem／49rem 列宽） */
 @media (min-width: 60rem) {
   body:not(.has-sidebar):not(.is-home):not(.layout-page) .sep-layout {
     display: flex;
@@ -651,7 +651,7 @@ body.aside-left .sep-main {
     margin-inline: 0;
   }
 
-  /* 没有侧栏的文档页沿用 VitePress 默认窄列（43rem） */
+  /* 没有侧栏的文档页沿用旧站窄列（43rem） */
   body:not(.has-sidebar) .sep-entry {
     max-width: 43rem;
   }
@@ -815,7 +815,7 @@ html.sep-nav-open {
   font-family: var(--sep-font-sans);
 }
 
-/* 折叠按钮（VitePress caret） */
+/* 折叠按钮（折叠按钮） */
 .sep-nav-caret {
   display: flex;
   flex: 0 0 auto;
@@ -1035,7 +1035,7 @@ body.aside-left .sep-toc {
   letter-spacing: 0.04em;
 }
 
-/* 文末区，结构对齐 VitePress VPDocFooter：
+/* 文末区，结构对齐阅读站文末区：
    上一行左“编辑此页”／右“翻译项目最后更新”，下一行上一篇/下一篇卡片。 */
 .sep-doc-footer {
   margin-top: 4rem;

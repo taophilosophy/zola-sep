@@ -99,7 +99,7 @@ if (desktop.addEventListener) {
 }
 
 /* ———— 窄屏导航屏（<48rem）：盖住顶栏以下视口，位于顶栏之下，汉堡按钮再点即收起。
-   打开期间页面其余部分设为 inert（原生属性，同 VitePress），键盘与读屏只到达导航屏。 ———— */
+   打开期间页面其余部分设为 inert（原生属性，同旧站），键盘与读屏只到达导航屏。 ———— */
 const screen = document.getElementById('sep-nav-screen');
 const screenToggle = document.querySelector('[data-nav-screen-toggle]');
 
@@ -168,7 +168,7 @@ if (groups.length) {
   for (const group of groups) {
     const key = group.dataset.key;
     present.add(key);
-    // 含当前页的分组始终展开（同 VitePress：路由变化后含当前链接的分组自动展开）
+    // 含当前页的分组始终展开（同旧站：路由变化后含当前链接的分组自动展开）
     if (group.classList.contains('has-active')) {
       setCollapsed(group, false);
     } else if (key in state) {

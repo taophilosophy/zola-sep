@@ -13,8 +13,7 @@
 {% endif %}{% endfor %}
 {% endif %}
 
-{# Open Graph 与 Twitter 卡片。说明：VitePress 默认主题并不生成这类标签
-   （vuejs/vitepress#504 仍是开放的功能请求），这是站点自身的分享预览需要。
+{# Open Graph 与 Twitter 卡片。说明：分享预览标签由本站自身实现。
    og:type 首页为 website，其余为 article；图片取本页 [extra].image，其次 sep-site.toml 的 og_image，
    最后主题配置 [extra.sep].og_image。 #}
 {% set og_image = fm.image | default(value="") %}
