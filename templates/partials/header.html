@@ -11,7 +11,7 @@
       </button>
       {% endif %}
       <a class="sep-brand" href="{{ get_url(path='/', lang=html_lang, trailing_slash=true) }}" aria-label="{{ site_brand }}" title="{{ site_brand }}">
-        {% if site_logo %}<img class="sep-brand-logo" src="{{ get_url(path=site_logo) }}" alt="" width="26" height="26" decoding="async">{% endif %}
+        {% if site_logo %}<img class="sep-brand-logo" src="{% if site_logo is starting_with(pat='http') or site_logo is starting_with(pat='//') %}{{ site_logo }}{% else %}{{ get_url(path=site_logo, cachebust=true) }}{% endif %}" alt="" width="26" height="26" decoding="async">{% endif %}
         <span class="sep-brand-text">{{ site_brand }}</span>
       </a>
     </div>

@@ -1,8 +1,11 @@
 base_url = "https://taophilosophy.github.io/zola-sep/"
 default_language = "zh"
 
+# 主题与站点都用原生 CSS，没有 sass/ 源文件；Zola 仍会编译主题目录下的 Sass（0.23.6）
 compile_sass = false
+# 搜索由 Pagefind 在构建后生成（中文分词）；Zola 内置 elasticlunr 无中文词干
 build_search_index = false
+# 阅读站不提供 feed；如需启用，顶层与每个 [languages.*] 都要 generate_feeds = true（0.23.6 实测）
 generate_feeds = false
 generate_sitemap = true
 generate_robots_txt = true

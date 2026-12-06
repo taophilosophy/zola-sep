@@ -1,4 +1,5 @@
-{% set page_title = doc_title ~ " — " ~ config.title %}
+{% set page_title = doc_title %}
+{% if config.title and doc_title != config.title %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page_title }}</title>

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 — 2026-12-06
+
+- 题区不再硬编码 `en`／`zh`：镜像／译文按 `page.lang != default_language` 判断；作者分隔符与版次格式
+  改由 i18n 键 `author_separator`、`edition_format`／`edition_format_short` 提供。
+- 深浅色初始化与跟随系统不再写 `localStorage`；只有用户点击切换才持久化，系统偏好变化继续生效。
+- 标题标签在 `doc_title == config.title` 时不再重复拼接站点名。
+- 品牌 logo 支持绝对 URL，本地路径加 `cachebust`。
+- `zola.toml` 的 `compile_sass`／`build_search_index`／`generate_feeds` 补审计说明
+  （原生 CSS；Pagefind 中文分词；feed 需逐语言开启）。
+
 ## 0.4.0 — 2026-12-06
 
 - **界面文案随主题交付**：新增 `i18n/zh.toml`、`i18n/en.toml`，base／组件／404／anchor-link 统一用
