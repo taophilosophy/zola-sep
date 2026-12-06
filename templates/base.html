@@ -69,6 +69,16 @@
 {%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
 {%- set html_lang = lang | default(value=config.default_language) -%}
+{# 界面文案：站点 i18n/<lang>.toml 覆盖主题自带的 i18n/<lang>.toml（Zola 官方 load_data）。
+   主题仓随包提供 zh/en；站点只覆盖需要改的整份文件。文件缺失时退英文，最后退空表。 #}
+{%- set i18n = load_data(path="i18n/" ~ html_lang ~ ".toml", required=false) -%}
+{%- if not i18n and config.theme is defined and config.theme -%}
+  {%- set i18n = load_data(path="themes/" ~ config.theme ~ "/i18n/" ~ html_lang ~ ".toml", required=false) -%}
+{%- endif -%}
+{%- if not i18n and config.theme is defined and config.theme -%}
+  {%- set i18n = load_data(path="themes/" ~ config.theme ~ "/i18n/en.toml", required=false) -%}
+{%- endif -%}
+{%- if not i18n -%}{%- set i18n = {} -%}{%- endif -%}
 {# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 sep-site.toml 提供，
    用 Zola 官方 load_data 读取（按文件修改时间缓存），主题不写死站点数据。
    本地化字段写成 { zh = "...", en = "..." }；缺当前语言时回退默认语言，
@@ -102,8 +112,8 @@
 <head>
   {% include "partials/head.html" %}
 </head>
-<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ trans(key='footnote_back') | default(value='') }}">
-  <a class="sep-skip" href="#sep-main">{{ trans(key="skip") }}</a>
+<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ i18n.footnote_back | default(value='') }}">
+  <a class="sep-skip" href="#sep-main">{{ i18n.skip }}</a>
   {% if has_navbar %}{% include "partials/header.html" %}{% endif %}
 
   {# 窄屏本地导航：打开侧栏的按钮、本页大纲下拉与回到顶部；≥80rem 由右栏大纲接管。 #}

@@ -7,23 +7,23 @@
     {% if has_sidebar %}
     <button class="sep-local-nav-btn sep-local-nav-menu" type="button" aria-controls="sep-sidebar-nav" aria-expanded="false" data-sidebar-toggle>
       <svg class="sep-local-nav-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>{{ trans(key='sidebar_menu') }}</span>
+      <span>{{ i18n.sidebar_menu }}</span>
     </button>
     {% endif %}
 
     {% if has_outline %}
     <details class="sep-outline" data-dismiss>
       <summary class="sep-local-nav-btn sep-outline-btn">
-        <span>{{ trans(key='toc') }}</span>
+        <span>{{ i18n.toc }}</span>
         <svg class="sep-outline-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </summary>
       <div class="sep-outline-panel">
-        <a class="sep-outline-top" href="#">{{ trans(key='return_to_top') }}</a>
+        <a class="sep-outline-top" href="#">{{ i18n.return_to_top }}</a>
         <ul class="sep-toc-list sep-outline-list">{{<toc_items items={toc_source} min={outline_min} max={outline_max} />}}</ul>
       </div>
     </details>
     {% else %}
-    <a class="sep-local-nav-btn sep-local-nav-top" href="#">{{ trans(key='return_to_top') }}</a>
+    <a class="sep-local-nav-btn sep-local-nav-top" href="#">{{ i18n.return_to_top }}</a>
     {% endif %}
   </div>
 </div>

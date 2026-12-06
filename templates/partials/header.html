@@ -6,7 +6,7 @@
   <div class="sep-header-inner">
     <div class="sep-header-title">
       {% if site_nav %}
-      <button class="sep-icon-btn sep-hamburger" type="button" aria-label="{{ trans(key='nav_screen') }}" aria-controls="sep-nav-screen" aria-expanded="false" data-nav-screen-toggle>
+      <button class="sep-icon-btn sep-hamburger" type="button" aria-label="{{ i18n.nav_screen }}" aria-controls="sep-nav-screen" aria-expanded="false" data-nav-screen-toggle>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
       {% endif %}
@@ -17,14 +17,14 @@
     </div>
 
     <div class="sep-header-main">
-      <button class="sep-search-btn" type="button" aria-label="{{ trans(key='search') }}" aria-keyshortcuts="/ control+k meta+k" data-search-open>
+      <button class="sep-search-btn" type="button" aria-label="{{ i18n.search }}" aria-keyshortcuts="/ control+k meta+k" data-search-open>
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span class="sep-search-text">{{ trans(key='search') }}</span>
+        <span class="sep-search-text">{{ i18n.search }}</span>
         <span class="sep-search-shortcut" aria-hidden="true"><kbd class="sep-key-mod"></kbd><kbd>K</kbd></span>
       </button>
 
       {% if site_nav %}
-      <nav class="sep-topnav" aria-label="{{ trans(key='topnav') }}">
+      <nav class="sep-topnav" aria-label="{{ i18n.topnav }}">
         {{<sep.nav_bar items={site_nav} />}}
       </nav>
       {% endif %}
@@ -33,31 +33,31 @@
     <div class="sep-actions">
       {% if config.languages %}
       <details class="sep-lang" data-dismiss>
-        <summary class="sep-lang-trigger" aria-label="{{ trans(key='language') }}">
+        <summary class="sep-lang-trigger" aria-label="{{ i18n.language }}">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-          <span class="sep-lang-current">{{ trans(key="lang_" ~ lang) }}</span>
+          <span class="sep-lang-current">{{ i18n["lang_" ~ lang] }}</span>
         </summary>
         <ul class="sep-lang-menu">
-          <li><span class="sep-lang-option is-active" aria-current="true">{{ trans(key="lang_" ~ lang) }}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          <li><span class="sep-lang-option is-active" aria-current="true">{{ i18n["lang_" ~ lang] }}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
           {% if lang != config.default_language %}
           {% set_global target = "" %}
           {% for t in trs %}{% if t.lang == config.default_language or t.lang == "" %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=config.default_language) %}{% set_global target = home.permalink %}{% endif %}
-          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ trans(key="lang_" ~ config.default_language) }}</a></li>
+          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ i18n["lang_" ~ config.default_language] }}</a></li>
           {% endif %}
           {% for code, cfg in config.languages %}
           {% if code != lang and code != config.default_language %}
           {% set_global target = "" %}
           {% for t in trs %}{% if t.lang == code %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=code) %}{% set_global target = home.permalink %}{% endif %}
-          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ trans(key="lang_" ~ code) }}</a></li>
+          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ i18n["lang_" ~ code] }}</a></li>
           {% endif %}
           {% endfor %}
         </ul>
       </details>
       {% endif %}
 
-      <button class="sep-icon-btn" type="button" aria-label="{{ trans(key='theme_toggle') }}" data-theme-toggle data-label-light="{{ trans(key='theme_to_light') | default(value='') }}" data-label-dark="{{ trans(key='theme_to_dark') | default(value='') }}">
+      <button class="sep-icon-btn" type="button" aria-label="{{ i18n.theme_toggle }}" data-theme-toggle data-label-light="{{ i18n.theme_to_light | default(value='') }}" data-label-dark="{{ i18n.theme_to_dark | default(value='') }}">
         <svg class="sep-icon-sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <svg class="sep-icon-moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
       </button>
@@ -72,7 +72,7 @@
 </header>
 
 {% if site_nav %}
-<div class="sep-nav-screen" id="sep-nav-screen" aria-label="{{ trans(key='nav_screen') }}" hidden>
+<div class="sep-nav-screen" id="sep-nav-screen" aria-label="{{ i18n.nav_screen }}" hidden>
   {{<sep.nav_screen items={site_nav} />}}
 </div>
 {% endif %}

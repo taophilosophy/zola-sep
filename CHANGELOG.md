@@ -2,6 +2,9 @@
 
 ## 0.4.0 — 2026-12-06
 
+- **界面文案随主题交付**：新增 `i18n/zh.toml`、`i18n/en.toml`，base／组件／404／anchor-link 统一用
+  `load_data` 读取（站点根 `i18n/<lang>.toml` 可整份覆盖，缺语言退英文）。站点 `zola.toml`
+  不再需要复制 `[translations]` 与 `[languages.<code>.translations]`，翻译键只留在主题仓。
 - **站点身份与主题解耦**：品牌、副标题、仓库、编辑入口、分享图与顶部导航改由站点根目录的
   `sep-site.toml` 提供，主题用 Zola 官方 `load_data` 读取（按修改时间缓存），不再依赖
   `config.extra` 或构建器注入；本地化字段统一写成 `{ zh = "...", en = "..." }`，导航标签写 `labels`。

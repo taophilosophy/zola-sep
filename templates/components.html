@@ -20,13 +20,13 @@
 {%- endcomponent %}
 
 {# 导航条目的标签：labels[当前语言] 优先（站点数据），其次 text，最后翻译键 key。 #}
-{% component sep.nav_label(item: map, @lang, @config) -%}
+{% component sep.nav_label(item: map, @lang, @config, @i18n) -%}
   {%- set label = "" -%}
   {%- if item.labels is defined -%}
     {%- set label = item.labels | get(key=lang, default="") -%}
     {%- if label == "" -%}{%- set label = item.labels | get(key=config.default_language, default="") -%}{%- endif -%}
   {%- endif -%}
-  {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ trans(key=item.key, lang=lang) }}{%- endif -%}
+  {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ i18n[item.key] | default(value=item.key) }}{%- endif -%}
 {%- endcomponent %}
 
 {# 导航条目的链接：url 原样；path（@/ 站内页）先取当前语言的页面，缺译文退回默认语言；
@@ -60,7 +60,7 @@
 {# ———————————————————————————————— 顶部导航 ———————————————————————————————— #}
 
 {# 下拉面板与导航屏里的条目：链接项高亮当前页，分组项带小标题（可嵌套）。 #}
-{% component sep.menu_items(items: array, here: string, @lang) %}
+{% component sep.menu_items(items: array, here: string, @lang, @i18n) %}
   {%- for item in items -%}
     {%- if item.items is defined -%}
       <li class="sep-menu-group">
@@ -89,7 +89,7 @@
 
 {# 顶栏导航（≥48rem 显示；更窄时同一份配置渲染进导航屏）。平链项与当前路径精确相等时高亮；
    带 items 的项渲染为下拉，子项命中时整组高亮；langs 可限定条目只在某些语言出现。 #}
-{% component sep.nav_bar(items: array, @lang, @current_path: string = "/") %}
+{% component sep.nav_bar(items: array, @lang, @i18n, @current_path: string = "/") %}
   {%- set here -%}{{<sep.rel_path href={current_path} />}}{%- endset -%}
   <ul class="sep-topnav-list">
   {%- for item in items -%}
@@ -124,7 +124,7 @@
 {% endcomponent %}
 
 {# 窄屏导航屏（<48rem，汉堡按钮打开）：分组渲染为可展开的手风琴，其余为平链。 #}
-{% component sep.nav_screen(items: array, @lang, @current_path: string = "/") %}
+{% component sep.nav_screen(items: array, @lang, @i18n, @current_path: string = "/") %}
   {%- set here -%}{{<sep.rel_path href={current_path} />}}{%- endset -%}
   <ul class="sep-nav-screen-list">
   {%- for item in items -%}
@@ -163,10 +163,15 @@
 {# 单个语言的 404 区块。Zola 0.23.6 全站只生成一个根 404.html（见 072 记录），
    模板无法得知访问路径的语言，因此静态列出所有语言；不用脚本嗅探路径。 #}
 {% component sep.not_found(lang: string, @config) %}
+  {%- set i18n = load_data(path="i18n/" ~ lang ~ ".toml", required=false) -%}
+  {%- if not i18n and config.theme is defined and config.theme -%}
+    {%- set i18n = load_data(path="themes/" ~ config.theme ~ "/i18n/" ~ lang ~ ".toml", required=false) -%}
+  {%- endif -%}
+  {%- if not i18n -%}{%- set i18n = {} -%}{%- endif -%}
   <section class="sep-404-lang" lang="{{ lang }}">
-    <h2>{{ trans(key='not_found_title', lang=lang) }}</h2>
-    <p>{{ trans(key='not_found_body', lang=lang) }}</p>
-    <p><a class="sep-btn sep-btn-primary" href="{{ get_url(path='/', lang=lang, trailing_slash=true) }}">{{ trans(key='not_found_home', lang=lang) }}</a></p>
+    <h2>{{ i18n.not_found_title }}</h2>
+    <p>{{ i18n.not_found_body }}</p>
+    <p><a class="sep-btn sep-btn-primary" href="{{ get_url(path='/', lang=lang, trailing_slash=true) }}">{{ i18n.not_found_home }}</a></p>
   </section>
 {% endcomponent %}
 
@@ -178,8 +183,8 @@
      - expand_all = true（首页）：全部分组的子项都渲染并展开；
      - 其余分组只渲染为指向该 section 的链接。
    渲染了子项的分组都可折叠，状态由 nav.js 记入 sessionStorage。 #}
-{% component sep.sidebar(path: string, current: string, expand_all: bool = false, label: string = "", @lang) %}
-  <nav class="sep-sidebar-nav" id="sep-sidebar-nav" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ trans(key='collapse_section', lang=lang) }}" data-label-expand="{{ trans(key='expand_section', lang=lang) }}">
+{% component sep.sidebar(path: string, current: string, expand_all: bool = false, label: string = "", @lang, @i18n) %}
+  <nav class="sep-sidebar-nav" id="sep-sidebar-nav" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ i18n.collapse_section }}" data-label-expand="{{ i18n.expand_section }}">
     <ul class="sep-nav">
       {{<sep.sidebar_items path={path} current={current} level={0} expand_all={expand_all} />}}
     </ul>
@@ -188,7 +193,7 @@
 
 {# get_section 必须带 lang：不带时取到的是当前语言的节；组件里不声明 @lang 则退回默认语言，
    译文页的侧栏会列成另一种语言。 #}
-{% component sep.sidebar_items(path: string, current: string, level: integer, expand_all: bool, @lang) %}
+{% component sep.sidebar_items(path: string, current: string, level: integer, expand_all: bool, @lang, @i18n) %}
   {%- set s = get_section(path=path, lang=lang) -%}
   {%- set here = "/" ~ (current | trim_start(pat="/") | trim_end(pat="/")) -%}
   {%- for sub in s.subsections -%}
@@ -205,7 +210,7 @@
       <li class="sep-nav-group level-{{ level }}{% if show %} collapsible{% endif %}{% if collapsed %} collapsed{% endif %}{% if is_ancestor or is_current %} has-active{% endif %}{% if is_current %} is-active{% endif %}" data-key="{{ there }}">
         <div class="sep-nav-row">
           <a class="sep-nav-group-link{% if is_current %} is-active{% endif %}" href="{{ child.permalink }}"{% if is_current %} aria-current="page"{% endif %}>{{ child.title }}</a>
-          {%- if show %}<button class="sep-nav-caret" type="button" aria-controls="{{ dom_id }}" aria-expanded="{% if collapsed %}false{% else %}true{% endif %}" aria-label="{{ trans(key='collapse_section', lang=lang) }}" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% endif -%}
+          {%- if show %}<button class="sep-nav-caret" type="button" aria-controls="{{ dom_id }}" aria-expanded="{% if collapsed %}false{% else %}true{% endif %}" aria-label="{{ i18n.collapse_section }}" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% endif -%}
         </div>
         {%- if show %}
         <ul class="sep-nav-children" id="{{ dom_id }}">

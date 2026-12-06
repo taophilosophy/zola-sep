@@ -1,9 +1,9 @@
 {# 右栏页内 TOC：≥80rem 显示；级别范围由本页 [extra].outline 或主题配置决定。 #}
 {% if has_aside and has_outline %}
-  <aside class="sep-toc" aria-label="{{ trans(key='toc') }}">
+  <aside class="sep-toc" aria-label="{{ i18n.toc }}">
     <div class="sep-toc-inner">
       <nav class="sep-toc-content" aria-labelledby="sep-outline-title">
-        <p class="sep-toc-title" id="sep-outline-title" role="heading" aria-level="2">{{ trans(key='toc') }}</p>
+        <p class="sep-toc-title" id="sep-outline-title" role="heading" aria-level="2">{{ i18n.toc }}</p>
         <ul class="sep-toc-list">
           {{<toc_items items={toc_source} min={outline_min} max={outline_max} />}}
         </ul>

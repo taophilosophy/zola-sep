@@ -29,7 +29,7 @@
 <meta property="og:site_name" content="{{ site_brand }}">
 {% if og_image %}<meta property="og:image" content="{{ og_image }}">
 <meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
-<meta property="og:locale" content="{{ trans(key='og_locale') }}">
+<meta property="og:locale" content="{{ i18n.og_locale }}">
 <meta name="twitter:title" content="{{ doc_title }}">
 {% if doc_description %}<meta name="twitter:description" content="{{ doc_description }}">{% endif %}
 {% if og_image %}<meta name="twitter:image" content="{{ og_image }}">{% endif %}
@@ -54,7 +54,7 @@
 </script>
 
 {# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。 #}
-<style>:root{--sep-alert-note:"{{ trans(key='alert_note') }}";--sep-alert-tip:"{{ trans(key='alert_tip') }}";--sep-alert-important:"{{ trans(key='alert_important') }}";--sep-alert-warning:"{{ trans(key='alert_warning') }}";--sep-alert-caution:"{{ trans(key='alert_caution') }}"}</style>
+<style>:root{--sep-alert-note:"{{ i18n.alert_note }}";--sep-alert-tip:"{{ i18n.alert_tip }}";--sep-alert-important:"{{ i18n.alert_important }}";--sep-alert-warning:"{{ i18n.alert_warning }}";--sep-alert-caution:"{{ i18n.alert_caution }}"}</style>
 
 <link rel="stylesheet" href="{{ get_url(path='css/fonts.css', cachebust=true) }}">
 <link rel="stylesheet" href="{{ get_url(path='css/tokens.css', cachebust=true) }}">

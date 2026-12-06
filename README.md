@@ -34,6 +34,7 @@ Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部
 zola-sep/
 ├─ theme.toml                  # 主题元数据与 [extra.sep] 默认值
 ├─ sep-site.toml               # 演示站身份（品牌、导航、仓库、编辑入口）
+├─ i18n/                       # 界面文案 zh.toml / en.toml（站点可整份覆盖）
 ├─ templates/
 │  ├─ base.html  index.html  page.html  section.html  404.html
 │  ├─ components.html          # Tera 组件：导航、侧栏、大纲、badge、image、figure
@@ -117,14 +118,14 @@ labels = { zh = "分类目录" }
 | 键 | 必填 | 说明 |
 | ---- | ---- | ---- |
 | `[languages.<code>].title/description` | 是 | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
-| `[translations]` | 是 | 默认语言的结构文案；其他语言放 `[languages.<code>.translations]` |
+| `i18n/<code>.toml` | 否 | 界面文案覆盖；主题自带 `i18n/zh.toml`、`i18n/en.toml`，站点同名文件按 `load_data` 优先，缺语言退英文。`zola.toml` 不需要 `[translations]` |
 | `[extra.sep].outline` | 否 | 大纲级别：`false`、数字、`[2, 4]` 或 `"deep"`（默认 `[2, 3]`，见 `theme.toml`） |
 | `[extra.sep].sidebar` / `.aside` | 否 | 全站关闭侧栏／右栏（`aside = "left"` 可放左） |
 | `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
 | `[extra.sep].og_image` | 否 | 页面级分享图缺省值；优先 `sep-site.toml` 的 `og_image` |
 
-主题需要的翻译键：`skip topnav language search theme_toggle theme_to_light theme_to_dark footnote_back catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close not_found_title not_found_body not_found_home`。
-缺键会让 `trans()` 报错，默认语言与各译文语言都要定义。
+主题自带翻译键（`i18n/zh.toml`、`i18n/en.toml`）：`skip topnav language search theme_toggle theme_to_light theme_to_dark footnote_back catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close not_found_title not_found_body not_found_home`。
+新增语言时复制 `i18n/en.toml` 为 `i18n/<code>.toml` 并整份翻译；不要只写差量。
 
 ## 页面开关（对齐 VitePress front matter）
 

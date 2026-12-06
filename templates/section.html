@@ -13,7 +13,7 @@
 
   {% if section.subsections %}
   <section class="sep-section-block" data-pagefind-ignore>
-    <h2>{{ trans(key="subsections") }}</h2>
+    <h2>{{ i18n.subsections }}</h2>
     <ul class="sep-card-list">
       {% for sub in section.subsections %}
         {% set child = get_section(path=sub, lang=lang) %}
@@ -28,7 +28,7 @@
 
   {% if section.pages %}
   <section class="sep-section-block" data-pagefind-ignore>
-    <h2>{{ trans(key="entries") }}</h2>
+    <h2>{{ i18n.entries }}</h2>
     <ul class="sep-card-list">
       {% for p in section.pages %}
         {% if not p.extra?.hidden %}

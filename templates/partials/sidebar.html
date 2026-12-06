@@ -1,6 +1,6 @@
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
 <aside class="sep-sidebar" id="sep-sidebar">
-  {{<sep.sidebar path="_index.md" current={current} expand_all={is_home} label={trans(key='catalog')} />}}
+  {{<sep.sidebar path="_index.md" current={current} expand_all={is_home} label={i18n.catalog} />}}
 </aside>
 <div class="sep-sidebar-scrim" data-sidebar-close hidden></div>

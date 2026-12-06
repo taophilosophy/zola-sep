@@ -5,24 +5,24 @@
 {% if has_authors or has_version or has_pubinfo %}
 <div class="sep-entry-meta">
   {% if has_authors %}
-  <p class="sep-entry-authors"><span class="sep-meta-label">{{ trans(key="authors") }}</span>
+  <p class="sep-entry-authors"><span class="sep-meta-label">{{ i18n.authors }}</span>
     {% if page.lang == "en" %}{{ page.extra.authors | join(sep=", ") }}{% else %}{{ page.extra.authors | join(sep="、") }}{% endif %}
   </p>
   {% endif %}
 
   {% if has_version %}
     {% if page.lang == "en" %}
-    <p class="sep-entry-source">{{ trans(key="version_mirror") }}{% if v.edition %} ({{ v.edition }} edition){% endif %}</p>
+    <p class="sep-entry-source">{{ i18n.version_mirror }}{% if v.edition %} ({{ v.edition }} edition){% endif %}</p>
     {% else %}
     {% set_global source_href = v.source_url %}
     {% set_global source_external = true %}
     {% if page.translations is defined %}
       {% for t in page.translations %}{% if t.lang == "en" %}{% set_global source_href = t.permalink %}{% set_global source_external = false %}{% endif %}{% endfor %}
     {% endif %}
-    <p class="sep-entry-source">{{ trans(key="version_translated") }} <a href="{{ source_href }}"{% if source_external %} target="_blank" rel="noopener"{% endif %}>{{ trans(key="version_original") }}</a>{% if v.edition %}{% if v.edition is ending_with(pat="版") %}（{{ v.edition }}）{% else %}（{{ v.edition }} 版）{% endif %}{% endif %}</p>
+    <p class="sep-entry-source">{{ i18n.version_translated }} <a href="{{ source_href }}"{% if source_external %} target="_blank" rel="noopener"{% endif %}>{{ i18n.version_original }}</a>{% if v.edition %}{% if v.edition is ending_with(pat="版") %}（{{ v.edition }}）{% else %}（{{ v.edition }} 版）{% endif %}{% endif %}</p>
     {% endif %}
-    {% if v.first_published %}<p class="sep-entry-pubinfo">{{ trans(key="first_published") }} {{ v.first_published }}</p>{% endif %}
-    {% if v.substantive_revision %}<p class="sep-entry-pubinfo">{{ trans(key="substantive_revision") }} {{ v.substantive_revision }}</p>{% endif %}
+    {% if v.first_published %}<p class="sep-entry-pubinfo">{{ i18n.first_published }} {{ v.first_published }}</p>{% endif %}
+    {% if v.substantive_revision %}<p class="sep-entry-pubinfo">{{ i18n.substantive_revision }} {{ v.substantive_revision }}</p>{% endif %}
   {% endif %}
 
   {% if has_pubinfo %}

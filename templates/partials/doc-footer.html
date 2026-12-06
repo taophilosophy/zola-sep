@@ -58,21 +58,21 @@
     {% if has_edit %}
     <a class="sep-edit-link" href="{{ site_edit_base }}{{ page.extra.source }}" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-      {{ trans(key="edit_page") }}
+      {{ i18n.edit_page }}
     </a>
     {% endif %}
     {% if has_updated %}
-    <p class="sep-last-updated">{{ trans(key="updated") }} <time datetime="{{ page.updated }}">{{ page.updated | date(format="%Y-%m-%d") }}</time></p>
+    <p class="sep-last-updated">{{ i18n.updated }} <time datetime="{{ page.updated }}">{{ page.updated | date(format="%Y-%m-%d") }}</time></p>
     {% endif %}
   </div>
   {% endif %}
 
   {% if (prev_link and prev_label) or (next_link and next_label) %}
-  <nav class="sep-pager" aria-label="{{ trans(key='pager') }}">
+  <nav class="sep-pager" aria-label="{{ i18n.pager }}">
     <div>
       {% if prev_link and prev_label %}
       <a class="sep-pager-link prev" href="{{ prev_link }}"{% if prev_target %} target="{{ prev_target }}"{% endif %}>
-        <span class="sep-pager-desc">{{ trans(key="prev_page") }}</span>
+        <span class="sep-pager-desc">{{ i18n.prev_page }}</span>
         <span class="sep-pager-title">{{ prev_label }}</span>
       </a>
       {% endif %}
@@ -80,7 +80,7 @@
     <div>
       {% if next_link and next_label %}
       <a class="sep-pager-link next" href="{{ next_link }}"{% if next_target %} target="{{ next_target }}"{% endif %}>
-        <span class="sep-pager-desc">{{ trans(key="next_page") }}</span>
+        <span class="sep-pager-desc">{{ i18n.next_page }}</span>
         <span class="sep-pager-title">{{ next_label }}</span>
       </a>
       {% endif %}
