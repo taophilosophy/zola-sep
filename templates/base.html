@@ -72,11 +72,11 @@
 {# 界面文案：站点 i18n/<lang>.toml 覆盖主题自带的 i18n/<lang>.toml（Zola 官方 load_data）。
    主题仓随包提供 zh/en；站点只覆盖需要改的整份文件。文件缺失时退英文，最后退空表。 #}
 {%- set i18n = load_data(path="i18n/" ~ html_lang ~ ".toml", required=false) -%}
-{%- if not i18n and config.theme is defined and config.theme -%}
-  {%- set i18n = load_data(path="themes/" ~ config.theme ~ "/i18n/" ~ html_lang ~ ".toml", required=false) -%}
+{%- if not i18n -%}
+  {%- set i18n = load_data(path="themes/zola-sep/i18n/" ~ html_lang ~ ".toml", required=false) -%}
 {%- endif -%}
-{%- if not i18n and config.theme is defined and config.theme -%}
-  {%- set i18n = load_data(path="themes/" ~ config.theme ~ "/i18n/en.toml", required=false) -%}
+{%- if not i18n -%}
+  {%- set i18n = load_data(path="themes/zola-sep/i18n/en.toml", required=false) -%}
 {%- endif -%}
 {%- if not i18n -%}{%- set i18n = {} -%}{%- endif -%}
 {# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 sep-site.toml 提供，

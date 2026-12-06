@@ -164,8 +164,8 @@
    模板无法得知访问路径的语言，因此静态列出所有语言；不用脚本嗅探路径。 #}
 {% component sep.not_found(lang: string, @config) %}
   {%- set i18n = load_data(path="i18n/" ~ lang ~ ".toml", required=false) -%}
-  {%- if not i18n and config.theme is defined and config.theme -%}
-    {%- set i18n = load_data(path="themes/" ~ config.theme ~ "/i18n/" ~ lang ~ ".toml", required=false) -%}
+  {%- if not i18n -%}
+    {%- set i18n = load_data(path="themes/zola-sep/i18n/" ~ lang ~ ".toml", required=false) -%}
   {%- endif -%}
   {%- if not i18n -%}{%- set i18n = {} -%}{%- endif -%}
   <section class="sep-404-lang" lang="{{ lang }}">
