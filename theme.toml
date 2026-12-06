@@ -10,6 +10,6 @@ demo = ""
 name = "ykla"
 homepage = "https://github.com/taophilosophy"
 
-[extra]
-brand = "SEP CN 主题"
-tagline = "Zola 版 SEP 阅读站主题"
+[extra.sep]
+# 页内大纲默认取 2–3 级；站点可在 zola.toml 的 [extra.sep] 覆盖，逐页可在 [extra] 用 outline 覆盖
+outline = [2, 3]

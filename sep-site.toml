@@ -1,0 +1,35 @@
+# 主题演示站身份（与阅读站同一契约）：主题用 load_data 读取本文件。
+# 本地化字段写成 { zh = "...", en = "..." }；导航标签写在 labels。
+
+github = "https://github.com/taophilosophy/zola-sep"
+license = "BSD-2-Clause"
+
+[brand]
+zh = "SEP CN 主题"
+en = "SEP CN Theme"
+
+[tagline]
+zh = "Zola 版 SEP 阅读站主题"
+en = "A Zola theme for the SEP-CN reading site"
+
+[description]
+zh = "结构对齐 SEP-CN 阅读站：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
+en = "A Zola theme for the SEP-CN reading site: top navigation, left catalog, in-page TOC and SEP palette."
+
+[[nav]]
+key = "nav_home"
+path = "@/_index.md"
+labels = { zh = "首页", en = "Home" }
+
+[[nav]]
+key = "nav_demo"
+path = "@/demo/_index.md"
+labels = { zh = "演示", en = "Demo" }
+
+[[nav]]
+key = "nav_library"
+labels = { zh = "资料", en = "Library" }
+items = [
+  { key = "nav_catalog", path = "@/demo/volume/_index.md", labels = { zh = "子卷目录", en = "Volume catalog" } },
+  { key = "nav_zola", url = "https://www.getzola.org", target = "_blank", labels = { zh = "Zola 官网", en = "Zola" } },
+]

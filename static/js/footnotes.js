@@ -57,10 +57,12 @@ if (body) {
       body.querySelectorAll('.footnotes').forEach((el) => el.remove());
       body.append(container);
 
-      const meta = document.querySelector('meta[name="sep-base"]');
-      const base = (meta && meta.content ? meta.content : '/').replace(/\/?$/, '/');
+      // littlefoot 地址由模板写入 meta（带 cachebust 指纹），避免主题更新后命中旧缓存。
+      const lfMeta = document.querySelector('meta[name="sep-littlefoot"]');
+      const baseMeta = document.querySelector('meta[name="sep-base"]');
+      const base = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
       const script = document.createElement('script');
-      script.src = new URL('js/littlefoot.js', base).href;
+      script.src = lfMeta && lfMeta.content ? lfMeta.content : new URL('js/littlefoot.js', base).href;
       script.addEventListener('load', () => {
         const lf = window.littlefoot;
         const init = lf && (lf.littlefoot || lf.default || lf);

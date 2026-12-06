@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0 — 2026-12-06
+
+- **站点身份与主题解耦**：品牌、副标题、仓库、编辑入口、分享图与顶部导航改由站点根目录的
+  `sep-site.toml` 提供，主题用 Zola 官方 `load_data` 读取（按修改时间缓存），不再依赖
+  `config.extra` 或构建器注入；本地化字段统一写成 `{ zh = "...", en = "..." }`，导航标签写 `labels`。
+  主题演示站自带 `sep-site.toml`，CI 覆盖此契约。
+- **品牌链接按语言回家**：英文页顶栏品牌此前指向中文首页（`config.base_url`），改用
+  `get_url(path="/", lang=lang, trailing_slash=true)`。
+- **根 404 双语**：Zola 0.23.6 全站只生成一个根 404.html，模板拿不到访问路径语言；
+  改为静态列出 `config.languages` 全部语言（同 tabi／abridge 做法），不再用脚本嗅探路径。
+  新增翻译键 `not_found_title`、`not_found_body`、`not_found_home`。
+- **首页起点高度**：<80rem 首页恢复本地导航条，与分类目录等页面内容起点一致（此前首页少 48–52px）。
+- **资源缓存**：CSS、JS、MathJax、littlefoot 的 `get_url` 加 `cachebust=true`；littlefoot 地址经
+  `<meta name="sep-littlefoot">` 注入，主题更新后不再命中旧缓存。
+- **大纲跟随**：`toc.js` 改用 `getBoundingClientRect()+scrollY` 计算标题位置，底部判定改用
+  `document.documentElement.scrollHeight`，避免定位祖先与 `body` 高度造成偏差。
+- **主题默认值**：`theme.toml` 只保留 `[extra.sep] outline` 默认；演示站 `zola.toml` 不再重复站点身份。
+- **CI**：Zola 安装改用 `taiki-e/install-action`（`zola@0.23.6`，按 SHA 钉 action），
+  不再 `curl | tar` 后 `sudo install`。
+
 ## 0.3.3 — 2026-12-06
 
 - 窄屏（用户 2026-12-06 缺陷清单）：

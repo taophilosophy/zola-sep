@@ -12,9 +12,11 @@ Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部
 | 功能 | 说明 |
 | ---- | ---- |
 | 三栏布局 | 固定侧栏（≥60rem）＋正文＋右栏大纲（≥80rem）；正文列 `min(68rem, 100%)`，版心 90/110/130rem 三档，侧栏 17/18rem、≥90rem 为 `clamp(18rem, 15vw, 22rem)` |
-| 顶栏 | 品牌居侧栏列中线；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
+| 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
+| 站点身份 | 根目录 `sep-site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值 |
+| 404 | Zola 0.23.6 只生成根 404.html，页面静态列出全部配置语言（zh/en），无脚本依赖 |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持（进入当前分组时按 VitePress 语义自动展开） |
-| 顶部导航分组 | `[[extra.nav]]` 带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
+| 顶部导航分组 | `[[nav]]`（`sep-site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野 |
 | 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与 VitePress 容器等价的外观（注意/提示/重要/警告/谨慎） |
@@ -30,7 +32,8 @@ Zola 版 SEP-CN 阅读站主题。结构对齐 VitePress 默认主题：**顶部
 
 ```text
 zola-sep/
-├─ theme.toml
+├─ theme.toml                  # 主题元数据与 [extra.sep] 默认值
+├─ sep-site.toml               # 演示站身份（品牌、导航、仓库、编辑入口）
 ├─ templates/
 │  ├─ base.html  index.html  page.html  section.html  404.html
 │  ├─ components.html          # Tera 组件：导航、侧栏、大纲、badge、image、figure
@@ -42,7 +45,7 @@ zola-sep/
 │  ├─ fonts/                   # LXGW WenKai Screen 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
 ├─ content/                    # 演示站内容（安装主题时不复制）
-└─ zola.toml                   # 演示站配置
+└─ zola.toml                   # 演示站引擎配置
 ```
 
 ## 安装
@@ -52,7 +55,7 @@ git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep
 ```
 
 ```toml
-# zola.toml
+# zola.toml —— Zola 引擎配置与主题行为
 theme = "zola-sep"
 default_language = "zh"
 
@@ -62,11 +65,52 @@ lazy_async_image = true
 insert_anchor_links = "right"
 external_links_class = "external-link"   # 外链图标
 github_alerts = true                     # 提示块
+```
 
-[[extra.nav]]
+站点根目录另放 `sep-site.toml`（与 `zola.toml` 同级，见下节）。主题用 Zola 官方
+`load_data(path="sep-site.toml", required=false)` 读取，文件缺失时退到 `config.title`。
+
+## 站点身份（sep-site.toml）
+
+品牌、导航、仓库、编辑入口与分享图属于站点身份，不写进主题，也不写进 Zola 引擎配置。
+本地化字段写成表，导航标签写 `labels`：
+
+```toml
+github = "https://github.com/taophilosophy/SEP-CN"
+license = "CC BY-NC-SA 4.0"
+logo = "logo.svg"
+og_image = "og-cover.png"
+edit_base = "https://github.com/taophilosophy/SEP-CN/edit/main/"
+
+[brand]
+zh = "斯坦福哲学百科全书"
+en = "Stanford Encyclopedia of Philosophy"
+
+[tagline]
+zh = "斯坦福哲学百科全书简体中文翻译项目"
+en = "English source text mirrored for the SEP-CN translation project"
+
+[description]
+zh = "……"
+en = "……"
+
+[[nav]]
 key = "nav_home"
 path = "@/_index.md"
+labels = { zh = "首页", en = "Home" }
+
+[[nav]]
+key = "nav_catalog"
+url = "/mu-lu-s/"
+langs = ["zh"]
+labels = { zh = "分类目录" }
 ```
+
+| 键 | 说明 |
+| ---- | ---- |
+| `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language` |
+| `github` / `license` / `logo` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `og_image` 是 `static/` 内路径或绝对 URL |
+| `[[nav]]` | `labels`（本地化表）、`key`（翻译键兜底）或 `text`；`path`（`@/` 页）或 `url`；`langs` 限定语言；`items` 下拉分组（可嵌套、可给子项 `target` / `active_match`） |
 
 ## 配置
 
@@ -74,18 +118,12 @@ path = "@/_index.md"
 | ---- | ---- | ---- |
 | `[languages.<code>].title/description` | 是 | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
 | `[translations]` | 是 | 默认语言的结构文案；其他语言放 `[languages.<code>.translations]` |
-| `[extra].brand` | 否 | 顶栏与页脚站点名，缺省取 `config.title` |
-| `[extra].tagline` | 否 | 页脚副标题 |
-| `[extra].github` | 否 | 页脚 GitHub / Issues 链接前缀 |
-| `[extra].edit_base` | 否 | “在 GitHub 编辑此页”前缀，与 `extra.source` 拼接 |
-| `[extra].og_image` | 否 | 分享卡片图（绝对 URL 或 `static/` 内路径，建议 1200×630 PNG） |
-| `[extra.nav[]]` | 否 | `key`（翻译键）或 `text`；`path`（`@/` 页）或 `url`；`langs = ["zh"]` 限定语言；`items` 变为下拉分组（可嵌套、可给子项 `target`） |
-| `[extra.sep].outline` | 否 | 大纲级别：`false`、数字、`[2, 4]` 或 `"deep"`（默认 `[2, 3]`） |
+| `[extra.sep].outline` | 否 | 大纲级别：`false`、数字、`[2, 4]` 或 `"deep"`（默认 `[2, 3]`，见 `theme.toml`） |
 | `[extra.sep].sidebar` / `.aside` | 否 | 全站关闭侧栏／右栏（`aside = "left"` 可放左） |
 | `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
-| `[extra.sep].og_image` | 否 | 同 `[extra].og_image`，页面级优先 |
+| `[extra.sep].og_image` | 否 | 页面级分享图缺省值；优先 `sep-site.toml` 的 `og_image` |
 
-主题需要的翻译键：`skip topnav language search theme_toggle catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close`。
+主题需要的翻译键：`skip topnav language search theme_toggle theme_to_light theme_to_dark footnote_back catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close not_found_title not_found_body not_found_home`。
 缺键会让 `trans()` 报错，默认语言与各译文语言都要定义。
 
 ## 页面开关（对齐 VitePress front matter）

@@ -955,8 +955,15 @@ html[data-theme="dark"] .sep-entry-body img.light {
   line-height: 1;
 }
 
-.sep-404 h1 {
+.sep-404-lang h2 {
   margin-top: 0.2em;
+}
+
+/* 多语言 404 区块同时显示，用分隔线区分。 */
+.sep-404-lang + .sep-404-lang {
+  margin-top: 3rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--sep-hairline);
 }
 
 /* ———————————————————————————————— 脚注：回退态（无 JS）与 littlefoot 气泡 ———————————————————————————————— */

@@ -19,9 +19,14 @@
   {%- endif -%}
 {%- endcomponent %}
 
-{# 导航条目的标签：text，或翻译键 key 对应的译文。 #}
-{% component sep.nav_label(item: map, @lang) -%}
-  {%- if item.key is defined -%}{{ trans(key=item.key, lang=lang) }}{%- else -%}{{ item.text | default(value="") }}{%- endif -%}
+{# 导航条目的标签：labels[当前语言] 优先（站点数据），其次 text，最后翻译键 key。 #}
+{% component sep.nav_label(item: map, @lang, @config) -%}
+  {%- set label = "" -%}
+  {%- if item.labels is defined -%}
+    {%- set label = item.labels | get(key=lang, default="") -%}
+    {%- if label == "" -%}{%- set label = item.labels | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- endif -%}
+  {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ trans(key=item.key, lang=lang) }}{%- endif -%}
 {%- endcomponent %}
 
 {# 导航条目的链接：url 原样；path（@/ 站内页）先取当前语言的页面，缺译文退回默认语言；
@@ -151,6 +156,18 @@
     {%- endif -%}
   {%- endfor -%}
   </ul>
+{% endcomponent %}
+
+{# ———————————————————————————————— 404 ———————————————————————————————— #}
+
+{# 单个语言的 404 区块。Zola 0.23.6 全站只生成一个根 404.html（见 072 记录），
+   模板无法得知访问路径的语言，因此静态列出所有语言；不用脚本嗅探路径。 #}
+{% component sep.not_found(lang: string, @config) %}
+  <section class="sep-404-lang" lang="{{ lang }}">
+    <h2>{{ trans(key='not_found_title', lang=lang) }}</h2>
+    <p>{{ trans(key='not_found_body', lang=lang) }}</p>
+    <p><a class="sep-btn sep-btn-primary" href="{{ get_url(path='/', lang=lang, trailing_slash=true) }}">{{ trans(key='not_found_home', lang=lang) }}</a></p>
+  </section>
 {% endcomponent %}
 
 {# ———————————————————————————————— 侧栏 ———————————————————————————————— #}

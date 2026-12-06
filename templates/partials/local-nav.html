@@ -1,7 +1,7 @@
-{# 窄屏本地导航（对齐 VitePress VPLocalNav）：<80rem 显示，首页不显示。
+{# 窄屏本地导航（对齐 VitePress VPLocalNav）：<80rem 显示；首页同样保留，
+   使首页与分类目录等页面的内容起点高度一致。
    左侧是打开侧栏的“目录”按钮（有侧栏且 <60rem 时可见），其余为“本页目录”下拉——
    面板顶部即“回到顶部”；没有大纲的页面直接给“回到顶部”链接。全部用原生 details 与锚点，无需 JS。 #}
-{% if not is_home %}
 <div class="sep-local-nav">
   <div class="sep-local-nav-inner">
     {% if has_sidebar %}
@@ -27,4 +27,3 @@
     {% endif %}
   </div>
 </div>
-{% endif %}

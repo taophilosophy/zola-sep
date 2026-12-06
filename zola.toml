@@ -74,6 +74,9 @@ search_error = "搜索索引尚未生成。构建后运行 pagefind --site publi
 search_navigate = "切换"
 search_select = "打开"
 search_close = "关闭"
+not_found_title = "页面不存在"
+not_found_body = "可能是卷册路径调整或链接过期。可以回到首页重新进入。"
+not_found_home = "回到首页"
 
 [languages.zh]
 title = "SEP CN 主题"
@@ -134,32 +137,6 @@ search_error = "The search index has not been built yet. Run pagefind --site pub
 search_navigate = "to navigate"
 search_select = "to select"
 search_close = "to close"
-
-[extra]
-brand = "SEP CN 主题"
-tagline = "Zola 版 SEP 阅读站主题"
-github = "https://github.com/taophilosophy/zola-sep"
-license = "BSD-2-Clause"
-description = "结构对齐 SEP-CN 阅读站：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
-# 分享卡片用图；不设则只输出文字类 OG 标签
-og_image = ""
-
-# 顶部导航：平链项；带 items 的项在顶栏渲染为下拉、窄屏渲染为手风琴
-[[extra.nav]]
-key = "nav_home"
-path = "@/_index.md"
-
-[[extra.nav]]
-key = "nav_demo"
-path = "@/demo/_index.md"
-
-[[extra.nav]]
-key = "nav_library"
-items = [
-  { key = "nav_catalog", path = "@/demo/volume/_index.md" },
-  { key = "nav_zola", url = "https://www.getzola.org", target = "_blank" },
-]
-
-[extra.sep]
-# 页内大纲默认取 2–3 级；逐页可在 front matter 的 [extra] 用 outline 覆盖
-outline = [2, 3]
+not_found_title = "Page not found"
+not_found_body = "The volume path may have changed or the link is out of date. Return to the home page to continue."
+not_found_home = "Back to home"

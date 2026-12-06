@@ -69,8 +69,36 @@
 {%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
 {%- set html_lang = lang | default(value=config.default_language) -%}
+{# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 sep-site.toml 提供，
+   用 Zola 官方 load_data 读取（按文件修改时间缓存），主题不写死站点数据。
+   本地化字段写成 { zh = "...", en = "..." }；缺当前语言时回退默认语言，
+   再缺数据时品牌取 config.title、页脚取 config.description，主题仍可单独使用。 #}
+{%- set site = load_data(path="sep-site.toml", required=false) | default(value={}) -%}
+{%- set site_brand = "" -%}
+{%- if site.brand is defined -%}
+  {%- set site_brand = site.brand | get(key=html_lang, default="") -%}
+  {%- if site_brand == "" -%}{%- set site_brand = site.brand | get(key=config.default_language, default="") -%}{%- endif -%}
+{%- endif -%}
+{%- if site_brand == "" -%}{%- set site_brand = config.title -%}{%- endif -%}
+{%- set site_tagline = "" -%}
+{%- if site.tagline is defined -%}
+  {%- set site_tagline = site.tagline | get(key=html_lang, default="") -%}
+  {%- if site_tagline == "" -%}{%- set site_tagline = site.tagline | get(key=config.default_language, default="") -%}{%- endif -%}
+{%- endif -%}
+{%- if site_tagline == "" -%}{%- set site_tagline = config.description -%}{%- endif -%}
+{%- set site_description = "" -%}
+{%- if site.description is defined -%}
+  {%- set site_description = site.description | get(key=html_lang, default="") -%}
+  {%- if site_description == "" -%}{%- set site_description = site.description | get(key=config.default_language, default="") -%}{%- endif -%}
+{%- endif -%}
+{%- if doc_description == "" and site_description != "" %}{% set doc_description = site_description %}{% endif -%}
+{%- set site_logo = site.logo | default(value="") -%}
+{%- set site_github = site.github | default(value="") -%}
+{%- set site_edit_base = site.edit_base | default(value="") -%}
+{%- set site_og_image = site.og_image | default(value="") -%}
+{%- set site_nav = site.nav | default(value=[]) -%}
 <!DOCTYPE html>
-<html lang="{{ html_lang }}" data-theme="light"{% if has_navbar and not is_home %} class="has-local-nav"{% endif %}>
+<html lang="{{ html_lang }}" data-theme="light"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>
   {% include "partials/head.html" %}
 </head>
@@ -79,7 +107,7 @@
   {% if has_navbar %}{% include "partials/header.html" %}{% endif %}
 
   {# 窄屏本地导航：打开侧栏的按钮、本页大纲下拉与回到顶部；≥80rem 由右栏大纲接管。 #}
-  {% if has_navbar and not is_home %}{% include "partials/local-nav.html" %}{% endif %}
+  {% if has_navbar %}{% include "partials/local-nav.html" %}{% endif %}
 
   <div class="sep-layout">
     {% if has_sidebar %}{% include "partials/sidebar.html" %}{% endif %}
@@ -98,12 +126,12 @@
   {% include "partials/footer.html" %}
   {% include "partials/search.html" %}
 
-  <script type="module" src="{{ get_url(path='js/theme.js') }}"></script>
-  <script type="module" src="{{ get_url(path='js/nav.js') }}"></script>
-  <script type="module" src="{{ get_url(path='js/toc.js') }}"></script>
-  <script type="module" src="{{ get_url(path='js/search.js') }}"></script>
-  <script type="module" src="{{ get_url(path='js/math.js') }}"></script>
-  <script type="module" src="{{ get_url(path='js/footnotes.js') }}"></script>
+  <script type="module" src="{{ get_url(path='js/theme.js', cachebust=true) }}"></script>
+  <script type="module" src="{{ get_url(path='js/nav.js', cachebust=true) }}"></script>
+  <script type="module" src="{{ get_url(path='js/toc.js', cachebust=true) }}"></script>
+  <script type="module" src="{{ get_url(path='js/search.js', cachebust=true) }}"></script>
+  <script type="module" src="{{ get_url(path='js/math.js', cachebust=true) }}"></script>
+  <script type="module" src="{{ get_url(path='js/footnotes.js', cachebust=true) }}"></script>
   {% block scripts %}{% endblock scripts %}
 </body>
 </html>

@@ -20,9 +20,8 @@ if (links.length) {
   let activeHash = null;
 
   function absoluteTop(element) {
-    let top = 0;
-    for (let node = element; node && node !== document.body; node = node.offsetParent) top += node.offsetTop;
-    return top;
+    // 视口坐标 + 滚动量；不沿 offsetParent 累加，避免定位祖先与变换导致偏差。
+    return element.getBoundingClientRect().top + window.scrollY;
   }
 
   function activate(hash) {
@@ -38,7 +37,7 @@ if (links.length) {
   function update() {
     if (!headings.length || !asideVisible.matches) return;
     const scrollY = window.scrollY;
-    const atBottom = scrollY + window.innerHeight - document.body.offsetHeight >= 0;
+    const atBottom = scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
     const marks = headings
       .map((element) => ({
         hash: '#' + element.id,

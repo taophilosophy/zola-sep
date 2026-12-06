@@ -1,7 +1,8 @@
 const root = document.documentElement;
 const toggle = document.querySelector('[data-theme-toggle]');
 
-if (/Mac|iPhone|iPad|iPod/.test(navigator.platform)) {
+const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+if (/Mac|iPhone|iPad|iPod/.test(platform)) {
   root.classList.add('sep-mac');
 }
 
