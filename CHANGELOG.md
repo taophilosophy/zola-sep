@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.0.0 — 2026-12-07
+
+主题契约冻结。模板层按 Tera 2.4（Zola 0.23.6）重排，页面输出与 0.4.x 兼容，
+但 i18n 文件位置与覆盖方式有迁移项（见 `MIGRATION-1.0.md`）。
+
+### i18n
+
+- 主题词典从 `i18n/` 迁到 `static/sep-i18n/`：`load_data` 会按“站点根 → 站点 static →
+  主题 static”解析，主题不再需要知道自己的目录名；站点把主题装到任意目录都能取到默认词典。
+- 界面文案改为六层合并：主题 en → 主题默认语言 → 主题当前语言 → 站点 en →
+  站点默认语言 → 站点当前语言。站点根 `i18n/<lang>.toml` 只写差量即可，缺键自动回退。
+- `anchor-link.html` 同样读主题词典与站点覆盖；不再硬编码 `themes/zola-sep`。
+- 语言菜单的 `lang_*` 键加运行时兜底；`og:locale` 缺键时不输出。
+- 新增 `bun run check:i18n`：键集一致性、模板引用完整性、值不得含引号/反斜杠（CSS 注入约束）。
+
+### 组件
+
+- `templates/components.html` 拆为 `templates/components/{util,nav,sidebar,toc,content,error}.html`，
+  共 14 个组件；Tera 全局注册，调用方无需改动。
+- 组件补类型标注（`items: array`、`min/max: integer`、`@config: map` 等）。
+- `{% set x = <component /> %}` 取代 `{% set x %}...{% endset %}`，减少空白控制噪音。
+- `image`：深浅色两张图各自读取 `get_image_metadata`（修复浅色图复用深色图宽高的缺陷）；
+  支持 `...attrs` 透传少量合法属性。
+- `figure`：支持 `...attrs` 与块形式 body 图注（body 以 HTML 输出，调用方需确保内容可信）。
+- `badge`：`type` 白名单归一，未知值按 `tip` 处理。
+- `sep.rel_path`：`mailto:`/`tel:`/`ftp:`/`data:` 等 scheme 与空 href 输出空串，不参与高亮比较。
+- 侧栏与分区卡片的 `get_section` 加 `allow_missing` 并回退默认语言；缺译文不再中断构建。
+- 首页侧栏 `expand_all` 在递归中正确传递（“展开整棵目录”语义成立）。
+
+### 骨架与可访问性
+
+- 新增 `base-bare.html`（无导航骨架）与 `partials/head-assets.html`、`partials/scripts.html`；
+  `404.html` 改为 `extends base-bare`，样式只加载一份。
+- `base.html` 增加 `head_extra`、`content_before`、`content_after`、`body_end` 扩展 block，
+  站点可用 `super()` 追加而不必复制整份模板。
+- `<html>` 增加 `dir="{{ text_direction() }}"`；RTL 语言开箱可用。
+- 导航屏加 `role="dialog"`、`aria-modal` 与 Tab 焦点陷阱；搜索结果为 `aria-live`；
+  TOC 当前项带 `aria-current="location"`；正文宽表格补 `tabindex` 便于键盘横向滚动；
+  补 `forced-colors` 边框。
+- 词条页输出 schema.org `ScholarlyArticle` 微数据；补 `hreflang="x-default"`。
+
+### 工程
+
+- 新增 `package.json`（bun）：`build`、`check`、`check:i18n`。
+- 新增 `scripts/fixture-build.sh`：主题改名、无 `sep-site.toml`、单语、RTL 四条契约路径；
+  CI 在构建后运行 i18n 校验与 fixture。
+- README 重写为契约文档；`MIGRATION-1.0.md` 给出 0.4.x 升级步骤。
+
 ## 0.4.3 — 2026-12-07
 
 - **移动端宽表格**：`<60rem` 时 `.sep-entry-body table` 改为 `display:block; overflow-x:auto`。

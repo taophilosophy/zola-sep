@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# 主题契约 fixture：在临时目录搭最小站点，验证主题改名、无站点身份、
+# 单语与 RTL 双语四条回退路径都能构建。CI 与本地（Git Bash）都可运行：
+#   ZOLA=/path/to/zola bash scripts/fixture-build.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ZOLA="${ZOLA:-zola}"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+make_theme() {
+  local site="$1" name="$2"
+  mkdir -p "$site/themes/$name"
+  cp -R "$ROOT/templates" "$ROOT/static" "$ROOT/theme.toml" "$site/themes/$name/"
+}
+
+# 1) 单语 + 主题目录改名 + 无 sep-site.toml
+SITE="$TMP/renamed"
+make_theme "$SITE" "renamed-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Fixture"
+theme = "renamed-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+test -f "$SITE/public/index.html"
+grep -q 'Fixture' "$SITE/public/index.html"
+grep -q '首页' "$SITE/public/index.html"
+grep -q '目录' "$SITE/public/index.html"
+
+# 2) RTL 双语 + 站点 i18n 差量覆盖（只写一个键，其余取主题默认）
+SITE="$TMP/rtl"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content" "$SITE/i18n"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+
+[languages.ar]
+title = "اختبار"
+TOML
+cat > "$SITE/i18n/zh.toml" <<'TOML'
+search = "检索"
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+cat > "$SITE/content/_index.ar.md" <<'MD'
++++
+title = "الرئيسية"
++++
+نص.
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+test -f "$SITE/public/index.html"
+test -f "$SITE/public/ar/index.html"
+grep -q 'dir="rtl"' "$SITE/public/ar/index.html"
+grep -q '检索' "$SITE/public/index.html"
+
+echo "fixture 构建通过"

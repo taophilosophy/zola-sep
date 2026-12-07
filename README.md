@@ -7,26 +7,32 @@ Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部�
 > 非官方主题，与斯坦福大学或《斯坦福哲学百科全书》（SEP）无隶属关系。本仓库不包含 SEP 正文、译文或图片；
 > 演示内容均为自写占位文本。
 
+**1.0.0 起契约冻结**：模板层、`sep-site.toml`、i18n 与 front matter 开关按本文件执行；
+破坏性改动走主版本号与 `MIGRATION-*.md`。
+
 ## 功能
 
 | 功能 | 说明 |
 | ---- | ---- |
 | 三栏布局 | 固定侧栏（≥60rem）＋正文＋右栏大纲（≥80rem）；正文列 `min(68rem, 100%)`，版心 90/110/130rem 三档，侧栏 17/18rem、≥90rem 为 `clamp(18rem, 15vw, 22rem)` |
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
-| 站点身份 | 根目录 `sep-site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值 |
-| 404 | Zola 0.23.6 只生成根 404.html，页面静态列出全部配置语言（zh/en），无脚本依赖 |
-| 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持（进入当前分组时按旧站语义自动展开） |
+| 站点身份 | 根目录 `sep-site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；文件缺失时退 `config.title` / `config.description` |
+| 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
+| 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 顶部导航分组 | `[[nav]]`（`sep-site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
-| 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野 |
+| 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
 | 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观（注意/提示/重要/警告/谨慎） |
-| 徽标与图片 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图按主题择一显示 |
-| 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标，与 Zola 官方文档站同路 |
-| 文末区 | 对齐阅读站文末区：编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
-| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 由 Pagefind 自动分索引（只搜当前语言）；结果按“词条 › 小节”面包屑列出，详细列表显示摘录，↑↓ 选择、回车打开、Esc 关闭 |
+| 正文组件 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图各自取尺寸；`figure` 支持块形式 body 图注 |
+| 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标 |
+| 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
+| 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 自动分索引；结果列表 `aria-live="polite"`，↑↓ 选择、回车打开、Esc 关闭 |
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
-| 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索均按当前语言取内容，缺译文的导航项退回默认语言 |
-| 内置资源 | MathJax `tex-svg.js`、LXGW WenKai Screen（unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
+| 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
+| 无障碍 | 跳过链接、导航屏 `role="dialog"`＋焦点陷阱、TOC `aria-current`、搜索 `aria-live`、宽表格 `tabindex` 可键盘横向滚动、`prefers-reduced-motion`、`forced-colors` 边框 |
+| 结构化数据 | 词条页输出 schema.org `ScholarlyArticle` 微数据（headline/author/inLanguage/datePublished/dateModified/description） |
+| 内置资源 | MathJax `tex-svg.js`、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
+| 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
 ## 目录结构
 
@@ -34,18 +40,28 @@ Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部�
 zola-sep/
 ├─ theme.toml                  # 主题元数据与 [extra.sep] 默认值
 ├─ sep-site.toml               # 演示站身份（品牌、导航、仓库、编辑入口）
-├─ i18n/                       # 界面文案 zh.toml / en.toml（站点可整份覆盖）
 ├─ templates/
-│  ├─ base.html  index.html  page.html  section.html  404.html
-│  ├─ components.html          # Tera 组件：导航、侧栏、大纲、badge、image、figure
-│  ├─ anchor-link.html
-│  └─ partials/                # head/header/local-nav/sidebar/toc/doc-footer/footer/search
+│  ├─ base.html                # 有导航骨架；布局开关计算与扩展 block
+│  ├─ base-bare.html           # 无导航骨架（404 等独立页）
+│  ├─ index.html  page.html  section.html  404.html  anchor-link.html
+│  ├─ components/              # Tera 组件库
+│  │  ├─ util.html             # rel_path / nav_label / nav_href / nav_active
+│  │  ├─ nav.html              # menu_items / nav_bar / nav_screen
+│  │  ├─ sidebar.html          # sidebar / sidebar_items
+│  │  ├─ toc.html              # toc_items
+│  │  ├─ content.html          # badge / image / figure
+│  │  └─ error.html            # not_found
+│  └─ partials/                # head/head-assets/scripts/header/local-nav/sidebar/toc/
+│                              # entry-meta/doc-footer/footer/search
 ├─ static/
+│  ├─ sep-i18n/{zh,en}.toml    # 主题默认词典（站点根 i18n/ 可只写差量覆盖）
 │  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
-│  ├─ js/{theme,nav,toc,search,math,footnotes,littlefoot}.js
-│  ├─ fonts/                   # LXGW WenKai Screen 子集 + OFL.txt
+│  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot}.js
+│  ├─ fonts/                   # 霞鹜文楷 GB／等宽 GB、Source Sans Pro 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
+├─ scripts/                    # check-i18n.mjs（bun）、fixture-build.sh
 ├─ content/                    # 演示站内容（安装主题时不复制）
+├─ package.json                # bun 脚本：build / check / check:i18n
 └─ zola.toml                   # 演示站引擎配置
 ```
 
@@ -57,7 +73,7 @@ git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep
 
 ```toml
 # zola.toml —— Zola 引擎配置与主题行为
-theme = "zola-sep"
+theme = "zola-sep"          # 任意目录名均可；主题不依赖自己的目录名
 default_language = "zh"
 
 [markdown]
@@ -109,23 +125,46 @@ labels = { zh = "分类目录" }
 
 | 键 | 说明 |
 | ---- | ---- |
-| `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language` |
+| `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language`，再缺回退 `config` |
 | `github` / `license` / `logo` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `og_image` 是 `static/` 内路径或绝对 URL |
 | `[[nav]]` | `labels`（本地化表）、`key`（翻译键兜底）或 `text`；`path`（`@/` 页）或 `url`；`langs` 限定语言；`items` 下拉分组（可嵌套、可给子项 `target` / `active_match`） |
+
+`[[nav]]` 每项至少要有 `path` 或 `url`；找不到页面且没有回退时该项不渲染。
+
+## i18n 契约
+
+主题默认词典在 `static/sep-i18n/zh.toml`、`static/sep-i18n/en.toml`。站点在根目录
+`i18n/<lang>.toml` **只写需要改的键**即可，不用整份复制。
+
+合并顺序（低 → 高）：
+
+1. `static/sep-i18n/en.toml`（主题兜底）
+2. `static/sep-i18n/<default_language>.toml`（主题默认语言）
+3. `static/sep-i18n/<lang>.toml`（主题当前语言）
+4. `i18n/en.toml`（站点兜底）
+5. `i18n/<default_language>.toml`（站点默认语言）
+6. `i18n/<lang>.toml`（站点当前语言）
+
+`load_data` 会按“站点根 → 站点 static → 主题 static”的顺序找文件，所以主题词典与站点差量
+用不同路径分开取；站点把主题装到任何目录名都不影响。`anchor-link.html` 的上下文没有 `config`，
+但它同样能通过 `load_data` 读到主题词典与站点覆盖。
+
+约束：词典值不得含双引号、反斜杠或换行（`head.html` 会把提示块文案注入 CSS 字符串）；
+`bun run check:i18n` 会校验键集完整性与这条约束。
 
 ## 配置
 
 | 键 | 必填 | 说明 |
 | ---- | ---- | ---- |
 | `[languages.<code>].title/description` | 是 | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
-| `i18n/<code>.toml` | 否 | 界面文案覆盖；主题自带 `i18n/zh.toml`、`i18n/en.toml`，站点同名文件按 `load_data` 优先，缺语言退英文。`zola.toml` 不需要 `[translations]` |
+| `i18n/<code>.toml` | 否 | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
 | `[extra.sep].outline` | 否 | 大纲级别：`false`、数字、`[2, 4]` 或 `"deep"`（默认 `[2, 3]`，见 `theme.toml`） |
 | `[extra.sep].sidebar` / `.aside` | 否 | 全站关闭侧栏／右栏（`aside = "left"` 可放左） |
 | `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
 | `[extra.sep].og_image` | 否 | 页面级分享图缺省值；优先 `sep-site.toml` 的 `og_image` |
 
-主题自带翻译键（`i18n/zh.toml`、`i18n/en.toml`）：`skip topnav language search theme_toggle theme_to_light theme_to_dark footnote_back catalog toc subsections entries issues updated lang_zh lang_en nav_* version_translated version_original version_mirror first_published substantive_revision authors edit_page prev_page next_page pager anchor_link nav_screen sidebar_menu return_to_top collapse_section expand_section og_locale alert_note alert_tip alert_important alert_warning alert_caution search_details search_reset search_back search_no_results search_error search_navigate search_select search_close not_found_title not_found_body not_found_home`。
-新增语言时复制 `i18n/en.toml` 为 `i18n/<code>.toml` 并整份翻译；不要只写差量。
+主题自带翻译键见 `static/sep-i18n/zh.toml`。新增语言时复制 `static/sep-i18n/en.toml`
+为 `static/sep-i18n/<code>.toml` 并整份翻译（主题层必须完整；站点层可只写差量）。
 
 ## 页面开关（页面级 front matter）
 
@@ -150,12 +189,12 @@ labels = { zh = "分类目录" }
 
 - 题名由题区统一渲染，正文**不要写一级标题**（一级标题留给分区内的大结构，如分类目录的分区标题）。
 - 提示块用 Zola 原生的 GitHub alerts：`> [!NOTE]`、`> [!TIP]`、`> [!IMPORTANT]`、
-  `> [!WARNING]`、`> [!CAUTION]`（≡ `::: danger`）；`::: details` 用原生 `<details><summary>`。
+  `> [!WARNING]`、`> [!CAUTION]`；`::: details` 用原生 `<details><summary>`。
   主题不解析 `:::` 语法（那需要预处理器，Zola 没有对应机制）。
 - 组件（内容启用 Tera 模板时可用；`skip_content_templating` 的正文不可用）：
 
 ```markdown
-行内徽标：{{<badge text="新" type="tip" />}}（type：note/tip/important/warning/caution）
+行内徽标：{{<badge text="新" type="tip" />}}（type：note/tip/important/warning/caution/danger/info）
 
 {{<figure src="assets/pic.png" alt="说明" caption="图注写入 figcaption" />}}
 
@@ -163,32 +202,49 @@ labels = { zh = "分类目录" }
 ```
 
 - 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
+- 组件属性：`image`/`figure` 支持少量透传属性（`fetchpriority`、`sizes`、`role`、`aria-label` 等）；
+  `figure` 的块形式 body 会作为 HTML 图注输出，调用方需确保内容可信。
+
+## 覆盖与扩展
+
+Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。
+优先用 `base.html` 提供的 block，而不是复制整份骨架：
+
+| block | 位置 |
+| ---- | ---- |
+| `head_extra` | `</head>` 前，追加 meta/CSS/脚本 |
+| `content_before` / `content_after` | 正文前后 |
+| `body_end` | 页脚之后、脚本之前 |
+| `toc` | 右栏大纲 |
+| `scripts` | 全站脚本之后 |
+
+子模板覆盖时可用 `{{ super() }}` 保留父内容。改样式优先在站点加 `static/css/site.css`
+并在覆盖后的 `templates/partials/head.html` 里引入，不要直接改主题子模块。
 
 ## 已知取舍
 
 - 不解析 `:::` 容器语法（改用 GitHub alerts 与原生 `<details>`，见上）。
 - 没有隐式的“图片下一行 `*说明*`”图注语法（用 `figure` 组件或原生 `<img>`＋`<figcaption>`）。
+- 结构化数据用 schema.org 微数据而非 JSON-LD：Zola/Tera 没有 JSON 编码过滤器，
+  微数据在 HTML 属性中自动转义，避免手写 JSON 的引号风险。
 - 搜索的 `Ctrl+P` / `Ctrl+N` 选择只在 Mac 上生效（与旧站相同）；↑↓ 在所有平台可用。
 - 不做 SPA 路由与预取（Zola 是多页应用）。
 - 侧栏只内联“当前分组”的子项（旧站 2026-10-30 裁定沿用）：大站每页不必背整本目录；
   其它分组为指向分区页的链接，需要展开的分组可在该分区 `_index.md` 写 `[extra] sidebar = "closed"`。
-
-## 覆盖与扩展
-
-Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。改样式优先在站点加
-`static/css/site.css` 并在覆盖后的 `templates/partials/head.html` 里引入，不要直接改主题子模块。
+- 提示块标题由 CSS 变量注入，文案不能含双引号或反斜杠（CI 校验）。
 
 ## 开发
 
 ```sh
-zola build      # 构建演示站
-zola check      # 链接检查
-zola serve      # 本地预览
+bun run build        # zola build（演示站）
+bun run check        # zola check --skip-external-links
+bun run check:i18n   # 词典键集与模板引用校验
+bash scripts/fixture-build.sh   # 契约 fixture：改名、无站点身份、单语、RTL
 ```
 
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
 
 ## 许可
 
-BSD-2-Clause。字体为 LXGW WenKai Screen（SIL OFL 1.1，见 `static/fonts/OFL.txt`）；MathJax 为 Apache-2.0；
+BSD-2-Clause。字体为霞鹜文楷 GB、霞鹜文楷等宽 GB 与 Source Sans Pro（均 SIL OFL 1.1，见 `static/fonts/OFL.txt`）；MathJax 为 Apache-2.0；
 littlefoot 为 MIT；版面尺寸与若干交互参照既有阅读站主题与 FreeBSD-ask 的主题配置。详见 `NOTICE`。

@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
+        with:
+          bun-version: 1.4.4
+
       - name: Install Zola 0.23.6
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
         with:
@@ -23,6 +28,12 @@ jobs:
 
       - name: Check links
         run: zola check --skip-external-links
+
+      - name: i18n contract
+        run: bun run check:i18n
+
+      - name: Contract fixtures
+        run: bash scripts/fixture-build.sh
 
       - name: Smoke test
         run: |
@@ -36,3 +47,8 @@ jobs:
           grep -q "sep-local-nav" public/demo/entry/index.html
           grep -q "sep-nav-group" public/demo/entry/index.html
           grep -q "og:title" public/demo/entry/index.html
+          grep -q 'dir="ltr"' public/index.html
+          grep -q "x-default" public/demo/entry/index.html
+          grep -q 'aria-live="polite"' public/demo/entry/index.html
+          grep -q 'itemprop="headline"' public/demo/entry/index.html
+          test "$(grep -c 'css/tokens.css' public/404.html)" -eq 1
