@@ -54,5 +54,3 @@
 {# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。
    约束：i18n 文案不得含双引号或反斜杠（CI 校验），否则会破坏 CSS 字符串。 #}
 <style>:root{--sep-alert-note:"{{ i18n.alert_note }}";--sep-alert-tip:"{{ i18n.alert_tip }}";--sep-alert-important:"{{ i18n.alert_important }}";--sep-alert-warning:"{{ i18n.alert_warning }}";--sep-alert-caution:"{{ i18n.alert_caution }}"}</style>
-
-{% include "partials/analytics.html" %}

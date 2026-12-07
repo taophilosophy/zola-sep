@@ -12,8 +12,9 @@
 - ID 做 `^G-[A-Z0-9]+$` 格式校验，不合法时整段不输出，避免配置值进入脚本。
 - 输出官方写法：`preconnect` + `async gtag.js` + `gtag("config", id)`；启用后浏览器向
   `googletagmanager.com` 发请求，合规由站点负责。
-- 契约 fixture 增加分析用例：默认无 `googletagmanager`，配置后输出带 ID 的脚本；
-  CI smoke 增加“演示站默认零分析请求”断言。
+- 契约 fixture 增加分析用例：默认无请求、配置后输出（含 preconnect）、非法 ID 不输出、
+  `config.extra.analytics` 回退、`respect_dnt` 命中时连 preconnect 都不发、`send_page_view=false`
+  参数；CI smoke 增加“演示站默认零分析请求”断言。
 
 ## 1.0.1 — 2026-12-07
 

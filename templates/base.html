@@ -123,6 +123,8 @@
 <head>
   {% include "partials/head.html" %}
   {% block head_extra %}{% endblock head_extra %}
+  {# 分析脚本放在 head_extra 之后：站点可用 head_extra 先放 CSP/meta 再加载第三方脚本。 #}
+  {% include "partials/analytics.html" %}
 </head>
 <body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ i18n.footnote_back | default(value='') }}">
   <a class="sep-skip" href="#sep-main">{{ i18n.skip }}</a>

@@ -2,29 +2,37 @@
    配置写在站点根 sep-site.toml（推荐）：
 
      [analytics]
-     service = "google"          # 省略时按 google 处理
+     service = "google"          # 省略时按 google 处理，大小写不敏感
      id = "G-XXXXXXXXXX"
      respect_dnt = true          # 可选：尊重 Do Not Track / Global Privacy Control
      send_page_view = true       # 可选：false 关闭自动 page_view
 
-   也兼容 Zola 生态常见的 zola.toml [extra.analytics] service/id。
-   ID 只接受 GA4 的 G- 前缀格式；不合法时整段不输出，避免把配置值注入脚本。 #}
+   也兼容 Zola 生态常见的 zola.toml [extra.analytics] service/id；sep-site.toml 优先。
+   ID 只接受 GA4 的 G- 前缀格式；不合法时整段不输出，避免把配置值注入脚本。
+   respect_dnt 命中时连 preconnect 都不发，避免提前连接 Google。 #}
 {%- set analytics = site.analytics | default(value={}) -%}
 {%- if not (analytics is map) -%}{%- set analytics = {} -%}{%- endif -%}
 {%- if not analytics.id -%}
   {%- set analytics = config.extra.analytics | default(value={}) -%}
 {%- endif -%}
-{%- set ga_service = analytics.service | default(value="google") -%}
+{%- if not (analytics is map) -%}{%- set analytics = {} -%}{%- endif -%}
+{%- set ga_service = "google" -%}
+{%- if analytics.service is string and analytics.service -%}{%- set ga_service = analytics.service | lower -%}{%- endif -%}
 {%- set ga_id = analytics.id | default(value="") -%}
 {%- if ga_service == "google" and ga_id is string and ga_id is matching(pat="^G-[A-Z0-9]+$") -%}
-  {%- set respect_dnt = analytics.respect_dnt | default(value=false) -%}
-  {%- set send_page_view = analytics.send_page_view | default(value=true) -%}
-  <link rel="preconnect" href="https://www.googletagmanager.com">
+  {%- set respect_dnt = analytics.respect_dnt is bool and analytics.respect_dnt -%}
+  {%- set send_page_view = not (analytics.send_page_view is bool and not analytics.send_page_view) -%}
   {%- if respect_dnt %}
   <script>
     (function () {
-      var dnt = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+      var dnt = navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" ||
+        window.doNotTrack === "1" || window.doNotTrack === "yes" ||
+        navigator.globalPrivacyControl === true;
       if (dnt) return;
+      var p = document.createElement("link");
+      p.rel = "preconnect";
+      p.href = "https://www.googletagmanager.com";
+      document.head.appendChild(p);
       var s = document.createElement("script");
       s.async = true;
       s.src = "https://www.googletagmanager.com/gtag/js?id={{ ga_id }}";
@@ -36,6 +44,7 @@
     })();
   </script>
   {%- else %}
+  <link rel="preconnect" href="https://www.googletagmanager.com">
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_id }}"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
