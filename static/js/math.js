@@ -10,9 +10,6 @@ if (body) {
 
     window.MathJax = {
       tex: {
-        // SEP 原文用 \unicode{xNNNN} 表示特殊码位（如 U+2044 分数斜线）；
-        // 该命令由 unicode 扩展提供，tex-svg 单文件已内置，显式启用即可。
-        packages: { '[+]': ['unicode'] },
         inlineMath: [['$', '$'], ['\\(', '\\)']],
         displayMath: [['$$', '$$'], ['\\[', '\\]']]
       },
