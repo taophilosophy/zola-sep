@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 — 2026-12-08
+
+### 分析
+
+- 新增 `templates/partials/analytics.html`：可选 Google Analytics 4（gtag.js）集成。
+  默认关闭，未配置时零请求；由 `head.html` 引入，404（`base-bare.html`）不加载。
+- 配置放站点根 `sep-site.toml` 的 `[analytics]`：`service`（默认 google）、`id`（GA4 `G-` 格式）、
+  可选 `respect_dnt`（Do Not Track / Global Privacy Control）与 `send_page_view`。
+  兼容 Zola 生态的 `zola.toml [extra.analytics]`，`sep-site.toml` 优先。
+- ID 做 `^G-[A-Z0-9]+$` 格式校验，不合法时整段不输出，避免配置值进入脚本。
+- 输出官方写法：`preconnect` + `async gtag.js` + `gtag("config", id)`；启用后浏览器向
+  `googletagmanager.com` 发请求，合规由站点负责。
+- 契约 fixture 增加分析用例：默认无 `googletagmanager`，配置后输出带 ID 的脚本；
+  CI smoke 增加“演示站默认零分析请求”断言。
+
 ## 1.0.1 — 2026-12-07
 
 - **字体（全部自托管，SIL OFL 1.1）**：简体中文正文与界面改用霞鹜文楷 GB，代码等宽改用

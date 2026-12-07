@@ -166,6 +166,23 @@ labels = { zh = "分类目录" }
 主题自带翻译键见 `static/sep-i18n/zh.toml`。新增语言时复制 `static/sep-i18n/en.toml`
 为 `static/sep-i18n/<code>.toml` 并整份翻译（主题层必须完整；站点层可只写差量）。
 
+## 分析（Google Analytics 4）
+
+默认关闭，未配置时不向 Google 发任何请求。在站点根 `sep-site.toml` 增加：
+
+```toml
+[analytics]
+service = "google"          # 省略时按 google 处理
+id = "G-XXXXXXXXXX"         # 只接受 GA4 的 G- 前缀格式
+respect_dnt = true          # 可选：尊重 Do Not Track / Global Privacy Control
+send_page_view = true       # 可选：false 关闭自动 page_view
+```
+
+也兼容 Zola 生态常见的 `zola.toml` `[extra.analytics]`（`service` / `id`）；`sep-site.toml` 优先。
+主题输出官方 gtag.js：`preconnect` + `async` 脚本 + `gtag("config", id)`；ID 格式不合法时整段不输出。
+启用后浏览器会向 `googletagmanager.com` 发请求；是否合规（隐私政策、同意管理、地区法律）由站点自行负责。
+404 页（`base-bare.html`）不加载分析脚本。若站点使用 CSP，需允许 `googletagmanager.com` 与内联配置脚本。
+
 ## 页面开关（页面级 front matter）
 
 写在页面的 `[extra]` 里；键名随 Zola 用 snake_case。不写则取主题配置或内置默认。

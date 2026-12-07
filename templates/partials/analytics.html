@@ -1,0 +1,47 @@
+{# Google Analytics 4（gtag.js）可选集成。默认关闭：未配置 service/id 时不输出任何请求。
+   配置写在站点根 sep-site.toml（推荐）：
+
+     [analytics]
+     service = "google"          # 省略时按 google 处理
+     id = "G-XXXXXXXXXX"
+     respect_dnt = true          # 可选：尊重 Do Not Track / Global Privacy Control
+     send_page_view = true       # 可选：false 关闭自动 page_view
+
+   也兼容 Zola 生态常见的 zola.toml [extra.analytics] service/id。
+   ID 只接受 GA4 的 G- 前缀格式；不合法时整段不输出，避免把配置值注入脚本。 #}
+{%- set analytics = site.analytics | default(value={}) -%}
+{%- if not (analytics is map) -%}{%- set analytics = {} -%}{%- endif -%}
+{%- if not analytics.id -%}
+  {%- set analytics = config.extra.analytics | default(value={}) -%}
+{%- endif -%}
+{%- set ga_service = analytics.service | default(value="google") -%}
+{%- set ga_id = analytics.id | default(value="") -%}
+{%- if ga_service == "google" and ga_id is string and ga_id is matching(pat="^G-[A-Z0-9]+$") -%}
+  {%- set respect_dnt = analytics.respect_dnt | default(value=false) -%}
+  {%- set send_page_view = analytics.send_page_view | default(value=true) -%}
+  <link rel="preconnect" href="https://www.googletagmanager.com">
+  {%- if respect_dnt %}
+  <script>
+    (function () {
+      var dnt = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+      if (dnt) return;
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtag/js?id={{ ga_id }}";
+      document.head.appendChild(s);
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("js", new Date());
+      gtag("config", "{{ ga_id }}"{% if not send_page_view %}, { send_page_view: false }{% endif %});
+    })();
+  </script>
+  {%- else %}
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_id }}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag("js", new Date());
+    gtag("config", "{{ ga_id }}"{% if not send_page_view %}, { send_page_view: false }{% endif %});
+  </script>
+  {%- endif %}
+{%- endif -%}

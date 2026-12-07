@@ -38,6 +38,7 @@ test -f "$SITE/public/index.html"
 grep -q 'Fixture' "$SITE/public/index.html"
 grep -q '首页' "$SITE/public/index.html"
 grep -q '目录' "$SITE/public/index.html"
+! grep -q 'googletagmanager' "$SITE/public/index.html"
 
 # 2) RTL 双语 + 站点 i18n 差量覆盖（只写一个键，其余取主题默认）
 SITE="$TMP/rtl"
@@ -73,5 +74,36 @@ test -f "$SITE/public/index.html"
 test -f "$SITE/public/ar/index.html"
 grep -q 'dir="rtl"' "$SITE/public/ar/index.html"
 grep -q '检索' "$SITE/public/index.html"
+! grep -q 'googletagmanager' "$SITE/public/index.html"
+
+# 3) Google Analytics：未配置零请求，配置后输出带 ID 的 gtag.js
+SITE="$TMP/analytics"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Analytics Fixture"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/sep-site.toml" <<'TOML'
+[brand]
+zh = "Analytics Fixture"
+
+[analytics]
+service = "google"
+id = "G-TEST123456"
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+grep -q 'googletagmanager.com/gtag/js?id=G-TEST123456' "$SITE/public/index.html"
+grep -q 'gtag("config", "G-TEST123456")' "$SITE/public/index.html"
 
 echo "fixture 构建通过"
