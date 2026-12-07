@@ -33,11 +33,15 @@ if (body) {
       seen.set(label, n);
 
       const sup = link.parentElement;
-      // 保留 Zola 原引用 id（fr-<key>-<n>）：References 列表的「返回原文」与
-      // 气泡内回链都指向它；littlefoot 按链接 hash 找定义，不依赖 sup.id。
-      const refId = sup && sup.id ? sup.id : '';
+      // 保留 Zola 原引用 id（fr-<key>-<n>）：References 列表的「返回原文」指向它。
+      // 气泡回链若也指向该 id，会被 littlefoot 按引用 id 剥离；另插一个
+      // fnref 锚点专供气泡回链，两者互不干扰。
       if (sup && sup.tagName === 'SUP') {
-        if (!sup.id) sup.id = 'fnref:' + n;
+        if (!sup.id) sup.id = 'sepref:' + n;
+        const anchor = document.createElement('span');
+        anchor.id = 'fnref:' + n;
+        anchor.className = 'sep-fnref-anchor';
+        sup.after(anchor);
         sup.classList.add('footnote-ref');
       }
       link.setAttribute('href', '#fn:' + n);
@@ -56,7 +60,7 @@ if (body) {
       def.remove();
 
       const back = document.createElement('a');
-      back.href = refId ? '#' + refId : '#fnref:' + n;
+      back.href = '#fnref:' + n;
       back.className = 'footnote-backref';
       back.setAttribute('aria-label', document.body.dataset.footnoteBack || 'Back to reference');
       back.textContent = '↩';
