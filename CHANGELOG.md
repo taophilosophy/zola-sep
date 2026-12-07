@@ -5,6 +5,10 @@
 - **顶栏导航基线**：`.sep-topnav-list > li` 显式 `margin: 0`，挡住 `base.css` 正文规则
   `li + li { margin-top: .25em }` 的外溢。此前第二项起整体下移 4px，首项（如“首页”）
   与后续项（如“分类目录”）文字基线相差 2px；1280px 实测四项 top／文本基线现已一致。
+- **脚注锚点与返回原文**：`footnotes.js` 不再覆盖 Zola 原引用 id（`fr-<key>-<n>`），
+  脚注回链与 References 列表的“返回正文引用”都指向该锚点；littlefoot 的气泡不再
+  删掉回链（其剥离规则只匹配原引用链接的 hash）。列表回链由 builder 输出
+  `data-key` 占位，脚本运行时解析，避免 Zola 链接检查器把自生成锚点判为缺失。
 
 ## 0.4.1 — 2026-12-06
 

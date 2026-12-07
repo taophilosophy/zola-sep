@@ -3,6 +3,17 @@
 const body = document.querySelector('.sep-entry-body');
 
 if (body) {
+  // References 列表的「返回原文」：锚点由 Zola 渲染脚注时生成，Markdown 源码里
+  // 写死会被链接检查器判缺失；这里按 data-key 解析到首次引用（fr-<key>-1）。
+  Array.from(body.querySelectorAll('.sep-bib-backref[data-key]')).forEach((a) => {
+    const id = 'fr-' + a.dataset.key + '-1';
+    if (document.getElementById(id)) {
+      a.setAttribute('href', '#' + id);
+    } else {
+      a.remove();
+    }
+  });
+
   // Zola 0.23 的脚注链接是绝对 URL（…/#fn-…），不能再用 href^="#" 选择；
   // 统一从 URL 的 hash 取定义 id，站内站外都成立。
   const refs = Array.from(body.querySelectorAll('sup.footnote-reference > a[href]'));
@@ -22,8 +33,11 @@ if (body) {
       seen.set(label, n);
 
       const sup = link.parentElement;
+      // 保留 Zola 原引用 id（fr-<key>-<n>）：References 列表的「返回原文」与
+      // 气泡内回链都指向它；littlefoot 按链接 hash 找定义，不依赖 sup.id。
+      const refId = sup && sup.id ? sup.id : '';
       if (sup && sup.tagName === 'SUP') {
-        sup.id = 'fnref:' + n;
+        if (!sup.id) sup.id = 'fnref:' + n;
         sup.classList.add('footnote-ref');
       }
       link.setAttribute('href', '#fn:' + n);
@@ -42,7 +56,7 @@ if (body) {
       def.remove();
 
       const back = document.createElement('a');
-      back.href = '#fnref:' + n;
+      back.href = refId ? '#' + refId : '#fnref:' + n;
       back.className = 'footnote-backref';
       back.setAttribute('aria-label', document.body.dataset.footnoteBack || 'Back to reference');
       back.textContent = '↩';
