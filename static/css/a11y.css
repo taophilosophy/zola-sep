@@ -1,0 +1,13 @@
+/* 无障碍补充样式：与主样式分开，避免与站点自定义样式相互覆盖。
+   prefers-reduced-motion 的通用规则在 base.css；这里只放强制颜色模式。 */
+
+@media (forced-colors: active) {
+  .sep-icon-btn,
+  .sep-search-btn,
+  .sep-local-nav-btn,
+  .sep-nav-caret,
+  .sep-btn,
+  .sep-lang-trigger {
+    border: 1px solid CanvasText;
+  }
+}

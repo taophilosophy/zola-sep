@@ -1,0 +1,104 @@
+{# 顶部导航：下拉面板条目、桌面导航条、窄屏导航屏。 #}
+
+{# 下拉面板与导航屏里的条目：链接项高亮当前页，分组项带小标题（可嵌套）。 #}
+{% component sep.menu_items(items: array, here: string, @lang, @i18n) %}
+  {%- for item in items -%}
+    {%- if item.items is defined -%}
+      <li class="sep-menu-group">
+        {%- set label = <sep.nav_label item={item} /> -%}
+        {%- if label %}<p class="sep-menu-title">{{ label }}</p>{% endif -%}
+        {%- set first = item.items | first -%}
+        <ul{% if first is map and first.items is defined %} class="has-groups"{% endif %}>
+          {{<sep.menu_items items={item.items} here={here} />}}
+        </ul>
+      </li>
+    {%- else -%}
+      {%- set href = <sep.nav_href item={item} /> -%}
+      {%- if href -%}
+        {%- set label = <sep.nav_label item={item} /> -%}
+        {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+        {%- set rel = <sep.rel_path href={href} /> -%}
+        {%- set cls = "is-active" if rel == here else "" -%}
+        {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
+        <li class="sep-menu-link">
+          <a href="{{ href }}"{% if cls %} class="{{ cls }}"{% endif %}{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+        </li>
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+{% endcomponent %}
+
+{# 顶栏导航（≥48rem 显示；更窄时同一份配置渲染进导航屏）。平链项与当前路径精确相等时高亮；
+   带 items 的项渲染为下拉，子项命中时整组高亮；langs 可限定条目只在某些语言出现。 #}
+{% component sep.nav_bar(items: array, @lang, @i18n, @current_path: string = "/") %}
+  {%- set here = <sep.rel_path href={current_path} /> -%}
+  <ul class="sep-topnav-list">
+  {%- for item in items -%}
+    {%- set show = true -%}
+    {%- if item.langs is defined and not (lang in item.langs) -%}{% set show = false %}{%- endif -%}
+    {%- if show -%}
+      {%- set label = <sep.nav_label item={item} /> -%}
+      {%- if item.items is defined -%}
+        {%- set active = <sep.nav_active items={item.items} here={here} /> -%}
+        <li>
+          <details class="sep-flyout{% if active %} is-active{% endif %}" data-dismiss>
+            <summary class="sep-topnav-link sep-flyout-btn">
+              <span>{{ label }}</span>
+              <svg class="sep-flyout-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </summary>
+            <div class="sep-flyout-menu">
+              <ul class="sep-menu">{{<sep.menu_items items={item.items} here={here} />}}</ul>
+            </div>
+          </details>
+        </li>
+      {%- else -%}
+        {%- set href = <sep.nav_href item={item} /> -%}
+        {%- if href -%}
+          {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+          {%- set rel = <sep.rel_path href={href} /> -%}
+          {%- set cls = "is-active" if rel == here else "" -%}
+          {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
+          <li><a class="sep-topnav-link{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a></li>
+        {%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  </ul>
+{% endcomponent %}
+
+{# 窄屏导航屏（<48rem，汉堡按钮打开）：分组渲染为可展开的手风琴，其余为平链。 #}
+{% component sep.nav_screen(items: array, @lang, @i18n, @current_path: string = "/") %}
+  {%- set here = <sep.rel_path href={current_path} /> -%}
+  <ul class="sep-nav-screen-list">
+  {%- for item in items -%}
+    {%- set show = true -%}
+    {%- if item.langs is defined and not (lang in item.langs) -%}{% set show = false %}{%- endif -%}
+    {%- if show -%}
+      {%- set label = <sep.nav_label item={item} /> -%}
+      {%- if item.items is defined -%}
+        {%- set active = <sep.nav_active items={item.items} here={here} /> -%}
+        <li>
+          <details class="sep-screen-group{% if active %} is-active{% endif %}">
+            <summary class="sep-screen-btn">
+              <span>{{ label }}</span>
+              <svg class="sep-screen-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </summary>
+            <ul class="sep-screen-items">{{<sep.menu_items items={item.items} here={here} />}}</ul>
+          </details>
+        </li>
+      {%- else -%}
+        {%- set href = <sep.nav_href item={item} /> -%}
+        {%- if href -%}
+          {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+          {%- set rel = <sep.rel_path href={href} /> -%}
+          {%- set cls = "is-active" if rel == here else "" -%}
+          {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
+          <li class="sep-screen-link">
+            <a class="sep-screen-btn{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+          </li>
+        {%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  </ul>
+{% endcomponent %}

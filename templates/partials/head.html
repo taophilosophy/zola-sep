@@ -1,17 +1,16 @@
 {% set page_title = doc_title %}
 {% if config.title and doc_title != config.title %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% include "partials/head-assets.html" %}
 <title>{{ page_title }}</title>
 {% if doc_description %}<meta name="description" content="{{ doc_description }}">{% endif %}
 <link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
-{% if page is defined and page.translations %}
-{% for t in page.translations %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ t.permalink }}">
+{% set trs = [] %}
+{% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
+{% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ t.permalink }}">
 {% endif %}{% endfor %}
-{% elif section is defined and section.translations %}
-{% for t in section.translations %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ t.permalink }}">
-{% endif %}{% endfor %}
-{% endif %}
+{% set_global x_default = current_url | default(value=config.base_url) %}
+{% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl == config.default_language %}{% set_global x_default = t.permalink %}{% endif %}{% endfor %}
+<link rel="alternate" hreflang="x-default" href="{{ x_default }}">
 
 {# Open Graph 与 Twitter 卡片。说明：分享预览标签由本站自身实现。
    og:type 首页为 website，其余为 article；图片取本页 [extra].image，其次 sep-site.toml 的 og_image，
@@ -29,12 +28,11 @@
 <meta property="og:site_name" content="{{ site_brand }}">
 {% if og_image %}<meta property="og:image" content="{{ og_image }}">
 <meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
-<meta property="og:locale" content="{{ i18n.og_locale }}">
+{% if i18n.og_locale %}<meta property="og:locale" content="{{ i18n.og_locale }}">{% endif %}
 <meta name="twitter:title" content="{{ doc_title }}">
 {% if doc_description %}<meta name="twitter:description" content="{{ doc_description }}">{% endif %}
 {% if og_image %}<meta name="twitter:image" content="{{ og_image }}">{% endif %}
 
-<meta name="color-scheme" content="light dark">
 <meta name="sep-base" content="{{ config.base_url }}">
 <meta name="sep-mathjax" content="{{ get_url(path='mathjax/tex-svg.js', cachebust=true) }}">
 <meta name="sep-littlefoot" content="{{ get_url(path='js/littlefoot.js', cachebust=true) }}">
@@ -53,13 +51,6 @@
   })();
 </script>
 
-{# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。 #}
+{# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。
+   约束：i18n 文案不得含双引号或反斜杠（CI 校验），否则会破坏 CSS 字符串。 #}
 <style>:root{--sep-alert-note:"{{ i18n.alert_note }}";--sep-alert-tip:"{{ i18n.alert_tip }}";--sep-alert-important:"{{ i18n.alert_important }}";--sep-alert-warning:"{{ i18n.alert_warning }}";--sep-alert-caution:"{{ i18n.alert_caution }}"}</style>
-
-<link rel="stylesheet" href="{{ get_url(path='css/fonts.css', cachebust=true) }}">
-<link rel="stylesheet" href="{{ get_url(path='css/tokens.css', cachebust=true) }}">
-<link rel="stylesheet" href="{{ get_url(path='css/base.css', cachebust=true) }}">
-<link rel="stylesheet" href="{{ get_url(path='css/layout.css', cachebust=true) }}">
-<link rel="stylesheet" href="{{ get_url(path='css/components.css', cachebust=true) }}">
-<link rel="stylesheet" href="{{ get_url(path='css/littlefoot.css', cachebust=true) }}">
-<link rel="stylesheet" href="{{ get_url(path='css/print.css', cachebust=true) }}" media="print">

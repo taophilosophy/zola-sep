@@ -1,0 +1,62 @@
+{# 工具组件：站内路径比较、导航标签与链接解析、当前项检测。
+   Tera v2 组件全局注册、无需 import；组件是卫生上下文，渲染上下文经隐式参数
+   （@config/@lang/@i18n）声明。 #}
+
+{# 站内链接 → 以 / 开头、无尾斜杠的路径，供“当前页”比较；外链输出空串。
+   http(s) 绝对 URL 先按 base_url 归一；mailto:/tel:/ftp:/data: 等 scheme
+   直接输出空串，避免被当成站内路径参与高亮。 #}
+{% component sep.rel_path(href: string, @config: map) -%}
+  {%- if href == "" -%}
+  {%- elif href is starting_with(pat="//") -%}
+  {%- elif href is starting_with(pat="http") -%}
+    {%- set root = config.base_url | trim_end(pat="/") -%}
+    {%- set base = root ~ "/" -%}
+    {%- if href is starting_with(pat=base) -%}
+      {{- "/" ~ (href | trim_start(pat=base) | trim_end(pat="/")) -}}
+    {%- endif -%}
+  {%- elif href is containing(pat=":") -%}
+  {%- else -%}
+    {{- "/" ~ (href | trim_start(pat="/") | trim_end(pat="/")) -}}
+  {%- endif -%}
+{%- endcomponent %}
+
+{# 导航条目的标签：labels[当前语言] 优先（站点数据），其次 text，最后翻译键 key。 #}
+{% component sep.nav_label(item: map, @lang, @config, @i18n) -%}
+  {%- set label = "" -%}
+  {%- if item.labels is defined -%}
+    {%- set label = item.labels | get(key=lang, default="") -%}
+    {%- if label == "" -%}{%- set label = item.labels | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- endif -%}
+  {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ i18n[item.key] | default(value=item.key) }}{%- endif -%}
+{%- endcomponent %}
+
+{# 导航条目的链接：url 原样；path（@/ 站内页）先取当前语言的页面，缺译文退回默认语言；
+   都找不到时输出空串，调用方跳过该条目。 #}
+{% component sep.nav_href(item: map, @lang, @config) -%}
+  {%- if item.url is defined -%}
+    {{- item.url -}}
+  {%- elif item.path is defined -%}
+    {%- set path = item.path | trim_start(pat="@/") -%}
+    {%- set found = get_page(path=path, lang=lang, allow_missing=true) -%}
+    {%- if not (found is map) -%}{% set found = get_section(path=path, lang=lang, allow_missing=true) %}{%- endif -%}
+    {%- if not (found is map) -%}{% set found = get_page(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
+    {%- if not (found is map) -%}{% set found = get_section(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
+    {%- if found is map -%}{{ found.permalink }}{%- endif -%}
+  {%- endif -%}
+{%- endcomponent %}
+
+{# 分组内是否有当前页（递归）；有则输出 1。active_match 为正则。
+   空 href（无效 path）不参与比较。 #}
+{% component sep.nav_active(items: array, here: string) -%}
+  {%- for item in items -%}
+    {%- if item.active_match is defined and here is matching(pat=item.active_match) -%}1{%- endif -%}
+    {%- if item.path is defined or item.url is defined -%}
+      {%- set href = <sep.nav_href item={item} /> -%}
+      {%- if href != "" -%}
+        {%- set rel = <sep.rel_path href={href} /> -%}
+        {%- if rel == here -%}1{%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+    {%- if item.items is defined -%}{{<sep.nav_active items={item.items} here={here} />}}{%- endif -%}
+  {%- endfor -%}
+{%- endcomponent %}

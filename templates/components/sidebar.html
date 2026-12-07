@@ -1,0 +1,50 @@
+{# 侧栏目录：当前分组及祖先展开，section 可用 [extra] sidebar = "open"/"closed"
+   控制默认展开/折叠，首页 expand_all 展开整棵目录。 #}
+
+{% component sep.sidebar(path: string, current: string, expand_all: bool = false, label: string = "", @lang, @i18n, @config: map) %}
+  <nav class="sep-sidebar-nav" id="sep-sidebar-nav" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ i18n.collapse_section }}" data-label-expand="{{ i18n.expand_section }}">
+    <ul class="sep-nav">
+      {{<sep.sidebar_items path={path} current={current} level={0} expand_all={expand_all} />}}
+    </ul>
+  </nav>
+{% endcomponent %}
+
+{# get_section 必须带 lang：不带时取到的是当前语言的节；组件里不声明 @lang 则退回默认语言，
+   译文页的侧栏会列成另一种语言。缺译文的 section 回退默认语言（allow_missing + 二次取数），
+   不让英文页因为一个未译分组而构建失败。 #}
+{% component sep.sidebar_items(path: string, current: string, level: integer, expand_all: bool, @lang, @i18n, @config: map) %}
+  {%- set s = get_section(path=path, lang=lang, allow_missing=true) -%}
+  {%- if not (s is map) -%}{%- set s = get_section(path=path, lang=config.default_language) -%}{%- endif -%}
+  {%- set here = "/" ~ (current | trim_start(pat="/") | trim_end(pat="/")) -%}
+  {%- for sub in s.subsections -%}
+    {%- set child = get_section(path=sub, lang=lang, allow_missing=true) -%}
+    {%- if not (child is map) -%}{%- set child = get_section(path=sub, lang=config.default_language) -%}{%- endif -%}
+    {%- if not child.extra?.hidden -%}
+      {%- set there = "/" ~ (child.path | trim_start(pat="/") | trim_end(pat="/")) -%}
+      {%- set is_ancestor = there != "/" and here is starting_with(pat=there ~ "/") -%}
+      {%- set is_current = here == there -%}
+      {%- set mode = child.extra?.sidebar | default(value="auto") -%}
+      {%- set has_children = (child.subsections | length) + (child.pages | length) > 0 -%}
+      {%- set show = has_children and (is_ancestor or is_current or expand_all or mode == "open" or mode == "closed") -%}
+      {%- set collapsed = show and mode == "closed" and not is_ancestor and not is_current -%}
+      {%- set dom_id = "sep-nav-" ~ (there | trim_start(pat="/") | replace(from="/", to="-")) -%}
+      <li class="sep-nav-group level-{{ level }}{% if show %} collapsible{% endif %}{% if collapsed %} collapsed{% endif %}{% if is_ancestor or is_current %} has-active{% endif %}{% if is_current %} is-active{% endif %}" data-key="{{ there }}">
+        <div class="sep-nav-row">
+          <a class="sep-nav-group-link{% if is_current %} is-active{% endif %}" href="{{ child.permalink }}"{% if is_current %} aria-current="page"{% endif %}>{{ child.title }}</a>
+          {%- if show %}<button class="sep-nav-caret" type="button" aria-controls="{{ dom_id }}" aria-expanded="{% if collapsed %}false{% else %}true{% endif %}" aria-label="{{ i18n.collapse_section }}" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% endif -%}
+        </div>
+        {%- if show %}
+        <ul class="sep-nav-children" id="{{ dom_id }}">
+          {{<sep.sidebar_items path={sub} current={current} level={level + 1} expand_all={expand_all} />}}
+        </ul>
+        {%- endif -%}
+      </li>
+    {%- endif -%}
+  {%- endfor -%}
+  {%- for p in s.pages -%}
+    {%- if not p.extra?.hidden -%}
+      {%- set there = "/" ~ (p.path | trim_start(pat="/") | trim_end(pat="/")) -%}
+      <li class="sep-nav-page{% if here == there %} is-active{% endif %}"><a href="{{ p.permalink }}"{% if here == there %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {%- endif -%}
+  {%- endfor -%}
+{% endcomponent %}

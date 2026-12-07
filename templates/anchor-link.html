@@ -1,9 +1,16 @@
 {# 标题锚点链接：Zola 的 anchor-link.html 上下文只有 id/lang/level，没有 config，
-   因此不能走主题目录的 load_data；站点根 i18n/<lang>.toml 可覆盖，缺省用主题内置 zh/en 文案。 #}
-{%- set i18n = load_data(path="i18n/" ~ lang ~ ".toml", required=false) -%}
-{%- if not i18n -%}{%- set i18n = load_data(path="themes/zola-sep/i18n/" ~ lang ~ ".toml", required=false) -%}{%- endif -%}
-{%- set anchor_label = "" -%}
-{%- if i18n -%}{%- set anchor_label = i18n.anchor_link | default(value="") -%}{%- endif -%}
+   但 load_data 的主题搜索路径仍然可用：主题词典在 static/sep-i18n/，
+   站点覆盖在站点根 i18n/。合并顺序：主题 en → 主题当前语言 → 站点当前语言。 #}
+{%- set i18n_layers = [
+  load_data(path="sep-i18n/en.toml", required=false),
+  load_data(path="sep-i18n/" ~ lang ~ ".toml", required=false),
+  load_data(path="i18n/" ~ lang ~ ".toml", required=false)
+] -%}
+{%- set i18n = {} -%}
+{%- for layer in i18n_layers -%}
+  {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
+{%- endfor -%}
+{%- set anchor_label = i18n.anchor_link | default(value="") -%}
 {%- if anchor_label == "" -%}
   {%- if lang == "zh" -%}{%- set anchor_label = "锚点链接" -%}{%- else -%}{%- set anchor_label = "Anchor link" -%}{%- endif -%}
 {%- endif -%}

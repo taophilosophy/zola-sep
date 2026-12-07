@@ -17,7 +17,8 @@
   {%- set fm = section.extra | default(value={}) -%}
   {%- if section.title %}{% set doc_title = section.title %}{% endif -%}
   {%- if section.description %}{% set doc_description = section.description %}{% endif -%}
-  {%- if section.relative_path == "_index.md" %}{% set is_home = true %}{% endif -%}
+  {# 译文首页的相对路径带语言后缀（_index.en.md），不能只认 _index.md。 #}
+  {%- if section.relative_path == "_index.md" or section.relative_path is starting_with(pat="_index.") %}{% set is_home = true %}{% endif -%}
 {%- endif -%}
 {%- set sep_cfg = config.extra.sep | default(value={}) -%}
 {%- set layout = fm.layout | default(value="doc") -%}
@@ -69,21 +70,31 @@
 {%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
 {%- set html_lang = lang | default(value=config.default_language) -%}
-{# 界面文案：站点 i18n/<lang>.toml 覆盖主题自带的 i18n/<lang>.toml（Zola 官方 load_data）。
-   主题仓随包提供 zh/en；站点只覆盖需要改的整份文件。文件缺失时退英文，最后退空表。 #}
-{%- set i18n = load_data(path="i18n/" ~ html_lang ~ ".toml", required=false) -%}
-{%- if not i18n -%}
-  {%- set i18n = load_data(path="themes/zola-sep/i18n/" ~ html_lang ~ ".toml", required=false) -%}
-{%- endif -%}
-{%- if not i18n -%}
-  {%- set i18n = load_data(path="themes/zola-sep/i18n/en.toml", required=false) -%}
-{%- endif -%}
-{%- if not i18n -%}{%- set i18n = {} -%}{%- endif -%}
+{# 界面文案：主题词典放 static/sep-i18n/（Zola 的 load_data 会按
+   “站点根 → 站点 static → 主题 static”的顺序解析），站点差量放站点根 i18n/。
+   两条路径分开取，因此站点文件只写差量也能与主题默认值合并。
+   合并顺序（低→高）：主题 en → 主题默认语言 → 主题当前语言 →
+   站点 en → 站点默认语言 → 站点当前语言。
+   load_data 缺文件返回 none，必须 is map 判断（default 只处理 undefined）；
+   循环内合并必须 set_global。 #}
+{%- set i18n_layers = [
+  load_data(path="sep-i18n/en.toml", required=false),
+  load_data(path="sep-i18n/" ~ config.default_language ~ ".toml", required=false),
+  load_data(path="sep-i18n/" ~ html_lang ~ ".toml", required=false),
+  load_data(path="i18n/en.toml", required=false),
+  load_data(path="i18n/" ~ config.default_language ~ ".toml", required=false),
+  load_data(path="i18n/" ~ html_lang ~ ".toml", required=false)
+] -%}
+{%- set i18n = {} -%}
+{%- for layer in i18n_layers -%}
+  {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
+{%- endfor -%}
 {# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 sep-site.toml 提供，
    用 Zola 官方 load_data 读取（按文件修改时间缓存），主题不写死站点数据。
    本地化字段写成 { zh = "...", en = "..." }；缺当前语言时回退默认语言，
    再缺数据时品牌取 config.title、页脚取 config.description，主题仍可单独使用。 #}
-{%- set site = load_data(path="sep-site.toml", required=false) | default(value={}) -%}
+{%- set site = load_data(path="sep-site.toml", required=false) -%}
+{%- if not (site is map) -%}{%- set site = {} -%}{%- endif -%}
 {%- set site_brand = "" -%}
 {%- if site.brand is defined -%}
   {%- set site_brand = site.brand | get(key=html_lang, default="") -%}
@@ -108,9 +119,10 @@
 {%- set site_og_image = site.og_image | default(value="") -%}
 {%- set site_nav = site.nav | default(value=[]) -%}
 <!DOCTYPE html>
-<html lang="{{ html_lang }}" data-theme="light"{% if has_navbar %} class="has-local-nav"{% endif %}>
+<html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>
   {% include "partials/head.html" %}
+  {% block head_extra %}{% endblock head_extra %}
 </head>
 <body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ i18n.footnote_back | default(value='') }}">
   <a class="sep-skip" href="#sep-main">{{ i18n.skip }}</a>
@@ -124,7 +136,9 @@
 
     <main id="sep-main" class="sep-main" tabindex="-1">
       <div class="sep-doc">
+      {% block content_before %}{% endblock content_before %}
       {% block content %}{% endblock content %}
+      {% block content_after %}{% endblock content_after %}
       </div>
     </main>
 
@@ -136,12 +150,8 @@
   {% include "partials/footer.html" %}
   {% include "partials/search.html" %}
 
-  <script type="module" src="{{ get_url(path='js/theme.js', cachebust=true) }}"></script>
-  <script type="module" src="{{ get_url(path='js/nav.js', cachebust=true) }}"></script>
-  <script type="module" src="{{ get_url(path='js/toc.js', cachebust=true) }}"></script>
-  <script type="module" src="{{ get_url(path='js/search.js', cachebust=true) }}"></script>
-  <script type="module" src="{{ get_url(path='js/math.js', cachebust=true) }}"></script>
-  <script type="module" src="{{ get_url(path='js/footnotes.js', cachebust=true) }}"></script>
+  {% block body_end %}{% endblock body_end %}
+  {% include "partials/scripts.html" %}
   {% block scripts %}{% endblock scripts %}
 </body>
 </html>

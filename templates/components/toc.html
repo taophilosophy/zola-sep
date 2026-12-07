@@ -1,0 +1,10 @@
+{# 大纲条目：只保留 [min, max] 级；比 min 浅的标题跳过但保留其子级，比 max 深的整枝剪掉。 #}
+{% component toc_items(items: array, min: integer = 2, max: integer = 3) %}
+  {%- for h in items -%}
+    {%- if h.level < min -%}
+      {{<toc_items items={h.children} min={min} max={max} />}}
+    {%- elif h.level <= max -%}
+      <li class="sep-toc-item sep-toc-h{{ h.level }}"><a href="#{{ h.id }}">{{ h.title }}</a>{%- if h.level < max and h.children %}<ul class="sep-toc-list">{{<toc_items items={h.children} min={min} max={max} />}}</ul>{% endif -%}</li>
+    {%- endif -%}
+  {%- endfor -%}
+{% endcomponent %}

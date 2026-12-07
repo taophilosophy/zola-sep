@@ -1,6 +1,8 @@
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
-<aside class="sep-sidebar" id="sep-sidebar">
+<aside class="sep-sidebar" id="sep-sidebar"
+  data-sidebar-source="{{ get_url(path='/', lang=html_lang, trailing_slash=true) }}"
+  data-expand-all="{{ is_home }}">
   {{<sep.sidebar path="_index.md" current={current} expand_all={is_home} label={i18n.catalog} />}}
 </aside>
 <div class="sep-sidebar-scrim" data-sidebar-close hidden></div>

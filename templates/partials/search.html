@@ -14,7 +14,7 @@
       <button class="sep-search-btn sep-search-clear" type="reset" title="{{ i18n.search_reset }}" aria-label="{{ i18n.search_reset }}" disabled data-search-clear><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </div>
   </form>
-  <ul class="sep-search-results" id="sep-search-list" data-search-results></ul>
+  <ul class="sep-search-results" id="sep-search-list" data-search-results aria-live="polite" aria-atomic="false"></ul>
   <div class="sep-search-keys" aria-hidden="true">
     <span><kbd><svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></kbd><kbd><svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 5v14m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></kbd>{{ i18n.search_navigate }}</span>
     <span><kbd><svg viewBox="0 0 24 24" width="12" height="12"><path d="M20 5v6a3 3 0 0 1-3 3H5m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></kbd>{{ i18n.search_select }}</span>

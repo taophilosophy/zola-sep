@@ -1,0 +1,22 @@
+{# 404 区块：Zola 0.23.6 全站只生成一个根 404.html，模板拿不到访问路径的语言，
+   因此静态列出全部配置语言；不用脚本嗅探路径。界面文案与 base 同一合并顺序：
+   主题 static/sep-i18n（en → 默认语言 → 当前语言）→ 站点根 i18n（en → 默认语言 → 当前语言）。 #}
+{% component sep.not_found(lang: string, @config: map) %}
+  {%- set i18n_layers = [
+    load_data(path="sep-i18n/en.toml", required=false),
+    load_data(path="sep-i18n/" ~ config.default_language ~ ".toml", required=false),
+    load_data(path="sep-i18n/" ~ lang ~ ".toml", required=false),
+    load_data(path="i18n/en.toml", required=false),
+    load_data(path="i18n/" ~ config.default_language ~ ".toml", required=false),
+    load_data(path="i18n/" ~ lang ~ ".toml", required=false)
+  ] -%}
+  {%- set i18n = {} -%}
+  {%- for layer in i18n_layers -%}
+    {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
+  {%- endfor -%}
+  <section class="sep-404-lang" lang="{{ lang }}">
+    <h2>{{ i18n.not_found_title | default(value="404") }}</h2>
+    <p>{{ i18n.not_found_body | default(value="") }}</p>
+    <p><a class="sep-btn sep-btn-primary" href="{{ get_url(path='/', lang=lang, trailing_slash=true) }}">{{ i18n.not_found_home | default(value=lang) }}</a></p>
+  </section>
+{% endcomponent %}

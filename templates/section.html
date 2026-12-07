@@ -16,7 +16,8 @@
     <h2>{{ i18n.subsections }}</h2>
     <ul class="sep-card-list">
       {% for sub in section.subsections %}
-        {% set child = get_section(path=sub, lang=lang) %}
+        {% set child = get_section(path=sub, lang=lang, allow_missing=true) %}
+        {% if not (child is map) %}{% set child = get_section(path=sub, lang=config.default_language) %}{% endif %}
         <li class="sep-card">
           <a href="{{ child.permalink }}">{{ child.title }}</a>
           {% if child.description %}<p>{{ child.description }}</p>{% endif %}

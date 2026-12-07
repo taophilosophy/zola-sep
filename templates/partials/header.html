@@ -35,22 +35,22 @@
       <details class="sep-lang" data-dismiss>
         <summary class="sep-lang-trigger" aria-label="{{ i18n.language }}">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-          <span class="sep-lang-current">{{ i18n["lang_" ~ lang] }}</span>
+          <span class="sep-lang-current">{{ i18n["lang_" ~ lang] | default(value=lang) }}</span>
         </summary>
         <ul class="sep-lang-menu">
-          <li><span class="sep-lang-option is-active" aria-current="true">{{ i18n["lang_" ~ lang] }}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          <li><span class="sep-lang-option is-active" aria-current="true">{{ i18n["lang_" ~ lang] | default(value=lang) }}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
           {% if lang != config.default_language %}
           {% set_global target = "" %}
           {% for t in trs %}{% if t.lang == config.default_language or t.lang == "" %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=config.default_language) %}{% set_global target = home.permalink %}{% endif %}
-          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ i18n["lang_" ~ config.default_language] }}</a></li>
+          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ i18n["lang_" ~ config.default_language] | default(value=config.default_language) }}</a></li>
           {% endif %}
           {% for code, cfg in config.languages %}
           {% if code != lang and code != config.default_language %}
           {% set_global target = "" %}
           {% for t in trs %}{% if t.lang == code %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=code) %}{% set_global target = home.permalink %}{% endif %}
-          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ i18n["lang_" ~ code] }}</a></li>
+          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ i18n["lang_" ~ code] | default(value=code) }}</a></li>
           {% endif %}
           {% endfor %}
         </ul>
@@ -72,7 +72,7 @@
 </header>
 
 {% if site_nav %}
-<div class="sep-nav-screen" id="sep-nav-screen" aria-label="{{ i18n.nav_screen }}" hidden>
+<div class="sep-nav-screen" id="sep-nav-screen" role="dialog" aria-modal="true" aria-label="{{ i18n.nav_screen }}" tabindex="-1" hidden>
   {{<sep.nav_screen items={site_nav} />}}
 </div>
 {% endif %}

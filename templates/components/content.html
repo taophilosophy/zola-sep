@@ -1,0 +1,27 @@
+{# 正文组件：徽标、图片、带说明的图。 #}
+
+{# 徽标：type 白名单归一，未知值按 tip 处理，避免任意字符串进入 class。 #}
+{% component badge(text: string = "", type: string = "tip", small: bool = false) -%}
+  {%- set kind = type if type in ["note", "tip", "important", "warning", "caution", "danger", "info"] else "tip" -%}
+  <span class="sep-badge {{ kind }}{% if small %} small{% endif %}">{% if body is defined %}{{ body }}{% else %}{{ text }}{% endif %}</span>
+{%- endcomponent badge %}
+
+{# 图片：用 Zola 的 get_image_metadata 补 width/height，避免加载时跳动。
+   只给 src 出一张图；同时给 dark 与 light 出深浅色两张，由主题样式择一显示。
+   深浅两张各自读 metadata（尺寸可以不同）。...attrs 透传少量合法属性。 #}
+{% component image(src: string, alt: string = "", dark: string = "", light: string = "", lazy: bool = true, ...attrs) -%}
+  {%- if dark and light -%}
+    {%- set dmeta = get_image_metadata(path=dark, allow_missing=true) -%}
+    {%- set lmeta = get_image_metadata(path=light, allow_missing=true) -%}
+    <img class="sep-image dark" src="{% if dark is starting_with(pat="http") or dark is starting_with(pat="//") %}{{ dark }}{% else %}{{ get_url(path=dark) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}><img class="sep-image light" src="{% if light is starting_with(pat="http") or light is starting_with(pat="//") %}{{ light }}{% else %}{{ get_url(path=light) }}{% endif %}" alt="{{ alt }}"{% if lmeta %} width="{{ lmeta.width }}" height="{{ lmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
+  {%- else -%}
+    {%- set meta = get_image_metadata(path=src, allow_missing=true) -%}
+    <img class="sep-image" src="{% if src is starting_with(pat="http") or src is starting_with(pat="//") %}{{ src }}{% else %}{{ get_url(path=src) }}{% endif %}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
+  {%- endif -%}
+{%- endcomponent image %}
+
+{# 带说明的图：caption 写入 figcaption；块形式调用时 body 作为 HTML 图注。
+   注意：body 用 | safe 输出，调用方需确保内容可信。 #}
+{% component figure(src: string, alt: string = "", caption: string = "", dark: string = "", light: string = "", ...attrs) -%}
+<figure class="sep-figure"{% for k, v in attrs %}{% if k in ["id", "role", "aria-label", "aria-labelledby"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>{{<image src={src} alt={alt} dark={dark} light={light} />}}{% if caption %}<figcaption>{{ caption }}</figcaption>{% elif body is defined %}<figcaption>{{ body | safe }}</figcaption>{% endif %}</figure>
+{%- endcomponent figure %}

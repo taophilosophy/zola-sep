@@ -1,15 +1,8 @@
-<!DOCTYPE html>
-<html lang="{{ config.default_language }}" data-theme="light">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>404 — {{ config.title }}</title>
-  <link rel="stylesheet" href="{{ get_url(path='css/tokens.css', cachebust=true) }}">
-  <link rel="stylesheet" href="{{ get_url(path='css/base.css', cachebust=true) }}">
-  <link rel="stylesheet" href="{{ get_url(path='css/layout.css', cachebust=true) }}">
-  <link rel="stylesheet" href="{{ get_url(path='css/components.css', cachebust=true) }}">
-</head>
-<body class="sep-body">
+{% extends "base-bare.html" %}
+
+{% block title %}404 — {{ config.title }}{% endblock title %}
+
+{% block content %}
   <main class="sep-main sep-404">
     <p class="sep-404-code">404</p>
     {# Zola 0.23.6 只为全站生成一个根 404.html，模板拿不到访问路径的语言；
@@ -17,6 +10,4 @@
     {{<sep.not_found lang={config.default_language} />}}
     {% for code, cfg in config.languages %}{% if code != config.default_language %}{{<sep.not_found lang={code} />}}{% endif %}{% endfor %}
   </main>
-  <script type="module" src="{{ get_url(path='js/theme.js', cachebust=true) }}"></script>
-</body>
-</html>
+{% endblock content %}

@@ -36,8 +36,14 @@ if (links.length) {
     if (hash === activeHash) return;
     activeHash = hash;
     const current = hash ? byHash.get(safeDecode(hash.slice(1))) || [] : [];
-    for (const link of links) link.classList.remove('is-active');
-    for (const link of current) link.classList.add('is-active');
+    for (const link of links) {
+      link.classList.remove('is-active');
+      link.removeAttribute('aria-current');
+    }
+    for (const link of current) {
+      link.classList.add('is-active');
+      link.setAttribute('aria-current', 'location');
+    }
     const follow = current.find((link) => link.closest('.sep-toc'));
     if (follow && follow.offsetParent) follow.scrollIntoView({ block: 'nearest' });
   }

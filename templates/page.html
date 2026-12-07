@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
-<article class="sep-entry">
+<article class="sep-entry" itemscope itemtype="https://schema.org/ScholarlyArticle">
+  <meta itemprop="inLanguage" content="{{ page.lang | default(value=config.default_language) }}">
+  <meta itemprop="url" content="{{ current_url | default(value=config.base_url) }}">
+  {% if page.description %}<meta itemprop="description" content="{{ page.description }}">{% endif %}
+  {% if page.extra?.authors is defined %}{% for author in page.extra.authors %}<meta itemprop="author" content="{{ author }}">{% endfor %}{% endif %}
+  {% if page.extra?.version?.first_published is defined %}<meta itemprop="datePublished" content="{{ page.extra.version.first_published }}">{% endif %}
+  {% if page.updated %}<meta itemprop="dateModified" content="{{ page.updated }}">{% endif %}
   <header class="sep-entry-header">
-    <h1 class="sep-entry-title" data-pagefind-meta="title">{{ page.title }}</h1>
+    <h1 class="sep-entry-title" itemprop="headline" data-pagefind-meta="title">{{ page.title }}</h1>
     {% include "partials/entry-meta.html" %}
   </header>
 
