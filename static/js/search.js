@@ -105,6 +105,30 @@ function setSelected(index) {
   if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
 }
 
+/* Pagefind 的 excerpt 是转义 HTML，正常只含 <mark>；仍按白名单重建，
+   不把索引内容直接交给 innerHTML（纵深防御）。 */
+function excerptFragment(html) {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const out = document.createDocumentFragment();
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        out.append(document.createTextNode(child.textContent));
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        if (child.tagName === 'MARK') {
+          const mark = document.createElement('mark');
+          mark.textContent = child.textContent;
+          out.append(mark);
+        } else {
+          walk(child);
+        }
+      }
+    }
+  };
+  walk(parsed.body);
+  return out;
+}
+
 function renderResults(data) {
   if (!list) return;
   list.innerHTML = '';
@@ -165,7 +189,7 @@ function renderResults(data) {
     if (item.excerpt) {
       const wrap = document.createElement('div');
       wrap.className = 'sep-search-excerpt';
-      wrap.innerHTML = item.excerpt;
+      wrap.append(excerptFragment(item.excerpt));
       box.append(wrap);
     }
 

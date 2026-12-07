@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3 — 2026-12-07
+
+- **移动端宽表格**：`<60rem` 时 `.sep-entry-body table` 改为 `display:block; overflow-x:auto`。
+  此前多列表格（如 `cellular-automata` 的 10 列表）把 320px 视口撑到 515px，整页横向滚动、
+  右侧列不可达；修复后视口回到 320，表格在正文列内横向滚动。
+- **移动端汉堡按钮**：`.sep-hamburger` 加 `flex: none`，顶栏空间紧张时不再被压到 22.7px 宽
+  （320px 实测恢复 36px）。
+- **安全加固**：搜索结果摘录不再直接 `innerHTML`，改为白名单重建（只保留文本与 `<mark>`）；
+  畸形 URL hash 的 `decodeURIComponent` 不再中断大纲与脚注脚本。
+
 ## 0.4.2 — 2026-12-07
 
 - **顶栏导航基线**：`.sep-topnav-list > li` 显式 `margin: 0`，挡住 `base.css` 正文规则

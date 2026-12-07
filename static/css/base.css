@@ -162,6 +162,16 @@ table {
   font-size: 0.95em;
 }
 
+/* 窄屏：宽表格（多列、内容不可压缩）在正文列内横向滚动，不撑破页面。
+   display:block 让 overflow 生效，tbody 仍按表格布局渲染。 */
+@media (max-width: 59.99rem) {
+  .sep-entry-body table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 th,
 td {
   padding: 0.5em 0.7em;

@@ -246,6 +246,8 @@ html[data-theme="dark"] .sep-icon-sun {
 @media (max-width: 47.99rem) {
   .sep-hamburger {
     display: inline-flex;
+    /* 顶栏空间紧张时不被 flex 压缩：320px 实测曾被压到 22.7px 宽。 */
+    flex: none;
     margin-inline-start: -8px;
   }
 }

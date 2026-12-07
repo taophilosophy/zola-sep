@@ -5,9 +5,17 @@
 const links = Array.from(document.querySelectorAll('.sep-toc a[href^="#"], .sep-outline a[href^="#"]'));
 
 if (links.length) {
+  // 畸形 % 序列会让 decodeURIComponent 抛错并中断整段大纲逻辑；解码失败保持原样。
+  const safeDecode = (value) => {
+    try {
+      return decodeURIComponent(value);
+    } catch (e) {
+      return value;
+    }
+  };
   const byHash = new Map();
   for (const link of links) {
-    const hash = decodeURIComponent(link.hash.slice(1));
+    const hash = safeDecode(link.hash.slice(1));
     if (!byHash.has(hash)) byHash.set(hash, []);
     byHash.get(hash).push(link);
   }
@@ -27,7 +35,7 @@ if (links.length) {
   function activate(hash) {
     if (hash === activeHash) return;
     activeHash = hash;
-    const current = hash ? byHash.get(decodeURIComponent(hash.slice(1))) || [] : [];
+    const current = hash ? byHash.get(safeDecode(hash.slice(1))) || [] : [];
     for (const link of links) link.classList.remove('is-active');
     for (const link of current) link.classList.add('is-active');
     const follow = current.find((link) => link.closest('.sep-toc'));

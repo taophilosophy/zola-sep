@@ -27,7 +27,12 @@ if (body) {
     refs.forEach((link, index) => {
       const href = link.getAttribute('href') || '';
       const hash = new URL(href, window.location.href).hash;
-      const label = decodeURIComponent(hash.slice(1));
+      let label = hash.slice(1);
+      try {
+        label = decodeURIComponent(label);
+      } catch (e) {
+        /* 畸形 % 序列：按原样查定义，不中断其余脚注 */
+      }
       if (!label || seen.has(label)) return;
       const n = index + 1;
       seen.set(label, n);
