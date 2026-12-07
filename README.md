@@ -59,9 +59,8 @@ zola-sep/
 │  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot}.js
 │  ├─ fonts/                   # 霞鹜文楷 GB／等宽 GB、Source Sans Pro 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
-├─ scripts/                    # check-i18n.mjs（bun）、fixture-build.sh
+├─ scripts/                    # check-i18n.sh、fixture-build.sh
 ├─ content/                    # 演示站内容（安装主题时不复制）
-├─ package.json                # bun 脚本：build / check / check:i18n
 └─ zola.toml                   # 演示站引擎配置
 ```
 
@@ -86,6 +85,20 @@ github_alerts = true                     # 提示块
 
 站点根目录另放 `sep-site.toml`（与 `zola.toml` 同级，见下节）。主题用 Zola 官方
 `load_data(path="sep-site.toml", required=false)` 读取，文件缺失时退到 `config.title`。
+
+主题使用不需要 Node、npm 或 Bun：CSS 与 JS 都是原生静态文件，没有打包步骤，站点只需要
+Zola 0.23.6。主题仓自带的校验脚本用 bash 编写，只在维护主题或站点 CI 时运行。
+
+搜索框在构建后读取 Pagefind 索引。在 `zola build` 之后运行 Pagefind 独立二进制即可
+（中文分词需要 `pagefind_extended`）：
+
+```sh
+pagefind_extended --site public
+```
+
+Pagefind 是 Rust 程序，不依赖 Node：可从 GitHub Releases 下载，或
+`python -m pip install 'pagefind[extended]'`，或 `cargo install pagefind --features extended`；
+不需要 npx 或 npm。
 
 ## 站点身份（sep-site.toml）
 
@@ -150,7 +163,7 @@ labels = { zh = "分类目录" }
 但它同样能通过 `load_data` 读到主题词典与站点覆盖。
 
 约束：词典值不得含双引号、反斜杠或换行（`head.html` 会把提示块文案注入 CSS 字符串）；
-`bun run check:i18n` 会校验键集完整性与这条约束。
+`bash scripts/check-i18n.sh` 会校验键集完整性与这条约束。
 
 ## 配置
 
@@ -256,11 +269,13 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 ## 开发
 
 ```sh
-bun run build        # zola build（演示站）
-bun run check        # zola check --skip-external-links
-bun run check:i18n   # 词典键集与模板引用校验
-bash scripts/fixture-build.sh   # 契约 fixture：改名、无站点身份、单语、RTL
+zola build                       # 演示站
+zola check --skip-external-links # 链接检查
+bash scripts/check-i18n.sh       # 词典键集与模板引用校验
+bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、单语、RTL
 ```
+
+除 Zola 外只需要 bash，不需要 Node、npm 或 Bun。
 
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
 

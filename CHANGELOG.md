@@ -2,6 +2,13 @@
 
 ## 1.1.0 — 2026-12-08
 
+### 工具链
+
+- 移除 `package.json` 与 Bun/Node 工具链：i18n 契约校验改为 `scripts/check-i18n.sh`（bash/awk），
+  CI 不再安装 Bun；主题使用与仓库开发都不需要 Node、npm 或 Bun。
+- 主题使用只需 Zola 0.23.6。搜索索引在构建后由 Pagefind 独立二进制生成，中文用
+  `pagefind_extended`（GitHub Releases／pip／cargo 均可，无需 npx/npm），README 已写明。
+
 ### 分析
 
 - 新增 `templates/partials/analytics.html`：可选 Google Analytics 4（gtag.js）集成。

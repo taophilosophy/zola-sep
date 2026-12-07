@@ -44,16 +44,17 @@
 ## 4. 构建与 CI
 
 - 需要 Zola 0.23.6（Tera 2.4，组件隐式参数）。旧版 Zola 不支持 `@lang` 等隐式参数。
-- 主题仓新增 bun 脚本：
+- 仓库不依赖 Node/Bun，也没有 npm 脚本；直接用 Zola 与随仓校验脚本：
 
 ```sh
-bun run build        # zola build
-bun run check        # zola check --skip-external-links
-bun run check:i18n   # 词典键集与模板引用校验
-bash scripts/fixture-build.sh   # 改名/无站点身份/单语/RTL fixture
+zola build                        # 演示站
+zola check --skip-external-links  # 链接检查
+bash scripts/check-i18n.sh        # 词典键集与模板引用校验
+bash scripts/fixture-build.sh     # 改名/无站点身份/单语/RTL fixture
 ```
 
-- 若站点有自定义 CI，建议在构建后追加 `bun run check:i18n` 与 fixture 脚本。
+- 若站点有自定义 CI，建议在主题目录运行 `bash scripts/check-i18n.sh`，并追加 fixture 脚本。
+- 搜索索引由 Pagefind 独立二进制在构建后生成（中文用 `pagefind_extended`），不需要 npm/npx。
 
 ## 5. 已知差异
 
