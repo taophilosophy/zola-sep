@@ -29,10 +29,13 @@
   --sep-link: var(--sep-cardinal);
   --sep-link-hover: #6f1010;
 
-  --sep-font-sans: "Source Sans 3", "Source Sans Pro", "Segoe UI", "PingFang SC",
+  /* 字体全部自托管（static/fonts，OFL）：Source Sans Pro 与 SEP 正文同款，
+     霞鹜文楷 GB 为简体中文正文，霞鹜文楷等宽 GB 为代码实体。 */
+  --sep-font-sans: "Source Sans Pro", "Source Sans 3", "Segoe UI", "PingFang SC",
     "Microsoft YaHei", sans-serif;
-  --sep-font-zh: "LXGW WenKai Screen", "LXGW WenKai", var(--sep-font-sans);
-  --sep-font-mono: "LXGW WenKai Mono", ui-monospace, "Cascadia Mono", Consolas,
+  --sep-font-zh: "LXGW WenKai GB", var(--sep-font-sans);
+  --sep-font-en: var(--sep-font-sans);
+  --sep-font-mono: "LXGW WenKai Mono GB", ui-monospace, "Cascadia Mono", Consolas,
     "Courier New", monospace;
 
   /* 顶栏与窄屏本地导航条的高度（顶栏高 4rem） */

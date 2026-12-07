@@ -131,56 +131,130 @@ if (screen && screenToggle) {
 }
 
 /* ———— 侧栏分组折叠：手动状态记入 sessionStorage，同一标签页内的后续页面沿用 ———— */
-const groups = Array.from(document.querySelectorAll('.sep-nav-group.collapsible'));
+/* 目录树全站与首页一致：入口页服务端先渲染当前分支（无脚本兜底），随后从首页取同一份
+   完整侧栏换入。完整树约 300 KB，逐页内联会让产物增加约 1.4 GB，超过 GitHub Pages
+   1 GB 上限；首页本身仍服务端渲染完整树，脚本只做一次同源文档解析。 */
+const sidebar = document.querySelector('.sep-sidebar');
+const navHost = document.querySelector('.sep-sidebar-nav');
+let navState = {};
+let navPresent = new Set();
 
-if (groups.length) {
-  const nav = document.querySelector('.sep-sidebar-nav');
-  const labelCollapse = nav?.dataset.labelCollapse || '';
-  const labelExpand = nav?.dataset.labelExpand || '';
-  const present = new Set();
-  let state = {};
+try {
+  navState = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}') || {};
+} catch (e) {
+  navState = {};
+}
 
+function persistState() {
+  for (const key of Object.keys(navState)) {
+    if (!navPresent.has(key)) delete navState[key];
+  }
   try {
-    state = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}') || {};
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(navState));
   } catch (e) {
-    state = {};
+    /* 隐私模式忽略 */
   }
+}
 
-  function write() {
-    for (const key of Object.keys(state)) {
-      if (!present.has(key)) delete state[key];
-    }
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      /* 隐私模式忽略 */
-    }
-  }
+function setCollapsed(group, collapsed) {
+  group.classList.toggle('collapsed', collapsed);
+  const caret = group.querySelector(':scope > .sep-nav-row [data-nav-caret]');
+  if (!caret) return;
+  const nav = group.closest('.sep-sidebar-nav');
+  caret.setAttribute('aria-expanded', String(!collapsed));
+  caret.setAttribute('aria-label', collapsed ? nav?.dataset.labelExpand || '' : nav?.dataset.labelCollapse || '');
+}
 
-  function setCollapsed(group, collapsed) {
-    group.classList.toggle('collapsed', collapsed);
-    const caret = group.querySelector(':scope > .sep-nav-row [data-nav-caret]');
-    if (!caret) return;
-    caret.setAttribute('aria-expanded', String(!collapsed));
-    caret.setAttribute('aria-label', collapsed ? labelExpand : labelCollapse);
-  }
-
+function initGroups(host, prune = true) {
+  const groups = Array.from(host.querySelectorAll('.sep-nav-group.collapsible'));
+  navPresent = new Set();
   for (const group of groups) {
     const key = group.dataset.key;
-    present.add(key);
+    if (key) navPresent.add(key);
     // 含当前页的分组始终展开（同旧站：路由变化后含当前链接的分组自动展开）
     if (group.classList.contains('has-active')) {
       setCollapsed(group, false);
-    } else if (key in state) {
-      setCollapsed(group, state[key]);
+    } else if (key && key in navState) {
+      setCollapsed(group, Boolean(navState[key]));
     }
     const caret = group.querySelector(':scope > .sep-nav-row [data-nav-caret]');
     caret?.addEventListener('click', () => {
       const collapsed = !group.classList.contains('collapsed');
       setCollapsed(group, collapsed);
-      state[key] = collapsed;
-      write();
+      if (key) navState[key] = collapsed;
+      persistState();
     });
   }
-  write();
+  if (prune) persistState();
+}
+
+/* 统一尾斜杠后比较路径；首页的 / 与 /en/ 都可命中。 */
+function canonicalPath(value) {
+  const path = value.replace(/\/+$/, '');
+  return path === '' ? '/' : path;
+}
+
+function markCurrent(host) {
+  const here = canonicalPath(location.pathname);
+  for (const link of host.querySelectorAll('.sep-nav-page a[href], .sep-nav-group-link[href]')) {
+    let url;
+    try {
+      url = new URL(link.getAttribute('href'), location.href);
+    } catch (e) {
+      continue;
+    }
+    if (url.origin !== location.origin || canonicalPath(url.pathname) !== here) continue;
+    link.setAttribute('aria-current', 'page');
+    const page = link.closest('.sep-nav-page');
+    if (page) page.classList.add('is-active');
+    else link.classList.add('is-active');
+    // 分组链接本身是当前页，或当前页在分组内：整条祖先链标记 has-active。
+    let group = link.closest('.sep-nav-group');
+    let first = true;
+    while (group) {
+      group.classList.add('has-active');
+      if (first && link.classList.contains('sep-nav-group-link')) group.classList.add('is-active');
+      first = false;
+      group = group.parentElement ? group.parentElement.closest('.sep-nav-group') : null;
+    }
+    break;
+  }
+}
+
+/* 条目页把当前行滚到侧栏中线附近；没有当前项（首页）不动。 */
+function scrollActiveIntoView() {
+  if (!sidebar) return;
+  const active = sidebar.querySelector('.sep-nav-page.is-active > a, .sep-nav-group.is-active > .sep-nav-row');
+  if (!active) return;
+  const box = sidebar.getBoundingClientRect();
+  const row = active.getBoundingClientRect();
+  const top = sidebar.scrollTop + (row.top - box.top) - Math.max(0, (sidebar.clientHeight - row.height) / 2);
+  sidebar.scrollTop = Math.max(0, Math.min(top, sidebar.scrollHeight - sidebar.clientHeight));
+}
+
+async function hydrateSidebar() {
+  if (!sidebar || !navHost || sidebar.dataset.expandAll === 'true') return;
+  const source = sidebar.dataset.sidebarSource;
+  if (!source) return;
+  try {
+    const response = await fetch(source, { credentials: 'same-origin' });
+    if (!response.ok) throw new Error('sidebar source ' + response.status);
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const fullNav = doc.querySelector('.sep-sidebar-nav .sep-nav');
+    const host = navHost.querySelector('.sep-nav');
+    if (!fullNav || !host) throw new Error('sidebar fragment missing');
+    host.replaceWith(document.adoptNode(fullNav));
+    markCurrent(navHost);
+    initGroups(navHost);
+    scrollActiveIntoView();
+  } catch (e) {
+    /* 取不到首页时保留服务端渲染的当前分支，交互不受影响 */
+  }
+}
+
+if (navHost) {
+  markCurrent(navHost);
+  initGroups(navHost, sidebar?.dataset.expandAll === 'true');
+  scrollActiveIntoView();
+  void hydrateSidebar();
 }

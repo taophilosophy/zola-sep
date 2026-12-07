@@ -25,6 +25,11 @@ body {
   line-height: 1.75;
 }
 
+/* 英文页正文用 SEP 同款 Source Sans Pro；中文页仍用霞鹜文楷 GB。 */
+html[lang="en"] body {
+  font-family: var(--sep-font-en);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

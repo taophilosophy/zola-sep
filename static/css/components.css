@@ -750,6 +750,10 @@ html[data-theme="dark"] .sep-entry-body img.light {
   outline: none;
 }
 
+html[lang="en"] .sep-search input[type="search"] {
+  font-family: var(--sep-font-en);
+}
+
 @media (max-width: 47.99rem) {
   .sep-search input[type="search"] {
     padding: 0.375rem 0.25rem;
