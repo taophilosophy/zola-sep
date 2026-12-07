@@ -121,6 +121,7 @@
 <!DOCTYPE html>
 <html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>
+  {% block head_start %}{% endblock head_start %}
   {% include "partials/head.html" %}
   {% block head_extra %}{% endblock head_extra %}
   {# 分析脚本放在 head_extra 之后：站点可用 head_extra 先放 CSP/meta 再加载第三方脚本。 #}

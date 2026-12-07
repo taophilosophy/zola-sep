@@ -3,6 +3,7 @@
 <!DOCTYPE html>
 <html lang="{{ config.default_language }}" dir="{{ text_direction() }}" data-theme="light">
 <head>
+  {% block head_start %}{% endblock head_start %}
   {% include "partials/head-assets.html" %}
   <title>{% block title %}{{ config.title }}{% endblock title %}</title>
   {% block head_extra %}{% endblock head_extra %}

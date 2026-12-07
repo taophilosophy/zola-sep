@@ -182,8 +182,8 @@ send_page_view = true       # 可选：false 关闭自动 page_view
 主题输出官方 gtag.js：`preconnect` + `async` 脚本 + `gtag("config", id)`；ID 格式不合法时整段不输出。
 `respect_dnt = true` 时先检查 DNT / GPC，命中则不加载 gtag，也不发 `preconnect`。
 启用后浏览器会向 `googletagmanager.com` 发请求；是否合规（隐私政策、同意管理、地区法律）由站点自行负责。
-404 页（`base-bare.html`）不加载分析脚本。若站点使用 CSP，需允许 `googletagmanager.com` 与内联配置脚本；
-脚本位于 `head_extra` block 之后，站点可在 `head_extra` 里先放 CSP meta。
+404 页（`base-bare.html`）不加载分析脚本。若站点使用 CSP，需允许 `googletagmanager.com` 与内联配置脚本：
+CSP meta 放在 `head_start` block（所有脚本之前）；`head_extra` 在主题 head 之后、分析脚本之前。
 
 ## 页面开关（页面级 front matter）
 
@@ -231,7 +231,8 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 
 | block | 位置 |
 | ---- | ---- |
-| `head_extra` | `</head>` 前，追加 meta/CSS/脚本 |
+| `head_start` | `<head>` 最前，放 CSP meta |
+| `head_extra` | 主题 head 之后、分析脚本之前，追加 meta/CSS/脚本 |
 | `content_before` / `content_after` | 正文前后 |
 | `body_end` | 页脚之后、脚本之前 |
 | `toc` | 右栏大纲 |

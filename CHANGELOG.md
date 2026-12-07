@@ -15,6 +15,8 @@
 - 契约 fixture 增加分析用例：默认无请求、配置后输出（含 preconnect）、非法 ID 不输出、
   `config.extra.analytics` 回退、`respect_dnt` 命中时连 preconnect 都不发、`send_page_view=false`
   参数；CI smoke 增加“演示站默认零分析请求”断言。
+- `base.html` / `base-bare.html` 增加 `head_start` block（`<head>` 最前），站点可先放 CSP meta；
+  分析脚本位于 `head_extra` 之后。
 
 ## 1.0.1 — 2026-12-07
 
