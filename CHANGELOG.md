@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — 2026-12-07
+
+- **顶栏导航基线**：`.sep-topnav-list > li` 显式 `margin: 0`，挡住 `base.css` 正文规则
+  `li + li { margin-top: .25em }` 的外溢。此前第二项起整体下移 4px，首项（如“首页”）
+  与后续项（如“分类目录”）文字基线相差 2px；1280px 实测四项 top／文本基线现已一致。
+
 ## 0.4.1 — 2026-12-06
 
 - 题区不再硬编码 `en`／`zh`：镜像／译文按 `page.lang != default_language` 判断；作者分隔符与版次格式

@@ -276,6 +276,9 @@ html[data-theme="dark"] .sep-icon-sun {
 .sep-topnav-list > li {
   display: flex;
   align-items: center;
+  /* base.css 的正文规则 `li + li { margin-top: .25em }` 会外溢到导航：
+     第二项起下移 4px，与首项基线错开。导航不计兄弟间距，显式归零。 */
+  margin: 0;
 }
 
 .sep-topnav-link {
