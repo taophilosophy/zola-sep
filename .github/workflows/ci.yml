@@ -39,6 +39,9 @@ jobs:
       - name: Contract fixtures
         run: bash scripts/fixture-build.sh
 
+      - name: Third-party integrity
+        run: python3 scripts/verify-third-party-lock.py
+
       - name: Smoke test
         run: |
           test -f public/index.html

@@ -1,0 +1,74 @@
+# THIRD-PARTY.lock —— 随主题分发的第三方产物完整性清单。
+# 每组 sha256 = 对“每文件 sha256 + 相对路径”排序拼接后再取 sha256；
+# 用 python3 scripts/verify-third-party-lock.py 比对工作树。
+# Pagefind 不随主题分发（构建后由站点生成），故不在此列。
+
+[mathjax-tex-svg]
+version = 4.1.3
+license = Apache-2.0
+source = https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz
+count = 1
+sha256 = ff246412884330fd1322a539bf0036592f0ff24b7e1dc774f087bf3de931a5c8
+
+[mathjax-sre-worker]
+version = 4.1.3 (SRE 4.1.2)
+license = Apache-2.0
+source = https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz
+count = 1
+sha256 = ae9b9ea64706954a60440e5dbb94dc8eeda2b4be19b41d65b9dbfc025f469e1c
+
+[mathjax-sre-require]
+version = 4.1.3
+license = Apache-2.0
+source = https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz
+count = 2
+sha256 = aa0cdcd506ff5699e4d2dc13ef3815f480ccd46fb9f8dad980cb6d8fc961d4e8
+
+[mathjax-mathmaps]
+version = 4.1.3
+license = Apache-2.0
+source = https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz
+count = 16
+sha256 = 515a7466b8e653147b2aad69777cb0a757a25ab4b125ecdf80694537d1e4f800
+
+[littlefoot-js]
+version = 4.1.4
+license = MIT
+source = https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4
+count = 1
+sha256 = e7fd9257e1d294ee22226664c86767556128c9294f7231cb474ad9d1e8eca3bb
+
+[littlefoot-css]
+version = 4.1.4
+license = MIT
+source = https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4
+count = 1
+sha256 = 65f01b17e5814f7927faac3a9ac6ee653f227c004203a0afb706c66667944ede
+
+[fonts-lxgwwenkaigb]
+version = LXGW WenKai GB 1.530
+license = SIL OFL 1.1
+source = https://github.com/lxgw/LxGWTeXWen/releases/tag/v1.530
+count = 54
+sha256 = ff1c83809bdd104854db57b3b3c8a690b25add5f4807b0ade7fc6965df3e400b
+
+[fonts-lxgwwenkaimonogb]
+version = LXGW WenKai Mono GB 1.530
+license = SIL OFL 1.1
+source = https://github.com/lxgw/LxGWTeXWen/releases/tag/v1.530
+count = 54
+sha256 = 0ed14163e5b9da8897a5a6a72ad8380b99e718c3b8c0041697480add4d15a192
+
+[fonts-sourcesanspro]
+version = Source Sans Pro v24 (Google Fonts static)
+license = SIL OFL 1.1
+source = https://github.com/google/fonts/raw/main/ofl/sourcesans3/SourceSans3%5Bopsz%2Cwght%5D.ttf
+count = 6
+sha256 = a1c21734791d9400976c5c28c2e019c0dfe390e9bcd3478ad18e54fb1f9be74d
+
+[fonts-license]
+version = SIL OFL 1.1
+license = SIL OFL 1.1
+source = https://openfontlicense.org/open-font-license-official-text/
+count = 1
+sha256 = 9464563e542a74c7fac986ac6176f7fc05e4178bbc12c7a92301c3db198f1567
