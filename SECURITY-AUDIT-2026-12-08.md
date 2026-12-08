@@ -162,6 +162,7 @@
 | F-10 | `a5edb63` | README 新增「信任边界」表（`| safe`、URL 字段、i18n、语言码、第三方） |
 | F-11 | `b7a550c` | `math.js` 显式 `options.safe`（href/class/style） |
 | F-12 | `a5edb63` | 新增 `SECURITY.md`、`.github/CODEOWNERS` |
+| F-13 | `9fd115f` | 修复并行提交 5bd3818 新增 JSON-LD 的 `</script>` 提前闭合（`json_encode` 的 `<` 转 `\u003c`）；新增 `jsonld-fixture.sh` 回归；CI smoke 断言改为 JSON-LD |
 
 补充说明：
 
