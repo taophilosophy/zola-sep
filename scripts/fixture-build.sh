@@ -39,7 +39,8 @@ MD
 test -f "$SITE/public/index.html"
 grep -q 'Fixture' "$SITE/public/index.html"
 grep -q '首页' "$SITE/public/index.html"
-grep -q '目录' "$SITE/public/index.html"
+# 首页按设计不显示侧栏（specs/079）；目录文案出现在正文页的侧栏里。
+! grep -q 'has-sidebar' "$SITE/public/index.html"
 ! grep -q 'googletagmanager' "$SITE/public/index.html"
 
 # 2) RTL 双语 + 站点 i18n 差量覆盖（只写一个键，其余取主题默认）
@@ -57,7 +58,7 @@ build_search_index = false
 title = "اختبار"
 TOML
 cat > "$SITE/i18n/zh.toml" <<'TOML'
-search = "检索"
+toc = "检索"
 TOML
 cat > "$SITE/content/_index.md" <<'MD'
 +++
@@ -71,11 +72,21 @@ title = "الرئيسية"
 +++
 نص.
 MD
+# 正文页用于验证「本页目录」文案的站点差量；首页按设计不渲染右栏。
+cat > "$SITE/content/page.md" <<'MD'
++++
+title = "正文页"
++++
+## 小节
+
+正文。
+MD
 (cd "$SITE" && "$ZOLA" build >/dev/null)
 test -f "$SITE/public/index.html"
 test -f "$SITE/public/ar/index.html"
 grep -q 'dir="rtl"' "$SITE/public/ar/index.html"
-grep -q '检索' "$SITE/public/index.html"
+# 站点差量覆盖生效：正文页的「本页目录」标签改为「检索」。
+grep -q '检索' "$SITE/public/page/index.html"
 ! grep -q 'googletagmanager' "$SITE/public/index.html"
 
 # 3) Google Analytics：未配置零请求，配置后输出带 ID 的 gtag.js
