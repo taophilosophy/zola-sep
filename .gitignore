@@ -6,3 +6,7 @@ Thumbs.db
 
 # Windows 保留设备名产生的空壳文件
 nul
+
+# Vercel 本地运行安装脚本时下载到仓库根的二进制与项目链接
+zola
+.vercel/
