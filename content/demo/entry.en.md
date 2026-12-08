@@ -14,8 +14,6 @@ substantive_revision = "2026-12-03"
 sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 +++
 
-# Sample Entry: Reading Layout
-
 This is a placeholder entry for checking the three-column layout, heading hierarchy, paragraph rhythm, footnotes, and the right-hand table of contents. It contains no text from the Stanford Encyclopedia of Philosophy.
 
 ## Three columns

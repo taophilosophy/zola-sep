@@ -287,4 +287,216 @@ if "$PYTHON" "$ROOT/scripts/check-site.py" "$SITE/sep-site.toml" >/dev/null 2>&1
   exit 1
 fi
 
+# 8) 功能开关：站点关闭 math/copy_code/lightbox/pagefind 后对应资源不渲染；
+#    页面级 math = true 可重新打开。
+SITE="$TMP/switches"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content/demo"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Switch Fixture"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+math = false
+copy_code = false
+lightbox = false
+pagefind = false
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+cat > "$SITE/content/demo/_index.md" <<'MD'
++++
+title = "分区"
++++
+MD
+cat > "$SITE/content/demo/page.md" <<'MD'
++++
+title = "页"
+[extra]
+math = true
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+! grep -q 'js/math.js' "$SITE/public/index.html"
+! grep -q 'js/copy-code.js' "$SITE/public/index.html"
+! grep -q 'js/medium-zoom.min.js' "$SITE/public/index.html"
+! grep -q 'js/search.js' "$SITE/public/index.html"
+! grep -q 'sep-search' "$SITE/public/index.html"
+! grep -q 'sep-search-btn' "$SITE/public/index.html"
+grep -q 'js/math.js' "$SITE/public/demo/page/index.html"
+
+# 9) 界面文案配置层：[extra.sep.i18n.zh] 覆盖词典，无需站点 i18n/ 文件。
+SITE="$TMP/i18n-extra"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "i18n Extra"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+
+[extra.sep.i18n.zh]
+skip = "跳到主要内容"
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+grep -q '跳到主要内容' "$SITE/public/index.html"
+
+# 10) 导航 href 的 scheme 白名单：javascript: 不进入产物，正常外链照旧。
+SITE="$TMP/nav-scheme"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Nav Scheme"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/sep-site.toml" <<'TOML'
+[brand]
+zh = "Nav Scheme"
+
+[[nav]]
+text = "安全"
+url = "javascript:alert(1)"
+
+[[nav]]
+text = "正常"
+url = "https://example.com/"
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+! grep -q 'javascript:alert' "$SITE/public/index.html"
+grep -q '>正常<' "$SITE/public/index.html"
+
+# 11) 父分区的 [extra] 覆盖：子页继承 copy_code = false，首页仍取站点默认。
+SITE="$TMP/section-setting"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content/part"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Section Setting"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+MD
+cat > "$SITE/content/part/_index.md" <<'MD'
++++
+title = "分区"
+[extra]
+copy_code = false
++++
+MD
+cat > "$SITE/content/part/page.md" <<'MD'
++++
+title = "子页"
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+! grep -q 'js/copy-code.js' "$SITE/public/part/page/index.html"
+grep -q 'js/copy-code.js' "$SITE/public/index.html"
+
+# 12) 数据驱动侧栏：sidebar.json 优先于 section 树，支持外链与活跃高亮；
+#     sidebar.<lang>.json 覆盖默认语言文件。
+SITE="$TMP/sidebar-data"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content/demo"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+
+[languages.en]
+title = "Sidebar Data"
+TOML
+cat > "$SITE/sidebar.json" <<'JSON'
+{
+  "groups": [
+    {
+      "title": "数据目录",
+      "key": "root",
+      "items": [
+        { "title": "首页", "path": "@/_index.md", "key": "_index" },
+        { "title": "分区", "path": "@/demo/_index.md", "key": "demo", "children": [
+          { "title": "示例页", "path": "@/demo/page.md", "key": "demo/page" },
+          { "title": "外部链接", "href": "https://example.com/" }
+        ] }
+      ]
+    }
+  ]
+}
+JSON
+cat > "$SITE/sidebar.en.json" <<'JSON'
+{
+  "groups": [
+    { "title": "Data contents", "key": "root", "items": [
+      { "title": "Home", "path": "@/_index.md", "key": "_index" },
+      { "title": "Demo", "path": "@/demo/_index.md", "key": "demo", "children": [
+        { "title": "Example page", "path": "@/demo/page.md", "key": "demo/page" }
+      ] }
+    ] }
+  ]
+}
+JSON
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+MD
+cat > "$SITE/content/demo/_index.md" <<'MD'
++++
+title = "分区"
++++
+MD
+cat > "$SITE/content/demo/page.md" <<'MD'
++++
+title = "页"
++++
+正文。
+MD
+cat > "$SITE/content/demo/page.en.md" <<'MD'
++++
+title = "Page"
++++
+Body.
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+grep -q '数据目录' "$SITE/public/demo/page/index.html"
+grep -q 'sep-nav-page is-active' "$SITE/public/demo/page/index.html"
+grep -q '>外部链接<' "$SITE/public/demo/page/index.html"
+! grep -q 'data-sidebar-source' "$SITE/public/demo/page/index.html"
+grep -q 'Example page' "$SITE/public/en/demo/page/index.html"
+
 echo "fixture 构建通过"

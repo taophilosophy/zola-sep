@@ -1,0 +1,16 @@
+[package]
+name = "sep-theme-audit"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-2-Clause"
+publish = false
+description = "zola-sep 产物审计：主题资源自包含、引用存在、alt/h1/id/锚点完整"
+
+[workspace]
+
+[dependencies]
+scraper = "0.29"
+url = "2.5"
+
+[lints.rust]
+unsafe_code = "forbid"

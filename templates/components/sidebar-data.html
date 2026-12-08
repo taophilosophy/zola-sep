@@ -31,7 +31,8 @@
 {% endcomponent %}
 
 {% component sep.sidebar_data_group(group: map, current: string, level: integer, expand_all: bool = false, @lang, @i18n, @config) %}
-  {%- set items = group.items | default(value=[]) -%}
+  {# 顶层分组用 items，嵌套条目用 children；两种键名都接受。 #}
+  {%- set items = group.items | default(value=(group.children | default(value=[]))) -%}
   {%- set title = group.title | default(value="") -%}
   {%- if group.titles is defined and group.titles[lang] is defined -%}{%- set title = group.titles[lang] -%}{%- endif -%}
   {%- set marker %}{{<sep.sidebar_data_has items={items} current={current} />}}{% endset -%}

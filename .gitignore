@@ -10,3 +10,6 @@ nul
 # Vercel 本地运行安装脚本时下载到仓库根的二进制与项目链接
 zola
 .vercel/
+
+# Rust 工具的编译产物
+tools/audit/target/

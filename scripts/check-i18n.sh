@@ -78,6 +78,24 @@ check_refs zh "$TMP/zh.keys"
 check_refs en "$TMP/en.keys"
 
 cut -f2 "$TMP/used.tsv" | LC_ALL=C sort -u > "$TMP/used.keys"
+
+# 站点配置层：[extra.sep.i18n.<lang>] 的键必须是词典已知键（theme.toml 不放该表）。
+if [ -f "$ROOT/zola.toml" ]; then
+  awk '
+    /^\[extra\.sep\.i18n\.[^]]+\][ \t]*$/ { in_section = 1; next }
+    /^\[/ { in_section = 0 }
+    in_section && /^[A-Za-z0-9_]+[ \t]*=/ {
+      line = $0
+      eq = index(line, "=")
+      key = substr(line, 1, eq - 1)
+      gsub(/[ \t]/, "", key)
+      print key
+    }
+  ' "$ROOT/zola.toml" | LC_ALL=C sort -u > "$TMP/cfg.keys"
+  LC_ALL=C comm -13 "$TMP/zh.keys" "$TMP/cfg.keys" | while IFS= read -r key; do
+    printf 'error: zola.toml [extra.sep.i18n.*] 的键 %s 不在主题词典中\n' "$key" >> "$TMP/errors"
+  done
+fi
 LC_ALL=C comm -23 "$TMP/zh.keys" "$TMP/used.keys" | while IFS= read -r key; do
   printf 'warn: 键 %s 未被模板直接引用（可能是动态键或预留文案）\n' "$key" >&2
 done

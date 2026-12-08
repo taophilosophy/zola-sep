@@ -2,6 +2,11 @@
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
 {% set current_key = current | trim_start(pat="/") | trim_end(pat="/") %}
 {% if current_key == "" %}{% set current_key = "_index" %}{% endif %}
+{# 译文页的 page.path 带语言前缀（如 en/demo/page），数据文件的 key 不带；
+   去掉当前语言前缀再与 key/path 比对。 #}
+{% if html_lang != config.default_language and current_key is starting_with(pat=html_lang ~ "/") %}
+  {% set current_key = current_key | trim_start(pat=html_lang ~ "/") %}
+{% endif %}
 {# 侧栏来源优先级：
    1. sidebar.<lang>.json → sidebar.json：数据驱动，保留 SUMMARY 顺序、翻译标题、
       外部链接与 collapsed；由构建器生成（见 README 的数据格式）。
