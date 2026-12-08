@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.2.0 — 2026-12-08
+
+### 功能（对齐 zola-vitepress-theme）
+
+- 新增功能开关 `[extra.sep].math` / `.lightbox` / `.copy_code`：页面 → 最近父分区 → 站点
+  三级覆盖（`templates/components/setting.html`）；`pagefind` 与 `integrity` 为站点级。
+- 新增 `outline_level`（2.0 规范名；1.x 与 `outline` 并存，同名时 `outline` 优先）与
+  `[extra.sep].i18n.<lang>` 文案层（词典之上的最高优先层）。
+- 代码块复制按钮（`static/js/copy-code.js`，文案走词典 `copy_code_label` / `copied_label`）；
+  语言标签读 `pre[data-lang]`。
+- 图片缩放：medium-zoom 1.1.2（MIT，`static/js/medium-zoom.min.js` 与许可全文）；
+  链接图片、`data-no-zoom`、`prefers-reduced-motion` 不启用；`image` / `figure` 支持 `zoom={false}`。
+- 本地 CSS/JS 输出 sha384 SRI（`integrity`，默认开），404 骨架同样带 SRI。
+- 结构化数据改为 JSON-LD（`json_encode` + `<` 转义），替换微数据。
+- 404 输出 `noindex, follow`；首页补视觉隐藏 h1；导航与侧栏的 `href` / `url` 过滤
+  `javascript:` / `data:` / `vbscript:` / `file:`。
+
+### 侧栏
+
+- 新增数据驱动侧栏：`sidebar.<lang>.json` → `sidebar.json` 优先，支持顺序、逐语言标题、
+  外部链接、`collapsed` 与活跃高亮；没有数据文件时保持 section 树／片段回退。
+- 演示站新增代码块页（中英）；删除两处正文一级标题（题名由模板渲染），产物审计恢复
+  “每页恰好一个 h1”。
+
+### 工具与契约
+
+- 新增 Rust 产物审计器 `tools/audit/`：主题资源零外联、引用存在、img alt、h1 数量、
+  id 唯一、页内锚点可达与可选的 SRI 检查。
+- `check-i18n.sh` 增加 `[extra.sep.i18n.*]` 键集校验。
+- fixture 新增 5 个用例（开关、文案配置层、导航 scheme、父分区覆盖、数据侧栏），共 12 个。
+- 快照归一化 SRI 哈希；测试快照随演示页与 SRI 更新。
+
 ## 1.1.3 — 2026-12-08
 
 ### 安全（全量审计修复）

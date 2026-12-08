@@ -19,6 +19,12 @@ Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部�
 | 站点身份 | 根目录 `sep-site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；文件缺失时退 `config.title` / `config.description` |
 | 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
+| 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
+| 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭）；语言标签读 `data-lang`（站点开 `[markdown.highlighting] data_attr_position = "pre"` 时生效） |
+| 图片缩放 | medium-zoom 1.1.2（MIT）；链接图片与 `data-no-zoom` 不接管，`prefers-reduced-motion` 时不启用；`lightbox` 可逐页/分区关闭 |
+| 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
+| 功能开关 | `math` / `lightbox` / `copy_code` 支持页面 → 父分区 → 站点三级覆盖；`pagefind` / `integrity` 为站点级 |
+| 404 与首页标题 | 404 输出 `noindex, follow`；首页渲染视觉隐藏的 h1，保证每页恰好一个一级标题 |
 | 顶部导航分组 | `[[nav]]`（`sep-site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
@@ -30,7 +36,7 @@ Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部�
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
 | 无障碍 | 跳过链接、导航屏 `role="dialog"`＋焦点陷阱、TOC `aria-current`、搜索 `aria-live`、宽表格 `tabindex` 可键盘横向滚动、`prefers-reduced-motion`、`forced-colors` 边框 |
-| 结构化数据 | 词条页输出 schema.org `ScholarlyArticle` 微数据（headline/author/inLanguage/datePublished/dateModified/description） |
+| 结构化数据 | 词条页输出 schema.org `ScholarlyArticle` 的 JSON-LD（headline/author/inLanguage/datePublished/dateModified/description），`<` 转义为 `\u003c` |
 | 内置资源 | MathJax 4.1.3 `tex-svg.js` 与 `sre/`（语音/盲文 mathmaps）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
@@ -48,6 +54,8 @@ zola-sep/
 │  │  ├─ util.html             # rel_path / nav_label / nav_href / nav_active
 │  │  ├─ nav.html              # menu_items / nav_bar / nav_screen
 │  │  ├─ sidebar.html          # sidebar / sidebar_items
+│  │  ├─ sidebar-data.html     # sidebar_data / sidebar_data_group / sidebar_data_items
+│  │  ├─ setting.html          # setting：页面 → 父分区 → 站点三级解析
 │  │  ├─ toc.html              # toc_items
 │  │  ├─ content.html          # badge / image / figure
 │  │  └─ error.html            # not_found
@@ -56,10 +64,12 @@ zola-sep/
 ├─ static/
 │  ├─ sep-i18n/{zh,en}.toml    # 主题默认词典（站点根 i18n/ 可只写差量覆盖）
 │  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
-│  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot}.js
+│  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot,copy-code,zoom}.js
+│  ├─ js/medium-zoom.min.js    # 图片缩放（medium-zoom 1.1.2，MIT）
 │  ├─ fonts/                   # 霞鹜文楷 GB／等宽 GB、Source Sans Pro 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
 ├─ scripts/                    # check-i18n.sh、check-site.py、snapshot.py、fixture-build.sh
+├─ tools/audit/                # Rust 产物审计器（外联/SRI/alt/h1/id/锚点）
 ├─ content/                    # 演示站内容（安装主题时不复制）
 └─ zola.toml                   # 演示站引擎配置
 ```
@@ -197,6 +207,13 @@ labels = { zh = "分类目录" }
 | `[extra.sep].og_image` | 字符串 | `""` | 页面级分享图缺省值；优先页面 `[extra].image`，其次 `sep-site.toml` 的 `og_image` |
 | `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；留空回退同语言首页 |
 | `[extra.sep].csp` | 布尔 | `false` | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
+| `[extra.sep].math` | 布尔 | `true` | 数学：`math.js` 检测到 `.sep-math` 或 `$...$` 后才加载 MathJax；页面/分区可覆盖 |
+| `[extra.sep].lightbox` | 布尔 | `true` | 图片缩放（medium-zoom）；链接图片与 `data-no-zoom` 不接管；页面/分区可覆盖 |
+| `[extra.sep].copy_code` | 布尔 | `true` | 代码块复制按钮；页面/分区可覆盖 |
+| `[extra.sep].integrity` | 布尔 | `true` | 本地 CSS/JS 的 SRI（sha384）；CDN 或反代改写资源时设为 `false` |
+| `[extra.sep].pagefind` | 布尔 | `true` | 未生成 Pagefind 索引的站点设为 `false`，不渲染搜索框与搜索脚本 |
+| `[extra.sep].outline_level` | 布尔/整数/数组/字符串 | — | `outline` 的 2.0 规范名；1.x 同时接受，同名时 `outline` 优先 |
+| `[extra.sep].i18n.<lang>` | 表 | — | 词典之上的最高优先文案层；键必须是词典已知键（`check-i18n.sh` 校验） |
 | `[languages.<code>].title/description` | 字符串 | — | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
 | `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
 
@@ -220,9 +237,34 @@ labels = { zh = "分类目录" }
   上游的 `[extra.i18n.*]` 依赖 `config`，标题锚点文案只能写死。
 - 站点身份仍放独立的 `sep-site.toml`：身份属于站点数据而非引擎配置，文件缺失时主题可回退
   `config.title` / `config.description` 独立使用。
-- 未引入上游的 `math` / `lightbox` / `copy_code` / `integrity` / `pagefind` 开关：本地数学由
-  `math.js` 在运行期按 `.sep-math` 检测后加载，搜索弹窗无开关，代码复制与图片缩放未实现；
-  没有实现支撑的配置键不写进主题，避免“写了不生效”的假配置。
+- 已引入上游的 `math` / `lightbox` / `copy_code` / `integrity` / `pagefind` 开关，语义按本地实现：
+  数学仍由 `math.js` 运行期检测后按需加载，`math` 只控制是否允许加载；`pagefind` 控制搜索
+  界面与脚本是否渲染；`integrity` 只覆盖静态资源（动态加载的 MathJax 无法带 SRI）。
+
+## 侧栏数据（sidebar.json）
+
+侧栏来源优先级：`sidebar.<lang>.json` → `sidebar.json` → `[extra.sep].sidebar_source` 片段 →
+同语言首页的 section 树。数据文件放站点根（或任一 `load_data` 搜索路径），由构建器从
+`SUMMARY.md` 一类目录生成；没有数据文件时主题行为不变。
+
+```json
+{
+  "groups": [
+    { "title": "目录", "items": [
+      { "title": "首页", "path": "@/_index.md", "key": "_index" },
+      { "title": "分区", "path": "@/demo/_index.md", "key": "demo", "children": [
+        { "title": "示例", "path": "@/demo/page.md", "titles": { "en": "Example" } },
+        { "title": "外部", "href": "https://example.com/" }
+      ] }
+    ] }
+  ]
+}
+```
+
+字段：`title` / `titles`（逐语言）、`path`（`@/` 站内页）或 `href`（外链）、`key`
+（当前页匹配，缺省由 `path` 推导）、`collapsed`（非活跃分组默认折叠）、`children`。
+当前页所在分组与祖先展开，其余分组只给分区链接；首页展开全树；
+`javascript:/data:/vbscript:/file:` 的 `href` 不渲染。
 
 ## 分析（Google Analytics 4）
 
@@ -287,6 +329,7 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 
 - 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
 - 组件属性：`image`/`figure` 支持少量透传属性（`fetchpriority`、`sizes`、`role`、`aria-label` 等）；
+  `zoom={false}` 退出图片缩放（输出 `data-no-zoom`）；
   `figure` 的块形式 body 会作为 HTML 图注输出，调用方需确保内容可信。
 
 ## 覆盖与扩展
@@ -310,12 +353,13 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 
 - 不解析 `:::` 容器语法（改用 GitHub alerts 与原生 `<details>`，见上）。
 - 没有隐式的“图片下一行 `*说明*`”图注语法（用 `figure` 组件或原生 `<img>`＋`<figcaption>`）。
-- 结构化数据用 schema.org 微数据而非 JSON-LD：Zola/Tera 没有 JSON 编码过滤器，
-  微数据在 HTML 属性中自动转义，避免手写 JSON 的引号风险。
+- 结构化数据用 JSON-LD：Zola 0.23.6 提供 `json_encode`，逐字段输出并把 `<` 写成
+  `\u003c`，避免 `</script>` 提前闭合。
 - 搜索的 `Ctrl+P` / `Ctrl+N` 选择只在 Mac 上生效（与旧站相同）；↑↓ 在所有平台可用。
 - 不做 SPA 路由与预取（Zola 是多页应用）。
 - 侧栏只内联“当前分组”的子项（旧站 2026-10-30 裁定沿用）：大站每页不必背整本目录；
-  其它分组为指向分区页的链接，需要展开的分组可在该分区 `_index.md` 写 `[extra] sidebar = "closed"`。
+  其它分组为指向分区页的链接。顺序与逐语言标题由 `sidebar.json` 提供（见上），
+  需要默认折叠的分组可在数据里写 `collapsed: true`，或在分区 `_index.md` 写 `[extra] sidebar = "closed"`。
 - 提示块标题由 CSS 变量注入，文案不能含双引号或反斜杠（CI 校验）。
 
 ## 开发
@@ -326,10 +370,12 @@ zola check --skip-external-links # 链接检查
 bash scripts/check-i18n.sh       # 词典键集与模板引用校验
 python3 scripts/check-site.py sep-site.toml   # 站点身份契约
 python3 scripts/snapshot.py      # 结构片段快照比对（--update 重写）
-bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、单语、RTL、组件属性白名单
+bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、单语、RTL、开关、数据侧栏等
+cargo run --manifest-path tools/audit/Cargo.toml -- public --expect-integrity  # 产物审计
 ```
 
-除 Zola 外只需要 bash 与 Python 3.11+（标准库 `tomllib`），不需要 Node、npm 或 Bun。
+除 Zola 外只需要 bash 与 Python 3.11+（标准库 `tomllib`）；产物审计器需要 Rust（仅维护侧），
+使用者不需要 Node、npm 或 Bun。
 浏览器级测试（CSP、MathJax、Pagefind、导航屏焦点、3 宽×2 主题布局、axe、零外联）在
 站点壳仓的 `tests/quality/`，由壳仓的 Bun/Playwright 质量工作流运行，主题本身不引入 Node 依赖。
 

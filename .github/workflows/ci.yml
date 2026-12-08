@@ -45,6 +45,10 @@ jobs:
       - name: Third-party integrity
         run: python3 scripts/verify-third-party-lock.py
 
+      - name: Rust build audit
+        # GitHub 托管 runner 预装 Rust stable；审计器只用标准库 + scraper/url（Cargo.lock 钉版）。
+        run: cargo run --manifest-path tools/audit/Cargo.toml --quiet -- public --expect-integrity
+
       - name: Smoke test
         run: |
           test -f public/index.html
