@@ -237,12 +237,16 @@ send_page_view = true       # 可选：false 关闭自动 page_view
 ```
 
 也兼容 Zola 生态常见的 `zola.toml` `[extra.analytics]`（`service` / `id`）；`sep-site.toml` 优先。
-主题输出官方 gtag.js：`preconnect` + `async` 脚本 + `gtag("config", id)`；ID 格式不合法时整段不输出。
-`respect_dnt = true` 时先检查 DNT / GPC，命中则不加载 gtag，也不发 `preconnect`。
+主题输出 `meta[name="sep-analytics"]` 与自托管 `static/js/analytics.js`，**不输出内联脚本**；
+`analytics.js` 读取该 meta 后加载官方 gtag.js（`preconnect` + `async` + `gtag("config", id)`）。
+ID 格式不合法时整段不输出，未配置时不向 Google 发任何请求。
+`respect_dnt = true` 时 `analytics.js` 先检查 DNT / GPC，命中则不加载 gtag，也不发 `preconnect`。
 启用后浏览器会向 `googletagmanager.com` 发请求；是否合规（隐私政策、同意管理、地区法律）由站点自行负责。
-404 页（`base-bare.html`）不加载分析脚本。若同时启用主题 CSP（`[extra.sep].csp = true`），
-默认策略不允许 `googletagmanager.com` 与内联 gtag 配置；需在 `templates/partials/csp.html`
-追加对应源/哈希，或关闭 CSP。CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 meta。
+404 页（`base-bare.html`）不加载分析脚本。同时启用主题 CSP（`[extra.sep].csp = true`）时，
+`csp.html` 会按同一份 analytics 配置自动在 `script-src` / `connect-src` / `img-src` 追加
+`https://www.googletagmanager.com` 与 `*.google-analytics.com` / `*.analytics.google.com`；
+GA 由自托管脚本加载，没有内联脚本，因此 CSP 不需要 `'unsafe-inline'` 或内联哈希。
+CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 meta。
 
 ## 页面开关（页面级 front matter）
 

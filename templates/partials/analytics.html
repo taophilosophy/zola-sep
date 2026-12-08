@@ -9,7 +9,9 @@
 
    也兼容 Zola 生态常见的 zola.toml [extra.analytics] service/id；sep-site.toml 优先。
    ID 只接受 GA4 的 G- 前缀格式；不合法时整段不输出，避免把配置值注入脚本。
-   respect_dnt 命中时连 preconnect 都不发，避免提前连接 Google。 #}
+
+   这里只输出 meta 与自托管 static/js/analytics.js，不输出内联 script：
+   CSP 的 script-src 因此不需要 'unsafe-inline' 或内联哈希，GA 的源由 csp.html 自动追加。 #}
 {%- set analytics = site.analytics | default(value={}) -%}
 {%- if not (analytics is map) -%}{%- set analytics = {} -%}{%- endif -%}
 {%- if not analytics.id -%}
@@ -22,35 +24,6 @@
 {%- if ga_service == "google" and ga_id is string and ga_id is matching(pat="^G-[A-Z0-9]+$") -%}
   {%- set respect_dnt = analytics.respect_dnt is bool and analytics.respect_dnt -%}
   {%- set send_page_view = not (analytics.send_page_view is bool and not analytics.send_page_view) -%}
-  {%- if respect_dnt %}
-  <script>
-    (function () {
-      var dnt = navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" ||
-        window.doNotTrack === "1" || window.doNotTrack === "yes" ||
-        navigator.globalPrivacyControl === true;
-      if (dnt) return;
-      var p = document.createElement("link");
-      p.rel = "preconnect";
-      p.href = "https://www.googletagmanager.com";
-      document.head.appendChild(p);
-      var s = document.createElement("script");
-      s.async = true;
-      s.src = "https://www.googletagmanager.com/gtag/js?id={{ ga_id }}";
-      document.head.appendChild(s);
-      window.dataLayer = window.dataLayer || [];
-      function gtag() { dataLayer.push(arguments); }
-      gtag("js", new Date());
-      gtag("config", "{{ ga_id }}"{% if not send_page_view %}, { send_page_view: false }{% endif %});
-    })();
-  </script>
-  {%- else %}
-  <link rel="preconnect" href="https://www.googletagmanager.com">
-  <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_id }}"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag("js", new Date());
-    gtag("config", "{{ ga_id }}"{% if not send_page_view %}, { send_page_view: false }{% endif %});
-  </script>
-  {%- endif %}
+<meta name="sep-analytics" content="{{ ga_id }}" data-respect-dnt="{{ respect_dnt }}" data-send-page-view="{{ send_page_view }}">
+<script type="module" src="{{ get_url(path='js/analytics.js', cachebust=true) }}"></script>
 {%- endif -%}

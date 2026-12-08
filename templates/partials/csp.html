@@ -4,7 +4,19 @@
    Pagefind 的 WASM 需要 'wasm-unsafe-eval'，其 worker 是同源 pagefind-worker.js；
    MathJax 运行时会用 blob: worker 与 data: 字体，故 worker-src 保留 blob:、font-src 保留 data:；
    同时 MathJax 会写内联样式，style-src 保留 'unsafe-inline'。
-   启用第三方分析（如 GA）时需在 script-src / connect-src / img-src 追加对应源。 #}
+   启用 GA 时自动追加 googletagmanager 与 google-analytics 源；GA 由自托管 analytics.js
+   加载，没有内联脚本，因此不需要 'unsafe-inline' 或哈希。 #}
 {%- if sep_cfg.csp -%}
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+{%- set ga_on = false -%}
+{%- if site is defined -%}
+  {%- set analytics = site.analytics | default(value={}) -%}
+  {%- if not (analytics is map) -%}{%- set analytics = {} -%}{%- endif -%}
+  {%- if not analytics.id -%}{%- set analytics = config.extra.analytics | default(value={}) -%}{%- endif -%}
+  {%- if not (analytics is map) -%}{%- set analytics = {} -%}{%- endif -%}
+  {%- set ga_service = "google" -%}
+  {%- if analytics.service is string and analytics.service -%}{%- set ga_service = analytics.service | lower -%}{%- endif -%}
+  {%- set ga_id = analytics.id | default(value="") -%}
+  {%- if ga_service == "google" and ga_id is string and ga_id is matching(pat="^G-[A-Z0-9]+$") -%}{%- set ga_on = true -%}{%- endif -%}
+{%- endif -%}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{% if ga_on %} https://www.googletagmanager.com{% endif %}; style-src 'self' 'unsafe-inline'; img-src 'self' data:{% if ga_on %} https://*.google-analytics.com https://*.analytics.google.com{% endif %}; font-src 'self' data:; connect-src 'self'{% if ga_on %} https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com{% endif %}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 {%- endif -%}

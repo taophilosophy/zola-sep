@@ -105,9 +105,9 @@ title = "首页"
 正文。
 MD
 (cd "$SITE" && "$ZOLA" build >/dev/null)
-grep -q 'googletagmanager.com/gtag/js?id=G-TEST123456' "$SITE/public/index.html"
-grep -q 'gtag("config", "G-TEST123456")' "$SITE/public/index.html"
-grep -q 'rel="preconnect" href="https://www.googletagmanager.com"' "$SITE/public/index.html"
+grep -q 'name="sep-analytics" content="G-TEST123456"' "$SITE/public/index.html"
+grep -q 'js/analytics.js' "$SITE/public/index.html"
+! grep -q '<script>' "$SITE/public/index.html"
 
 # 4) 分析边界：config.extra 回退、site 优先与非法 ID、respect_dnt 分支
 SITE="$TMP/analytics-edge"
@@ -132,7 +132,7 @@ title = "首页"
 正文。
 MD
 (cd "$SITE" && "$ZOLA" build >/dev/null)
-grep -q 'googletagmanager.com/gtag/js?id=G-EXTRA123456' "$SITE/public/index.html"
+grep -q 'name="sep-analytics" content="G-EXTRA123456"' "$SITE/public/index.html"
 
 # site.analytics 优先；非法 ID 不再回退 config.extra
 cat > "$SITE/sep-site.toml" <<'TOML'
@@ -144,7 +144,7 @@ service = "google"
 id = "UA-LEGACY123"
 TOML
 (cd "$SITE" && "$ZOLA" build >/dev/null)
-! grep -q 'googletagmanager' "$SITE/public/index.html"
+! grep -q 'sep-analytics' "$SITE/public/index.html"
 
 # 合法 ID + respect_dnt：只输出 DNT 分支，且没有静态 preconnect
 cat > "$SITE/sep-site.toml" <<'TOML'
@@ -158,10 +158,45 @@ respect_dnt = true
 send_page_view = false
 TOML
 (cd "$SITE" && "$ZOLA" build >/dev/null)
-grep -q 'globalPrivacyControl' "$SITE/public/index.html"
-grep -q 'send_page_view: false' "$SITE/public/index.html"
-grep -q 's.src = "https://www.googletagmanager.com/gtag/js?id=G-EDGE123456"' "$SITE/public/index.html"
-! grep -q '<link rel="preconnect" href="https://www.googletagmanager.com">' "$SITE/public/index.html"
+grep -q 'data-respect-dnt="true"' "$SITE/public/index.html"
+grep -q 'data-send-page-view="false"' "$SITE/public/index.html"
+grep -q 'js/analytics.js' "$SITE/public/index.html"
+! grep -q 'rel="preconnect"' "$SITE/public/index.html"
+
+# 4b) CSP 与 GA 共存：CSP 自动追加 GA 源，且仍无内联脚本
+SITE="$TMP/analytics-csp"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Analytics CSP"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+csp = true
+TOML
+cat > "$SITE/sep-site.toml" <<'TOML'
+[brand]
+zh = "Analytics CSP"
+
+[analytics]
+service = "google"
+id = "G-CSP123456"
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+grep -q "script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com" "$SITE/public/index.html"
+grep -q "connect-src 'self' https://www.googletagmanager.com" "$SITE/public/index.html"
+grep -q 'name="sep-analytics" content="G-CSP123456"' "$SITE/public/index.html"
+! grep -q '<script>' "$SITE/public/index.html"
 
 # 5) 组件属性白名单：onerror/onclick 丢弃，合法透传属性保留
 SITE="$TMP/components"
