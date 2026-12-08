@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "book": "manual",
+  "title": "手写分类目录",
+  "groups": [
+    {
+      "title": "按主题",
+      "children": [
+        { "title": "目录机制", "path": "@/manual/chapter-one.md", "href": "/manual/chapter-one/", "key": "manual/chapter-one", "keys": ["manual/chapter-one"] },
+        { "title": "安全与外部链接", "path": "@/manual/chapter-two.md", "href": "/manual/chapter-two/", "key": "manual/chapter-two", "keys": ["manual/chapter-two"] }
+      ]
+    },
+    {
+      "title": "参考",
+      "collapsed": true,
+      "children": [
+        { "title": "本节总览", "path": "@/manual/_index.md", "href": "/manual/", "key": "manual/_index", "keys": ["manual/_index"] },
+        { "title": "Zola 文档（外链）", "href": "https://www.getzola.org/documentation/", "key": "manual/ext-docs", "keys": ["manual/ext-docs"] }
+      ]
+    }
+  ]
+}

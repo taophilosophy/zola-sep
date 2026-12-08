@@ -108,6 +108,7 @@ jobs:
           test -f public/generic/intro/index.html
           test -f public/manual/chapter-one/index.html
           test -f public/demo/entry/index.html
+          test -d public/pagefind
           test -f public/pagefind/pagefind.js
           # 首页无侧栏（用计数判断，避免 `! grep` 与 set -e 的交互歧义）
           test "$(grep -c 'has-sidebar' public/index.html || true)" = "0"

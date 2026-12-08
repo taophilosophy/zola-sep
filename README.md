@@ -1,6 +1,8 @@
-# SEP CN 主题（zola-sep）
+# zola-sep：通用 Zola 文档主题（含 SEP-CN 预设）
 
-Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部导航 + 左侧目录 + 正文 + 右侧页内大纲**，
+在线演示：<https://taophilosophy.github.io/zola-sep/>（`/generic/` 零数据、`/manual/` 手写目录、`/demo/` SEP 预设）。
+
+Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 + 左侧目录 + 正文 + 右侧页内大纲**，
 窄屏有本地导航条（打开目录、本页大纲下拉、回到顶部）与导航屏。配色与阅读功能按 SEP 实现，
 版面尺寸取自 FreeBSD-ask 仓库阅读站主题的纯 rem 制。
 

@@ -1,10 +1,10 @@
 name = "SEP CN 主题"
-description = "Zola 版 SEP-CN 阅读站主题：顶部导航、左栏目录、右页内 TOC、SEP 配色与阅读功能。"
-tags = ["documentation", "sep", "chinese", "reading"]
+description = "通用 Zola 文档主题：左侧目录（SUMMARY/手写/目录树三种来源可切换）、右侧页内大纲、多语言、Pagefind 搜索；SEP-CN 词条语义以预设形式可选。"
+tags = ["documentation", "reading", "i18n", "gitbook-summary", "toc"]
 license = "BSD-2-Clause"
 homepage = "https://github.com/taophilosophy/zola-sep"
 min_version = "0.23.6"
-demo = ""
+demo = "https://taophilosophy.github.io/zola-sep/"
 
 [author]
 name = "ykla"
