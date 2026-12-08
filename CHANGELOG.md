@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.3 — 2026-12-08
+
+### 安全（全量审计修复）
+
+- 站点身份 URL scheme 白名单：`check-site.py` 拒绝 `javascript:`/`data:` 等
+  （`github`/`edit_base`/`logo`/`logo_dark`/`og_image`/`nav.url`），fixture 增加拦截用例。
+- Vercel 安装链按版本校验 SHA-256（0.23.6 musl x64），未知版本需显式 `ZOLA_SHA256`；
+  下载后校验哈希并核对 `zola --version`。
+- Vercel 增加安全响应头：HSTS、nosniff、X-Frame-Options、CSP `frame-ancestors 'none'`、
+  Referrer-Policy、Permissions-Policy。
+- CSP 与 GA 解耦：GA 改为自托管 `static/js/analytics.js` 读取 `meta[name="sep-analytics"]`，
+  不再输出内联脚本；`csp.html` 在启用 GA 时自动追加 `googletagmanager.com` 与
+  `*.google-analytics.com` / `*.analytics.google.com`，无需 `'unsafe-inline'` 或哈希。
+- MathJax 显式钉住 `options.safe`（`\href`/`\class`/`\style`）。
+- CI checkout 关闭凭据持久化，三个 job 加超时。
+- 新增 `THIRD-PARTY.lock` 与 `verify-third-party-lock.py`，CI 校验第三方产物完整性。
+- `.gitignore` 补 `zola`、`.vercel/`。
+- 新增 `SECURITY.md`、`.github/CODEOWNERS` 与 README「信任边界」；分析节补同意管理说明。
+
+### 文档
+
+- 全量审计与修复记录见 `SECURITY-AUDIT-2026-12-08.md`。
+
 ## 1.1.2 — 2026-12-08
 
 ### 配置写法
