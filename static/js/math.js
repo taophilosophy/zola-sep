@@ -16,6 +16,9 @@ if (body) {
         inlineMath: [['$', '$'], ['\\(', '\\)']],
         displayMath: [['$$', '$$'], ['\\[', '\\]']]
       },
+      // 显式钉住 TeX 宏的安全档：\href/\class/\style 只接受安全值，
+      // 不依赖 MathJax 升级后的默认值（公式来自内容层）。
+      options: { safe: { href: 'safe', class: 'safe', style: 'safe' } },
       svg: { fontCache: 'global' },
       startup: { typeset: false }
     };
