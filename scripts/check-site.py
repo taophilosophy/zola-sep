@@ -3,7 +3,8 @@
 
 用法：python3 scripts/check-site.py [sep-site.toml]
 校验未知键、导航项的 path/url 二选一、labels/key/text 至少一项、
-langs/target/active_match 类型，以及可选 analytics 配置。
+langs/target/active_match 类型、直出链接字段的 URL scheme（拒绝 javascript: 等），
+以及可选 analytics 配置。
 """
 
 from __future__ import annotations
@@ -29,6 +30,20 @@ TOP_KEYS = {
 NAV_KEYS = {"key", "text", "labels", "path", "url", "items", "langs", "target", "active_match"}
 ANALYTICS_KEYS = {"service", "id", "respect_dnt", "send_page_view"}
 TARGETS = {"_blank", "_self", "_parent", "_top"}
+
+# 站点身份里直出到 href/src 的字段只允许 http/https/mailto/tel 或相对路径；
+# 拒绝 javascript:/data:/vbscript: 等可被当作可点击链接或图片地址的 scheme。
+SAFE_URL_SCHEMES = {"http", "https", "mailto", "tel"}
+URL_SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.\-]*):")
+
+
+def check_url(value: object, path: str, errors: list[str]) -> None:
+    if not isinstance(value, str) or not value:
+        errors.append(f"{path} 必须是非空字符串")
+        return
+    match = URL_SCHEME_RE.match(value)
+    if match and match.group(1).lower() not in SAFE_URL_SCHEMES:
+        errors.append(f"{path} 只允许 http/https/mailto/tel scheme 或相对路径，拒绝 {match.group(1)}:")
 
 
 def check_localized(value: object, path: str, errors: list[str]) -> None:
@@ -65,6 +80,8 @@ def check_nav(items: object, path: str, errors: list[str]) -> None:
             errors.append(f"{here} 必须写 path、url 或 items 之一")
         if has_path and not item["path"].startswith("@/"):
             errors.append(f"{here}.path 必须以 @/ 开头（Zola 内容路径）")
+        if has_url:
+            check_url(item["url"], f"{here}.url", errors)
 
         if "labels" in item:
             check_localized(item["labels"], f"{here}.labels", errors)
@@ -134,9 +151,11 @@ def main() -> int:
     unknown = sorted(set(data) - TOP_KEYS)
     if unknown:
         errors.append(f"未知顶层键：{', '.join(unknown)}")
-    for key in ("github", "license", "logo", "logo_dark", "og_image", "edit_base"):
-        if key in data and (not isinstance(data[key], str) or not data[key]):
-            errors.append(f"{key} 必须是非空字符串")
+    for key in ("github", "logo", "logo_dark", "og_image", "edit_base"):
+        if key in data:
+            check_url(data[key], key, errors)
+    if "license" in data and (not isinstance(data["license"], str) or not data["license"]):
+        errors.append("license 必须是非空字符串")
     for key in ("brand", "tagline", "description"):
         if key in data:
             check_localized(data[key], key, errors)

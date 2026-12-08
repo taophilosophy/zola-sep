@@ -6,6 +6,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZOLA="${ZOLA:-zola}"
+PYTHON="${PYTHON:-python3}"
+command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -214,6 +216,40 @@ title = "首页"
 MD
 if (cd "$SITE" && "$ZOLA" build >/dev/null 2>&1); then
   ! grep -rq 'javascript:' "$SITE/public"
+fi
+
+# 7) 站点身份 URL scheme：javascript: 必须被 check-site.py 拒绝
+SITE="$TMP/bad-url"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Bad URL Fixture"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/sep-site.toml" <<'TOML'
+github = "javascript:alert(document.domain)"
+
+[brand]
+zh = "Bad URL"
+
+[[nav]]
+key = "nav_home"
+url = "javascript:alert(1)"
+labels = { zh = "首页" }
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+if "$PYTHON" "$ROOT/scripts/check-site.py" "$SITE/sep-site.toml" >/dev/null 2>&1; then
+  echo "error: check-site.py 未拒绝 javascript: 站点身份 URL" >&2
+  exit 1
 fi
 
 echo "fixture 构建通过"
