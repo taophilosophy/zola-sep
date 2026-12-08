@@ -3,16 +3,21 @@ default_language = "zh"
 
 # 主题与站点都用原生 CSS，没有 sass/ 源文件；Zola 仍会编译主题目录下的 Sass（0.23.6）
 compile_sass = false
+# 演示站保留可读的产物，便于对照结构与调试；生产站可改为 true。
+minify_html = false
 # 搜索由 Pagefind 在构建后生成（中文分词）；Zola 内置 elasticlunr 无中文词干
 build_search_index = false
 # 阅读站不提供 feed；如需启用，顶层与每个 [languages.*] 都要 generate_feeds = true（0.23.6 实测）
 generate_feeds = false
 generate_sitemap = true
 generate_robots_txt = true
+# 演示站正文使用 Tera 组件（badge / image / figure），因此不能跳过内容模板化。
+# 不写该键即全部求值；正文含 {{ 字面量的生产站需要自行排除（见 README 正文约定）。
 
 [markdown]
 bottom_footnotes = true
 smart_punctuation = false
+lazy_async_image = true
 insert_anchor_links = "right"
 # 外链图标与提示块依赖的两项 Zola 官方选项，站点配置里需要同样设置（见 README）
 external_links_class = "external-link"
@@ -34,6 +39,21 @@ description = "Zola 版 SEP 阅读站主题：顶部导航、左栏目录、右�
 title = "SEP CN Theme"
 description = "A Zola theme for the SEP-CN reading site: top navigation, left catalog, right in-page TOC, SEP palette."
 
-# 演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
+# 主题的全部行为选项（演示站完整列出；未写出的键取 theme.toml 的 [extra.sep] 默认值）。
 [extra.sep]
+# 布局
+outline = [2, 3]
+sidebar = true
+aside = true
+site_title = true
+
+# 文档页脚
+edit_link = true
+last_updated = true
+
+# 分享与目录
+og_image = ""
+sidebar_source = ""
+
+# 安全：演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
 csp = true

@@ -10,6 +10,37 @@ demo = ""
 name = "ykla"
 homepage = "https://github.com/taophilosophy"
 
+# 主题默认值 -------------------------------------------------------------------
+# 下表是主题的全部行为选项。站点在 zola.toml 的 [extra.sep] 覆盖同名键即可：
+# Zola 会把本表与站点 [extra] 递归合并，不必整份复制。
+# 这些值同时是模板的内置回退——把 templates/ 直接复制进站点（不装成主题）时，
+# theme.toml 不参与合并，模板仍按同一组默认值工作。
+# 站点身份（品牌、导航、仓库、编辑入口、分享图）不在本表，见站点根 sep-site.toml。
+
 [extra.sep]
-# 页内大纲默认取 2–3 级；站点可在 zola.toml 的 [extra.sep] 覆盖，逐页可在 [extra] 用 outline 覆盖
+# 布局 ------------------------------------------------------------------------
+# 页内大纲级别：false、单个层级（2–6）、[min, max] 或 "deep"（2–6）。
+# 逐页可在页面 [extra] 用 outline 覆盖。
 outline = [2, 3]
+# 全站关闭左栏目录；逐页 [extra].sidebar = false 关闭单页。
+sidebar = true
+# 右栏页内大纲；"left" 放到正文左侧，false 关闭。逐页 [extra].aside 覆盖。
+aside = true
+# false 只显示 logo，不显示品牌文字（未配 logo 时品牌区留空）。
+site_title = true
+
+# 文档页脚 --------------------------------------------------------------------
+# 编辑此页链接；逐页 [extra].edit_link = false 关闭。
+edit_link = true
+# “最后更新于”；逐页 [extra].last_updated = false 关闭。
+last_updated = true
+
+# 分享与目录 ------------------------------------------------------------------
+# 页面级分享图缺省值；优先页面 [extra].image，其次 sep-site.toml 的 og_image。
+og_image = ""
+# 侧栏全树片段目录前缀（构建后产物，如 "nav"，取 /nav/<lang>.html）；留空回退同语言首页。
+sidebar_source = ""
+
+# 安全 ------------------------------------------------------------------------
+# true 在 <head> 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 frame-ancestors。
+csp = false

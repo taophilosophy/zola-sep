@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.2 — 2026-12-08
+
+### 配置写法
+
+- `theme.toml` 的 `[extra.sep]` 集中托管全部行为默认值（`outline`、`sidebar`、`aside`、
+  `site_title`、`edit_link`、`last_updated`、`og_image`、`sidebar_source`、`csp`），
+  写法与 zola-vitepress-theme 一致：站点只写覆盖，Zola 递归合并主题与站点的 `[extra]`，
+  把 `templates/` 复制进站点时取模板内置回退。
+- 演示站 `zola.toml` 按同一写法列出全部 `[extra.sep]` 选项，并补 `minify_html`、
+  `lazy_async_image`、`skip_content_templating` 的注释。
+- `sep-site.toml` 按键分组（单值 → 本地化表 → 导航 → 统计）整理注释，补可选键示例与
+  `edit_base`（页面带 `source` 时启用编辑链接；演示站页面无 `source`，渲染不变）。
+- README 配置章改为“键 / 类型 / 默认值 / 说明”全表，新增与上游写法的对照（采纳项与保留差异）。
+- 产物逐字节不变：显式写出的默认值与 `theme.toml` 原值一致，`zola build` 的 179 个产物文件
+  SHA-256 全部相同；i18n、站点身份、结构快照与契约 fixture 均通过。
+
 ## 1.1.1 — 2026-12-08
 
 ### 数学

@@ -81,6 +81,18 @@ lazy_async_image = true
 insert_anchor_links = "right"
 external_links_class = "external-link"   # 外链图标
 github_alerts = true                     # 提示块
+
+# 主题行为：下面是全部选项的写法；未写的键取 theme.toml 的默认值。
+[extra.sep]
+outline = [2, 3]        # false、数字、[min, max] 或 "deep"
+sidebar = true
+aside = true            # "left" 放到正文左侧
+site_title = true
+edit_link = true
+last_updated = true
+og_image = ""
+sidebar_source = ""
+csp = false
 ```
 
 站点根目录另放 `sep-site.toml`（与 `zola.toml` 同级，见下节）。主题用 Zola 官方
@@ -103,6 +115,7 @@ Pagefind 是 Rust 程序，不依赖 Node：可从 GitHub Releases 下载，或
 ## 站点身份（sep-site.toml）
 
 品牌、导航、仓库、编辑入口与分享图属于站点身份，不写进主题，也不写进 Zola 引擎配置。
+文件按键分组：单值键在前，本地化表其次，导航数组最后；未写的可选键取主题内置缺省。
 本地化字段写成表，导航标签写 `labels`：
 
 ```toml
@@ -168,20 +181,48 @@ labels = { zh = "分类目录" }
 
 ## 配置
 
-| 键 | 必填 | 说明 |
-| ---- | ---- | ---- |
-| `[languages.<code>].title/description` | 是 | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
-| `i18n/<code>.toml` | 否 | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
-| `[extra.sep].outline` | 否 | 大纲级别：`false`、数字、`[2, 4]` 或 `"deep"`（默认 `[2, 3]`，见 `theme.toml`） |
-| `[extra.sep].sidebar` / `.aside` | 否 | 全站关闭侧栏／右栏（`aside = "left"` 可放左） |
-| `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
-| `[extra.sep].og_image` | 否 | 页面级分享图缺省值；优先 `sep-site.toml` 的 `og_image` |
-| `[extra.sep].csp` | 否 | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
-| `[extra.sep].sidebar_source` | 否 | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；不写则回退同语言首页 |
-| `[extra.sep].site_title` | 否 | `false` 只显示 logo，不显示品牌文字 |
+写法与 `zola-vitepress-theme` 一致：主题把全部行为选项的默认值托管在 `theme.toml` 的
+`[extra.sep]`，Zola 会把主题的 `[extra]` 与站点 `zola.toml` 的 `[extra]` 递归合并，
+站点只写要改的键即可。演示站的 `zola.toml` 按同一写法列出全部选项，可直接对照；
+把 `templates/` 复制进站点时 `theme.toml` 不参与合并，模板内置回退取同一组默认值。
+
+| 键 | 类型 | 默认值 | 说明 |
+| ---- | ---- | ------ | ---- |
+| `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别：`false`、数字、`[min, max]` 或 `"deep"`；逐页 `[extra].outline` 优先 |
+| `[extra.sep].sidebar` | 布尔 | `true` | 全站关闭左栏目录；逐页 `[extra].sidebar = false` 关闭单页 |
+| `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏页内大纲；`"left"` 放到正文左侧，`false` 关闭 |
+| `[extra.sep].site_title` | 布尔 | `true` | `false` 只显示 logo，不显示品牌文字 |
+| `[extra.sep].edit_link` | 布尔 | `true` | 编辑此页链接；逐页 `[extra].edit_link = false` 关闭 |
+| `[extra.sep].last_updated` | 布尔 | `true` | 更新时间；逐页 `[extra].last_updated = false` 关闭 |
+| `[extra.sep].og_image` | 字符串 | `""` | 页面级分享图缺省值；优先页面 `[extra].image`，其次 `sep-site.toml` 的 `og_image` |
+| `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；留空回退同语言首页 |
+| `[extra.sep].csp` | 布尔 | `false` | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
+| `[languages.<code>].title/description` | 字符串 | — | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
+| `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
 
 主题自带翻译键见 `static/sep-i18n/zh.toml`。新增语言时复制 `static/sep-i18n/en.toml`
 为 `static/sep-i18n/<code>.toml` 并整份翻译（主题层必须完整；站点层可只写差量）。
+
+### 与 zola-vitepress-theme 写法的对照
+
+采纳的写法：
+
+- 默认值集中在 `theme.toml`，站点只写覆盖；演示站列出全部选项（上游 `configuration.md` 的契约）。
+- 主题元数据、`[author]`、`min_version` 与分节注释的组织方式。
+- 站点身份文件按键分组：单值在前，本地化表其次，导航数组最后（对应上游 `presets/*.json`）。
+
+保留的差异（均为有意设计）：
+
+- 命名空间用 `[extra.sep]` 而不是裸 `[extra]`：Zola 官方文档建议主题的 `extra` 使用前缀或嵌套，
+  避免与站点自有键冲突；上游用裸 `[extra]` 是因为它的键集就是主题契约。
+- 界面文案用 `static/sep-i18n/*.toml` 词典而不是 `[extra.i18n.<lang>]`：词典支持主题与站点的
+  六层差量合并，且 `anchor-link.html` 的上下文没有 `config`，只有 `load_data` 能读到默认词典；
+  上游的 `[extra.i18n.*]` 依赖 `config`，标题锚点文案只能写死。
+- 站点身份仍放独立的 `sep-site.toml`：身份属于站点数据而非引擎配置，文件缺失时主题可回退
+  `config.title` / `config.description` 独立使用。
+- 未引入上游的 `math` / `lightbox` / `copy_code` / `integrity` / `pagefind` 开关：本地数学由
+  `math.js` 在运行期按 `.sep-math` 检测后加载，搜索弹窗无开关，代码复制与图片缩放未实现；
+  没有实现支撑的配置键不写进主题，避免“写了不生效”的假配置。
 
 ## 分析（Google Analytics 4）
 

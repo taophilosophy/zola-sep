@@ -1,9 +1,28 @@
-# 主题演示站身份（与阅读站同一契约）：主题用 load_data 读取本文件。
-# 本地化字段写成 { zh = "...", en = "..." }；导航标签写在 labels。
+# SEP-CN 站点身份（sep-site.toml） -------------------------------------------------
+#
+# 写法对齐 zola-vitepress-theme 的 presets/*.json：单值键在前，本地化表其次，
+# 导航数组最后；每个键都写注释，未写的可选键取主题内置缺省。
+# 本文件是演示站身份；阅读站（taophilosophy.github.io）用同一契约放自己的版本。
+#
+# 三层分工：
+#   1. zola.toml      —— Zola 引擎配置与主题行为（[extra.sep]）；
+#   2. zola-sep 主题  —— 模板、样式、脚本与 theme.toml 的默认值；
+#   3. 本文件         —— 站点身份：品牌、导航、仓库、编辑入口、分享图、统计。
+#
+# 主题用 Zola 官方 load_data 读取（path="sep-site.toml"，按文件修改时间缓存），
+# 品牌、副标题、描述缺失时回退 config.title / config.description，主题仍可单独使用。
+# 字符串字段可写单值（各语言共用）或 { zh = "...", en = "..." } 本地化表；
+# 缺当前语言时回退 default_language，再缺回退单值。
+# TOML 注意：普通键必须写在任何表头之前，否则会归入上一个表。
 
 github = "https://github.com/taophilosophy/zola-sep"
 license = "BSD-2-Clause"
+# logo = "logo.svg"                # 可选：static/ 内路径或绝对 URL；不写不显示 logo
+# logo_dark = "logo-dark.svg"      # 可选：与 logo 同时存在时按明暗主题切换
+# og_image = "og-cover.png"        # 可选：站点级分享图，页面 [extra].image 优先
+edit_base = "https://github.com/taophilosophy/zola-sep/edit/main/"
 
+# 品牌与文案（本地化表） ---------------------------------------------------------
 [brand]
 zh = "SEP CN 主题"
 en = "SEP CN Theme"
@@ -16,6 +35,10 @@ en = "A Zola theme for the SEP-CN reading site"
 zh = "结构对齐 SEP-CN 阅读站：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
 en = "A Zola theme for the SEP-CN reading site: top navigation, left catalog, in-page TOC and SEP palette."
 
+# 顶部导航 ----------------------------------------------------------------------
+# 每项至少写 path（@/ 内容页）或 url（外链/站内路径）之一；labels 为本地化表，
+# 也可用 text（单值）或 key（主题词典键）兜底。
+# items 生成下拉分组（可嵌套）；langs 限定条目出现的语言；target 控制打开方式。
 [[nav]]
 key = "nav_home"
 path = "@/_index.md"
@@ -33,3 +56,12 @@ items = [
   { key = "nav_catalog", path = "@/demo/volume/_index.md", labels = { zh = "子卷目录", en = "Volume catalog" } },
   { key = "nav_zola", url = "https://www.getzola.org", target = "_blank", labels = { zh = "Zola 官网", en = "Zola" } },
 ]
+
+# 统计（默认关闭；启用后浏览器会向 googletagmanager.com 发请求） --------------------
+# 只接受 GA4 的 G- 前缀 ID；ID 不合法时整段不输出。
+# respect_dnt = true 时先检查 DNT / GPC，命中则连 preconnect 都不发。
+# [analytics]
+# service = "google"
+# id = "G-XXXXXXXXXX"
+# respect_dnt = true
+# send_page_view = true
