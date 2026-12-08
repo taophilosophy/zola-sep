@@ -109,8 +109,8 @@ jobs:
           test -f public/manual/chapter-one/index.html
           test -f public/demo/entry/index.html
           test -f public/pagefind/pagefind.js
-          # 首页无侧栏
-          ! grep -q 'class="sep-body[^"]*has-sidebar' public/index.html
+          # 首页无侧栏（用计数判断，避免 `! grep` 与 set -e 的交互歧义）
+          test "$(grep -c 'has-sidebar' public/index.html || true)" = "0"
           # 通用模式：零数据文件也出侧栏
           grep -q 'sep-nav-page' public/generic/intro/index.html
           # 手写模式：两套面板 + 切换按钮
