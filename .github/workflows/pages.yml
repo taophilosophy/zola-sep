@@ -1,0 +1,139 @@
+name: Pages
+
+# 主题演示站部署（GitHub Pages）。
+#
+# 零 Node/Bun：只依赖 Zola 0.23.6、Rust stable 与 Pagefind 独立二进制
+# （specs/079 contracts/no-node.md）。三套演示同站发布：
+#   /            SEP 预设（presets/sep-cn，含作者/版次/JSON-LD）
+#   /generic/    零数据通用文档（section 树 + weight）
+#   /manual/     手写 toc.json（跨目录、外链、折叠）
+#   /demo/       主题功能演示
+#
+# Pagefind 用官方 release 的 pagefind_extended，先校验 .sha256 再解压。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  ZOLA_VERSION: "0.23.6"
+  PAGEFIND_VERSION: "1.6.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 安装 Zola
+        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
+        with:
+          tool: zola@0.23.6
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: 安装 Pagefind（独立二进制 + SHA-256 校验）
+        run: |
+          set -euo pipefail
+          asset="pagefind_extended-v${PAGEFIND_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          base="https://github.com/Pagefind/pagefind/releases/download/v${PAGEFIND_VERSION}"
+          curl -fsSL -o "${asset}" "${base}/${asset}"
+          curl -fsSL -o "${asset}.sha256" "${base}/${asset}.sha256"
+          sha256sum -c "${asset}.sha256"
+          tar -xzf "${asset}" -C "$RUNNER_TEMP"
+          install -m 0755 "$RUNNER_TEMP/pagefind_extended" /usr/local/bin/pagefind
+          pagefind --version
+
+      - name: 配置 Pages
+        id: pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - name: 解析 base URL
+        id: base
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          # GitHub Pages 把自定义域名报告为 http://，站点实际由 https 提供。
+          echo "url=${BASE_URL/http:\/\//https:\/\/}" >> "$GITHUB_OUTPUT"
+
+      - name: 构建（Zola）
+        env:
+          BASE_URL: ${{ steps.base.outputs.url }}
+        run: zola build --base-url "$BASE_URL"
+
+      - name: 站内链接检查
+        run: zola check --skip-external-links
+
+      - name: 生成搜索索引
+        run: pagefind --site public
+
+      - name: 站点身份契约
+        run: python3 scripts/check-site.py sep-site.toml
+
+      - name: i18n 契约
+        run: bash scripts/check-i18n.sh
+
+      - name: 契约 fixtures
+        run: bash scripts/fixture-build.sh
+
+      - name: 第三方产物完整性
+        run: python3 scripts/verify-third-party-lock.py
+
+      - name: 产物审计（Rust）
+        run: cargo run --locked --manifest-path tools/audit/Cargo.toml --quiet -- public --expect-integrity
+
+      - name: 演示断言
+        run: |
+          set -euo pipefail
+          test -f public/index.html
+          test -f public/generic/intro/index.html
+          test -f public/manual/chapter-one/index.html
+          test -f public/demo/entry/index.html
+          test -f public/pagefind/pagefind.js
+          # 首页无侧栏
+          ! grep -q 'class="sep-body[^"]*has-sidebar' public/index.html
+          # 通用模式：零数据文件也出侧栏
+          grep -q 'sep-nav-page' public/generic/intro/index.html
+          # 手写模式：两套面板 + 切换按钮
+          grep -q 'data-catalog-panel="catalog"' public/manual/chapter-one/index.html
+          grep -q 'data-catalog-switch' public/manual/chapter-one/index.html
+          # SEP 预设：JSON-LD 只在预设启用时出现
+          grep -q 'ScholarlyArticle' public/demo/entry/index.html
+
+      - name: 上传 Pages 产物
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

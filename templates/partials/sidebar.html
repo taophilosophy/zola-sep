@@ -63,12 +63,12 @@
 <aside class="sep-sidebar" id="sep-sidebar" data-expand-all="false" data-catalog-switch-host>
   {% if summary_data %}
   <div class="sep-sidebar-panel" data-catalog-panel="summary">
-    {{<sep.sidebar_data groups={summary_data.groups} current={current_key} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} />}}
+    {{<sep.sidebar_data groups={summary_data.groups} current={current_key} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" />}}
   </div>
   {% endif %}
   {% if catalog_data %}
   <div class="sep-sidebar-panel" data-catalog-panel="catalog"{% if summary_data %} hidden{% endif %}>
-    {{<sep.sidebar_data groups={catalog_data.groups} current={current_key} expand_all={false} label={i18n.catalog_classified} book={catalog_data.book | default(value="")} />}}
+    {{<sep.sidebar_data groups={catalog_data.groups} current={current_key} expand_all={false} label={i18n.catalog_classified} book={catalog_data.book | default(value="")} uid="catalog" />}}
   </div>
   {% endif %}
 </aside>

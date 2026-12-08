@@ -19,7 +19,8 @@ PUBLIC = ROOT / "public"
 SNAPSHOTS = ROOT / "tests" / "snapshots"
 
 CASES = {
-    "home": (PUBLIC / "index.html", ["csp", "theme_init", "topnav", "sidebar", "footer"]),
+    # 首页按设计不显示侧栏（specs/079：首页只做入口），因此不再取 sidebar 片段。
+    "home": (PUBLIC / "index.html", ["csp", "theme_init", "topnav", "footer"]),
     "entry": (
         PUBLIC / "demo" / "entry" / "index.html",
         ["csp", "sidebar", "toc", "entry_meta", "doc_footer", "footer"],

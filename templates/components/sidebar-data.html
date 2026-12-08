@@ -8,11 +8,11 @@
    活跃判断优先用预计算的 keys（O(1) 命中）；没有 keys 时回退到
    逐项比较 key / path（1.x 兼容）。链接优先 href（预计算），其次 path。 #}
 
-{% component sep.sidebar_data(groups: array, current: string, label: string = "", expand_all: bool = false, book: string = "", @lang, @i18n, @config) %}
-  <nav class="sep-sidebar-nav" id="sep-sidebar-nav" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ i18n.collapse_section }}" data-label-expand="{{ i18n.expand_section }}"{% if book %} data-book="{{ book }}"{% endif %}>
+{% component sep.sidebar_data(groups: array, current: string, label: string = "", expand_all: bool = false, book: string = "", uid: string = "", @lang, @i18n, @config) %}
+  <nav class="sep-sidebar-nav" id="sep-sidebar-nav{% if uid %}-{{ uid }}{% endif %}" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ i18n.collapse_section }}" data-label-expand="{{ i18n.expand_section }}"{% if book %} data-book="{{ book }}"{% endif %}>
     <ul class="sep-nav">
       {%- for group in groups -%}
-        {{<sep.sidebar_data_group group={group} current={current} level={0} expand_all={expand_all} />}}
+        {{<sep.sidebar_data_group group={group} current={current} level={0} expand_all={expand_all} uid_prefix={uid ~ "-" if uid else ""} />}}
       {%- endfor -%}
     </ul>
   </nav>
@@ -52,7 +52,7 @@
   {%- endif -%}
 {%- endcomponent %}
 
-{% component sep.sidebar_data_group(group: map, current: string, level: integer, expand_all: bool = false, @lang, @i18n, @config) %}
+{% component sep.sidebar_data_group(group: map, current: string, level: integer, expand_all: bool = false, uid_prefix: string = "", @lang, @i18n, @config) %}
   {# 顶层分组用 items，嵌套条目用 children；两种键名都接受。 #}
   {%- set items = group.items | default(value=(group.children | default(value=[]))) -%}
   {%- set title = group.title | default(value="") -%}
@@ -68,7 +68,7 @@
   {%- set href = href | trim -%}
   {%- if title == "" -%}{%- set title = group.key | default(value="") -%}{%- endif -%}
   {%- set dom_key = group.key | default(value=title) | replace(from=" ", to="-") | replace(from="/", to="-") -%}
-  {%- set dom_id = "sep-nav-d-" ~ dom_key ~ "-" ~ level -%}
+  {%- set dom_id = "sep-nav-d-" ~ (uid_prefix | default(value="")) ~ dom_key ~ "-" ~ level -%}
   <li class="sep-nav-group level-{{ level }}{% if show_children %} collapsible{% endif %}{% if collapsed %} collapsed{% endif %}{% if has_active %} has-active{% endif %}{% if is_current %} is-active{% endif %}"{% if group.key is defined %} data-key="{{ group.key }}"{% endif %}>
     <div class="sep-nav-row">
       {%- if href -%}
@@ -80,17 +80,17 @@
     </div>
     {%- if show_children %}
     <ul class="sep-nav-children" id="{{ dom_id }}">
-      {{<sep.sidebar_data_items items={items} current={current} level={level + 1} expand_all={expand_all} />}}
+      {{<sep.sidebar_data_items items={items} current={current} level={level + 1} expand_all={expand_all} uid_prefix={uid_prefix} />}}
     </ul>
     {%- endif -%}
   </li>
 {% endcomponent %}
 
-{% component sep.sidebar_data_items(items: array, current: string, level: integer, expand_all: bool = false, @lang, @i18n, @config) %}
+{% component sep.sidebar_data_items(items: array, current: string, level: integer, expand_all: bool = false, uid_prefix: string = "", @lang, @i18n, @config) %}
   {%- for item in items -%}
     {%- set item_children = item.children | default(value=(item.items | default(value=[]))) -%}
     {%- if item_children | length > 0 -%}
-      {{<sep.sidebar_data_group group={item} current={current} level={level} expand_all={expand_all} />}}
+      {{<sep.sidebar_data_group group={item} current={current} level={level} expand_all={expand_all} uid_prefix={uid_prefix} />}}
     {%- elif item.href is defined or item.path is defined -%}
       {%- set href %}{{<sep.sidebar_href node={item} />}}{% endset -%}
       {%- set href = href | trim -%}

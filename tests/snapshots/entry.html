@@ -2,31 +2,49 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 
 <!-- sidebar -->
-<aside class="sep-sidebar" id="sep-sidebar"
-  data-sidebar-source="URL"
-  data-expand-all="false">
+<aside class="sep-sidebar" id="sep-sidebar" data-expand-all="false" data-catalog-switch-host>
   
-  <nav class="sep-sidebar-nav" id="sep-sidebar-nav" aria-label="目录" tabindex="-1" data-label-collapse="折叠分组" data-label-expand="展开分组">
+  <div class="sep-sidebar-panel" data-catalog-panel="summary">
+    
+  <nav class="sep-sidebar-nav" id="sep-sidebar-nav-summary" aria-label="目录" tabindex="-1" data-label-collapse="折叠分组" data-label-expand="展开分组" data-book="demo">
     <ul class="sep-nav">
-      <li class="sep-nav-group level-0 collapsible has-active" data-key="/demo">
-        <div class="sep-nav-row">
-          <a class="sep-nav-group-link" href="URL">演示</a><button class="sep-nav-caret" type="button" aria-controls="sep-nav-demo" aria-expanded="true" aria-label="折叠分组" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-        <ul class="sep-nav-children" id="sep-nav-demo">
-          <li class="sep-nav-group level-1 collapsible" data-key="/demo/volume">
-        <div class="sep-nav-row">
-          <a class="sep-nav-group-link" href="URL">子卷：心灵哲学</a><button class="sep-nav-caret" type="button" aria-controls="sep-nav-demo-volume" aria-expanded="true" aria-label="折叠分组" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-        <ul class="sep-nav-children" id="sep-nav-demo-volume">
-          <li class="sep-nav-page"><a href="URL">示例：心身问题</a></li>
-        </ul></li><li class="sep-nav-group level-1 collapsible collapsed" data-key="/demo/extra">
-        <div class="sep-nav-row">
-          <a class="sep-nav-group-link" href="URL">资料夹</a><button class="sep-nav-caret" type="button" aria-controls="sep-nav-demo-extra" aria-expanded="false" aria-label="折叠分组" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-        <ul class="sep-nav-children" id="sep-nav-demo-extra">
-          <li class="sep-nav-page"><a href="URL">参考资料一</a></li><li class="sep-nav-page"><a href="URL">参考资料二</a></li>
-        </ul></li><li class="sep-nav-page is-active"><a href="URL" aria-current="page">示例词条：阅读版式</a></li><li class="sep-nav-page"><a href="URL">演示：公式（构建器标记）</a></li><li class="sep-nav-page"><a href="URL">演示：公式（美元符兜底）</a></li><li class="sep-nav-page"><a href="URL">提示块、徽标与图片</a></li><li class="sep-nav-page"><a href="URL">逐页开关</a></li><li class="sep-nav-page"><a href="URL">代码块</a></li><li class="sep-nav-page"><a href="URL">整页布局</a></li><li class="sep-nav-page"><a href="URL">关于本主题</a></li>
-        </ul></li>
-    </ul>
+  <li class="sep-nav-group level-0 collapsible has-active">
+    <div class="sep-nav-row"><span class="sep-nav-group-link">演示站导航</span><button class="sep-nav-caret" type="button" aria-controls="sep-nav-d-summary-演示站导航-0" aria-expanded="true" aria-label="折叠分组" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <ul class="sep-nav-children" id="sep-nav-d-summary-演示站导航-0">
+      <li class="sep-nav-page"><a href="/demo/">首页</a></li><li class="sep-nav-page"><a href="/demo/about/">关于本站</a></li><li class="sep-nav-page is-active"><a href="/demo/entry/" aria-current="page">示例词条</a></li><li class="sep-nav-page"><a href="/demo/code/">代码块</a></li><li class="sep-nav-page"><a href="/demo/components/">组件</a></li><li class="sep-nav-page"><a href="/demo/layout-page/">布局页</a></li><li class="sep-nav-page"><a href="/demo/switches/">逐页开关</a></li><li class="sep-nav-page"><a href="/demo/math/">数学</a></li>
+    </ul></li>
+
+  <li class="sep-nav-group level-0">
+    <div class="sep-nav-row"><span class="sep-nav-group-link">子卷</span></div></li>
+</ul>
   </nav>
 
+  </div>
+  
+  
+  <div class="sep-sidebar-panel" data-catalog-panel="catalog" hidden>
+    
+  <nav class="sep-sidebar-nav" id="sep-sidebar-nav-catalog" aria-label="分类目录" tabindex="-1" data-label-collapse="折叠分组" data-label-expand="展开分组" data-book="demo">
+    <ul class="sep-nav">
+  <li class="sep-nav-group level-0 collapsible has-active">
+    <div class="sep-nav-row"><span class="sep-nav-group-link">入门</span><button class="sep-nav-caret" type="button" aria-controls="sep-nav-d-catalog-入门-0" aria-expanded="true" aria-label="折叠分组" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <ul class="sep-nav-children" id="sep-nav-d-catalog-入门-0">
+      <li class="sep-nav-page"><a href="/demo/about/">关于本站</a></li><li class="sep-nav-page is-active"><a href="/demo/entry/" aria-current="page">示例词条</a></li>
+    </ul></li>
+
+  <li class="sep-nav-group level-0">
+    <div class="sep-nav-row"><span class="sep-nav-group-link">功能演示</span></div></li>
+
+  <li class="sep-nav-group level-0">
+    <div class="sep-nav-row"><span class="sep-nav-group-link">子卷</span></div></li>
+
+  <li class="sep-nav-group level-0">
+    <div class="sep-nav-row"><span class="sep-nav-group-link">外部资源</span></div></li>
+</ul>
+  </nav>
+
+  </div>
+  
 </aside>
 
 <!-- toc -->

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "book": "manual",
+  "title": "手写目录示例",
+  "groups": [
+    {
+      "title": "开始",
+      "children": [
+        { "title": "第一章 · 目录与结构解耦", "path": "@/manual/chapter-one.md", "href": "/manual/chapter-one/", "key": "manual/chapter-one", "keys": ["manual/chapter-one"] },
+        { "title": "本章总览", "path": "@/manual/_index.md", "href": "/manual/", "key": "manual/_index", "keys": ["manual/_index"] }
+      ]
+    },
+    {
+      "title": "进阶（默认折叠）",
+      "collapsed": true,
+      "children": [
+        { "title": "第二章 · 外部链接与安全", "path": "@/manual/chapter-two.md", "href": "/manual/chapter-two/", "key": "manual/chapter-two", "keys": ["manual/chapter-two"] },
+        { "title": "Zola 官网（外链）", "href": "https://www.getzola.org", "key": "manual/ext-zola", "keys": ["manual/ext-zola"] }
+      ]
+    }
+  ]
+}

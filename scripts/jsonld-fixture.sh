@@ -19,6 +19,10 @@ theme = "zola-sep"
 default_language = "zh"
 compile_sass = false
 build_search_index = false
+
+# JSON-LD 属 SEP 预设；不启用 preset 时页面不输出结构化数据。
+[extra.sep]
+preset = "sep-cn"
 TOML
 
 cat > "$SITE/content/demo/_index.md" <<'MD'
