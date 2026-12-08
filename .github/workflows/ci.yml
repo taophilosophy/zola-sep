@@ -39,6 +39,9 @@ jobs:
       - name: Contract fixtures
         run: bash scripts/fixture-build.sh
 
+      - name: JSON-LD escaping
+        run: bash scripts/jsonld-fixture.sh
+
       - name: Third-party integrity
         run: python3 scripts/verify-third-party-lock.py
 
@@ -57,7 +60,8 @@ jobs:
           grep -q 'dir="ltr"' public/index.html
           grep -q "x-default" public/demo/entry/index.html
           grep -q 'aria-live="polite"' public/demo/entry/index.html
-          grep -q 'itemprop="headline"' public/demo/entry/index.html
+          grep -q 'application/ld+json' public/demo/entry/index.html
+          grep -q '"@type":"ScholarlyArticle"' public/demo/entry/index.html
           test "$(grep -c 'css/tokens.css' public/404.html)" -eq 1
           grep -q "Content-Security-Policy" public/index.html
           grep -q "theme-init.js" public/index.html

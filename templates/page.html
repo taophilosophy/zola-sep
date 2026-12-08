@@ -3,8 +3,10 @@
 {% block content %}
 {% set page_lang = page.lang | default(value=config.default_language) %}
 {# 结构化数据：schema.org ScholarlyArticle 的 JSON-LD。Zola 0.23.6 有 json_encode
-   过滤器，逐字段输出可避免手写 JSON 的引号错误；仅在词条页输出。 #}
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"ScholarlyArticle","headline":{{ page.title | json_encode | safe }},"inLanguage":{{ page_lang | json_encode | safe }},"url":{{ (current_url | default(value=config.base_url)) | json_encode | safe }}{% if page.description %},"description":{{ page.description | json_encode | safe }}{% endif %}{% if page.extra?.authors is defined %},"author":[{% for author in page.extra.authors %}{"@type":"Person","name":{{ author | json_encode | safe }}}{% if not loop.last %},{% endif %}{% endfor %}]{% endif %}{% if page.extra?.version?.first_published is defined %},"datePublished":{{ page.extra.version.first_published | json_encode | safe }}{% endif %}{% if page.updated %},"dateModified":{{ page.updated | json_encode | safe }}{% endif %}}</script>
+   过滤器，逐字段输出可避免手写 JSON 的引号错误；仅在词条页输出。
+   json_encode 不转义 <，标题/描述/作者里若含 </script> 会提前闭合脚本块；
+   统一把 < 写成 JSON 的 \u003c，既保持 JSON 语义又阻断 HTML 解析。 #}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ScholarlyArticle","headline":{{ page.title | json_encode | replace(from="<", to="\\u003c") | safe }},"inLanguage":{{ page_lang | json_encode | replace(from="<", to="\\u003c") | safe }},"url":{{ (current_url | default(value=config.base_url)) | json_encode | replace(from="<", to="\\u003c") | safe }}{% if page.description %},"description":{{ page.description | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if page.extra?.authors is defined %},"author":[{% for author in page.extra.authors %}{"@type":"Person","name":{{ author | json_encode | replace(from="<", to="\\u003c") | safe }}}{% if not loop.last %},{% endif %}{% endfor %}]{% endif %}{% if page.extra?.version?.first_published is defined %},"datePublished":{{ page.extra.version.first_published | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if page.updated %},"dateModified":{{ page.updated | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}}</script>
 <article class="sep-entry">
   <header class="sep-entry-header">
     <h1 class="sep-entry-title" data-pagefind-meta="title">{{ page.title }}</h1>
