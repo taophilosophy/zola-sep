@@ -1,38 +1,93 @@
+{# 侧栏：按 TOC 契约 v1 选择数据源，并同时渲染两套目录。
+   目录来源（specs/079-theme-generalization/contracts/toc.md）：
+     summary 目录：toc.doc.<doc_key>[.<lang>].json（按 SUMMARY 顺序）
+     分类目录：    toc.catalog.<doc_key>[.<lang>].json（按 mu-lu-s 分类）
+     全站回退：    toc.<lang>.json / toc.json
+     1.x 兼容：    sidebar.<lang>.json / sidebar.json / sidebar_source 片段
+     零数据回退：  同语言 section 树
+
+   首页不显示侧栏（base.html 的 has_sidebar 已排除 is_home）。
+   两套目录都在服务端渲染；有第二套时头部出现切换按钮（base.html 的
+   show_catalog_switch），前端只切换可见性并记住偏好。 #}
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
 {% set current_key = current | trim_start(pat="/") | trim_end(pat="/") %}
 {% if current_key == "" %}{% set current_key = "_index" %}{% endif %}
-{# 译文页的 page.path 带语言前缀（如 en/demo/page），数据文件的 key 不带；
-   去掉当前语言前缀再与 key/path 比对。 #}
 {% if html_lang != config.default_language and current_key is starting_with(pat=html_lang ~ "/") %}
   {% set current_key = current_key | trim_start(pat=html_lang ~ "/") %}
 {% endif %}
-{# 侧栏来源优先级：
-   1. sidebar.<lang>.json → sidebar.json：数据驱动，保留 SUMMARY 顺序、翻译标题、
-      外部链接与 collapsed；由构建器生成（见 README 的数据格式）。
-   2. [extra.sep].sidebar_source 指向的构建后片段（如 /nav/<lang>.html）：
-      section 树的整树缓存，避免每页背整棵目录 HTML。
-   3. 同语言首页的 section 树：服务端已展开整棵树。 #}
-{% set sidebar_data = load_data(path="sidebar." ~ html_lang ~ ".json", required=false) %}
-{% if not (sidebar_data is map) %}{% set sidebar_data = load_data(path="sidebar.json", required=false) %}{% endif %}
-{% if sidebar_data is map and sidebar_data.groups is defined and sidebar_data.groups | length > 0 %}
-<aside class="sep-sidebar" id="sep-sidebar" data-expand-all="{{ is_home }}">
-  {{<sep.sidebar_data groups={sidebar_data.groups} current={current_key} expand_all={is_home} label={i18n.catalog} />}}
+
+{% set doc_key = "" %}
+{% if current_key != "_index" %}
+  {% set parts = current_key | split(pat="/") %}
+  {% if parts | length > 0 %}
+    {% set first = parts[0] %}
+    {% if first is matching(pat="^[A-Za-z0-9][A-Za-z0-9_-]*$") %}{% set doc_key = first %}{% endif %}
+  {% endif %}
+{% endif %}
+
+{% set nav_mode = "auto" %}
+{% if sep_cfg.nav_mode is defined %}
+  {% set raw_mode = sep_cfg.nav_mode | lower %}
+  {% if raw_mode == "data" or raw_mode == "section" or raw_mode == "auto" %}{% set nav_mode = raw_mode %}{% endif %}
+{% endif %}
+{% set toc_per_doc = sep_cfg.toc_per_doc | default(value=true) %}
+
+{# 载入一套目录：doc 前缀 → 全站 → 空。返回 map 或 false。 #}
+{% set summary_data = false %}
+{% set catalog_data = false %}
+{% if nav_mode != "section" %}
+  {% if doc_key and toc_per_doc %}
+    {% set candidate = load_data(path="toc.doc." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="toc.doc." ~ doc_key ~ ".json", required=false) %}{% endif %}
+    {% if candidate is map and candidate.version is defined and candidate.version == 1 and candidate.groups is defined and candidate.groups | length > 0 %}{% set summary_data = candidate %}{% endif %}
+  {% endif %}
+  {% if not summary_data %}
+    {% set candidate = load_data(path="toc." ~ html_lang ~ ".json", required=false) %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="toc.json", required=false) %}{% endif %}
+    {% if candidate is map and candidate.version is defined and candidate.version == 1 and candidate.groups is defined and candidate.groups | length > 0 %}{% set summary_data = candidate %}{% endif %}
+  {% endif %}
+  {% if doc_key and toc_per_doc %}
+    {% set candidate = load_data(path="toc.catalog." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="toc.catalog." ~ doc_key ~ ".json", required=false) %}{% endif %}
+    {% if candidate is map and candidate.version is defined and candidate.version == 1 and candidate.groups is defined and candidate.groups | length > 0 %}{% set catalog_data = candidate %}{% endif %}
+  {% endif %}
+  {% if not summary_data and not catalog_data %}
+    {% set legacy = load_data(path="sidebar." ~ html_lang ~ ".json", required=false) %}
+    {% if not (legacy is map) %}{% set legacy = load_data(path="sidebar.json", required=false) %}{% endif %}
+    {% if legacy is map and legacy.groups is defined and legacy.groups | length > 0 %}{% set summary_data = legacy %}{% endif %}
+  {% endif %}
+{% endif %}
+
+{% if summary_data or catalog_data %}
+<aside class="sep-sidebar" id="sep-sidebar" data-expand-all="false" data-catalog-switch-host>
+  {% if summary_data %}
+  <div class="sep-sidebar-panel" data-catalog-panel="summary">
+    {{<sep.sidebar_data groups={summary_data.groups} current={current_key} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} />}}
+  </div>
+  {% endif %}
+  {% if catalog_data %}
+  <div class="sep-sidebar-panel" data-catalog-panel="catalog"{% if summary_data %} hidden{% endif %}>
+    {{<sep.sidebar_data groups={catalog_data.groups} current={current_key} expand_all={false} label={i18n.catalog_classified} book={catalog_data.book | default(value="")} />}}
+  </div>
+  {% endif %}
 </aside>
 <div class="sep-sidebar-scrim" data-sidebar-close hidden></div>
 {% else %}
 {% set sidebar_source = sep_cfg.sidebar_source | default(value="") %}
-{% if sidebar_source %}
+{% if sidebar_source and nav_mode != "data" %}
   {% set base = config.base_url | trim_end(pat="/") %}
   {% set sub = sidebar_source | trim_start(pat="/") | trim_end(pat="/") %}
   {% set source_url = base ~ "/" ~ sub ~ "/" ~ html_lang ~ ".html" %}
+  <aside class="sep-sidebar" id="sep-sidebar"
+    data-sidebar-source="{{ source_url }}"
+    data-expand-all="false">
+    {{<sep.sidebar path="_index.md" current={current} expand_all={false} label={i18n.catalog} />}}
+  </aside>
 {% else %}
-  {% set source_url = get_url(path='/', lang=html_lang, trailing_slash=true) %}
+  <aside class="sep-sidebar" id="sep-sidebar" data-expand-all="false">
+    {{<sep.sidebar path="_index.md" current={current} expand_all={false} label={i18n.catalog} />}}
+  </aside>
 {% endif %}
-<aside class="sep-sidebar" id="sep-sidebar"
-  data-sidebar-source="{{ source_url }}"
-  data-expand-all="{{ is_home }}">
-  {{<sep.sidebar path="_index.md" current={current} expand_all={is_home} label={i18n.catalog} />}}
-</aside>
 <div class="sep-sidebar-scrim" data-sidebar-close hidden></div>
 {% endif %}

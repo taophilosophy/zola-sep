@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "book": "demo",
+  "title": "演示分类目录",
+  "groups": [
+    {
+      "title": "入门",
+      "children": [
+        { "title": "关于本站", "path": "@/demo/about.md", "href": "/demo/about/", "key": "demo/about", "keys": ["demo/about"] },
+        { "title": "示例词条", "path": "@/demo/entry.md", "href": "/demo/entry/", "key": "demo/entry", "keys": ["demo/entry"] }
+      ]
+    },
+    {
+      "title": "功能演示",
+      "children": [
+        { "title": "代码块", "path": "@/demo/code.md", "href": "/demo/code/", "key": "demo/code", "keys": ["demo/code"] },
+        { "title": "组件", "path": "@/demo/components.md", "href": "/demo/components/", "key": "demo/components", "keys": ["demo/components"] },
+        { "title": "布局页", "path": "@/demo/layout-page.md", "href": "/demo/layout-page/", "key": "demo/layout-page", "keys": ["demo/layout-page"] },
+        { "title": "逐页开关", "path": "@/demo/switches.md", "href": "/demo/switches/", "key": "demo/switches", "keys": ["demo/switches"] }
+      ]
+    },
+    {
+      "title": "子卷",
+      "children": [
+        { "title": "心灵哲学", "path": "@/demo/volume/mind.md", "href": "/demo/volume/mind/", "key": "demo/volume/mind", "keys": ["demo/volume/mind"] }
+      ]
+    },
+    {
+      "title": "外部资源",
+      "children": [
+        { "title": "Zola 官网", "href": "https://www.getzola.org", "key": "demo/ext-zola", "keys": ["demo/ext-zola"] }
+      ]
+    }
+  ]
+}

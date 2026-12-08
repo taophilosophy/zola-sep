@@ -1281,3 +1281,62 @@ body.aside-left .sep-toc {
     padding-inline: 0 var(--sep-pad);
   }
 }
+
+/* 目录切换：位于语言选择左侧的动作组；文字型按钮比图标按钮宽，故不复用宽度。 */
+.sep-catalog-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--sep-radius);
+  background: var(--sep-cardinal-soft);
+}
+
+.sep-catalog-btn {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--sep-radius) - 2px);
+  background: transparent;
+  color: var(--sep-text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sep-catalog-btn:hover {
+  color: var(--sep-link);
+}
+
+.sep-catalog-btn.is-active {
+  background: var(--sep-paper-raised);
+  color: var(--sep-link);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+html.sep-at-top .sep-catalog-switch {
+  background: rgb(255 255 255 / 14%);
+}
+
+html.sep-at-top .sep-catalog-btn {
+  color: #f9f5f3;
+}
+
+html.sep-at-top .sep-catalog-btn.is-active {
+  background: rgb(255 255 255 / 22%);
+  color: #ffffff;
+}
+
+/* 窄屏隐藏文字型切换，保留空间给搜索与语言；切换在侧栏抽屉内仍可用
+   （按钮随动作组进入导航屏时同样隐藏文案会失去语义，因此窄屏直接收起）。 */
+@media (max-width: 47.99rem) {
+  .sep-catalog-switch {
+    display: none;
+  }
+}
+
+.sep-sidebar-panel[hidden] {
+  display: none;
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "book": "demo",
+  "title": "演示 SUMMARY 目录",
+  "groups": [
+    {
+      "title": "演示站导航",
+      "children": [
+        { "title": "首页", "path": "@/demo/_index.md", "href": "/demo/", "key": "demo/_index", "keys": ["demo/_index"] },
+        { "title": "关于本站", "path": "@/demo/about.md", "href": "/demo/about/", "key": "demo/about", "keys": ["demo/about"] },
+        { "title": "示例词条", "path": "@/demo/entry.md", "href": "/demo/entry/", "key": "demo/entry", "keys": ["demo/entry"] },
+        { "title": "代码块", "path": "@/demo/code.md", "href": "/demo/code/", "key": "demo/code", "keys": ["demo/code"] },
+        { "title": "组件", "path": "@/demo/components.md", "href": "/demo/components/", "key": "demo/components", "keys": ["demo/components"] },
+        { "title": "布局页", "path": "@/demo/layout-page.md", "href": "/demo/layout-page/", "key": "demo/layout-page", "keys": ["demo/layout-page"] },
+        { "title": "逐页开关", "path": "@/demo/switches.md", "href": "/demo/switches/", "key": "demo/switches", "keys": ["demo/switches"] },
+        { "title": "数学", "path": "@/demo/math.md", "href": "/demo/math/", "key": "demo/math", "keys": ["demo/math"] }
+      ]
+    },
+    {
+      "title": "子卷",
+      "children": [
+        { "title": "子卷目录", "path": "@/demo/volume/_index.md", "href": "/demo/volume/", "key": "demo/volume/_index", "keys": ["demo/volume/_index"] },
+        { "title": "心灵哲学", "path": "@/demo/volume/mind.md", "href": "/demo/volume/mind/", "key": "demo/volume/mind", "keys": ["demo/volume/mind"] }
+      ]
+    }
+  ]
+}

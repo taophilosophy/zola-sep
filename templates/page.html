@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 
 {% block content %}
-{% set page_lang = page.lang | default(value=config.default_language) %}
-{# 结构化数据：schema.org ScholarlyArticle 的 JSON-LD。Zola 0.23.6 有 json_encode
-   过滤器，逐字段输出可避免手写 JSON 的引号错误；仅在词条页输出。
-   json_encode 不转义 <，标题/描述/作者里若含 </script> 会提前闭合脚本块；
-   统一把 < 写成 JSON 的 \u003c，既保持 JSON 语义又阻断 HTML 解析。 #}
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"ScholarlyArticle","headline":{{ page.title | json_encode | replace(from="<", to="\\u003c") | safe }},"inLanguage":{{ page_lang | json_encode | replace(from="<", to="\\u003c") | safe }},"url":{{ (current_url | default(value=config.base_url)) | json_encode | replace(from="<", to="\\u003c") | safe }}{% if page.description %},"description":{{ page.description | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if page.extra?.authors is defined %},"author":[{% for author in page.extra.authors %}{"@type":"Person","name":{{ author | json_encode | replace(from="<", to="\\u003c") | safe }}}{% if not loop.last %},{% endif %}{% endfor %}]{% endif %}{% if page.extra?.version?.first_published is defined %},"datePublished":{{ page.extra.version.first_published | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if page.updated %},"dateModified":{{ page.updated | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}}</script>
+{# 核心页面只输出通用字段（title/description/date/authors 与正文）。
+   SEP 词条语义（ScholarlyArticle JSON-LD、作者/版次/pubinfo）放在
+   templates/presets/sep-cn/ 下，仅当 [extra.sep].preset == "sep-cn" 时包含。
+   未启用预设时产物不含任何 SEP 标记。 #}
+{% set preset = sep_cfg.preset | default(value="") %}
+{% if preset == "sep-cn" %}{% include "presets/sep-cn/page-meta.html" %}{% endif %}
 <article class="sep-entry">
   <header class="sep-entry-header">
     <h1 class="sep-entry-title" data-pagefind-meta="title">{{ page.title }}</h1>
-    {% include "partials/entry-meta.html" %}
+    {% if preset == "sep-cn" %}{% include "presets/sep-cn/entry-meta.html" %}{% endif %}
   </header>
 
   <div class="sep-entry-body" data-pagefind-body>

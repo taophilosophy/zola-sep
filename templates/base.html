@@ -42,9 +42,10 @@
   {%- set toc_source = section.toc -%}
 {%- endif -%}
 {%- set has_outline_source = toc_source | length > 0 -%}
-{# 侧栏：layout = "page" 与 sidebar = false 关闭；首页默认展开整棵目录。 #}
+{# 侧栏：layout = "page"、sidebar = false 与首页关闭（首页只做入口，不显示目录）。
+   非首页的正文页默认显示目录，由 partials/sidebar.html 选择数据源。 #}
 {%- set has_sidebar = false -%}
-{%- if (sep_cfg.sidebar | default(value=true)) and layout != "page" -%}
+{%- if (sep_cfg.sidebar | default(value=true)) and layout != "page" and not is_home -%}
   {%- if fm.sidebar | default(value=true) %}{% set has_sidebar = true %}{% endif -%}
 {%- endif -%}
 {# 右栏：首页与 layout = "page" 没有；aside 可为 true / false / "left"。 #}
@@ -159,6 +160,30 @@
 {%- set site_og_image = site.og_image | default(value="") -%}
 {%- set site_nav = site.nav | default(value=[]) -%}
 {%- set show_site_title = sep_cfg.site_title | default(value=true) -%}
+{# 目录切换按钮：只有在侧栏开启且存在第二套目录数据时才输出。
+   summary 目录 = toc.doc.<doc_key>（按卷）；分类目录 = toc.catalog.<doc_key>（按卷）。
+   两套都由站点构建器生成，主题只负责呈现与切换偏好记忆。 #}
+{%- set show_catalog_switch = false -%}
+{%- if has_sidebar and not is_home and sep_cfg.catalog_switch | default(value=true) -%}
+  {%- set doc_key_for_switch = "" -%}
+  {%- set path_for_switch = "" -%}
+  {%- if page is defined %}{% set path_for_switch = page.path %}{% elif section is defined %}{% set path_for_switch = section.path %}{% endif -%}
+  {%- set key_for_switch = path_for_switch | trim_start(pat="/") | trim_end(pat="/") -%}
+  {%- if html_lang != config.default_language and key_for_switch is starting_with(pat=html_lang ~ "/") -%}
+    {%- set key_for_switch = key_for_switch | trim_start(pat=html_lang ~ "/") -%}
+  {%- endif -%}
+  {%- if key_for_switch != "" and key_for_switch != "_index" -%}
+    {%- set first_for_switch = key_for_switch | split(pat="/") | first -%}
+    {%- if first_for_switch is matching(pat="^[A-Za-z0-9][A-Za-z0-9_-]*$") -%}{%- set doc_key_for_switch = first_for_switch -%}{%- endif -%}
+  {%- endif -%}
+  {%- if doc_key_for_switch -%}
+    {%- set probe_catalog = load_data(path="toc.catalog." ~ doc_key_for_switch ~ "." ~ html_lang ~ ".json", required=false) -%}
+    {%- if not (probe_catalog is map) -%}{%- set probe_catalog = load_data(path="toc.catalog." ~ doc_key_for_switch ~ ".json", required=false) -%}{%- endif -%}
+    {%- if probe_catalog is map and probe_catalog.version is defined and probe_catalog.version == 1 and probe_catalog.groups is defined and probe_catalog.groups | length > 0 -%}
+      {%- set show_catalog_switch = true -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}
 <!DOCTYPE html>
 <html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light" data-copy-code="{{ copy_code_on }}" data-copy-code-label="{{ i18n.copy_code_label | default(value='') }}" data-copied-label="{{ i18n.copied_label | default(value='') }}"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>

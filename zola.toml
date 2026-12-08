@@ -47,6 +47,14 @@ sidebar = true
 aside = true
 site_title = true
 
+# 预设：演示站启用 SEP 词条语义（作者/版次/pubinfo/JSON-LD）。
+preset = "sep-cn"
+
+# 导航
+nav_mode = "auto"
+toc_per_doc = true
+toc_file = ""
+
 # 文档页脚
 edit_link = true
 last_updated = true

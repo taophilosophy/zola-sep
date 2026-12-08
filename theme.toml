@@ -18,6 +18,21 @@ homepage = "https://github.com/taophilosophy"
 # 站点身份（品牌、导航、仓库、编辑入口、分享图）不在本表，见站点根 sep-site.toml。
 
 [extra.sep]
+# 预设 ------------------------------------------------------------------------
+# 空 = 纯通用文档主题，产物不含任何 SEP 词条语义。
+# "sep-cn" = 启用 presets/sep-cn/：作者/版次/pubinfo/ScholarlyArticle/SEP 文案。
+# 预设只经 page_meta / head_extra 等钩子注入，不覆盖核心模板。
+preset = ""
+
+# 导航 ------------------------------------------------------------------------
+# auto（默认）= 有 TOC 数据用数据，否则 section 树；
+# data = 只读 TOC/sidebar 数据，缺失回退 section；section = 只用 section 树。
+nav_mode = "auto"
+# 优先按顶层目录读 toc.doc.<doc_key>[.<lang>].json；false 则只用全站文件。
+toc_per_doc = true
+# 强制指定全站 TOC 文件（相对站点根，load_data 路径）；空 = 自动选择。
+toc_file = ""
+
 # 布局 ------------------------------------------------------------------------
 # 页内大纲级别：false、单个层级（2–6）、[min, max] 或 "deep"（2–6）。
 # 逐页可在页面 [extra] 用 outline 覆盖。
@@ -30,6 +45,8 @@ sidebar = true
 aside = true
 # false 只显示 logo，不显示品牌文字（未配 logo 时品牌区留空）。
 site_title = true
+# 面包屑（来自 page.ancestors）；通用站点默认开启。
+breadcrumbs = true
 
 # 文档页脚 --------------------------------------------------------------------
 # 编辑此页链接；逐页 [extra].edit_link = false 关闭。
@@ -45,16 +62,16 @@ sidebar_source = ""
 
 # 功能开关 --------------------------------------------------------------------
 # 数学公式：math.js 在正文检测到 .sep-math 或 $...$ 后才加载 MathJax。
-# 页面/分区 [extra].math 可覆盖。
-math = true
+# 页面/分区 [extra].math 可覆盖。通用站点默认关闭（MathJax 6.3 MB，SEP 预设按需开）。
+math = false
 # 图片缩放（medium-zoom）；链接图片与 data-no-zoom 不接管，页面/分区可覆盖。
 lightbox = true
 # 代码块复制按钮；页面/分区可覆盖。
 copy_code = true
 # 本地 CSS/JS 的 SRI（sha384）；CDN 或反代会改写资源时设为 false。
 integrity = true
-# 搜索界面：站点未生成 Pagefind 索引时设为 false，避免渲染空搜索框。
-pagefind = true
+# 搜索界面：站点未生成 Pagefind 索引时保持 false，避免渲染空搜索框。
+pagefind = false
 
 # 界面文案覆盖 ----------------------------------------------------------------
 # [extra.sep.i18n.<lang>] 是词典之上的最高优先层，用户不必新建 i18n/ 文件
@@ -65,4 +82,5 @@ pagefind = true
 
 # 安全 ------------------------------------------------------------------------
 # true 在 <head> 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 frame-ancestors。
+# 2.x 起按需收紧：非数学页不加 style-src 'unsafe-inline'，非搜索页不加 'wasm-unsafe-eval'。
 csp = false
