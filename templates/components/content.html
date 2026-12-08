@@ -8,20 +8,23 @@
 
 {# 图片：用 Zola 的 get_image_metadata 补 width/height，避免加载时跳动。
    只给 src 出一张图；同时给 dark 与 light 出深浅色两张，由主题样式择一显示。
-   深浅两张各自读 metadata（尺寸可以不同）。...attrs 透传少量合法属性。 #}
-{% component image(src: string, alt: string = "", dark: string = "", light: string = "", lazy: bool = true, ...attrs) -%}
+   深浅两张各自读 metadata（尺寸可以不同）。...attrs 透传少量合法属性。
+   zoom = false 输出 data-no-zoom，zoom.js 不接管该图。 #}
+{% component image(src: string, alt: string = "", dark: string = "", light: string = "", lazy: bool = true, zoom: bool = true, ...attrs) -%}
+  {%- set zoom_attr = "" -%}
+  {%- if not zoom -%}{%- set zoom_attr = " data-no-zoom" -%}{%- endif -%}
   {%- if dark and light -%}
     {%- set dmeta = get_image_metadata(path=dark, allow_missing=true) -%}
     {%- set lmeta = get_image_metadata(path=light, allow_missing=true) -%}
-    <img class="sep-image dark" src="{% if dark is starting_with(pat="http") or dark is starting_with(pat="//") %}{{ dark }}{% else %}{{ get_url(path=dark) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}><img class="sep-image light" src="{% if light is starting_with(pat="http") or light is starting_with(pat="//") %}{{ light }}{% else %}{{ get_url(path=light) }}{% endif %}" alt="{{ alt }}"{% if lmeta %} width="{{ lmeta.width }}" height="{{ lmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
+    <img class="sep-image dark" src="{% if dark is starting_with(pat="http") or dark is starting_with(pat="//") %}{{ dark }}{% else %}{{ get_url(path=dark) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{{ zoom_attr }}><img class="sep-image light" src="{% if light is starting_with(pat="http") or light is starting_with(pat="//") %}{{ light }}{% else %}{{ get_url(path=light) }}{% endif %}" alt="{{ alt }}"{% if lmeta %} width="{{ lmeta.width }}" height="{{ lmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{{ zoom_attr }}>
   {%- else -%}
     {%- set meta = get_image_metadata(path=src, allow_missing=true) -%}
-    <img class="sep-image" src="{% if src is starting_with(pat="http") or src is starting_with(pat="//") %}{{ src }}{% else %}{{ get_url(path=src) }}{% endif %}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
+    <img class="sep-image" src="{% if src is starting_with(pat="http") or src is starting_with(pat="//") %}{{ src }}{% else %}{{ get_url(path=src) }}{% endif %}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{{ zoom_attr }}>
   {%- endif -%}
 {%- endcomponent image %}
 
 {# 带说明的图：caption 写入 figcaption；块形式调用时 body 作为 HTML 图注。
    注意：body 用 | safe 输出，调用方需确保内容可信。 #}
-{% component figure(src: string, alt: string = "", caption: string = "", dark: string = "", light: string = "", ...attrs) -%}
-<figure class="sep-figure"{% for k, v in attrs %}{% if k in ["id", "role", "aria-label", "aria-labelledby"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>{{<image src={src} alt={alt} dark={dark} light={light} />}}{% if caption %}<figcaption>{{ caption }}</figcaption>{% elif body is defined %}<figcaption>{{ body | safe }}</figcaption>{% endif %}</figure>
+{% component figure(src: string, alt: string = "", caption: string = "", dark: string = "", light: string = "", zoom: bool = true, ...attrs) -%}
+<figure class="sep-figure"{% for k, v in attrs %}{% if k in ["id", "role", "aria-label", "aria-labelledby"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>{{<image src={src} alt={alt} dark={dark} light={light} zoom={zoom} />}}{% if caption %}<figcaption>{{ caption }}</figcaption>{% elif body is defined %}<figcaption>{{ body | safe }}</figcaption>{% endif %}</figure>
 {%- endcomponent figure %}

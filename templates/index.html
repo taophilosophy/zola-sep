@@ -2,6 +2,9 @@
 
 {% block content %}
 <div class="sep-entry sep-home">
+  {# 首页标题做视觉隐藏的 h1：保持每页恰好一个一级标题（SEO 与审计口径），
+     同时不改变首页版式。 #}
+  <h1 class="sep-sr-only">{{ section.title | default(value=config.title) }}</h1>
   <div class="sep-entry-body" data-pagefind-body>
     {{ section.content | safe }}
   </div>

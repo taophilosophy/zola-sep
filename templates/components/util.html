@@ -30,11 +30,13 @@
   {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ i18n[item.key] | default(value=item.key) }}{%- endif -%}
 {%- endcomponent %}
 
-{# 导航条目的链接：url 原样；path（@/ 站内页）先取当前语言的页面，缺译文退回默认语言；
+{# 导航条目的链接：url 原样（拒绝 javascript:/data:/vbscript:/file: 等可执行 scheme，
+   与上游 nav.href 一致）；path（@/ 站内页）先取当前语言的页面，缺译文退回默认语言；
    都找不到时输出空串，调用方跳过该条目。 #}
 {% component sep.nav_href(item: map, @lang, @config) -%}
   {%- if item.url is defined -%}
-    {{- item.url -}}
+    {%- set url = item.url | trim -%}
+    {%- if not (url is matching(pat="(?i)^(?:javascript|data|vbscript|file):")) -%}{{- url -}}{%- endif -%}
   {%- elif item.path is defined -%}
     {%- set path = item.path | trim_start(pat="@/") -%}
     {%- set found = get_page(path=path, lang=lang, allow_missing=true) -%}

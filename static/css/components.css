@@ -1044,3 +1044,48 @@ html[lang="en"] .sep-search input[type="search"] {
   background: var(--sep-bg-raised);
   border: 1px solid var(--sep-hairline-strong);
 }
+
+/* 代码块：复制按钮与语言标签。按钮由 copy-code.js 追加；标签读 pre 的
+   data-lang（需站点在 [markdown.highlighting] 设 data_attr_position = "pre"）。 */
+.sep-entry-body pre {
+  position: relative;
+}
+
+.sep-copy-code {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  padding: 0.18em 0.55em;
+  border: 1px solid var(--sep-hairline);
+  border-radius: var(--sep-radius);
+  background: var(--sep-bg);
+  color: var(--sep-text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.sep-copy-code:hover,
+.sep-copy-code:focus-visible,
+.sep-copy-code.is-copied {
+  opacity: 1;
+}
+
+.sep-entry-body pre[data-lang] {
+  padding-top: 2.1em;
+}
+
+.sep-entry-body pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0.45rem;
+  left: 0.8rem;
+  color: var(--sep-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}

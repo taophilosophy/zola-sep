@@ -1,8 +1,21 @@
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
-{# 完整侧栏树的来源：默认取同语言首页（服务端已展开整棵树）；
-   站点可在 [extra.sep].sidebar_source 指定构建后生成的片段目录（如 nav），
-   避免每页拉整页 HTML。片段在 Zola 构建后才存在，故直接拼 base_url，不走 get_url 的存在性检查。 #}
+{% set current_key = current | trim_start(pat="/") | trim_end(pat="/") %}
+{% if current_key == "" %}{% set current_key = "_index" %}{% endif %}
+{# 侧栏来源优先级：
+   1. sidebar.<lang>.json → sidebar.json：数据驱动，保留 SUMMARY 顺序、翻译标题、
+      外部链接与 collapsed；由构建器生成（见 README 的数据格式）。
+   2. [extra.sep].sidebar_source 指向的构建后片段（如 /nav/<lang>.html）：
+      section 树的整树缓存，避免每页背整棵目录 HTML。
+   3. 同语言首页的 section 树：服务端已展开整棵树。 #}
+{% set sidebar_data = load_data(path="sidebar." ~ html_lang ~ ".json", required=false) %}
+{% if not (sidebar_data is map) %}{% set sidebar_data = load_data(path="sidebar.json", required=false) %}{% endif %}
+{% if sidebar_data is map and sidebar_data.groups is defined and sidebar_data.groups | length > 0 %}
+<aside class="sep-sidebar" id="sep-sidebar" data-expand-all="{{ is_home }}">
+  {{<sep.sidebar_data groups={sidebar_data.groups} current={current_key} expand_all={is_home} label={i18n.catalog} />}}
+</aside>
+<div class="sep-sidebar-scrim" data-sidebar-close hidden></div>
+{% else %}
 {% set sidebar_source = sep_cfg.sidebar_source | default(value="") %}
 {% if sidebar_source %}
   {% set base = config.base_url | trim_end(pat="/") %}
@@ -17,3 +30,4 @@
   {{<sep.sidebar path="_index.md" current={current} expand_all={is_home} label={i18n.catalog} />}}
 </aside>
 <div class="sep-sidebar-scrim" data-sidebar-close hidden></div>
+{% endif %}

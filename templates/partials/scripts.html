@@ -1,8 +1,19 @@
-{# 全站脚本：均为 ES module，按顺序加载。 #}
-<script type="module" src="{{ get_url(path='js/theme.js', cachebust=true) }}"></script>
-<script type="module" src="{{ get_url(path='js/a11y.js', cachebust=true) }}"></script>
-<script type="module" src="{{ get_url(path='js/nav.js', cachebust=true) }}"></script>
-<script type="module" src="{{ get_url(path='js/toc.js', cachebust=true) }}"></script>
-<script type="module" src="{{ get_url(path='js/search.js', cachebust=true) }}"></script>
-<script type="module" src="{{ get_url(path='js/math.js', cachebust=true) }}"></script>
-<script type="module" src="{{ get_url(path='js/footnotes.js', cachebust=true) }}"></script>
+{# 全站脚本。module 脚本按文档顺序执行；medium-zoom 是 UMD，用 defer 保证先于 zoom.js。
+   SRI 由 [extra.sep].integrity 控制（默认 true），本地资源全部输出 sha384。
+   math / lightbox / copy_code / pagefind 的渲染由 base.html 的三级设置决定：
+   include 上下文里有对应变量就取变量，没有（站点单独覆盖本片段时）按默认启用。 #}
+{% set integrity_attr_on = true %}{% if integrity_on is defined %}{% set integrity_attr_on = integrity_on %}{% endif %}
+{% set math_enabled = true %}{% if math_on is defined %}{% set math_enabled = math_on %}{% endif %}
+{% set lightbox_enabled = true %}{% if lightbox_on is defined %}{% set lightbox_enabled = lightbox_on %}{% endif %}
+{% set copy_code_enabled = true %}{% if copy_code_on is defined %}{% set copy_code_enabled = copy_code_on %}{% endif %}
+{% set search_enabled = true %}{% if pagefind_on is defined %}{% set search_enabled = pagefind_on %}{% endif %}
+<script type="module" src="{{ get_url(path='js/theme.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/theme.js', sha_type=384, base64=true) }}"{% endif %}></script>
+<script type="module" src="{{ get_url(path='js/a11y.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/a11y.js', sha_type=384, base64=true) }}"{% endif %}></script>
+<script type="module" src="{{ get_url(path='js/nav.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/nav.js', sha_type=384, base64=true) }}"{% endif %}></script>
+<script type="module" src="{{ get_url(path='js/toc.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/toc.js', sha_type=384, base64=true) }}"{% endif %}></script>
+{% if search_enabled %}<script type="module" src="{{ get_url(path='js/search.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/search.js', sha_type=384, base64=true) }}"{% endif %}></script>{% endif %}
+{% if math_enabled %}<script type="module" src="{{ get_url(path='js/math.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/math.js', sha_type=384, base64=true) }}"{% endif %}></script>{% endif %}
+<script type="module" src="{{ get_url(path='js/footnotes.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/footnotes.js', sha_type=384, base64=true) }}"{% endif %}></script>
+{% if copy_code_enabled %}<script defer src="{{ get_url(path='js/copy-code.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/copy-code.js', sha_type=384, base64=true) }}"{% endif %}></script>{% endif %}
+{% if lightbox_enabled %}<script defer src="{{ get_url(path='js/medium-zoom.min.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/medium-zoom.min.js', sha_type=384, base64=true) }}"{% endif %}></script>
+<script defer src="{{ get_url(path='js/zoom.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/zoom.js', sha_type=384, base64=true) }}"{% endif %}></script>{% endif %}

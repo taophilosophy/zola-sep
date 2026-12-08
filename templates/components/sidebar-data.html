@@ -1,0 +1,102 @@
+{# 数据驱动侧栏：读取站点根 sidebar.json / sidebar.<lang>.json（由构建器从类
+   SUMMARY.md 的目录生成）。结构：
+     { "groups": [ { "title", "titles"?, "key"?, "path"?, "href"?, "collapsed"?,
+                       "items": [ 同结构，允许 children ] } ] }
+   `path` 用 @/ 站内路径，`href` 为外链；`keys` 可省略（按 path 推导）。
+   渲染策略与 section 树版一致：当前页所在分组与祖先展开，其余分组只给分区链接；
+   collapsed = true 的非活跃分组渲染子项但默认折叠；首页 expand_all 展开全树。
+   没有 sidebar.json 时由 partials/sidebar.html 回退到 section 树或片段。 #}
+
+{% component sep.sidebar_data(groups: array, current: string, label: string = "", expand_all: bool = false, @lang, @i18n, @config) %}
+  <nav class="sep-sidebar-nav" id="sep-sidebar-nav" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ i18n.collapse_section }}" data-label-expand="{{ i18n.expand_section }}">
+    <ul class="sep-nav">
+      {%- for group in groups -%}
+        {{<sep.sidebar_data_group group={group} current={current} level={0} expand_all={expand_all} />}}
+      {%- endfor -%}
+    </ul>
+  </nav>
+{% endcomponent %}
+
+{# 当前页是否落在 items 之内（递归）；有则输出 1。当前路径已归一化为无首尾斜杠、
+   无 .md 的形式（sidebar.html 负责归一化）。 #}
+{% component sep.sidebar_data_has(items: array, current: string) %}
+  {%- for item in items -%}
+    {%- if item.key is defined and item.key == current -%}1{%- endif -%}
+    {%- if item.path is defined -%}
+      {%- set item_key = item.path | trim_start(pat="@/") | replace(from=".md", to="") -%}
+      {%- if item_key == current -%}1{%- endif -%}
+    {%- endif -%}
+    {%- if item.children is defined and item.children | length > 0 -%}{{<sep.sidebar_data_has items={item.children} current={current} />}}{%- endif -%}
+  {%- endfor -%}
+{% endcomponent %}
+
+{% component sep.sidebar_data_group(group: map, current: string, level: integer, expand_all: bool = false, @lang, @i18n, @config) %}
+  {%- set items = group.items | default(value=[]) -%}
+  {%- set title = group.title | default(value="") -%}
+  {%- if group.titles is defined and group.titles[lang] is defined -%}{%- set title = group.titles[lang] -%}{%- endif -%}
+  {%- set marker %}{{<sep.sidebar_data_has items={items} current={current} />}}{% endset -%}
+  {%- set has_active = marker | trim != "" -%}
+  {%- set is_current = group.key is defined and group.key == current -%}
+  {%- set has_children = items | length > 0 -%}
+  {%- set default_collapsed = group.collapsed | default(value=false) -%}
+  {%- set show_children = has_children and (has_active or default_collapsed or expand_all) -%}
+  {%- set collapsed = show_children and default_collapsed and not has_active and not expand_all -%}
+  {%- set href = "" -%}
+  {%- if group.path is defined -%}
+    {%- set path = group.path | trim_start(pat="@/") -%}
+    {%- set found = get_page(path=path, lang=lang, allow_missing=true) -%}
+    {%- if not (found is map) -%}{% set found = get_section(path=path, lang=lang, allow_missing=true) %}{%- endif -%}
+    {%- if not (found is map) -%}{% set found = get_page(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
+    {%- if not (found is map) -%}{% set found = get_section(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
+    {%- if found is map -%}{% set href = found.permalink %}{%- endif -%}
+    {%- if title == "" and found is map -%}{% set title = found.title %}{%- endif -%}
+  {%- elif group.href is defined -%}
+    {%- set candidate = group.href | trim -%}
+    {%- if not (candidate is matching(pat="(?i)^(?:javascript|data|vbscript|file):")) -%}{% set href = candidate %}{%- endif -%}
+  {%- endif -%}
+  {%- set dom_key = group.key | default(value=title) | replace(from=" ", to="-") | replace(from="/", to="-") -%}
+  {%- set dom_id = "sep-nav-d-" ~ dom_key ~ "-" ~ level -%}
+  <li class="sep-nav-group level-{{ level }}{% if show_children %} collapsible{% endif %}{% if collapsed %} collapsed{% endif %}{% if has_active %} has-active{% endif %}{% if is_current %} is-active{% endif %}"{% if group.key is defined %} data-key="{{ group.key }}"{% endif %}>
+    <div class="sep-nav-row">
+      {%- if href -%}
+      <a class="sep-nav-group-link{% if is_current %} is-active{% endif %}" href="{{ href }}"{% if is_current %} aria-current="page"{% endif %}>{{ title }}</a>
+      {%- else -%}
+      <span class="sep-nav-group-link">{{ title }}</span>
+      {%- endif -%}
+      {%- if show_children -%}<button class="sep-nav-caret" type="button" aria-controls="{{ dom_id }}" aria-expanded="{% if collapsed %}false{% else %}true{% endif %}" aria-label="{{ i18n.collapse_section }}" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{%- endif -%}
+    </div>
+    {%- if show_children %}
+    <ul class="sep-nav-children" id="{{ dom_id }}">
+      {{<sep.sidebar_data_items items={items} current={current} level={level + 1} expand_all={expand_all} />}}
+    </ul>
+    {%- endif -%}
+  </li>
+{% endcomponent %}
+
+{% component sep.sidebar_data_items(items: array, current: string, level: integer, expand_all: bool = false, @lang, @i18n, @config) %}
+  {%- for item in items -%}
+    {%- if item.children is defined and item.children | length > 0 -%}
+      {{<sep.sidebar_data_group group={item} current={current} level={level} expand_all={expand_all} />}}
+    {%- elif item.path is defined -%}
+      {%- set path = item.path | trim_start(pat="@/") -%}
+      {%- set found = get_page(path=path, lang=lang, allow_missing=true) -%}
+      {%- if not (found is map) -%}{% set found = get_section(path=path, lang=lang, allow_missing=true) %}{%- endif -%}
+      {%- if not (found is map) -%}{% set found = get_page(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
+      {%- if not (found is map) -%}{% set found = get_section(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
+      {%- if found is map -%}
+        {%- set title = item.title | default(value=found.title) -%}
+        {%- if item.titles is defined and item.titles[lang] is defined -%}{%- set title = item.titles[lang] -%}{%- endif -%}
+        {%- set item_key = item.key | default(value=path | replace(from=".md", to="")) -%}
+        {%- set is_current = item_key == current -%}
+        <li class="sep-nav-page{% if is_current %} is-active{% endif %}"><a href="{{ found.permalink }}"{% if is_current %} aria-current="page"{% endif %}>{{ title }}</a></li>
+      {%- endif -%}
+    {%- elif item.href is defined -%}
+      {%- set candidate = item.href | trim -%}
+      {%- if not (candidate is matching(pat="(?i)^(?:javascript|data|vbscript|file):")) -%}
+        {%- set title = item.title | default(value=candidate) -%}
+        {%- if item.titles is defined and item.titles[lang] is defined -%}{%- set title = item.titles[lang] -%}{%- endif -%}
+        <li class="sep-nav-page sep-external"><a href="{{ candidate }}" target="_blank" rel="noopener">{{ title }}</a></li>
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+{% endcomponent %}

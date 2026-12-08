@@ -55,5 +55,12 @@ last_updated = true
 og_image = ""
 sidebar_source = ""
 
+# 功能开关
+math = true
+lightbox = true
+copy_code = true
+integrity = true
+pagefind = true
+
 # 安全：演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
 csp = true

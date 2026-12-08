@@ -33,7 +33,7 @@ CASES = {
 
 PATTERNS = {
     "csp": r'<meta http-equiv="Content-Security-Policy"[^>]*>',
-    "theme_init": r'<script src="[^"]*theme-init\.js[^"]*"></script>',
+    "theme_init": r'<script src="[^"]*theme-init\.js[^"]*"[^>]*></script>',
     "topnav": r'<nav class="sep-topnav"[^>]*>.*?</nav>',
     "sidebar": r'<aside class="sep-sidebar"[^>]*>.*?</aside>',
     "toc": r'<aside class="sep-toc"[^>]*>.*?</aside>',
@@ -47,6 +47,8 @@ def normalize(fragment: str) -> str:
     fragment = re.sub(r"https?://[^\"'\s>]+", "URL", fragment)
     fragment = re.sub(r"\?h=[0-9a-f]+", "?h=HASH", fragment)
     fragment = re.sub(r'datetime="[^"]+"', 'datetime="DATE"', fragment)
+    # SRI 随资源内容变化，快照不比具体哈希，只比属性存在。
+    fragment = re.sub(r'integrity="sha384-[^"]+"', 'integrity="sha384-HASH"', fragment)
     return fragment.strip() + "\n"
 
 

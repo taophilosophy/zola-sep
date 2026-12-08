@@ -21,6 +21,18 @@
   {%- if section.relative_path == "_index.md" or section.relative_path is starting_with(pat="_index.") %}{% set is_home = true %}{% endif -%}
 {%- endif -%}
 {%- set sep_cfg = config.extra.sep | default(value={}) -%}
+{%- set html_lang = lang | default(value=config.default_language) -%}
+{# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。
+   math / lightbox / copy_code 走 components/setting.html 的同一套顺序。 #}
+{%- set fm_parent = {} -%}
+{%- if page is defined and page.ancestors is defined and page.ancestors | length > 0 -%}
+  {%- set ancestor_path = page.ancestors | last -%}
+  {%- set ancestor_path = ancestor_path | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
+  {%- set parent_section = get_section(path=ancestor_path, metadata_only=true, lang=html_lang, allow_missing=true) -%}
+  {%- if parent_section is map and parent_section.extra is defined -%}
+    {%- set fm_parent = parent_section.extra -%}
+  {%- endif -%}
+{%- endif -%}
 {%- set layout = fm.layout | default(value="doc") -%}
 {%- set has_navbar = fm.navbar | default(value=true) -%}
 {%- set toc_source = [] -%}
@@ -51,7 +63,15 @@
 {%- if layout == "page" or not has_outline_source -%}
   {%- set outline_max = 0 -%}
 {%- else -%}
-  {%- set outline = fm.outline | default(value=sep_cfg.outline | default(value=[2, 3])) -%}
+  {# 优先级由低到高：主题配置 outline → outline_level（2.0 起的规范名），
+     父分区同名键，页面同名键。1.x 同时接受两个名字，2.0 统一为 outline_level。 #}
+  {%- set outline = [2, 3] -%}
+  {%- if sep_cfg.outline is defined %}{% set outline = sep_cfg.outline %}{% endif -%}
+  {%- if sep_cfg.outline_level is defined %}{% set outline = sep_cfg.outline_level %}{% endif -%}
+  {%- if fm_parent.outline is defined %}{% set outline = fm_parent.outline %}{% endif -%}
+  {%- if fm_parent.outline_level is defined %}{% set outline = fm_parent.outline_level %}{% endif -%}
+  {%- if fm.outline is defined %}{% set outline = fm.outline %}{% endif -%}
+  {%- if fm.outline_level is defined %}{% set outline = fm.outline_level %}{% endif -%}
   {%- if outline is array and outline | length > 0 -%}
     {%- set outline_min = outline[0] -%}
     {%- set outline_max = outline[0] -%}
@@ -69,7 +89,18 @@
 {# 文末：编辑链接与更新时间可逐页或全站关闭。 #}
 {%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
-{%- set html_lang = lang | default(value=config.default_language) -%}
+{# 功能开关：math / lightbox / copy_code 走 setting 组件三级覆盖（页面 → 父分区 →
+   站点 [extra.sep] → 内置 true）；pagefind 与 integrity 是站点级开关。 #}
+{%- set setting_page = page | default(value={}) -%}
+{%- set setting_section = section | default(value={}) -%}
+{%- set math_raw %}{{<sep.setting key="math" fallback="true" page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set math_on = math_raw | trim != "false" -%}
+{%- set lightbox_raw %}{{<sep.setting key="lightbox" fallback="true" page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set lightbox_on = lightbox_raw | trim != "false" -%}
+{%- set copy_code_raw %}{{<sep.setting key="copy_code" fallback="true" page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set copy_code_on = copy_code_raw | trim != "false" -%}
+{%- set pagefind_on = sep_cfg.pagefind | default(value=true) -%}
+{%- set integrity_on = sep_cfg.integrity | default(value=true) -%}
 {# 界面文案：主题词典放 static/sep-i18n/（Zola 的 load_data 会按
    “站点根 → 站点 static → 主题 static”的顺序解析），站点差量放站点根 i18n/。
    两条路径分开取，因此站点文件只写差量也能与主题默认值合并。
@@ -89,6 +120,13 @@
 {%- for layer in i18n_layers -%}
   {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
 {%- endfor -%}
+{# 站点配置层：[extra.sep.i18n.<lang>] 是最高优先层，用户不必新建 i18n/ 文件
+   也能在 zola.toml 里改文案；键必须是主题词典已知键（check-i18n 脚本校验）。
+   anchor-link.html 的上下文没有 config，只能读到词典层，配置层不覆盖那里。 #}
+{%- set cfg_i18n = sep_cfg.i18n | default(value={}) -%}
+{%- if cfg_i18n is map and cfg_i18n[html_lang] is defined and cfg_i18n[html_lang] is map -%}
+  {%- set i18n = {...i18n, ...cfg_i18n[html_lang]} -%}
+{%- endif -%}
 {# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 sep-site.toml 提供，
    用 Zola 官方 load_data 读取（按文件修改时间缓存），主题不写死站点数据。
    本地化字段写成 { zh = "...", en = "..." }；缺当前语言时回退默认语言，
@@ -122,7 +160,7 @@
 {%- set site_nav = site.nav | default(value=[]) -%}
 {%- set show_site_title = sep_cfg.site_title | default(value=true) -%}
 <!DOCTYPE html>
-<html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light"{% if has_navbar %} class="has-local-nav"{% endif %}>
+<html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light" data-copy-code="{{ copy_code_on }}" data-copy-code-label="{{ i18n.copy_code_label | default(value='') }}" data-copied-label="{{ i18n.copied_label | default(value='') }}"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>
   {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
@@ -155,7 +193,7 @@
   </div>
 
   {% include "partials/footer.html" %}
-  {% include "partials/search.html" %}
+  {% if pagefind_on %}{% include "partials/search.html" %}{% endif %}
 
   {% block body_end %}{% endblock body_end %}
   {% include "partials/scripts.html" %}

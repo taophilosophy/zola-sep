@@ -2,6 +2,8 @@
 
 {% block title %}404 — {{ config.title }}{% endblock title %}
 
+{% block head_extra %}<meta name="robots" content="noindex, follow">{% endblock head_extra %}
+
 {% block content %}
   <main class="sep-main sep-404">
     <p class="sep-404-code">404</p>

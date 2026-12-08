@@ -22,6 +22,8 @@ homepage = "https://github.com/taophilosophy"
 # 页内大纲级别：false、单个层级（2–6）、[min, max] 或 "deep"（2–6）。
 # 逐页可在页面 [extra] 用 outline 覆盖。
 outline = [2, 3]
+# 2.0 起的规范名；1.x 同时接受 outline 与 outline_level（同名时 outline 优先）。
+# outline_level = [2, 3]
 # 全站关闭左栏目录；逐页 [extra].sidebar = false 关闭单页。
 sidebar = true
 # 右栏页内大纲；"left" 放到正文左侧，false 关闭。逐页 [extra].aside 覆盖。
@@ -40,6 +42,26 @@ last_updated = true
 og_image = ""
 # 侧栏全树片段目录前缀（构建后产物，如 "nav"，取 /nav/<lang>.html）；留空回退同语言首页。
 sidebar_source = ""
+
+# 功能开关 --------------------------------------------------------------------
+# 数学公式：math.js 在正文检测到 .sep-math 或 $...$ 后才加载 MathJax。
+# 页面/分区 [extra].math 可覆盖。
+math = true
+# 图片缩放（medium-zoom）；链接图片与 data-no-zoom 不接管，页面/分区可覆盖。
+lightbox = true
+# 代码块复制按钮；页面/分区可覆盖。
+copy_code = true
+# 本地 CSS/JS 的 SRI（sha384）；CDN 或反代会改写资源时设为 false。
+integrity = true
+# 搜索界面：站点未生成 Pagefind 索引时设为 false，避免渲染空搜索框。
+pagefind = true
+
+# 界面文案覆盖 ----------------------------------------------------------------
+# [extra.sep.i18n.<lang>] 是词典之上的最高优先层，用户不必新建 i18n/ 文件
+# 也能在 zola.toml 里改文案；键必须是 static/sep-i18n/*.toml 的已知键。
+# 示例：
+# [extra.sep.i18n.en]
+# toc = "On this page"
 
 # 安全 ------------------------------------------------------------------------
 # true 在 <head> 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 frame-ancestors。
