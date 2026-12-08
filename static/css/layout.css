@@ -374,11 +374,13 @@ html[data-theme="dark"] .sep-icon-sun {
 
 .sep-actions {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 6px;
+  /* 动作组内的文字型按钮优先保持完整，允许顶部导航先收缩。 */
+  white-space: nowrap;
 }
 
 @media (min-width: 60rem) {
@@ -1298,16 +1300,25 @@ body.aside-left .sep-toc {
   content: none;
 }
 
+/* 切换组与后续控件（语言/深浅色/GitHub）之间留出明确间距，避免贴字。 */
+.sep-catalog-switch + * {
+  margin-inline-start: 0.35rem;
+}
+
 .sep-catalog-btn {
   flex: 0 0 auto;
-  height: 28px;
-  padding: 0 8px;
+  /* .sep-icon-btn 固定 36px 宽，会把文字按钮压窄导致两按钮文字重叠；
+     文字型按钮必须显式宽度自适应。 */
+  width: auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
   border: 0;
   border-radius: calc(var(--sep-radius) - 2px);
   background: transparent;
   color: var(--sep-text-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
