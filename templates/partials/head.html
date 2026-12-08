@@ -37,19 +37,8 @@
 <meta name="sep-mathjax" content="{{ get_url(path='mathjax/tex-svg.js', cachebust=true) }}">
 <meta name="sep-littlefoot" content="{{ get_url(path='js/littlefoot.js', cachebust=true) }}">
 
-<script>
-  (function () {
-    try {
-      var query = new URLSearchParams(window.location.search).get('theme');
-      var saved = query === 'light' || query === 'dark' ? query : localStorage.getItem('sep-theme');
-      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.dataset.theme = saved || (dark ? 'dark' : 'light');
-      document.documentElement.classList.toggle('sep-at-top', window.scrollY < 8);
-    } catch (e) {
-      document.documentElement.dataset.theme = 'light';
-    }
-  })();
-</script>
+{# 首帧主题初始化已移到 static/js/theme-init.js，在 head-assets 顶部加载；
+   这样 CSP 只需要 script-src 'self'，不必维护内联脚本哈希。 #}
 
 {# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。
    约束：i18n 文案不得含双引号或反斜杠（CI 校验），否则会破坏 CSS 字符串。 #}

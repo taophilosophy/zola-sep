@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.1.1 — 2026-12-08
+
+### 数学
+
+- MathJax 升级为 **4.1.3 完整分发包**：补 `static/mathjax/sre/`（`speech-worker.js` 与
+  `mathmaps/`），修复只带 `tex-svg.js` 时 worker 404、公式不渲染的问题；语音/盲文等
+  无障碍能力保留。
+- 运行期契约改为 `span.sep-math`：`math.js` 认构建器标记的类名，保留 `$...$` 兜底；
+  不再用正则识别 `\(`／`\[`，避免把 Markdown 链接文字里的转义方括号当公式。
+- 构建器（壳仓）在数学区把反斜杠/方括号写成 HTML 实体，防止 Markdown 吞掉 `\(`/`\[`；
+  闭合 `\]`/`\)` 后紧跟 `](` 的链接文字不参与公式包装。
+
+### 安全与 CSP
+
+- 新增 `[extra.sep].csp = true`：在 `<head>` 最前输出 meta CSP（GitHub Pages 不能设响应头）。
+  允许 Pagefind 的 `'wasm-unsafe-eval'`＋同源 worker，MathJax 的 `blob:` worker 与
+  `data:` 字体；`style-src` 保留 `'unsafe-inline'`。meta 形式不支持 `frame-ancestors`。
+- 首帧主题初始化从内联脚本移到 `static/js/theme-init.js`，CSP 无需维护内联哈希。
+- 显式 `target="_blank"` 的导航项与上一篇/下一篇都补 `rel="noopener"`。
+
+### 站点身份与版式
+
+- `sep-site.toml` 新增 `logo_dark`（明暗双 logo）与页脚 `license` 展示；
+  `[extra.sep].site_title = false` 可只显示 logo。
+- `[extra.sep].sidebar_source` 可指向构建后生成的侧栏全树片段目录（如 `nav`），
+  避免每页拉整页首页 HTML；不写则保持首页回退。
+
+### 工程
+
+- 新增 `scripts/check-site.py`（Python 标准库 `tomllib`）校验 `sep-site.toml` 未知键、
+  nav 的 path/url 二选一、labels/target/active_match 与 analytics 配置。
+- 新增 `scripts/snapshot.py`：导航、侧栏、TOC、题区、文末、页脚与 head 关键片段的结构快照；
+  `--update` 重写。
+- 契约 fixture 增加组件属性白名单（`onerror`/`onclick` 丢弃）与 `javascript:` 图片地址用例；
+  CI 增加结构快照、站点身份校验、latest Zola canary 与 Windows 构建。
+
 ## 1.1.0 — 2026-12-08
 
 ### 工具链

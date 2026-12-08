@@ -33,3 +33,7 @@ description = "Zola 版 SEP 阅读站主题：顶部导航、左栏目录、右�
 [languages.en]
 title = "SEP CN Theme"
 description = "A Zola theme for the SEP-CN reading site: top navigation, left catalog, right in-page TOC, SEP palette."
+
+# 演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
+[extra.sep]
+csp = true

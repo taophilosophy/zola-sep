@@ -31,7 +31,7 @@ Zola 版 SEP-CN 阅读站主题。结构对齐三栏阅读站版式：**顶部�
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
 | 无障碍 | 跳过链接、导航屏 `role="dialog"`＋焦点陷阱、TOC `aria-current`、搜索 `aria-live`、宽表格 `tabindex` 可键盘横向滚动、`prefers-reduced-motion`、`forced-colors` 边框 |
 | 结构化数据 | 词条页输出 schema.org `ScholarlyArticle` 微数据（headline/author/inLanguage/datePublished/dateModified/description） |
-| 内置资源 | MathJax `tex-svg.js`、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
+| 内置资源 | MathJax 4.1.3 `tex-svg.js` 与 `sre/`（语音/盲文 mathmaps）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
 ## 目录结构
@@ -59,7 +59,7 @@ zola-sep/
 │  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot}.js
 │  ├─ fonts/                   # 霞鹜文楷 GB／等宽 GB、Source Sans Pro 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
-├─ scripts/                    # check-i18n.sh、fixture-build.sh
+├─ scripts/                    # check-i18n.sh、check-site.py、snapshot.py、fixture-build.sh
 ├─ content/                    # 演示站内容（安装主题时不复制）
 └─ zola.toml                   # 演示站引擎配置
 ```
@@ -109,6 +109,7 @@ Pagefind 是 Rust 程序，不依赖 Node：可从 GitHub Releases 下载，或
 github = "https://github.com/taophilosophy/SEP-CN"
 license = "CC BY-NC-SA 4.0"
 logo = "logo.svg"
+logo_dark = "logo-dark.svg"
 og_image = "og-cover.png"
 edit_base = "https://github.com/taophilosophy/SEP-CN/edit/main/"
 
@@ -139,7 +140,7 @@ labels = { zh = "分类目录" }
 | 键 | 说明 |
 | ---- | ---- |
 | `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language`，再缺回退 `config` |
-| `github` / `license` / `logo` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `og_image` 是 `static/` 内路径或绝对 URL |
+| `github` / `license` / `logo` / `logo_dark` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `logo_dark` 同时存在时按明暗主题切换；`logo`／`og_image` 是 `static/` 内路径或绝对 URL；`license` 显示在页脚 |
 | `[[nav]]` | `labels`（本地化表）、`key`（翻译键兜底）或 `text`；`path`（`@/` 页）或 `url`；`langs` 限定语言；`items` 下拉分组（可嵌套、可给子项 `target` / `active_match`） |
 
 `[[nav]]` 每项至少要有 `path` 或 `url`；找不到页面且没有回退时该项不渲染。
@@ -175,6 +176,9 @@ labels = { zh = "分类目录" }
 | `[extra.sep].sidebar` / `.aside` | 否 | 全站关闭侧栏／右栏（`aside = "left"` 可放左） |
 | `[extra.sep].edit_link` / `.last_updated` | 否 | 全站关闭编辑链接／更新时间 |
 | `[extra.sep].og_image` | 否 | 页面级分享图缺省值；优先 `sep-site.toml` 的 `og_image` |
+| `[extra.sep].csp` | 否 | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
+| `[extra.sep].sidebar_source` | 否 | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；不写则回退同语言首页 |
+| `[extra.sep].site_title` | 否 | `false` 只显示 logo，不显示品牌文字 |
 
 主题自带翻译键见 `static/sep-i18n/zh.toml`。新增语言时复制 `static/sep-i18n/en.toml`
 为 `static/sep-i18n/<code>.toml` 并整份翻译（主题层必须完整；站点层可只写差量）。
@@ -195,8 +199,9 @@ send_page_view = true       # 可选：false 关闭自动 page_view
 主题输出官方 gtag.js：`preconnect` + `async` 脚本 + `gtag("config", id)`；ID 格式不合法时整段不输出。
 `respect_dnt = true` 时先检查 DNT / GPC，命中则不加载 gtag，也不发 `preconnect`。
 启用后浏览器会向 `googletagmanager.com` 发请求；是否合规（隐私政策、同意管理、地区法律）由站点自行负责。
-404 页（`base-bare.html`）不加载分析脚本。若站点使用 CSP，需允许 `googletagmanager.com` 与内联配置脚本：
-CSP meta 放在 `head_start` block（所有脚本之前）；`head_extra` 在主题 head 之后、分析脚本之前。
+404 页（`base-bare.html`）不加载分析脚本。若同时启用主题 CSP（`[extra.sep].csp = true`），
+默认策略不允许 `googletagmanager.com` 与内联 gtag 配置；需在 `templates/partials/csp.html`
+追加对应源/哈希，或关闭 CSP。CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 meta。
 
 ## 页面开关（页面级 front matter）
 
@@ -244,7 +249,7 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 
 | block | 位置 |
 | ---- | ---- |
-| `head_start` | `<head>` 最前，放 CSP meta |
+| `head_start` | `<head>` 最前，放站点自有前置 meta；主题 CSP 由 `partials/csp.html` 在其前输出 |
 | `head_extra` | 主题 head 之后、分析脚本之前，追加 meta/CSS/脚本 |
 | `content_before` / `content_after` | 正文前后 |
 | `body_end` | 页脚之后、脚本之前 |
@@ -272,10 +277,14 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 zola build                       # 演示站
 zola check --skip-external-links # 链接检查
 bash scripts/check-i18n.sh       # 词典键集与模板引用校验
-bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、单语、RTL
+python3 scripts/check-site.py sep-site.toml   # 站点身份契约
+python3 scripts/snapshot.py      # 结构片段快照比对（--update 重写）
+bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、单语、RTL、组件属性白名单
 ```
 
-除 Zola 外只需要 bash，不需要 Node、npm 或 Bun。
+除 Zola 外只需要 bash 与 Python 3.11+（标准库 `tomllib`），不需要 Node、npm 或 Bun。
+浏览器级测试（CSP、MathJax、Pagefind、导航屏焦点、3 宽×2 主题布局、axe、零外联）在
+站点壳仓的 `tests/quality/`，由壳仓的 Bun/Playwright 质量工作流运行，主题本身不引入 Node 依赖。
 
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
 

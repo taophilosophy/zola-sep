@@ -1,7 +1,10 @@
 const body = document.querySelector('.sep-entry-body');
 if (body) {
   const text = body.textContent || '';
-  const hasMath = body.querySelector('.math-tex, .math-display') || /\$[^$\n]+\$/.test(text);
+  // 构建器把识别出的公式统一包成 span.sep-math，运行期只认这个类名；
+  // $...$ 保留给独立使用主题、没有构建器标记的站点作兜底。
+  // 不要用正则认 \( / \[：Markdown 链接文字里的转义方括号会被误判成公式。
+  const hasMath = body.querySelector('.sep-math') || /\$[^$\n]+\$/.test(text);
   if (hasMath && !window.MathJax) {
     const cfgMeta = document.querySelector('meta[name="sep-mathjax"]');
     const baseMeta = document.querySelector('meta[name="sep-base"]');

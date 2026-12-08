@@ -114,17 +114,21 @@
 {%- endif -%}
 {%- if doc_description == "" and site_description != "" %}{% set doc_description = site_description %}{% endif -%}
 {%- set site_logo = site.logo | default(value="") -%}
+{%- set site_logo_dark = site.logo_dark | default(value="") -%}
+{%- set site_license = site.license | default(value="") -%}
 {%- set site_github = site.github | default(value="") -%}
 {%- set site_edit_base = site.edit_base | default(value="") -%}
 {%- set site_og_image = site.og_image | default(value="") -%}
 {%- set site_nav = site.nav | default(value=[]) -%}
+{%- set show_site_title = sep_cfg.site_title | default(value=true) -%}
 <!DOCTYPE html>
 <html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>
+  {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
   {% include "partials/head.html" %}
   {% block head_extra %}{% endblock head_extra %}
-  {# 分析脚本放在 head_extra 之后：站点可用 head_extra 先放 CSP/meta 再加载第三方脚本。 #}
+  {# 分析脚本放在 head_extra 之后：第三方脚本受前置 CSP 约束。 #}
   {% include "partials/analytics.html" %}
 </head>
 <body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ i18n.footnote_back | default(value='') }}">

@@ -161,4 +161,59 @@ grep -q 'send_page_view: false' "$SITE/public/index.html"
 grep -q 's.src = "https://www.googletagmanager.com/gtag/js?id=G-EDGE123456"' "$SITE/public/index.html"
 ! grep -q '<link rel="preconnect" href="https://www.googletagmanager.com">' "$SITE/public/index.html"
 
+# 5) 组件属性白名单：onerror/onclick 丢弃，合法透传属性保留
+SITE="$TMP/components"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content" "$SITE/static"
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=' | base64 -d > "$SITE/static/pixel.png"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Components Fixture"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+cat > "$SITE/content/components.md" <<'MD'
++++
+title = "组件"
++++
+{{<image src="pixel.png" alt="占位" onerror="alert(1)" fetchpriority="high" />}}
+
+{{<figure src="pixel.png" alt="图" caption="说明" onclick="alert(1)" />}}
+MD
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+test -f "$SITE/public/components/index.html"
+grep -q 'fetchpriority="high"' "$SITE/public/components/index.html"
+! grep -q 'onerror' "$SITE/public/components/index.html"
+! grep -q 'onclick' "$SITE/public/components/index.html"
+
+# 6) javascript: 图片地址：要么构建失败，要么产物里不出现该 scheme
+SITE="$TMP/bad-image"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Bad Image Fixture"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+{{<image src="javascript:alert(1)" alt="坏图" />}}
+MD
+if (cd "$SITE" && "$ZOLA" build >/dev/null 2>&1); then
+  ! grep -rq 'javascript:' "$SITE/public"
+fi
+
 echo "fixture 构建通过"

@@ -71,7 +71,7 @@
   <nav class="sep-pager" aria-label="{{ i18n.pager }}">
     <div>
       {% if prev_link and prev_label %}
-      <a class="sep-pager-link prev" href="{{ prev_link }}"{% if prev_target %} target="{{ prev_target }}"{% endif %}>
+      <a class="sep-pager-link prev" href="{{ prev_link }}"{% if prev_target %} target="{{ prev_target }}"{% if prev_target == "_blank" %} rel="noopener"{% endif %}{% endif %}>
         <span class="sep-pager-desc">{{ i18n.prev_page }}</span>
         <span class="sep-pager-title">{{ prev_label }}</span>
       </a>
@@ -79,7 +79,7 @@
     </div>
     <div>
       {% if next_link and next_label %}
-      <a class="sep-pager-link next" href="{{ next_link }}"{% if next_target %} target="{{ next_target }}"{% endif %}>
+      <a class="sep-pager-link next" href="{{ next_link }}"{% if next_target %} target="{{ next_target }}"{% if next_target == "_blank" %} rel="noopener"{% endif %}{% endif %}>
         <span class="sep-pager-desc">{{ i18n.next_page }}</span>
         <span class="sep-pager-title">{{ next_label }}</span>
       </a>

@@ -1,7 +1,18 @@
 {% set current = "" %}
 {% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
+{# 完整侧栏树的来源：默认取同语言首页（服务端已展开整棵树）；
+   站点可在 [extra.sep].sidebar_source 指定构建后生成的片段目录（如 nav），
+   避免每页拉整页 HTML。片段在 Zola 构建后才存在，故直接拼 base_url，不走 get_url 的存在性检查。 #}
+{% set sidebar_source = sep_cfg.sidebar_source | default(value="") %}
+{% if sidebar_source %}
+  {% set base = config.base_url | trim_end(pat="/") %}
+  {% set sub = sidebar_source | trim_start(pat="/") | trim_end(pat="/") %}
+  {% set source_url = base ~ "/" ~ sub ~ "/" ~ html_lang ~ ".html" %}
+{% else %}
+  {% set source_url = get_url(path='/', lang=html_lang, trailing_slash=true) %}
+{% endif %}
 <aside class="sep-sidebar" id="sep-sidebar"
-  data-sidebar-source="{{ get_url(path='/', lang=html_lang, trailing_slash=true) }}"
+  data-sidebar-source="{{ source_url }}"
   data-expand-all="{{ is_home }}">
   {{<sep.sidebar path="_index.md" current={current} expand_all={is_home} label={i18n.catalog} />}}
 </aside>

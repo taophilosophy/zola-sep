@@ -11,8 +11,13 @@
       </button>
       {% endif %}
       <a class="sep-brand" href="{{ get_url(path='/', lang=html_lang, trailing_slash=true) }}" aria-label="{{ site_brand }}" title="{{ site_brand }}">
-        {% if site_logo %}<img class="sep-brand-logo" src="{% if site_logo is starting_with(pat='http') or site_logo is starting_with(pat='//') %}{{ site_logo }}{% else %}{{ get_url(path=site_logo, cachebust=true) }}{% endif %}" alt="" width="26" height="26" decoding="async">{% endif %}
-        <span class="sep-brand-text">{{ site_brand }}</span>
+        {% if site_logo_dark %}
+          {% if site_logo %}<img class="sep-brand-logo light" src="{% if site_logo is starting_with(pat='http') or site_logo is starting_with(pat='//') %}{{ site_logo }}{% else %}{{ get_url(path=site_logo, cachebust=true) }}{% endif %}" alt="" width="26" height="26" decoding="async">{% endif %}
+          <img class="sep-brand-logo dark" src="{% if site_logo_dark is starting_with(pat='http') or site_logo_dark is starting_with(pat='//') %}{{ site_logo_dark }}{% else %}{{ get_url(path=site_logo_dark, cachebust=true) }}{% endif %}" alt="" width="26" height="26" decoding="async">
+        {% elif site_logo %}
+          <img class="sep-brand-logo" src="{% if site_logo is starting_with(pat='http') or site_logo is starting_with(pat='//') %}{{ site_logo }}{% else %}{{ get_url(path=site_logo, cachebust=true) }}{% endif %}" alt="" width="26" height="26" decoding="async">
+        {% endif %}
+        {% if show_site_title %}<span class="sep-brand-text">{{ site_brand }}</span>{% endif %}
       </a>
     </div>
 

@@ -148,6 +148,20 @@ html.sep-at-top .sep-search-shortcut {
   object-fit: contain;
 }
 
+/* 品牌图明暗双版：站点同时给 logo 与 logo_dark 时按 data-theme 切换。
+   只有一个版本时不加 light/dark 类，保持原行为。 */
+.sep-brand-logo.dark {
+  display: none;
+}
+
+html[data-theme="dark"] .sep-brand-logo.light {
+  display: none;
+}
+
+html[data-theme="dark"] .sep-brand-logo.dark {
+  display: block;
+}
+
 /* 搜索按钮（顶栏搜索按钮）：<60rem 只留图标 */
 .sep-search-btn {
   display: inline-flex;
@@ -1200,6 +1214,11 @@ body.aside-left .sep-toc {
 
 .sep-footer-links a:hover {
   color: var(--sep-cardinal);
+}
+
+.sep-footer-license {
+  color: var(--sep-ink-faint);
+  font-size: 0.76rem;
 }
 
 /* ———————————————————————————————— 窄屏 ———————————————————————————————— */

@@ -1,8 +1,10 @@
 {# 无导航骨架：404 与不依赖 page/section 上下文的独立页使用。
    不渲染 header/sidebar/toc/search/footer，只保留文档结构、样式与主题脚本。 #}
+{%- set sep_cfg = config.extra.sep | default(value={}) -%}
 <!DOCTYPE html>
 <html lang="{{ config.default_language }}" dir="{{ text_direction() }}" data-theme="light">
 <head>
+  {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
   {% include "partials/head-assets.html" %}
   <title>{% block title %}{{ config.title }}{% endblock title %}</title>

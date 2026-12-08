@@ -21,7 +21,7 @@
         {%- set cls = "is-active" if rel == here else "" -%}
         {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
         <li class="sep-menu-link">
-          <a href="{{ href }}"{% if cls %} class="{{ cls }}"{% endif %}{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+          <a href="{{ href }}"{% if cls %} class="{{ cls }}"{% endif %}{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% if item.target == "_blank" %} rel="noopener"{% endif %}{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
         </li>
       {%- endif -%}
     {%- endif -%}
@@ -58,7 +58,7 @@
           {%- set rel = <sep.rel_path href={href} /> -%}
           {%- set cls = "is-active" if rel == here else "" -%}
           {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
-          <li><a class="sep-topnav-link{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a></li>
+          <li><a class="sep-topnav-link{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% if item.target == "_blank" %} rel="noopener"{% endif %}{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a></li>
         {%- endif -%}
       {%- endif -%}
     {%- endif -%}
@@ -94,7 +94,7 @@
           {%- set cls = "is-active" if rel == here else "" -%}
           {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
           <li class="sep-screen-link">
-            <a class="sep-screen-btn{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
+            <a class="sep-screen-btn{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% if item.target == "_blank" %} rel="noopener"{% endif %}{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
           </li>
         {%- endif -%}
       {%- endif -%}

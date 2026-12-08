@@ -1,0 +1,10 @@
+{# 内容安全策略：默认关闭，站点在 [extra.sep] 设 csp = true 启用。
+   必须放在 <head> 最前，且在任何脚本之前；meta CSP 不追溯已解析的内容。
+   GitHub Pages 不能设响应头，meta 形式不支持 frame-ancestors / report-only / sandbox。
+   Pagefind 的 WASM 需要 'wasm-unsafe-eval'，其 worker 是同源 pagefind-worker.js；
+   MathJax 运行时会用 blob: worker 与 data: 字体，故 worker-src 保留 blob:、font-src 保留 data:；
+   同时 MathJax 会写内联样式，style-src 保留 'unsafe-inline'。
+   启用第三方分析（如 GA）时需在 script-src / connect-src / img-src 追加对应源。 #}
+{%- if sep_cfg.csp -%}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+{%- endif -%}
