@@ -242,6 +242,8 @@ send_page_view = true       # 可选：false 关闭自动 page_view
 ID 格式不合法时整段不输出，未配置时不向 Google 发任何请求。
 `respect_dnt = true` 时 `analytics.js` 先检查 DNT / GPC，命中则不加载 gtag，也不发 `preconnect`。
 启用后浏览器会向 `googletagmanager.com` 发请求；是否合规（隐私政策、同意管理、地区法律）由站点自行负责。
+`respect_dnt` 只是“不追踪”信号，不构成用户同意；在 ePrivacy / GDPR 法域建议先接入同意管理（CMP），
+用户同意后再启用本配置（或在站点模板里用 `head_extra` 做延迟加载）。
 404 页（`base-bare.html`）不加载分析脚本。同时启用主题 CSP（`[extra.sep].csp = true`）时，
 `csp.html` 会按同一份 analytics 配置自动在 `script-src` / `connect-src` / `img-src` 追加
 `https://www.googletagmanager.com` 与 `*.google-analytics.com` / `*.analytics.google.com`；
@@ -332,6 +334,22 @@ bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、�
 站点壳仓的 `tests/quality/`，由壳仓的 Bun/Playwright 质量工作流运行，主题本身不引入 Node 依赖。
 
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
+
+## 信任边界（安全）
+
+主题的安全模型假设：**模板、`sep-site.toml`、`zola.toml`、内容 front matter 与 `i18n/` 由站点维护者控制**；
+只有“内容正文”可能来自更宽的作者群。据此划界：
+
+| 输入 | 承载 | 处理 |
+| ---- | ---- | ---- |
+| 页面/分区正文 | `page.content`、`section.content` | `| safe` 直出（Zola 先解析 CommonMark，原始 HTML 本就允许）；不可信正文等于允许任意 HTML，需在内容流程侧约束作者 |
+| `pubinfo`、`figure` 块 body | front matter / 组件 body | `| safe`（已在模板注释标明）；同上 |
+| 站点身份 URL | `sep-site.toml` 的 `github`/`edit_base`/`logo`/`og_image`/`nav.url` | 模板直出 `href`/`src`；`check-site.py` 限定 http/https/mailto/tel 或相对路径 |
+| i18n 文案 | `static/sep-i18n/*.toml`、站点 `i18n/*.toml` | Tera 自动转义；`head.html` 注入 CSS 变量前由 `check-i18n.sh` 禁止引号/反斜杠/换行 |
+| 语言码 | `zola.toml` `[languages.*]` | 参与 `load_data("i18n/" ~ lang ~ ".toml")` 路径拼接；Zola 校验语言码，站点不应写入 `../` |
+| 第三方产物 | `static/mathjax/**`、`static/js/littlefoot.js`、`static/fonts/**` | 由 `THIRD-PARTY.lock` + `verify-third-party-lock.py` 钉版；升级时同步更新锁 |
+
+`CSP` 不能替代输出编码：它拦的是“已注入脚本的执行”，不阻止 HTML 注入本身；上表的 `| safe` 边界仍需内容侧自律。
 
 ## 许可
 

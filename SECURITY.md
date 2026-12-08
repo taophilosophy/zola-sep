@@ -1,0 +1,27 @@
+# 安全策略（SECURITY.md）
+
+## 支持版本
+
+| 版本 | 支持 |
+| ---- | ---- |
+| 1.x  | ✅   |
+| 0.4.x | ❌   |
+
+## 报告漏洞
+
+- 请通过 GitHub 的 **Security → Advisories**（私密）提交，不要开公开 issue，以免在修复前暴露。
+- 说明：复现步骤、影响版本、可能的利用路径；如涉及部署链（`scripts/vercel-*.mjs`），说明运行环境（Vercel / 本地）。
+- 我们会在收到后 7 天内确认，并在修复后于 `CHANGELOG.md` 与安全公告致谢。
+
+## 安全相关设计要点
+
+- 模板默认开启 Tera 自动转义；`| safe` 仅用于内容层与已登记的站点身份字段（见 README「信任边界」）。
+- CSP 由 `[extra.sep].csp` 控制；GA 由自托管 `static/js/analytics.js` 加载，无内联脚本。
+- 站点身份 URL 字段（`github`/`edit_base`/`logo`/`og_image`/`nav.url`）由 `check-site.py` 限定 scheme。
+- 随主题分发的第三方产物由 `THIRD-PARTY.lock` + `scripts/verify-third-party-lock.py` 钉版。
+- CI 全程 `permissions: contents: read`，actions 全 SHA 钉版。
+
+## 已知非漏洞
+
+- 主题不读取内容仓的 `zh/`/`en/`/`baseline/`；内容由站点构建器注入 front matter。
+- 演示内容为自写占位文本，不含 SEP 原文。

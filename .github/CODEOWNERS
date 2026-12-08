@@ -1,0 +1,6 @@
+# 代码归属：安全相关文件需评审
+.github/workflows/ @ykla
+scripts/ @ykla
+THIRD-PARTY.lock @ykla
+vercel.json @ykla
+SECURITY.md @ykla
