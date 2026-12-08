@@ -1285,6 +1285,7 @@ body.aside-left .sep-toc {
 /* 目录切换：位于语言选择左侧的动作组；文字型按钮比图标按钮宽，故不复用宽度。 */
 .sep-catalog-switch {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 2px;
   padding: 2px;
@@ -1292,7 +1293,13 @@ body.aside-left .sep-toc {
   background: var(--sep-cardinal-soft);
 }
 
+/* 动作组的分隔线只挂在「第一个子元素」上；切换组自带底色，不再加竖线。 */
+.sep-actions > .sep-catalog-switch::before {
+  content: none;
+}
+
 .sep-catalog-btn {
+  flex: 0 0 auto;
   height: 28px;
   padding: 0 8px;
   border: 0;
