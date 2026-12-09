@@ -90,6 +90,8 @@
 {# 文末：编辑链接与更新时间可逐页或全站关闭。 #}
 {%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
+{# 页脚附加信息（GitHub／问题反馈／许可）：站点可一键关闭，只留一句话。 #}
+{%- set footer_meta = sep_cfg.footer_meta | default(value=true) -%}
 {# 功能开关：math / lightbox / copy_code 走 setting 组件三级覆盖（页面 → 父分区 →
    站点 [extra.sep] → 内置 true）；pagefind 与 integrity 是站点级开关。 #}
 {%- set setting_page = page | default(value={}) -%}

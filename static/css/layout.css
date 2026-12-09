@@ -733,6 +733,14 @@ body.layout-page .sep-entry {
   max-width: none;
 }
 
+/* 首页内容列加宽到视口的 80%（用户 2026-12-09 要求）；窄屏仍用满宽。 */
+@media (min-width: 48rem) {
+  body.is-home .sep-entry.sep-home {
+    max-width: 80vw;
+    width: 80vw;
+  }
+}
+
 /* ———————————————————————————————— 侧栏 ———————————————————————————————— */
 
 /* <60rem：抽屉 */
@@ -816,27 +824,32 @@ html.sep-nav-open {
   outline: 0;
 }
 
-/* 目录条目 */
+/* 目录条目（与 book.bsdcn.org 左栏 1:1，配色用本站令牌）：
+   列表 2px 间距；行高 32px（6px 12px 内边距 + 20px 行高）；6px 圆角；
+   分组标题 12px/16px、600；条目 14px/20px；活跃项加底色与 600 字重，不画色谱条。 */
 .sep-nav,
 .sep-nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .sep-nav-group + .sep-nav-group {
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .sep-nav-children {
   margin-top: 2px;
-  margin-left: 10px;
-  padding-left: 10px;
-  border-left: 1px solid var(--sep-hairline);
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .sep-nav-children .sep-nav-group {
-  margin-top: 2px;
+  margin-top: 0;
 }
 
 .sep-nav-row {
@@ -845,14 +858,16 @@ html.sep-nav-open {
 }
 
 .sep-nav a {
-  display: block;
+  display: flex;
   flex: 1 1 auto;
+  align-items: center;
+  min-height: 2rem;
   min-width: 0;
-  padding: 5px 9px;
-  border-radius: var(--sep-radius);
+  padding: 6px 12px;
+  border-radius: 6px;
   color: var(--sep-text-muted);
-  font-size: 0.9rem;
-  line-height: 1.45;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   overflow-wrap: break-word;
   text-decoration: none;
 }
@@ -866,9 +881,10 @@ html.sep-nav-open {
 .sep-nav-group-link {
   color: var(--sep-text);
   font-family: var(--sep-font-sans);
-  font-size: 0.82rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  line-height: 1rem;
+  letter-spacing: 0;
 }
 
 .sep-nav-group.has-active > .sep-nav-row .sep-nav-group-link {
@@ -880,7 +896,7 @@ html.sep-nav-open {
   background: var(--sep-cardinal-soft);
   color: var(--sep-link);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--sep-cardinal);
+  box-shadow: none;
 }
 
 .sep-nav-page.is-active > a {

@@ -1,6 +1,7 @@
 <footer class="sep-footer">
   <div class="sep-footer-inner">
     <p class="sep-footer-message">{{ site_tagline }}</p>
+    {% if footer_meta %}
     {% if site_github %}
     <p class="sep-footer-links">
       <a href="{{ site_github }}">GitHub</a>
@@ -9,5 +10,6 @@
     </p>
     {% endif %}
     {% if site_license %}<p class="sep-footer-license">{{ site_license }}</p>{% endif %}
+    {% endif %}
   </div>
 </footer>
