@@ -82,5 +82,6 @@ pagefind = false
 
 # 安全 ------------------------------------------------------------------------
 # true 在 <head> 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 frame-ancestors。
-# 2.x 起按需收紧：非数学页不加 style-src 'unsafe-inline'，非搜索页不加 'wasm-unsafe-eval'。
+# 当前策略固定包含 style-src 'unsafe-inline'（提示块文案走内联 CSS 变量）与
+# 'wasm-unsafe-eval'（Pagefind 检索需要）；站点若不需要搜索/数学，可用响应头另行收紧。
 csp = false

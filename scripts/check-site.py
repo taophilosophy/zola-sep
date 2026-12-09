@@ -3,8 +3,8 @@
 
 用法：python3 scripts/check-site.py [sep-site.toml]
 校验未知键、导航项的 path/url 二选一、labels/key/text 至少一项、
-langs/target/active_match 类型、直出链接字段的 URL scheme（拒绝 javascript: 等），
-以及可选 analytics 配置。
+langs/target/active_match 类型、直出链接字段的 URL scheme（拒绝 javascript: 等，
+并拒绝可被浏览器 URL 解析剥除的控制字符与首尾空白），以及可选 analytics 配置。
 """
 
 from __future__ import annotations
@@ -40,6 +40,15 @@ URL_SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.\-]*):")
 def check_url(value: object, path: str, errors: list[str]) -> None:
     if not isinstance(value, str) or not value:
         errors.append(f"{path} 必须是非空字符串")
+        return
+    # 浏览器解析 URL 时会剥除 ASCII 制表符/换行；若不先拒绝控制字符，
+    # "java\tscript:" 会绕过下面的 scheme 正则（模板 trim 后同样命中），
+    # 最终落成可点击的 javascript: 链接。首尾空白同理，一并拒绝。
+    if value != value.strip():
+        errors.append(f"{path} 不得含首尾空白")
+        return
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+        errors.append(f"{path} 不得含控制字符（会绕过 scheme 检查）")
         return
     match = URL_SCHEME_RE.match(value)
     if match and match.group(1).lower() not in SAFE_URL_SCHEMES:

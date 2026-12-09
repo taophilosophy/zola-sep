@@ -54,6 +54,15 @@ GROUPS = {
         "https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4",
         ["static/css/littlefoot.css"],
     ),
+    "medium-zoom": (
+        "1.1.2",
+        "MIT",
+        "https://registry.npmjs.org/medium-zoom/-/medium-zoom-1.1.2.tgz",
+        [
+            "static/js/medium-zoom.min.js",
+            "static/js/medium-zoom.LICENSE.txt",
+        ],
+    ),
     "fonts-lxgwwenkaigb": (
         "LXGW WenKai GB 1.530",
         "SIL OFL 1.1",

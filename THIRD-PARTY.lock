@@ -45,6 +45,13 @@ source = https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4
 count = 1
 sha256 = 65f01b17e5814f7927faac3a9ac6ee653f227c004203a0afb706c66667944ede
 
+[medium-zoom]
+version = 1.1.2
+license = MIT
+source = https://registry.npmjs.org/medium-zoom/-/medium-zoom-1.1.2.tgz
+count = 2
+sha256 = 734cd3e2becf3b96ca2bf16357e939ddb4bcd98952cb1d19f89eed4c61b36e82
+
 [fonts-lxgwwenkaigb]
 version = LXGW WenKai GB 1.530
 license = SIL OFL 1.1

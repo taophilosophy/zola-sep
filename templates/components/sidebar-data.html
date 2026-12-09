@@ -43,8 +43,11 @@
 {% component sep.sidebar_href(node: map, @lang, @config) -%}
   {%- if node.href is defined -%}
     {%- set candidate = node.href | trim -%}
-    {%- set lowered = candidate | lower -%}
-    {%- if candidate and not (lowered is starting_with(pat="javascript:")) and not (lowered is starting_with(pat="data:")) and not (lowered is starting_with(pat="vbscript:")) and not (lowered is starting_with(pat="file:")) and not (lowered is starting_with(pat="blob:")) and not (lowered is starting_with(pat="about:")) -%}
+    {# 允许清单与控制字符拒绝同 nav_href：防止 "java\tscript:" 这类
+       URL 解析期剥除控制字符后的走私。 #}
+    {%- set has_scheme = candidate is matching(pat="(?i)^[a-z][a-z0-9+.-]*:") -%}
+    {%- set safe_scheme = candidate is matching(pat="(?i)^(https?|mailto|tel):") -%}
+    {%- if candidate and not (candidate is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}
       {{- candidate -}}
     {%- endif -%}
   {%- elif node.path is defined -%}

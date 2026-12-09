@@ -32,11 +32,15 @@
 
 {# 导航条目的链接：url 原样（拒绝 javascript:/data:/vbscript:/file: 等可执行 scheme，
    与上游 nav.href 一致）；path（@/ 站内页）先取当前语言的页面，缺译文退回默认语言；
-   都找不到时输出空串，调用方跳过该条目。 #}
+   都找不到时输出空串，调用方跳过该条目。
+   采用 scheme 允许清单而不是危险前缀清单：浏览器解析 URL 时会剥除制表符/换行，
+   "java\tscript:" 能绕过前缀匹配；控制字符与非常规 scheme 一律丢弃。 #}
 {% component sep.nav_href(item: map, @lang, @config) -%}
   {%- if item.url is defined -%}
     {%- set url = item.url | trim -%}
-    {%- if not (url is matching(pat="(?i)^(?:javascript|data|vbscript|file):")) -%}{{- url -}}{%- endif -%}
+    {%- set has_scheme = url is matching(pat="(?i)^[a-z][a-z0-9+.-]*:") -%}
+    {%- set safe_scheme = url is matching(pat="(?i)^(https?|mailto|tel):") -%}
+    {%- if url and not (url is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}{{- url -}}{%- endif -%}
   {%- elif item.path is defined -%}
     {%- set path = item.path | trim_start(pat="@/") -%}
     {%- set found = get_page(path=path, lang=lang, allow_missing=true) -%}

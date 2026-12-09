@@ -28,20 +28,24 @@ of Philosophy, SEP）的正文、译文或图片。演示内容为自写占位�
    - 许可：MIT
    - 用途：脚注气泡；`static/js/littlefoot.js` 与 `static/css/littlefoot.css` 随主题分发。
 
-6. VitePress（默认主题，2.0.0-alpha.21）
+6. medium-zoom 1.1.2
+   - 许可：MIT（全文见 `static/js/medium-zoom.LICENSE.txt`）
+   - 用途：正文图片点击缩放；`static/js/medium-zoom.min.js` 随主题分发。
+
+7. VitePress（默认主题，2.0.0-alpha.21）
    - 许可：MIT
    - 用途：版面模型与若干交互的参照对象（三栏布局、断点、本地导航条、搜索结果层级与分页结构、
      VPDocFooter 与侧栏折叠语义）。本仓库不包含 VitePress 代码；CSS 数值与结构按参考重写。
 
-7. FreeBSD-ask 仓库 `.vitepress/theme/custom.css`
+8. FreeBSD-ask 仓库 `.vitepress/theme/custom.css`
    - 用途：版面宽度令牌的直接参照（侧栏宽、正文 68rem、版心 90/110/130rem 三档、外链图标类名的用法）。
      该仓库为用户自有项目，仅作数值与做法参照。
 
-8. Feather Icons
+9. Feather Icons
    - 许可：MIT
    - 用途：外链图标与折叠/箭头图标的路径形状（`arrow-up-right`、`chevron-right` 等）参照其几何。
 
-9. SEP 英文原文与译文
+10. SEP 英文原文与译文
    - 许可：Creative Commons Attribution-NonCommercial-ShareAlike 4.0
      International（CC BY-NC-SA 4.0）
    - 版权归原作者与 SEP 所有；本仓库不包含该等内容。

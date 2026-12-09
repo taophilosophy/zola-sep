@@ -395,7 +395,7 @@ cargo run --manifest-path tools/audit/Cargo.toml -- public --expect-integrity  #
 | 站点身份 URL | `sep-site.toml` 的 `github`/`edit_base`/`logo`/`og_image`/`nav.url` | 模板直出 `href`/`src`；`check-site.py` 限定 http/https/mailto/tel 或相对路径 |
 | i18n 文案 | `static/sep-i18n/*.toml`、站点 `i18n/*.toml` | Tera 自动转义；`head.html` 注入 CSS 变量前由 `check-i18n.sh` 禁止引号/反斜杠/换行 |
 | 语言码 | `zola.toml` `[languages.*]` | 参与 `load_data("i18n/" ~ lang ~ ".toml")` 路径拼接；Zola 校验语言码，站点不应写入 `../` |
-| 第三方产物 | `static/mathjax/**`、`static/js/littlefoot.js`、`static/fonts/**` | 由 `THIRD-PARTY.lock` + `verify-third-party-lock.py` 钉版；升级时同步更新锁 |
+| 第三方产物 | `static/mathjax/**`、`static/js/littlefoot.js`、`static/js/medium-zoom.min.js`、`static/fonts/**` | 由 `THIRD-PARTY.lock` + `verify-third-party-lock.py` 钉版；升级时同步更新锁 |
 
 `CSP` 不能替代输出编码：它拦的是“已注入脚本的执行”，不阻止 HTML 注入本身；上表的 `| safe` 边界仍需内容侧自律。
 

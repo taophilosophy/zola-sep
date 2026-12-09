@@ -17,7 +17,7 @@
 
 - 模板默认开启 Tera 自动转义；`| safe` 仅用于内容层与已登记的站点身份字段（见 README「信任边界」）。
 - CSP 由 `[extra.sep].csp` 控制；GA 由自托管 `static/js/analytics.js` 加载，无内联脚本。
-- 站点身份 URL 字段（`github`/`edit_base`/`logo`/`og_image`/`nav.url`）由 `check-site.py` 限定 scheme。
+- 站点身份 URL 字段（`github`/`edit_base`/`logo`/`og_image`/`nav.url`）由 `check-site.py` 限定 scheme，并拒绝控制字符与首尾空白；导航与数据侧栏模板另有 scheme 允许清单作为二次防线。
 - 随主题分发的第三方产物由 `THIRD-PARTY.lock` + `scripts/verify-third-party-lock.py` 钉版。
 - CI 全程 `permissions: contents: read`，actions 全 SHA 钉版。
 

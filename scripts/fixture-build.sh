@@ -462,7 +462,8 @@ cat > "$SITE/sidebar.json" <<'JSON'
         { "title": "首页", "path": "@/_index.md", "key": "_index" },
         { "title": "分区", "path": "@/demo/_index.md", "key": "demo", "children": [
           { "title": "示例页", "path": "@/demo/page.md", "key": "demo/page" },
-          { "title": "外部链接", "href": "https://example.com/" }
+          { "title": "外部链接", "href": "https://example.com/" },
+          { "title": "坏链接", "href": "java\tscript:alert(1)" }
         ] }
       ]
     }
@@ -507,7 +508,47 @@ MD
 grep -q '数据目录' "$SITE/public/demo/page/index.html"
 grep -q 'sep-nav-page is-active' "$SITE/public/demo/page/index.html"
 grep -q '>外部链接<' "$SITE/public/demo/page/index.html"
+! grep -q 'script:alert' "$SITE/public/demo/page/index.html"
 ! grep -q 'data-sidebar-source' "$SITE/public/demo/page/index.html"
 grep -q 'Example page' "$SITE/public/en/demo/page/index.html"
+
+# 13) 控制字符走私 scheme：check-site 必须拒绝，模板也不得渲染成可点击链接。
+#     浏览器解析 URL 时会剥除制表符/换行，"java\tscript:" 会变成 javascript:。
+SITE="$TMP/control-scheme"
+make_theme "$SITE" "zola-sep"
+mkdir -p "$SITE/content"
+cat > "$SITE/zola.toml" <<'TOML'
+base_url = "https://example.com/"
+title = "Control Scheme"
+theme = "zola-sep"
+default_language = "zh"
+compile_sass = false
+build_search_index = false
+TOML
+cat > "$SITE/sep-site.toml" <<'TOML'
+[brand]
+zh = "Control Scheme"
+
+[[nav]]
+text = "坏链接"
+url = "java\tscript:alert(1)"
+
+[[nav]]
+text = "正常"
+url = "https://example.com/"
+TOML
+cat > "$SITE/content/_index.md" <<'MD'
++++
+title = "首页"
++++
+正文。
+MD
+if "$PYTHON" "$ROOT/scripts/check-site.py" "$SITE/sep-site.toml" >/dev/null 2>&1; then
+  echo "error: check-site.py 未拒绝控制字符走私的 javascript: URL" >&2
+  exit 1
+fi
+(cd "$SITE" && "$ZOLA" build >/dev/null)
+! grep -q 'script:alert' "$SITE/public/index.html"
+grep -q '>正常<' "$SITE/public/index.html"
 
 echo "fixture 构建通过"

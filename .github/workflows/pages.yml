@@ -51,14 +51,16 @@ jobs:
         with:
           toolchain: stable
 
-      - name: 安装 Pagefind（独立二进制 + SHA-256 校验）
+      - name: 安装 Pagefind（独立二进制 + 仓库内钉值 SHA-256）
         run: |
           set -euo pipefail
           asset="pagefind_extended-v${PAGEFIND_VERSION}-x86_64-unknown-linux-musl.tar.gz"
           base="https://github.com/Pagefind/pagefind/releases/download/v${PAGEFIND_VERSION}"
-          curl -fsSL -o "${asset}" "${base}/${asset}"
-          curl -fsSL -o "${asset}.sha256" "${base}/${asset}.sha256"
-          sha256sum -c "${asset}.sha256"
+          # 钉值来源：GitHub API release asset digest，并于 2026-12-09 下载 7,463,612 字节
+          # 资产独立复算，与官方 .sha256 一致。升级 PAGEFIND_VERSION 时必须同步换钉值。
+          expected="20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
+          curl -fsSL --proto '=https' --proto-redir '=https' -o "${asset}" "${base}/${asset}"
+          echo "${expected}  ${asset}" | sha256sum -c -
           tar -xzf "${asset}" -C "$RUNNER_TEMP"
           install -m 0755 "$RUNNER_TEMP/pagefind_extended" /usr/local/bin/pagefind
           pagefind --version
