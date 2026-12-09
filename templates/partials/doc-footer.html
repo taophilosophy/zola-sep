@@ -56,7 +56,7 @@
   {% if has_edit or has_updated %}
   <div class="sep-doc-info">
     {% if has_edit %}
-    <a class="sep-edit-link" href="{{ site_edit_base }}{{ page.extra.source }}" target="_blank" rel="noopener">
+    <a class="sep-edit-link" href="{{ site_edit_base }}{{ page.extra.source }}" target="_blank" rel="noopener noreferrer">
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
       {{ i18n.edit_page }}
     </a>

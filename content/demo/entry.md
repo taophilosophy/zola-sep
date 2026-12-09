@@ -6,6 +6,7 @@ weight = 10
 lang = "zh"
 authors = ["示例作者"]
 pubinfo = "首次发布 2026-12-03；演示文本，非 SEP 原文"
+source = "content/demo/entry.md"
 [extra.version]
 source_url = "https://plato.stanford.edu/"
 edition = "演示版"

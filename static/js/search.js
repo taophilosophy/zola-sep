@@ -375,7 +375,10 @@ if (detailedButton) {
 
 if (dialog) {
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) closeSearch();
+    // 移动端弹窗整屏，没有可点的 backdrop：落在搜索栏与结果条目之外的点击都视为“返回”，
+    // 点空白、点结果列表空白处、点底部快捷键提示均可关闭（结果链接自身在 click 里关闭）。
+    if (event.target.closest('.sep-search-bar, .sep-search-result')) return;
+    closeSearch();
   });
   dialog.addEventListener('close', () => {
     if (list) list.innerHTML = '';
