@@ -316,7 +316,12 @@ if (input) {
     timer = window.setTimeout(() => runSearch(input.value), 200);
   });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Escape') {
+      // Chrome 对 type=search 的第一次 Esc 只清空输入，弹窗不关；按弹窗惯例
+      // 统一为一次 Esc 关闭（清空交给清空按钮）。
+      event.preventDefault();
+      closeSearch();
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       ignoreMouse = true;
       setSelected(selected + 1);
