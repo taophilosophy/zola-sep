@@ -103,6 +103,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # windows-latest 的 PATH 里没有 unzip，install-action 解压 zola 会随机失败；
+      # 显式装一次，避免 Windows 测试腿红绿抖动。
+      - name: 确保 unzip（install-action 解压需要）
+        run: choco install unzip -y --no-progress
+
       - name: Install Zola 0.23.6
         uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
