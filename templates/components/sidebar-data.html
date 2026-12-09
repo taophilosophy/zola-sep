@@ -62,6 +62,10 @@
   {%- set items = group.items | default(value=(group.children | default(value=[]))) -%}
   {%- set title = group.title | default(value="") -%}
   {%- if group.titles is defined and group.titles[lang] is defined -%}{%- set title = group.titles[lang] -%}{%- endif -%}
+  {%- if title == "" and group.key is not defined -%}
+    {#- 无标题顶层分组（SUMMARY 开头无卷属的根条目）：不渲染分组头，直接列条目。 -#}
+    {{<sep.sidebar_data_items items={items} current={current} scope={scope} level={level} expand_all={expand_all} uid_prefix={uid_prefix} />}}
+  {%- else -%}
   {%- set marker %}{{<sep.sidebar_data_has items={items} current={current} scope={scope} />}}{% endset -%}
   {%- set has_active = marker | trim != "" or (group.keys is defined and current in group.keys) or (group.key is defined and group.key == current) -%}
   {%- set is_current = (group.key is defined and group.key == current) or (group.path is defined and (group.path | trim_start(pat="@/") | replace(from=".md", to="")) == current) -%}
@@ -89,6 +93,7 @@
     </ul>
     {%- endif -%}
   </li>
+  {%- endif -%}
 {% endcomponent %}
 
 {% component sep.sidebar_data_items(items: array, current: string, scope: string = "", level: integer, expand_all: bool = false, uid_prefix: string = "", @lang, @i18n, @config) %}

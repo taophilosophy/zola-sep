@@ -4,6 +4,13 @@
   "title": "演示 SUMMARY 目录",
   "groups": [
     {
+      "title": "",
+      "children": [
+        { "title": "通用模式", "href": "/generic/", "key": "generic/_index", "keys": ["generic/_index"] },
+        { "title": "手写目录模式", "href": "/manual/", "key": "manual/_index", "keys": ["manual/_index"] }
+      ]
+    },
+    {
       "title": "演示站导航",
       "children": [
         { "title": "首页", "path": "@/demo/_index.md", "href": "/demo/", "key": "demo/_index", "keys": ["demo/_index"] },

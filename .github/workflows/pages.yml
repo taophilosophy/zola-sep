@@ -119,6 +119,8 @@ jobs:
           grep -q 'data-catalog-switch' public/manual/chapter-one/index.html
           # SEP 预设：JSON-LD 只在预设启用时出现
           grep -q 'ScholarlyArticle' public/demo/entry/index.html
+          # 无卷属根条目：空 title 顶层分组不渲染分组头，直接平铺条目
+          grep -q 'href="/generic/">通用模式' public/demo/index.html
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
