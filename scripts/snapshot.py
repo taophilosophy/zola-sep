@@ -10,12 +10,14 @@
 from __future__ import annotations
 
 import difflib
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PUBLIC = ROOT / "public"
+# 可指向替代产物目录：本地 public/ 被静态服务器占用时，先构建到别处再比对。
+PUBLIC = Path(os.environ.get("SEPSNAP_PUBLIC", ROOT / "public"))
 SNAPSHOTS = ROOT / "tests" / "snapshots"
 
 CASES = {

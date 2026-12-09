@@ -19,28 +19,10 @@ LOCK = ROOT / "THIRD-PARTY.lock"
 # 组 = 名称 → (版本, 许可, 来源, 文件 glob 列表)
 GROUPS = {
     "mathjax-tex-svg": (
-        "4.1.3",
+        "3.2.2",
         "Apache-2.0",
-        "https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz",
+        "https://github.com/mathjax/MathJax/archive/refs/tags/3.2.2.tar.gz",
         ["static/mathjax/tex-svg.js"],
-    ),
-    "mathjax-sre-worker": (
-        "4.1.3 (SRE 4.1.2)",
-        "Apache-2.0",
-        "https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz",
-        ["static/mathjax/sre/speech-worker.js"],
-    ),
-    "mathjax-sre-require": (
-        "4.1.3",
-        "Apache-2.0",
-        "https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz",
-        ["static/mathjax/sre/require.mjs", "static/mathjax/sre/require.d.mts"],
-    ),
-    "mathjax-mathmaps": (
-        "4.1.3",
-        "Apache-2.0",
-        "https://github.com/mathjax/MathJax/archive/refs/tags/4.1.3.tar.gz",
-        ["static/mathjax/sre/mathmaps/*.json"],
     ),
     "littlefoot-js": (
         "4.1.4",

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.1 — 2026-12-10
+
+### 数学
+
+- `static/mathjax/tex-svg.js` 换为 **MathJax 3.2.2 单文件版**（gzip 659 KB，低于 700 KB 预算），
+  删除 `static/mathjax/sre/`（4.6 MB）。原因：4.1.3 的 SVG 输出会按用字向
+  `cdn.jsdelivr.net` 动态取 `@mathjax/mathjax-newcm-font` 字形脚本，被本站
+  `script-src 'self'` CSP 拦截，公式静默不渲染；3.2.2 把字形路径与 SRE 规则全部内嵌，
+  零外联、渲染确定。运行期契约（`span.sep-math`、`options.safe`、`svg.fontCache`）不变。
+
+### 侧栏
+
+- 修正分组标题字号：`.sep-nav-group-link` 被 `.sep-nav a`（0,1,1）压回 14px，
+  改为 `.sep-nav .sep-nav-group-link`，回到与 book.bsdcn.org 对齐的 12px／600。
+
 ## 1.2.0 — 2026-12-08
 
 ### 功能（对齐 zola-vitepress-theme）

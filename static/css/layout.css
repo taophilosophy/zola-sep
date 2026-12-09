@@ -878,7 +878,8 @@ html.sep-nav-open {
   text-decoration: none;
 }
 
-.sep-nav-group-link {
+/* 前缀 .sep-nav 提高特异度：否则被上面 `.sep-nav a`（0,1,1）压回 14px。 */
+.sep-nav .sep-nav-group-link {
   color: var(--sep-text);
   font-family: var(--sep-font-sans);
   font-size: 0.75rem;
