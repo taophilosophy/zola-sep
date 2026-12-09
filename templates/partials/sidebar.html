@@ -9,13 +9,23 @@
    首页不显示侧栏（base.html 的 has_sidebar 已排除 is_home）。
    两套目录都在服务端渲染；有第二套时头部出现切换按钮（base.html 的
    show_catalog_switch），前端只切换可见性并记住偏好。 #}
+{# 章节树回退用 URL 路径；TOC 键必须用内容相对路径（契约 §3：
+   key = <doc_key>/<相对内容路径不含 .md>）。分区首页的键因此是
+   <dir>/_index，而 URL 路径是 <dir>/，两者不能混用。 #}
 {% set current = "" %}
-{% if page is defined %}{% set current = page.path %}{% elif section is defined %}{% set current = section.path %}{% endif %}
-{% set current_key = current | trim_start(pat="/") | trim_end(pat="/") %}
-{% if current_key == "" %}{% set current_key = "_index" %}{% endif %}
-{% if html_lang != config.default_language and current_key is starting_with(pat=html_lang ~ "/") %}
-  {% set current_key = current_key | trim_start(pat=html_lang ~ "/") %}
+{% set current_rel = "" %}
+{% if page is defined %}{% set current = page.path %}{% set current_rel = page.relative_path %}{% elif section is defined %}{% set current = section.path %}{% set current_rel = section.relative_path %}{% endif %}
+{% set current_key = current_rel | trim_start(pat="/") %}
+{% if html_lang != config.default_language %}
+  {% set current_key = current_key | replace(from="." ~ html_lang ~ ".md", to="") | replace(from=".md", to="") %}
+{% else %}
+  {% set current_key = current_key | replace(from=".md", to="") %}
 {% endif %}
+{% if current_key == "" %}{% set current_key = "_index" %}{% endif %}
+{# 分区首页的作用域：a/_index → a。目录数据通常不单列卷首页，
+   用作用域让该卷分组在卷首页仍展开并高亮。 #}
+{% set current_scope = current_key | trim_end(pat="/_index") %}
+{% if current_scope == current_key %}{% set current_scope = "" %}{% endif %}
 
 {% set doc_key = "" %}
 {% if current_key != "_index" %}
@@ -63,12 +73,12 @@
 <aside class="sep-sidebar" id="sep-sidebar" data-expand-all="false" data-catalog-switch-host>
   {% if summary_data %}
   <div class="sep-sidebar-panel" data-catalog-panel="summary">
-    {{<sep.sidebar_data groups={summary_data.groups} current={current_key} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" />}}
+    {{<sep.sidebar_data groups={summary_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" />}}
   </div>
   {% endif %}
   {% if catalog_data %}
   <div class="sep-sidebar-panel" data-catalog-panel="catalog"{% if summary_data %} hidden{% endif %}>
-    {{<sep.sidebar_data groups={catalog_data.groups} current={current_key} expand_all={false} label={i18n.catalog_classified} book={catalog_data.book | default(value="")} uid="catalog" />}}
+    {{<sep.sidebar_data groups={catalog_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog_classified} book={catalog_data.book | default(value="")} uid="catalog" />}}
   </div>
   {% endif %}
 </aside>
