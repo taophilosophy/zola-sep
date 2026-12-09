@@ -10,7 +10,7 @@
 ## 报告漏洞
 
 - 请通过 GitHub 的 **Security → Advisories**（私密）提交，不要开公开 issue，以免在修复前暴露。
-- 说明：复现步骤、影响版本、可能的利用路径；如涉及部署链（`scripts/vercel-*.mjs`），说明运行环境（Vercel / 本地）。
+- 说明：复现步骤、影响版本、可能的利用路径；如涉及部署链（`zola build`／GitHub Pages 工作流），说明运行环境（Pages / 本地）。
 - 我们会在收到后 7 天内确认，并在修复后于 `CHANGELOG.md` 与安全公告致谢。
 
 ## 安全相关设计要点
