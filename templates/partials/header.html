@@ -38,13 +38,12 @@
     </div>
 
     <div class="sep-actions">
-      {# 目录切换：在 summary 目录与分类目录（mu-lu-s）之间切换。
-         两套目录的节点都由服务端渲染进页面，按钮只切换可见性并记住偏好；
+      {# 目录切换：单按钮在"原版目录"（SUMMARY）与"分类目录"（mu-lu-s）之间切换。
+         两套目录都由服务端渲染进同一侧栏，按钮只切换可见性并记住偏好；
          没有第二套数据时不输出按钮（纯通用站点不受影响）。 #}
       {% if show_catalog_switch %}
       <div class="sep-catalog-switch" role="group" aria-label="{{ i18n.catalog_switch }}" data-catalog-switch>
-        <button class="sep-icon-btn sep-catalog-btn is-active" type="button" data-catalog-mode="summary" aria-pressed="true" title="{{ i18n.catalog_summary }}">{{ i18n.catalog_summary }}</button>
-        <button class="sep-icon-btn sep-catalog-btn" type="button" data-catalog-mode="catalog" aria-pressed="false" title="{{ i18n.catalog_classified }}">{{ i18n.catalog_classified }}</button>
+        <button class="sep-icon-btn sep-catalog-btn" type="button" data-catalog-toggle aria-pressed="false" title="{{ i18n.catalog_summary }}" data-label-summary="{{ i18n.catalog_summary }}" data-label-catalog="{{ i18n.catalog_classified }}">{{ i18n.catalog_summary }}</button>
       </div>
       {% endif %}
       {% if config.languages %}

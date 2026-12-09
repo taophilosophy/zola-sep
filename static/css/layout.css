@@ -37,6 +37,17 @@ html.sep-at-top .sep-local-nav-btn:hover {
   color: #ffffff;
 }
 
+/* 透明顶栏（首页大图）上的药丸底：浅白色胶囊，悬停/当前更亮。 */
+html.sep-at-top .sep-topnav-link {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+html.sep-at-top .sep-topnav-link:hover,
+html.sep-at-top .sep-topnav-link.is-active {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
 html.sep-at-top .sep-search-btn {
   background: rgba(255, 255, 255, 0.14);
   color: #f9f5f3;
@@ -335,8 +346,12 @@ html[data-theme="dark"] .sep-icon-sun {
 .sep-topnav-link {
   display: flex;
   align-items: center;
-  min-height: var(--sep-header-h);
-  padding: 0 0.75rem;
+  /* 药丸式导航：参照 book.bsdcn.org 顶栏（圆角胶囊＋浅底，悬停/当前加深）。
+     顶栏高度由 .sep-topnav-list 的垂直居中承接，不再撑满整条顶栏。 */
+  margin: 0 0.125rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  background: var(--sep-bg-soft);
   color: var(--sep-text);
   font-family: var(--sep-font-sans);
   font-size: 0.875rem;
@@ -346,7 +361,7 @@ html[data-theme="dark"] .sep-icon-sun {
   white-space: nowrap;
   list-style: none;
   cursor: pointer;
-  transition: color 0.25s;
+  transition: background-color 0.25s, color 0.25s;
 }
 
 .sep-topnav-link::-webkit-details-marker {
@@ -356,6 +371,7 @@ html[data-theme="dark"] .sep-icon-sun {
 .sep-topnav-link:hover,
 .sep-topnav-link.is-active,
 .sep-flyout.is-active > .sep-flyout-btn {
+  background: var(--sep-cardinal-soft);
   color: var(--sep-link);
 }
 
