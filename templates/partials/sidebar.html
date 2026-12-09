@@ -71,6 +71,12 @@
 
 {% if summary_data or catalog_data %}
 <aside class="sep-sidebar" id="sep-sidebar" data-expand-all="false" data-catalog-switch-host>
+  {% if summary_data and catalog_data %}
+  {# 窄屏顶栏收起动作组，切换按钮随抽屉出现在侧栏顶部；桌面由 CSS 隐藏。 #}
+  <div class="sep-sidebar-switch">
+    <button class="sep-catalog-btn" type="button" data-catalog-toggle aria-pressed="false" title="{{ i18n.catalog_summary }}" data-label-summary="{{ i18n.catalog_summary }}" data-label-catalog="{{ i18n.catalog_classified }}">{{ i18n.catalog_summary }}</button>
+  </div>
+  {% endif %}
   {% if summary_data %}
   <div class="sep-sidebar-panel" data-catalog-panel="summary">
     {{<sep.sidebar_data groups={summary_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" />}}

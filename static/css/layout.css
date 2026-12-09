@@ -774,6 +774,27 @@ html.sep-nav-open {
   overflow: hidden;
 }
 
+/* 抽屉打开时顶栏改实底：贴顶态原为透明红带，抽屉与顶栏上缘叠在一起时，
+   透明的品牌区会让人以为抽屉内容“露出”到顶栏。牌红实底与白字同带一致。 */
+html.sep-at-top.sep-nav-open .sep-header {
+  background: var(--sep-cardinal);
+  border-bottom-color: transparent;
+}
+
+/* 抽屉打开时收起本地导航条：否则右缘会残留“本页目录／回到顶部”按钮，像多出来的目录键。 */
+html.sep-nav-open .sep-local-nav {
+  visibility: hidden;
+}
+
+/* 移动端抽屉不显示滚动条（VitePress 同款观感）；桌面侧栏的隐藏规则在下方断点内。 */
+.sep-sidebar {
+  scrollbar-width: none;
+}
+
+.sep-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
 .sep-sidebar-scrim {
   position: fixed;
   inset: var(--sep-header-h) 0 0;
@@ -878,8 +899,7 @@ html.sep-nav-open {
   text-decoration: none;
 }
 
-/* 前缀 .sep-nav 提高特异度：否则被上面 `.sep-nav a`（0,1,1）压回 14px。 */
-.sep-nav .sep-nav-group-link {
+.sep-nav-group-link {
   color: var(--sep-text);
   font-family: var(--sep-font-sans);
   font-size: 0.75rem;
@@ -1155,6 +1175,19 @@ body.aside-left .sep-toc {
   text-decoration: none;
 }
 
+/* 移动端把“编辑此页”做成 44px 触控行（VitePress 文末编辑链接的移动端手感）。 */
+@media (any-pointer: coarse) {
+  .sep-edit-link {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+}
+
+/* 首页首屏：内容自带的 H1 与紧随的导语段之间留出一档呼吸位。 */
+body.is-home .sep-entry-body > h1:first-child {
+  margin-bottom: 1.5rem;
+}
+
 .sep-last-updated {
   margin: 0;
   color: var(--sep-ink-faint);
@@ -1380,11 +1413,25 @@ html.sep-at-top .sep-catalog-btn.is-active {
   color: #ffffff;
 }
 
-/* 窄屏隐藏文字型切换，保留空间给搜索与语言；切换在侧栏抽屉内仍可用
-   （按钮随动作组进入导航屏时同样隐藏文案会失去语义，因此窄屏直接收起）。 */
+/* 抽屉里的切换按钮只在窄屏出现；桌面用顶栏那一个。基础规则必须先于
+   窄屏媒体查询，否则同特异度的 display:none 会覆盖掉显示规则。 */
+.sep-sidebar-switch {
+  display: none;
+}
+
+.sep-sidebar-switch .sep-catalog-btn {
+  flex: 0 0 auto;
+}
+
+/* 窄屏隐藏顶栏文字型切换，保留空间给搜索与语言；切换按钮改为出现在侧栏
+   抽屉顶部（模板 .sep-sidebar-switch），窄屏仍可切换两套目录。 */
 @media (max-width: 47.99rem) {
   .sep-catalog-switch {
     display: none;
+  }
+  .sep-sidebar-switch {
+    display: flex;
+    padding: 0.25rem 0 0.5rem;
   }
 }
 
