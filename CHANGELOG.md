@@ -16,9 +16,10 @@
   需单独分发并配置 `loader.load`），继续配置会在每个公式页触发
   `MathJax: Invalid option "safe" (no default value).` 控制台告警。公式来自受控
   内容层，站点 CSP 为 `script-src 'self'`，故不再设置该项。
-- 补齐 MathJax 4 按需加载的 7 个 TeX 扩展（boldsymbol／braket／bussproofs／mhchem／
-  extpfeil／unicode／color）与 mhchem 字体扩展：全站扫描中 65 处扩展 404 与对应
-  控制台错误清零；新增文件纳入 `THIRD-PARTY.lock`（npm `mathjax@4.1.3` /
+- 补齐 MathJax 4 按需加载的 8 个 TeX 扩展（boldsymbol／braket／bussproofs／mhchem／
+  extpfeil／unicode／color／html）与 mhchem 字体扩展：全站扫描中 65 处扩展 404 与对应
+  控制台错误清零；`html` 由转换层展开 `\class` 宏时触发。新增文件纳入
+  `THIRD-PARTY.lock`（npm `mathjax@4.1.3` /
   `@mathjax/mathjax-mhchem-font-extension@4.1.3`）。
 
 ### 搜索
