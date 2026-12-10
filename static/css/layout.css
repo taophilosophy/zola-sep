@@ -48,7 +48,9 @@ html.sep-at-top .sep-topnav-link.is-active {
   color: #ffffff;
 }
 
-html.sep-at-top .sep-search-btn {
+/* 只作用于顶栏触发按钮：搜索弹窗里的图标按钮同名（.sep-search-btn），
+   若不加 .sep-header 限定，弹窗按钮会被染成贴顶白字，在羊皮纸底上几乎不可见。 */
+html.sep-at-top .sep-header .sep-search-btn {
   background: rgba(255, 255, 255, 0.14);
   color: #f9f5f3;
 }
@@ -261,7 +263,7 @@ html[data-theme="dark"] .sep-brand-logo.dark {
     background: transparent;
   }
 
-  html.sep-at-top .sep-search-btn {
+  html.sep-at-top .sep-header .sep-search-btn {
     background: transparent;
   }
 }
