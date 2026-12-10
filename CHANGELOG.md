@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2 — 2026-12-10
+
+### 数学
+
+- **恢复 MathJax 4.1.3**（npm `mathjax@4.1.3`，当前最新），撤销 1.2.1 的 3.2.2 降级：
+  1.2.1 为绕开 CSP 而降级，属功能换版本，按用户裁定“禁止无安全、功能外的降级”不成立。
+- 自托管字形分片 `static/mathjax/fonts/mathjax-newcm-font/`（`@mathjax/mathjax-newcm-font@4.1.3`
+  的 `package.json`＋`svg.js`＋`svg/dynamic/*.js`，40 个分片），`static/js/math.js` 设
+  `loader.paths.fonts` 指向本地；动态字形不再访问 `cdn.jsdelivr.net`，CSP `script-src 'self'` 下可用。
+  同步恢复 `static/mathjax/sre/`（4.1.3 组合件默认启用语音/盲文）。
+- 预算：新增 `mathjax_fonts_gzip_kb ≤ 3600`（实测 3,412.6），`mathjax_gzip_kb` 602.8、
+  `sre_worker_gzip_kb` 122.4 不变。
+
 ## 1.2.1 — 2026-12-10
 
 ### 数学
