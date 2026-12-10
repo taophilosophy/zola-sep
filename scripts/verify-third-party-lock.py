@@ -119,7 +119,9 @@ def files_of(patterns: list[str]) -> list[Path]:
     found: list[Path] = []
     for pattern in patterns:
         found.extend(ROOT.glob(pattern))
-    return sorted(found)
+    # 按相对路径字符串排序：Path 排序在 Windows 不区分大小写、Linux 区分，
+    # PUA.js 会落到不同位置，导致同一份文件在两端算出不同聚合值。
+    return sorted(found, key=lambda path: path.relative_to(ROOT).as_posix())
 
 
 def aggregate(files: list[Path]) -> str:
@@ -176,9 +178,6 @@ def verify() -> int:
             failed += 1
         elif expected != actual:
             print(f"error: {name} 哈希不符（期望 {expected}，实际 {actual}）", file=sys.stderr)
-            if name == "mathjax-newcm-font":
-                for file in files:
-                    print(f"  debug {file.relative_to(ROOT).as_posix()} {hashlib.sha256(file.read_bytes()).hexdigest()}", file=sys.stderr)
             failed += 1
         else:
             print(f"ok {name} ({len(files)} 个文件)")

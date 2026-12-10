@@ -43,7 +43,7 @@ version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/@mathjax/mathjax-newcm-font/-/mathjax-newcm-font-4.1.3.tgz
 count = 42
-sha256 = b41c094a1455cd477a01dac12eeb5c39150d1688c0894bb9844c27309122bea2
+sha256 = df9b4c081be4caf21378b3e0140fba268ed7a48804b4a4b4738240dc445e6411
 
 [mathjax-mhchem-font]
 version = 4.1.3
