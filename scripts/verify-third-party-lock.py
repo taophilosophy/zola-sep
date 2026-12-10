@@ -19,10 +19,38 @@ LOCK = ROOT / "THIRD-PARTY.lock"
 # 组 = 名称 → (版本, 许可, 来源, 文件 glob 列表)
 GROUPS = {
     "mathjax-tex-svg": (
-        "3.2.2",
+        "4.1.3",
         "Apache-2.0",
-        "https://github.com/mathjax/MathJax/archive/refs/tags/3.2.2.tar.gz",
+        "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
         ["static/mathjax/tex-svg.js"],
+    ),
+    "mathjax-sre-worker": (
+        "4.1.3 (SRE 4.1.2)",
+        "Apache-2.0",
+        "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
+        ["static/mathjax/sre/speech-worker.js"],
+    ),
+    "mathjax-sre-require": (
+        "4.1.3",
+        "Apache-2.0",
+        "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
+        ["static/mathjax/sre/require.mjs", "static/mathjax/sre/require.d.mts"],
+    ),
+    "mathjax-mathmaps": (
+        "4.1.3",
+        "Apache-2.0",
+        "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
+        ["static/mathjax/sre/mathmaps/*.json"],
+    ),
+    "mathjax-newcm-font": (
+        "4.1.3",
+        "Apache-2.0",
+        "https://registry.npmjs.org/@mathjax/mathjax-newcm-font/-/mathjax-newcm-font-4.1.3.tgz",
+        [
+            "static/mathjax/fonts/mathjax-newcm-font/package.json",
+            "static/mathjax/fonts/mathjax-newcm-font/svg.js",
+            "static/mathjax/fonts/mathjax-newcm-font/svg/dynamic/*.js",
+        ],
     ),
     "littlefoot-js": (
         "4.1.4",

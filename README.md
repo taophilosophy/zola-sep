@@ -39,7 +39,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
 | 无障碍 | 跳过链接、导航屏 `role="dialog"`＋焦点陷阱、TOC `aria-current`、搜索 `aria-live`、宽表格 `tabindex` 可键盘横向滚动、`prefers-reduced-motion`、`forced-colors` 边框 |
 | 结构化数据 | 词条页输出 schema.org `ScholarlyArticle` 的 JSON-LD（headline/author/inLanguage/datePublished/dateModified/description），`<` 转义为 `\u003c` |
-| 内置资源 | MathJax **3.2.2 单文件** `tex-svg.js`（字形路径内嵌、含 SRE 无障碍规则、不向 CDN 取字体）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
+| 内置资源 | MathJax **4.1.3** `tex-svg.js`＋SRE（语音/盲文）＋自托管 `@mathjax/mathjax-newcm-font@4.1.3` 字形分片（`static/mathjax/fonts/`，`loader.paths.fonts` 指本地，零 CDN）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
 ## 目录结构
