@@ -12,6 +12,10 @@
   同步恢复 `static/mathjax/sre/`（4.1.3 组合件默认启用语音/盲文）。
 - 预算：新增 `mathjax_fonts_gzip_kb ≤ 3600`（实测 3,412.6），`mathjax_gzip_kb` 602.8、
   `sre_worker_gzip_kb` 122.4 不变。
+- 移除 `options.safe`：MathJax 4 的 tex-svg 单文件不再包含 Safe 扩展（`ui/safe`
+  需单独分发并配置 `loader.load`），继续配置会在每个公式页触发
+  `MathJax: Invalid option "safe" (no default value).` 控制台告警。公式来自受控
+  内容层，站点 CSP 为 `script-src 'self'`，故不再设置该项。
 
 ### 搜索
 
@@ -25,6 +29,13 @@
   或页面在 `"查询词"` 精确搜索结果内（同词干，保留 running／run／runs 一类词形变化）；
   两者皆无即视为截断回退并丢弃。中文／日文／泰文按字或词典分词，精确集只是前缀集的
   子集（哈贝马斯 7 条 vs 精确 5 条），查询含 CJK 时跳过此门。
+
+### 性能
+
+- 贴顶态类从 `<html>` 收窄到顶栏、本地导航与目录按钮：`sep-at-top` 原先每次跨过
+  滚动阈值都触发整页样式重算（39 页抽样火焰图累计 1.45 s，大页面单次 50–70 ms）。
+  首帧类仍由 `theme-init.js` 设在 `<html>` 上，`theme.js` 随后转到局部元素再移除；
+  样式选择器同时保留 `html.sep-at-top` 回退（无 JS 时仍可用）。
 
 ## 1.2.1 — 2026-12-10
 

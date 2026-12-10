@@ -15,47 +15,51 @@
   transition: background-color 0.25s, border-color 0.25s;
 }
 
-html.sep-at-top .sep-header {
+/* 贴顶态样式用 :is(html.sep-at-top, .sep-at-top) 两种来源：
+   html 类只给首帧（theme-init.js 在样式表加载前设置），theme.js 随后把类转到
+   顶栏、本地导航与目录按钮上再移除 html 类——滚动切换只重算这几个小子树，
+   不再触发整页样式重算（大页面实测单次 50–70 ms）。 */
+:is(html.sep-at-top .sep-header, .sep-header.sep-at-top) {
   background: transparent;
   border-bottom-color: rgba(216, 216, 216, 0.35);
 }
 
-html.sep-at-top .sep-brand,
-html.sep-at-top .sep-topnav-link,
-html.sep-at-top .sep-icon-btn,
-html.sep-at-top .sep-lang-trigger,
-html.sep-at-top .sep-local-nav-btn,
-html.sep-at-top .sep-hamburger {
+:is(html.sep-at-top, .sep-at-top) .sep-brand,
+:is(html.sep-at-top, .sep-at-top) .sep-topnav-link,
+:is(html.sep-at-top, .sep-at-top) .sep-icon-btn,
+:is(html.sep-at-top, .sep-at-top) .sep-lang-trigger,
+:is(html.sep-at-top, .sep-at-top) .sep-local-nav-btn,
+:is(html.sep-at-top, .sep-at-top) .sep-hamburger {
   color: #f9f5f3;
 }
 
-html.sep-at-top .sep-brand:hover,
-html.sep-at-top .sep-topnav-link:hover,
-html.sep-at-top .sep-icon-btn:hover,
-html.sep-at-top .sep-lang-trigger:hover,
-html.sep-at-top .sep-local-nav-btn:hover {
+:is(html.sep-at-top, .sep-at-top) .sep-brand:hover,
+:is(html.sep-at-top, .sep-at-top) .sep-topnav-link:hover,
+:is(html.sep-at-top, .sep-at-top) .sep-icon-btn:hover,
+:is(html.sep-at-top, .sep-at-top) .sep-lang-trigger:hover,
+:is(html.sep-at-top, .sep-at-top) .sep-local-nav-btn:hover {
   color: #ffffff;
 }
 
 /* 透明顶栏（首页大图）上的药丸底：浅白色胶囊，悬停/当前更亮。 */
-html.sep-at-top .sep-topnav-link {
+:is(html.sep-at-top, .sep-at-top) .sep-topnav-link {
   background: rgba(255, 255, 255, 0.14);
 }
 
-html.sep-at-top .sep-topnav-link:hover,
-html.sep-at-top .sep-topnav-link.is-active {
+:is(html.sep-at-top, .sep-at-top) .sep-topnav-link:hover,
+:is(html.sep-at-top, .sep-at-top) .sep-topnav-link.is-active {
   background: rgba(255, 255, 255, 0.26);
   color: #ffffff;
 }
 
 /* 只作用于顶栏触发按钮：搜索弹窗里的图标按钮同名（.sep-search-btn），
    若不加 .sep-header 限定，弹窗按钮会被染成贴顶白字，在羊皮纸底上几乎不可见。 */
-html.sep-at-top .sep-header .sep-search-btn {
+:is(html.sep-at-top .sep-header, .sep-header.sep-at-top) .sep-search-btn {
   background: rgba(255, 255, 255, 0.14);
   color: #f9f5f3;
 }
 
-html.sep-at-top .sep-search-shortcut {
+:is(html.sep-at-top, .sep-at-top) .sep-search-shortcut {
   border-color: rgba(255, 255, 255, 0.38);
 }
 
@@ -263,7 +267,7 @@ html[data-theme="dark"] .sep-brand-logo.dark {
     background: transparent;
   }
 
-  html.sep-at-top .sep-header .sep-search-btn {
+  :is(html.sep-at-top .sep-header, .sep-header.sep-at-top) .sep-search-btn {
     background: transparent;
   }
 }
@@ -530,7 +534,7 @@ html.sep-screen-open {
   transition: background-color 0.25s, border-color 0.25s;
 }
 
-html.sep-at-top .sep-local-nav {
+:is(html.sep-at-top .sep-local-nav, .sep-local-nav.sep-at-top) {
   background: transparent;
   border-bottom-color: transparent;
 }
@@ -778,6 +782,7 @@ html.sep-nav-open {
 
 /* 抽屉打开时顶栏改实底：贴顶态原为透明红带，抽屉与顶栏上缘叠在一起时，
    透明的品牌区会让人以为抽屉内容“露出”到顶栏。牌红实底与白字同带一致。 */
+html.sep-nav-open .sep-header.sep-at-top,
 html.sep-at-top.sep-nav-open .sep-header {
   background: var(--sep-cardinal);
   border-bottom-color: transparent;
@@ -1403,15 +1408,18 @@ body.is-home .sep-entry-body > h1:first-child {
   box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
-html.sep-at-top .sep-catalog-switch {
+:is(html.sep-at-top, .sep-at-top) .sep-catalog-switch,
+.sep-catalog-switch.sep-at-top {
   background: rgb(255 255 255 / 14%);
 }
 
-html.sep-at-top .sep-catalog-btn {
+:is(html.sep-at-top, .sep-at-top) .sep-catalog-btn,
+.sep-catalog-btn.sep-at-top {
   color: #f9f5f3;
 }
 
-html.sep-at-top .sep-catalog-btn.is-active {
+:is(html.sep-at-top, .sep-at-top) .sep-catalog-btn.is-active,
+.sep-catalog-btn.sep-at-top.is-active {
   background: rgb(255 255 255 / 22%);
   color: #ffffff;
 }

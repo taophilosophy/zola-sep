@@ -16,9 +16,9 @@ if (body) {
         inlineMath: [['$', '$'], ['\\(', '\\)']],
         displayMath: [['$$', '$$'], ['\\[', '\\]']]
       },
-      // 显式钉住 TeX 宏的安全档：\href/\class/\style 只接受安全值，
-      // 不依赖 MathJax 升级后的默认值（公式来自内容层）。
-      options: { safe: { href: 'safe', class: 'safe', style: 'safe' } },
+      // MathJax 4 的 tex-svg 单文件不再包含 Safe 扩展（ui/safe 需单独分发并
+      // 配置 loader.load），继续写 options.safe 会触发 "Invalid option" 控制台
+      // 告警。公式来自受控内容层，站点 CSP 为 script-src 'self'，故不设该项。
       // MathJax 4 的动态字形分片默认取 cdn.jsdelivr.net（连 4.1.3 的 tex-svg.js
       // 也只内嵌基础字形）；站点 CSP 为 script-src 'self'，故把 fonts 前缀指到
       // 随主题分发的 @mathjax/mathjax-newcm-font 包，字形全部本地加载。

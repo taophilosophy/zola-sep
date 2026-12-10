@@ -50,11 +50,29 @@ if (media.addEventListener) {
   });
 }
 
+// 贴顶态从 <html> 转到顶栏、本地导航与目录按钮上：html 类会让每次切换都
+// 重算整页样式（大页面实测单次 50–70 ms），局部类只重算这几个小子树。
+const header = document.querySelector('.sep-header');
+const localNav = document.querySelector('.sep-local-nav');
+const catalogButtons = Array.from(document.querySelectorAll('.sep-catalog-btn'));
+let atTop = null;
+function applyTopState(value) {
+  if (value === atTop) return;
+  atTop = value;
+  if (header) header.classList.toggle('sep-at-top', value);
+  if (localNav) localNav.classList.toggle('sep-at-top', value);
+  for (const button of catalogButtons) button.classList.toggle('sep-at-top', value);
+}
+
 let ticking = false;
 function updateTopState() {
-  root.classList.toggle('sep-at-top', window.scrollY < 8);
+  applyTopState(window.scrollY < 8);
   ticking = false;
 }
+
+// theme-init.js 把首帧类设在 <html> 上；同一任务内转成局部类再移除，避免闪烁。
+applyTopState(root.classList.contains('sep-at-top'));
+root.classList.remove('sep-at-top');
 
 window.addEventListener('scroll', () => {
   if (!ticking) {
