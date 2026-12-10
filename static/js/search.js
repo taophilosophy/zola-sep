@@ -129,6 +129,63 @@ function excerptFragment(html) {
   return out;
 }
 
+/* Pagefind 的词扩展是双向的：索引词以查询词为前缀（正常前缀检索），以及
+   查询词以索引词为前缀时回退到最长索引词。后一种会把 zzzz 召回成含单字母
+   z 的页面（zh 索引里公式与 A–Z 列表都留下单字母词元），qqqq、thesaurus
+   之类同理。公开 API 不给命中词串，故用可复核的两类证据收窄：
+   - 直接证据：正文或标题里有词以查询词开头（正常前缀扩展）；
+   - 同词干证据：页面出现在以查询词做的精确搜索结果里。Pagefind 的精确搜索
+     按词干归一并取交集，running 与 run／runs 结果集相同，能保留词形变化。
+   两者皆无即视为截断回退，整页丢弃。中文／日文／泰文按字或词典分词索引，
+   精确结果只是前缀结果的子集（哈贝马斯 7 条 vs 精确 5 条），故查询含 CJK
+   时整门跳过。 */
+const TERM_PUNCTUATION = /[\p{Pd}\p{Pe}\p{Pf}\p{Pi}\p{Po}\p{Ps}]+/gu;
+const CJK_TEXT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+const WORD_SPLIT = /[^\p{L}\p{N}'’\p{Pd}]+/u;
+
+function normalizeWord(text) {
+  return String(text)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(TERM_PUNCTUATION, '')
+    .toLocaleLowerCase();
+}
+
+function textWords(text) {
+  return String(text || '')
+    .split(WORD_SPLIT)
+    .map(normalizeWord)
+    .filter(Boolean);
+}
+
+function createMatchGate(pf, query) {
+  const terms = String(query).split(/\s+/).map(normalizeWord).filter(Boolean);
+  if (!terms.length || terms.some((term) => CJK_TEXT.test(term))) return null;
+  const exactSets = new Map();
+  const exactSet = (term) => {
+    if (!exactSets.has(term)) {
+      exactSets.set(term, pf.search('"' + term + '"').then(
+        (result) => new Set(result.results.map((hit) => hit.id)),
+        () => null,
+      ));
+    }
+    return exactSets.get(term);
+  };
+  return async (hit, data) => {
+    const words = textWords(data.content);
+    if (data.meta && data.meta.title) words.push(...textWords(data.meta.title));
+    for (const term of terms) {
+      if (words.some((word) => word.startsWith(term))) return true;
+    }
+    for (const term of terms) {
+      const ids = await exactSet(term);
+      // 探测失败时宁可保留：不能因为门自身出错把有结果变成无结果。
+      if (ids === null || ids.has(hit.id)) return true;
+    }
+    return false;
+  };
+}
+
 function renderResults(data) {
   if (!list) return;
   list.innerHTML = '';
@@ -240,6 +297,7 @@ async function runSearch(query) {
   try {
     const search = await pf.search(q);
     if (current !== seq) return;
+    const gate = createMatchGate(pf, q);
     // 大词条（术语表、人名表、分类目录）的片段一两秒一份；只取前 10 页，条目仍截到 RESULT_LIMIT
     const hits = search.results.slice(0, Math.min(RESULT_LIMIT, 10));
     const batch = [];
@@ -253,6 +311,8 @@ async function runSearch(query) {
         } catch (error) {
           continue;
         }
+        if (current !== seq) return;
+        if (gate && !(await gate(hits[index], data))) continue;
         if (current !== seq) return;
         batch.push(...entriesOf(data, RESULT_LIMIT - batch.length));
         if (batch.length >= RESULT_LIMIT) return;
