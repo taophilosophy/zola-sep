@@ -24,6 +24,12 @@ GROUPS = {
         "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
         ["static/mathjax/tex-svg.js"],
     ),
+    "mathjax-tex-extensions": (
+        "4.1.3",
+        "Apache-2.0",
+        "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
+        ["static/mathjax/input/tex/extensions/*.js"],
+    ),
     "mathjax-sre-worker": (
         "4.1.3 (SRE 4.1.2)",
         "Apache-2.0",
@@ -50,6 +56,15 @@ GROUPS = {
             "static/mathjax/fonts/mathjax-newcm-font/package.json",
             "static/mathjax/fonts/mathjax-newcm-font/svg.js",
             "static/mathjax/fonts/mathjax-newcm-font/svg/dynamic/*.js",
+        ],
+    ),
+    "mathjax-mhchem-font": (
+        "4.1.3",
+        "Apache-2.0",
+        "https://registry.npmjs.org/@mathjax/mathjax-mhchem-font-extension/-/mathjax-mhchem-font-extension-4.1.3.tgz",
+        [
+            "static/mathjax/fonts/mathjax-mhchem-font-extension/package.json",
+            "static/mathjax/fonts/mathjax-mhchem-font-extension/svg.js",
         ],
     ),
     "littlefoot-js": (

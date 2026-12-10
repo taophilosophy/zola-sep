@@ -83,5 +83,17 @@ window.addEventListener('scroll', () => {
 
 updateTopState();
 
+// Zola 的 Markdown 表格直接输出 <table>，宽表会把整页撑出横向滚动。
+// 包一层可横向滚动的容器（保留 table 语义，不改 display），并让它可聚焦，
+// 键盘用户也能滚动查看。无 JS 时退回整页横向滚动，内容仍可读。
+for (const table of document.querySelectorAll('.sep-entry-body table')) {
+  if (table.parentElement && table.parentElement.classList.contains('sep-table-wrap')) continue;
+  const wrap = document.createElement('div');
+  wrap.className = 'sep-table-wrap';
+  wrap.tabIndex = 0;
+  table.before(wrap);
+  wrap.append(table);
+}
+
 // 渐进增强标记：CSS 与验收脚本据此判断脚本已生效
 root.classList.add('sep-js');

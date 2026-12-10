@@ -167,10 +167,25 @@ table {
   font-size: 0.95em;
 }
 
-/* 窄屏：宽表格（多列、内容不可压缩）在正文列内横向滚动，不撑破页面。
+/* JS 在 theme.js 里给正文表格包一层横向滚动容器：桌面宽表也不再撑破页面。
+   无 JS 时退回下面的窄屏规则（只匹配仍未包装的直接子表）。 */
+.sep-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 让表格按内容固有宽度展开（至少占满容器），由容器横向滚动；
+   否则 width:100% 会把宽表压回容器宽，单元格内容互相挤压。 */
+.sep-table-wrap > table {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* 窄屏无 JS 兜底：宽表格（多列、内容不可压缩）在正文列内横向滚动，不撑破页面。
    display:block 让 overflow 生效，tbody 仍按表格布局渲染。 */
 @media (max-width: 59.99rem) {
-  .sep-entry-body table {
+  .sep-entry-body > table {
     display: block;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;

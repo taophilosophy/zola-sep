@@ -16,6 +16,10 @@
   需单独分发并配置 `loader.load`），继续配置会在每个公式页触发
   `MathJax: Invalid option "safe" (no default value).` 控制台告警。公式来自受控
   内容层，站点 CSP 为 `script-src 'self'`，故不再设置该项。
+- 补齐 MathJax 4 按需加载的 7 个 TeX 扩展（boldsymbol／braket／bussproofs／mhchem／
+  extpfeil／unicode／color）与 mhchem 字体扩展：全站扫描中 65 处扩展 404 与对应
+  控制台错误清零；新增文件纳入 `THIRD-PARTY.lock`（npm `mathjax@4.1.3` /
+  `@mathjax/mathjax-mhchem-font-extension@4.1.3`）。
 
 ### 搜索
 
@@ -29,6 +33,12 @@
   或页面在 `"查询词"` 精确搜索结果内（同词干，保留 running／run／runs 一类词形变化）；
   两者皆无即视为截断回退并丢弃。中文／日文／泰文按字或词典分词，精确集只是前缀集的
   子集（哈贝马斯 7 条 vs 精确 5 条），查询含 CJK 时跳过此门。
+
+### 布局
+
+- 正文宽表包一层横向滚动容器（`theme.js` + `.sep-table-wrap`）：人名表／术语表等
+  多列表在桌面端不再把整页撑宽（实测 84／241 px 文档溢出归零，表格在容器内滚动，
+  宽度按内容固有尺寸展开）；无 JS 时保留窄屏 `display:block` 兜底。
 
 ### 性能
 
