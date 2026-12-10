@@ -5,6 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+{# 字体：全部 @font-face 使用 font-display: optional，首访不换字形，杜绝回退字形闪烁。
+   拉丁界面字体三个字重体积小，preload 让首帧即用；CJK 分包过多，不逐个 preload。 #}
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{{ get_url(path='fonts/sourcesanspro/sourcesanspro-400-latin.woff2', cachebust=true) }}">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{{ get_url(path='fonts/sourcesanspro/sourcesanspro-600-latin.woff2', cachebust=true) }}">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{{ get_url(path='fonts/sourcesanspro/sourcesanspro-700-latin.woff2', cachebust=true) }}">
 <script src="{{ get_url(path='js/theme-init.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/theme-init.js', sha_type=384, base64=true) }}"{% endif %}></script>
 <link rel="stylesheet" href="{{ get_url(path='css/fonts.css', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='css/fonts.css', sha_type=384, base64=true) }}"{% endif %}>
 <link rel="stylesheet" href="{{ get_url(path='css/tokens.css', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='css/tokens.css', sha_type=384, base64=true) }}"{% endif %}>

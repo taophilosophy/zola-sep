@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.3 — 2026-12-11
+
+### 字体
+
+- 全部 114 个自托管 `@font-face` 由 `font-display: swap` 改为 `optional`：首访不再先显示回退字形再换字（回退字形闪烁），命中缓存后仍用霞鹜文楷／Source Sans；不做字体子集精简。preload Source Sans 400/600/700 三个拉丁文件，界面文字首帧即用；CJK 分包过多不逐个 preload。延迟字体 1.5 s 实测 CLS 0。
+
+### 布局
+
+- 宽屏右栏页内 TOC 跟随正文右缘：`.sep-main` 钉住 `--sep-doc-max`＋两侧内边距，`.sep-layout` 改为左对齐。1280–2560 全宽度实测，正文到左右 TOC 的视觉间距恒定（左 89 px／右 88 px），2560 宽屏不再把右 TOC 拉到正文外 480 px。
+
+### 无障碍与前端标准
+
+- 修 WCAG 2.5.3（Label in Name）：搜索快捷键 `K` 改由 CSS 生成（屏幕阅读器本已 `aria-hidden`），语言切换器 `aria-label` 补当前语言（“语言 简体中文”）。
+- 窄屏本地导航由 `div` 改为 `<nav aria-label="本页导航">`（新增 i18n 键 `local_nav`），消除 axe `region` 违规；404 增加隐藏 `h1`，消除 `page-has-heading-one`。
+- axe（home／entry／404 × 桌面/移动 × 深浅色）0 违规；壳仓 `tests/quality` 13/13 通过。
+
 ## 1.2.2 — 2026-12-10
 
 ### 数学

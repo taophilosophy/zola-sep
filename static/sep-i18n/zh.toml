@@ -1,4 +1,5 @@
 skip = "跳到正文"
+local_nav = "本页导航"
 topnav = "顶部导航"
 language = "语言"
 search = "搜索"

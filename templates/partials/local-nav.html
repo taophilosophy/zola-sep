@@ -2,7 +2,7 @@
    使首页与分类目录等页面的内容起点高度一致。
    左侧是打开侧栏的“目录”按钮（有侧栏且 <60rem 时可见），其余为“本页目录”下拉——
    面板顶部即“回到顶部”；没有大纲的页面直接给“回到顶部”链接。全部用原生 details 与锚点，无需 JS。 #}
-<div class="sep-local-nav">
+<nav class="sep-local-nav" aria-label="{{ i18n.local_nav }}">
   <div class="sep-local-nav-inner">
     {% if has_sidebar %}
     <button class="sep-local-nav-btn sep-local-nav-menu" type="button" aria-controls="sep-sidebar-nav" aria-expanded="false" data-sidebar-toggle>
@@ -26,4 +26,4 @@
     <a class="sep-local-nav-btn sep-local-nav-top" href="#">{{ i18n.return_to_top }}</a>
     {% endif %}
   </div>
-</div>
+</nav>

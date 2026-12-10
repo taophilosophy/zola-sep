@@ -218,6 +218,12 @@ html[data-theme="dark"] .sep-brand-logo.dark {
   font-size: inherit;
 }
 
+/* K 由 CSS 生成：快捷键对屏幕阅读器 aria-hidden，且不能让可访问名称
+   与可见文字（WCAG 2.5.3 Label in Name）不一致。 */
+.sep-key-k::after {
+  content: "K";
+}
+
 /* 首页没有右栏，正文盒在内容列里居中：搜索按钮按同一几何居中，左边线与 H1 对齐。
    绝对定位的包含块是 .sep-header（sticky 定位，宽度＝客户端宽度），100% 与
    --sep-layout-offset 里的 100% 同基准，故不引入滚动条误差。 */
@@ -655,17 +661,20 @@ html.has-local-nav {
   }
 }
 
-/* 右栏出现后，正文与右栏在同一行弹性布局 */
+/* 右栏出现后，正文与右栏在同一行弹性布局。
+   正文列钉住 --sep-doc-max＋两侧内边距：宽屏时右栏紧随正文右缘，
+   左右 TOC 到正文的间距保持相等（否则宽屏下右栏被居中拉远）。 */
 @media (min-width: 80rem) {
   body.has-aside .sep-layout {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   body.has-aside .sep-main {
-    flex: 0 1 100%;
-    margin: 0;
+    flex: 0 1 calc(var(--sep-doc-max) + var(--sep-pad) + var(--sep-pad));
+    max-width: calc(var(--sep-doc-max) + var(--sep-pad) + var(--sep-pad));
     min-width: 40rem;
+    margin: 0;
   }
 }
 
