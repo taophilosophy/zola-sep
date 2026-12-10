@@ -176,6 +176,9 @@ def verify() -> int:
             failed += 1
         elif expected != actual:
             print(f"error: {name} 哈希不符（期望 {expected}，实际 {actual}）", file=sys.stderr)
+            if name == "mathjax-newcm-font":
+                for file in files:
+                    print(f"  debug {file.relative_to(ROOT).as_posix()} {hashlib.sha256(file.read_bytes()).hexdigest()}", file=sys.stderr)
             failed += 1
         else:
             print(f"ok {name} ({len(files)} 个文件)")
