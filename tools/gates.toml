@@ -119,16 +119,17 @@ legs = ["linux", "windows", "canary"]
 timeout_min = 1
 needs_artifact = "none"
 
-# ── 第三方钉值守卫（只 linux） ───────────────────────────────────────────────────
-# 只扫 `.github/**` 的文本，与平台无关；三腿重复跑没有增量证据，所以只留 linux。
-# 它换来一个腿差异项，因此 `sepctl_core::gates::EXPECTED_LEG_DIFF` 里多了 "vendor-pins"。
+# ── 第三方钉值守卫（三腿） ───────────────────────────────────────────────────────
+# 只扫 `.github/**` 的文本、几十毫秒，三腿都跑：换来 DoD #5「腿差异恰为 {browser}」
+# 这个**更强也更简单**的全局不变量。多一个登记在 EXPECTED_LEG_DIFF 里的差异，等于让
+# 不变量本身变成需要维护的清单。
 # 守什么：pages.yml 与 gates.yml 的 PAGEFIND_VERSION / PAGEFIND_SHA256 必须一致、
 # 必须是 64 位小写 hex、action 调用不得把钉值写死、且不得用 `tool: pagefind` 形式的
 # install-action（该 action 不收录 pagefind，会静默装成不带中日韩分词的标准版）。
 [[gate]]
 id = "vendor-pins"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "vendor-pins", "--check"]
-legs = ["linux"]
+legs = ["linux", "windows", "canary"]
 timeout_min = 1
 needs_artifact = "none"
 

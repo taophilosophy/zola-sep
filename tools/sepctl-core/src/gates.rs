@@ -116,10 +116,10 @@ pub const FORBIDDEN_EXECUTABLES: &[&str] = &[
 
 /// 腿之间**允许**存在的差异集合（ARCH §5.1 约束 1）。
 ///
-/// 允许的差异只有两项：`browser`（linux 独有，见 gates.toml 的注释）与
-/// `vendor-pins`（只读 workflow 文本，与平台无关，没必要三腿重复跑）。
-/// 新增任何差异必须同时改这里，否则 `--diff-legs` 会红——这是有意的。
-pub const EXPECTED_LEG_DIFF: &[&str] = &["browser", "vendor-pins"];
+/// 允许的差异**只有一项**：`browser`（linux 独有，理由见 gates.toml）。
+/// 任何新增差异都必须显式登记在这里，否则 `--diff-legs` 会红——这是有意的：
+/// 让"三腿跑同一份清单"这条不变量不可能被悄悄破坏。
+pub const EXPECTED_LEG_DIFF: &[&str] = &["browser"];
 
 impl Manifest {
     /// 读取并解析 `gates.toml`。

@@ -22,6 +22,17 @@
 - `sepctl lock` 新增 `count` 比对：旧脚本在锁文件里写了 `count` 却从不校验，"少一个字体
   文件"只要聚合值没被重算过就发现不了。
 
+### 模板行为
+
+- `math` 与 `pagefind` 在**模板侧的默认值**由 `true` 改为 `false`，与 `theme.toml`、
+  README 一直写的默认值一致。
+  影响面：只把 `templates/` 复制进站点、**不装成主题**的用法会看到行为变化——不再默认
+  加载 MathJax（17 MB）与搜索界面。把主题装进 `themes/` 的站点取 `theme.toml` 的
+  `[extra.sep]`，本项对其无影响。
+  原因是历史遗留：`base.html` 的 `fallback="true"` 与 `default(value=true)` 写死了
+  "默认开启"，而主题文档声明的是"通用主题默认关闭、SEP 预设按需开"。现在两份默认值
+  经 `sep-defaults.html` 单点收敛并由 `sepctl theme-contract` 的 E03/E04 守住。
+
 ## 1.2.3 — 2026-12-11
 
 ### 字体
