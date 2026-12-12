@@ -47,6 +47,8 @@ pub struct Scanned {
     pub action_calls: Vec<u32>,
     /// `with:` 里把钉值写死（而非引用 env）的行号与原文。
     pub bad_bindings: Vec<(u32, String)>,
+    /// 文件里是否出现字面资产名 `pagefind_extended-`。
+    pub has_extended_asset: bool,
 }
 
 /// 一次检查的结果。
@@ -114,6 +116,20 @@ pub fn check(root: &Path) -> Result<PinReport, Error> {
                 )
                 .at_path(&label)
                 .at_line(line),
+            );
+        }
+        // composite action 必须自己拼出 `pagefind_extended-…` 资产名。
+        // 纯文本机械检查、不会误报，且与 sha256 钉值互为冗余：
+        // 有人把资产名改成标准版，这两条会同时红。
+        if label.contains(".github/actions/") && !scanned.has_extended_asset {
+            report.findings.push(
+                Finding::error(
+                    format!("vendor-pins/asset-name:{label}"),
+                    format!(
+                        "{label} 里没有出现字面资产名 pagefind_extended-；标准版 Pagefind 不支持中日韩分词，资产名被改成标准版即等于静默降级"
+                    ),
+                )
+                .at_path(&label),
             );
         }
         for (line, raw) in scanned.bad_bindings {
@@ -262,6 +278,9 @@ pub fn scan_text(text: &str) -> Scanned {
         }
         if tool_pagefind_re().is_match(line) {
             scanned.tool_lines.push(lineno);
+        }
+        if line.contains("pagefind_extended-") {
+            scanned.has_extended_asset = true;
         }
         if uses_re().is_match(line) {
             if line.contains(ACTION_PATH) {
@@ -435,6 +454,16 @@ runs:
         assert_eq!(scanned.action_calls, vec![10]);
         assert!(scanned.bad_bindings.is_empty());
         assert!(scanned.tool_lines.is_empty());
+    }
+
+    #[test]
+    fn composite_action_must_name_the_extended_asset() {
+        let good = scan_text(ACTION);
+        assert!(
+            good.has_extended_asset,
+            "ACTION 里应有 pagefind_extended- 字面量"
+        );
+        assert!(!scan_text("run: pagefind --site public\n").has_extended_asset);
     }
 
     #[test]

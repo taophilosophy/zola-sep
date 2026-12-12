@@ -143,10 +143,25 @@ Pagefind 是 Rust 程序，不依赖 Node。三条获取路径都行：
 `pip install pagefind`（不带 `[extended]`）装的是**标准版，不支持中日韩分词**，
 中文站点的搜索结果会缺词。
 
-⚠ `pagefind --version` **不暴露构建风味**：extended 构建输出同样是 `pagefind 1.6.0`。
-所以"是不是 extended"不能靠版本串判，只能靠①下载资产名（`pagefind_extended-…`）
-加 sha256 钉值，②行为验证——在中文站点上跑一次，`pagefind/fragment/zh_*.pf_fragment`
-解压后应当出现「资料」「折叠」这类**分词后的**中文词；标准版生成的索引里没有它们。
+⚠ `pagefind --version` 只输出 `pagefind x.y.z`，**不暴露构建风味，不能用来判断是否 extended**
+（extended 构建与标准版打印同一行）。所以"是不是 extended"只能靠两件事：
+
+1. **安装层面**：下载资产名必须是 `pagefind_extended-…`，并用仓库内钉值校验 sha256；
+   `sepctl vendor-pins --check` 会同时检查"资产名含 `pagefind_extended-`"与"两份
+   workflow 的钉值一致"，任一被改成标准版都会红。
+2. **行为层面（人工验收，升级版本时做一次）**：在中文站点上生成索引，解压一个 zh 分片
+   看里面是不是**分词后**的中文词：
+
+```sh
+pagefind --site public
+f=$(ls public/pagefind/fragment/zh_*.pf_fragment | head -1)
+python3 -c "import gzip,sys,re; t=gzip.decompress(open(sys.argv[1],'rb').read()).decode('utf-8','replace'); print(re.findall(r'[\u4e00-\u9fff]{2,}', t)[:8])" "$f"
+# 期望输出形如：['资料', '展示', '默认', '折叠', '展开', '记忆', '分组', '参考资料一']
+# 若为空或只有 ASCII，说明装的是标准版（不支持中日韩分词）。
+```
+
+这条只做人工验收、**不进 CI**：分片的内容格式属 Pagefind 内部实现，拿它做门禁会在
+Pagefind 升级时碎掉，而碎掉的守卫比没有守卫更糟（会训练人忽略红色）。
 
 本仓的 CI 走第一条，并把安装收进 `.github/actions/install-pagefind/action.yml`
 （下载 → sha256 校验 → 解压 → 安装 → 断言版本与钉值一致）；版本与钉值只写在两份
