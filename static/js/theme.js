@@ -18,6 +18,11 @@ function storedTheme() {
 // 否则首次访问把系统偏好固化，之后系统换深浅色站点不再跟随。
 function applyTheme(theme, persist) {
   root.dataset.theme = theme;
+  // 代码块配色跟随 data-theme，而不是媒体查询：两张 giallo 表由首帧脚本
+  // 通过 media 开关控制，这里复用同一函数，避免两处实现漂移。
+  if (typeof window.sepSyncHighlight === 'function') {
+    window.sepSyncHighlight(theme);
+  }
   if (persist) {
     try {
       localStorage.setItem('sep-theme', theme);

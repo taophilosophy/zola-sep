@@ -23,6 +23,17 @@ insert_anchor_links = "right"
 external_links_class = "external-link"
 github_alerts = true
 
+# 语法高亮：只输出 class，配色由 Zola 生成的 giallo-*.css 承担，主题里可覆盖。
+# 不用 inline 样式，是因为内联 style 会被 CSP 的 style-src 约束拖进 unsafe-inline，
+# 且深浅两套主题无法用媒体查询切换。
+[markdown.highlighting]
+style = "class"
+light_theme = "github-light"
+dark_theme = "github-dark"
+# 未标注或标注错误的语言直接让构建失败：静默渲染成无高亮的灰块，
+# 在文档站里很难被发现，构建期报错是唯一可靠的发现时机。
+error_on_missing_language = true
+
 [slugify]
 paths = "safe"
 anchors = "safe"
