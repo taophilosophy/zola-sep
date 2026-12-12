@@ -160,7 +160,7 @@ enum Command {
 
     /// 安装侧验收：临时站点里装主题并构建两次（P0-06）。
     InstallCheck {
-        /// 主题源目录。
+        /// 主题源目录；默认当前仓库。
         #[arg(long = "theme-src")]
         theme_src: Option<std::path::PathBuf>,
         /// 保留临时目录。
@@ -169,6 +169,9 @@ enum Command {
         /// 净化 PATH（剔除 node/npm/bun/python）。
         #[arg(long = "no-node-path")]
         no_node_path: bool,
+        /// zola 可执行文件路径。
+        #[arg(long)]
+        zola: Option<std::path::PathBuf>,
     },
 
     /// 体积/请求数/字体字节测算（P1-02 / P1-12）。
@@ -399,10 +402,21 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         }
         Command::Jsonld { keep, zola, root } => cmd::fixtures::run_jsonld(keep, zola, root, format),
         Command::ThemeContract { .. } => cmd::not_implemented("theme-contract"),
-        Command::InstallCheck { .. } => cmd::not_implemented("install-check"),
+        Command::InstallCheck {
+            theme_src,
+            keep,
+            no_node_path,
+            zola,
+        } => cmd::install::run(theme_src, keep, no_node_path, zola, format),
         Command::Metrics { .. } => cmd::not_implemented("metrics"),
         Command::Budgets { .. } => cmd::not_implemented("budgets"),
-        Command::Prune { .. } => cmd::not_implemented("prune"),
+        Command::Prune {
+            target,
+            mathjax,
+            cjk_fonts,
+            dry_run,
+            yes,
+        } => cmd::prune::run(&target, mathjax, cjk_fonts, dry_run, yes, format),
         Command::VendorPins { check: _ } => cmd::vendor_pins::run(format),
         Command::VersionCheck { .. } => cmd::not_implemented("version-check"),
     }

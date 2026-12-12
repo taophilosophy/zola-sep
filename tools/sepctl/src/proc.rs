@@ -72,6 +72,21 @@ pub fn run_in(
     args: &[String],
     timeout: Option<Duration>,
 ) -> Result<Output, Error> {
+    run_with(dir, program, args, &[], timeout)
+}
+
+/// 通用入口 + 环境变量覆盖。
+///
+/// 需要 env 覆盖的唯一场景是 `install-check` 的 PATH 净化：把 `node`/`npm`/`bun`/
+/// `python*` 所在的目录从子进程 PATH 里剔掉，证明"安装侧不需要它们"。
+/// 用 `env_remove` 再 `env` 只能整体替换，所以这里直接传整条 PATH。
+pub fn run_with(
+    dir: Option<&Path>,
+    program: &str,
+    args: &[String],
+    envs: &[(&str, std::ffi::OsString)],
+    timeout: Option<Duration>,
+) -> Result<Output, Error> {
     let label = command_label(program, args);
     let mut command = Command::new(program);
     command
@@ -81,6 +96,9 @@ pub fn run_in(
         .stderr(Stdio::piped());
     if let Some(dir) = dir {
         command.current_dir(dir);
+    }
+    for (key, value) in envs {
+        command.env(key, value);
     }
 
     let mut child = command

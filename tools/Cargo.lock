@@ -790,6 +790,7 @@ dependencies = [
  "sepctl-core",
  "serde_json",
  "tempfile",
+ "walkdir",
 ]
 
 [[package]]
