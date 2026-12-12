@@ -227,11 +227,41 @@ impl Report {
     }
 }
 
+/// 三个可覆盖的路径。
+///
+/// 默认按仓库根推导；显式传入的价值在于安装侧：把本主题装成 submodule 的站点
+/// 想校验 `themes/zola-sep/theme.toml` 与自己的 README 时，不必先 cd 过去。
+#[derive(Debug, Clone)]
+pub struct Paths {
+    /// `theme.toml` 的完整路径。
+    pub theme: PathBuf,
+    /// `templates/` 目录的完整路径。
+    pub templates: PathBuf,
+    /// `README.md` 的完整路径。
+    pub readme: PathBuf,
+}
+
+impl Paths {
+    /// 按仓库根推导三个默认路径。
+    #[must_use]
+    pub fn under(root: &Path) -> Self {
+        Self {
+            theme: root.join("theme.toml"),
+            templates: root.join("templates"),
+            readme: root.join("README.md"),
+        }
+    }
+}
+
 /// 校验仓库根下的主题契约。
 pub fn check(root: &Path) -> Result<Report, Error> {
-    let theme_path = root.join("theme.toml");
-    let text =
-        std::fs::read_to_string(&theme_path).map_err(|error| Error::io(&theme_path, error))?;
+    check_paths(&Paths::under(root))
+}
+
+/// 按显式路径校验主题契约。
+pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
+    let theme_path = &paths.theme;
+    let text = std::fs::read_to_string(theme_path).map_err(|error| Error::io(theme_path, error))?;
     let theme: toml::Value =
         toml::from_str(&text).map_err(|error| Error::parse(theme_path.display(), error))?;
     let sep = theme
@@ -241,9 +271,9 @@ pub fn check(root: &Path) -> Result<Report, Error> {
         .cloned()
         .unwrap_or_default();
 
-    let templates_dir = root.join("templates");
+    let templates_dir = &paths.templates;
     let mut files: Vec<PathBuf> = Vec::new();
-    for entry in WalkDir::new(&templates_dir).sort_by_file_name() {
+    for entry in WalkDir::new(templates_dir).sort_by_file_name() {
         let entry = entry.map_err(|error| Error::Other(format!("遍历 templates 失败：{error}")))?;
         if entry.file_type().is_file()
             && entry
@@ -257,7 +287,7 @@ pub fn check(root: &Path) -> Result<Report, Error> {
 
     let mut units: Vec<Unit> = Vec::new();
     for file in &files {
-        let label = relative_posix(&templates_dir, file);
+        let label = relative_posix(templates_dir, file);
         let body = std::fs::read_to_string(file).map_err(|error| Error::io(file, error))?;
         units.extend(scan_template(&label, &body));
     }
@@ -267,7 +297,7 @@ pub fn check(root: &Path) -> Result<Report, Error> {
         .map_err(|error| Error::io(&defaults_path, error))?;
     let defaults = parse_defaults(&defaults_text);
 
-    let readme = std::fs::read_to_string(root.join("README.md")).unwrap_or_default();
+    let readme = std::fs::read_to_string(&paths.readme).unwrap_or_default();
     let readme_keys = parse_readme_keys(&readme);
 
     let mut report = Report {

@@ -3,17 +3,45 @@
 //! 判定全在 `sepctl_core::theme_contract`；这里只打 E01–E08 的首跑结果与末行。
 
 use sepctl_core::format::{OutputFormat, Reporter};
-use sepctl_core::theme_contract;
+use sepctl_core::theme_contract::{self, Paths};
 use serde_json::json;
 use std::path::Path;
+use std::path::PathBuf;
+
+/// 显式路径覆盖。`None` 表示按仓库根推导。
+#[derive(Debug, Default)]
+pub struct Overrides {
+    /// `--theme`
+    pub theme: Option<PathBuf>,
+    /// `--templates`
+    pub templates: Option<PathBuf>,
+    /// `--readme`
+    pub readme: Option<PathBuf>,
+}
+
+impl Overrides {
+    fn resolve(&self) -> Paths {
+        let mut paths = Paths::under(Path::new("."));
+        if let Some(theme) = &self.theme {
+            paths.theme = theme.clone();
+        }
+        if let Some(templates) = &self.templates {
+            paths.templates = templates.clone();
+        }
+        if let Some(readme) = &self.readme {
+            paths.readme = readme.clone();
+        }
+        paths
+    }
+}
 
 /// 执行 `sepctl theme-contract`。
 ///
-/// `--theme` / `--templates` / `--readme` 三个参数本轮不生效（仓库根固定），
-/// 保留是为了不破坏 T01 已公布的 CLI 形状；真正需要"多根校验"的是仓外主题集成，
-/// 属 T17 之后的事。
-pub fn run(format: OutputFormat) -> u8 {
-    let report = match theme_contract::check(Path::new(".")) {
+/// 三个路径旗标是**真生效**的：QA 抓到过它们被解构成 `_` 丢弃，于是传一个
+/// 不存在的路径也能 exit 0——校验的是默认文件，绿的是"你没指定"。
+pub fn run(overrides: Overrides, format: OutputFormat) -> u8 {
+    let paths = overrides.resolve();
+    let report = match theme_contract::check_paths(&paths) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("error: {error}");

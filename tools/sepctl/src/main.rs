@@ -153,9 +153,6 @@ enum Command {
         /// README 路径。
         #[arg(long)]
         readme: Option<std::path::PathBuf>,
-        /// 误报登记表。
-        #[arg(long)]
-        allowlist: Option<std::path::PathBuf>,
     },
 
     /// 安装侧验收：临时站点里装主题并构建两次（P0-06）。
@@ -439,11 +436,17 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         }
         Command::Jsonld { keep, zola, root } => cmd::fixtures::run_jsonld(keep, zola, root, format),
         Command::ThemeContract {
-            theme: _,
-            templates: _,
-            readme: _,
-            allowlist: _,
-        } => cmd::theme::run(format),
+            theme,
+            templates,
+            readme,
+        } => cmd::theme::run(
+            cmd::theme::Overrides {
+                theme,
+                templates,
+                readme,
+            },
+            format,
+        ),
         Command::InstallCheck {
             theme_src,
             keep,
