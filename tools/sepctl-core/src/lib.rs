@@ -13,6 +13,7 @@
 pub mod allowlist;
 pub mod audit;
 pub mod exit;
+pub mod fixtures;
 pub mod format;
 pub mod gates;
 pub mod i18n;

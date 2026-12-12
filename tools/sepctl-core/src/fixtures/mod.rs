@@ -1,0 +1,1105 @@
+//! 主题契约夹具：在临时目录搭最小站点，逐条验证主题的回退路径。
+//!
+//! 迁移自 `scripts/fixture-build.sh`（554 行）与 `scripts/jsonld-fixture.sh`（52 行）。
+//!
+//! ## 为什么要有"先有清单，再有实现"的顺序
+//!
+//! bash 版的语义全在 `set -e` + `grep -q` 的线性控制流里，读起来像脚本而不像契约。
+//! 迁移时先把每个 case 的「造什么站点 → 断言什么 → 期望什么」抄成 `CaseSpec` 常量
+//! （`id` / `name` / `assertions`），`fixtures --list-cases` 就是这份常量的投影。
+//! 清单与 §3.1 的用例表对不上时，先停下来说清楚，而不是凭印象补一条断言。
+//!
+//! ## 与 bash 版的两处有意差异（都在报告里单列）
+//!
+//! 1. **不再调 `python3`**：F7/F13 原本调 `scripts/check-site.py` 判"必须拒绝"，
+//!    现在直接进程内调 `crate::site::check_file`。这是 `fixture-build.sh:9-10`
+//!    的 `PYTHON` 依赖被彻底消灭的地方。
+//! 2. **`make_theme` 不整份复制 `static/`**：`static/mathjax/` 有 17 MB，
+//!    16 个 case × 复制 = 数百 MB、耗时数十秒。改为「一次复制 + 硬链接树」，
+//!    并把 `static/mathjax` 换成**一个 0 字节的 `tex-svg.js` 桩**——因为
+//!    `templates/partials/head.html:37` 会 `get_url('mathjax/tex-svg.js')`，
+//!    文件不存在构建立刻失败。夹具从不断言 MathJax 内容，桩不影响任何断言。
+
+pub mod site;
+
+use crate::format::{Finding, Level};
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+use walkdir::WalkDir;
+
+// ── 数据模型 ─────────────────────────────────────────────────────────────────────
+
+/// 一个文件的内容。
+#[derive(Debug, Clone, Copy)]
+pub enum Body {
+    /// 文本（一律 UTF-8 + `\n` 行尾）。
+    Text(&'static str),
+    /// 二进制（F5 的 1×1 PNG）。
+    Bytes(&'static [u8]),
+}
+
+/// 「写一个文件」。
+#[derive(Debug, Clone, Copy)]
+pub struct Write {
+    /// 相对站点根的路径（posix 风格，内部会转成 OS 分隔符）。
+    pub path: &'static str,
+    /// 内容。
+    pub body: Body,
+}
+
+/// 构造一个文本写入。
+#[must_use]
+pub const fn text(path: &'static str, body: &'static str) -> Write {
+    Write {
+        path,
+        body: Body::Text(body),
+    }
+}
+
+/// 构造一个二进制写入。
+#[must_use]
+pub const fn bytes(path: &'static str, body: &'static [u8]) -> Write {
+    Write {
+        path,
+        body: Body::Bytes(body),
+    }
+}
+
+/// 一条断言。
+#[derive(Debug, Clone, Copy)]
+pub enum Assert {
+    /// 站点内相对路径存在。
+    FileExists(&'static str),
+    /// 一组相对路径**全部**存在（ARCH §3.1 把它们算作同一条断言，编号也共用）。
+    FilesExist(&'static [&'static str]),
+    /// 站点内相对路径包含子串。
+    Contains(&'static str, &'static str),
+    /// 站点内相对路径不含子串。
+    NotContains(&'static str, &'static str),
+    /// `public/` 下**任何**文件都不含子串。
+    TreeNotContains(&'static str),
+    /// `sep-site.toml` 类契约文件必须被 check-site 拒绝（退出非零语义）。
+    SiteRejects(&'static str),
+    /// 二选一：构建失败，**或** `public/` 干净。对齐 bash 的 `if build_ok` 分支。
+    BuildFailsOrTreeClean(&'static str),
+}
+
+/// 带编号的断言（编号写进结构体，失败信息里带上它，便于对着用例表定位）。
+#[derive(Debug, Clone, Copy)]
+pub struct Assertion {
+    /// 形如 `F8-④`。
+    pub code: &'static str,
+    /// 判定内容。
+    pub check: Assert,
+}
+
+/// 一个阶段：写文件 → （可选）构建 → 跑断言。
+#[derive(Debug, Clone, Copy)]
+pub struct Phase {
+    /// 本阶段要写的文件（在 setup 之上覆盖）。
+    pub writes: &'static [Write],
+    /// 本阶段是否要跑 `zola build`。F7 是 `false`（只做契约校验，不构建）。
+    pub build: bool,
+    /// 本阶段的断言。
+    pub assertions: &'static [Assertion],
+}
+
+/// 一个夹具用例。
+#[derive(Debug, Clone, Copy)]
+pub struct CaseSpec {
+    /// 归属子命令。
+    pub suite: Suite,
+    /// 用例编号（`F1` … `F14`）。
+    pub id: &'static str,
+    /// 临时站点目录名（也用于 `--only` 匹配）。
+    pub name: &'static str,
+    /// 主题在 `themes/` 下的目录名（F1 故意改名）。
+    pub theme_name: &'static str,
+    /// 站点初始文件。
+    pub setup: &'static [Write],
+    /// 阶段列表。
+    pub phases: &'static [Phase],
+}
+
+/// 子命令归属。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Suite {
+    /// `sepctl fixtures`（F1–F13）。
+    Fixtures,
+    /// `sepctl jsonld`（F14）。
+    Jsonld,
+}
+
+impl CaseSpec {
+    /// 断言总数（`--list-cases` 用它做交叉校验）。
+    #[must_use]
+    pub fn assertion_count(&self) -> usize {
+        self.phases.iter().map(|phase| phase.assertions.len()).sum()
+    }
+
+    /// 构建次数（F7 为 0）。ARCH §3.1 用它核对"16 次 zola build"。
+    #[must_use]
+    pub fn build_count(&self) -> usize {
+        self.phases.iter().filter(|phase| phase.build).count()
+    }
+}
+
+// ── 用例表 ───────────────────────────────────────────────────────────────────────
+
+const fn a(code: &'static str, check: Assert) -> Assertion {
+    Assertion { code, check }
+}
+
+macro_rules! phase {
+    ($writes:expr, $build:expr, [$($assertion:expr),* $(,)?]) => {
+        Phase { writes: $writes, build: $build, assertions: &[$($assertion),*] }
+    };
+}
+
+/// 全部用例（F1–F14）。顺序即执行顺序。
+pub const CASES: &[CaseSpec] = &[
+    // F1：主题目录改名 + 无 sep-site.toml。验证"主题仍可单独使用"。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F1",
+        name: "renamed",
+        theme_name: "renamed-sep",
+        setup: &[
+            text("zola.toml", site::F1_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a("F1-①", Assert::FileExists("public/index.html")),
+                a("F1-②", Assert::Contains("public/index.html", "Fixture")),
+                a("F1-③", Assert::Contains("public/index.html", "首页")),
+                // 首页按设计不显示侧栏（specs/079）；目录文案出现在正文页的侧栏里。
+                a(
+                    "F1-④",
+                    Assert::NotContains("public/index.html", "has-sidebar")
+                ),
+                a(
+                    "F1-⑤",
+                    Assert::NotContains("public/index.html", "googletagmanager")
+                ),
+            ]
+        )],
+    },
+    // F2：RTL 双语 + 站点 i18n 差量覆盖。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F2",
+        name: "rtl",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F2_ZOLA),
+            text("i18n/zh.toml", site::F2_I18N_ZH),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/_index.ar.md", site::F2_HOME_AR),
+            // 正文页用于验证「本页目录」文案的站点差量；首页按设计不渲染右栏。
+            text("content/page.md", site::F2_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F2-①",
+                    Assert::FilesExist(&["public/index.html", "public/ar/index.html"])
+                ),
+                a(
+                    "F2-②",
+                    Assert::Contains("public/ar/index.html", "dir=\"rtl\"")
+                ),
+                a("F2-③", Assert::Contains("public/page/index.html", "检索")),
+                a(
+                    "F2-④",
+                    Assert::NotContains("public/index.html", "googletagmanager")
+                ),
+            ]
+        )],
+    },
+    // F3：Analytics 最小配置。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F3",
+        name: "analytics",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F3_ZOLA),
+            text("sep-site.toml", site::F3_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F3-①",
+                    Assert::Contains(
+                        "public/index.html",
+                        "name=\"sep-analytics\" content=\"G-TEST123456\""
+                    )
+                ),
+                a(
+                    "F3-②",
+                    Assert::Contains("public/index.html", "js/analytics.js")
+                ),
+                a("F3-③", Assert::NotContains("public/index.html", "<script>")),
+            ]
+        )],
+    },
+    // F4a：config.extra 回退（站点没有 sep-site.toml）。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F4a",
+        name: "analytics-extra",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F4A_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [a(
+                "F4a-①",
+                Assert::Contains(
+                    "public/index.html",
+                    "name=\"sep-analytics\" content=\"G-EXTRA123456\""
+                )
+            )]
+        )],
+    },
+    // F4b：站点优先；非法 ID 不再回退 config.extra。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F4b",
+        name: "analytics-invalid",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F4A_ZOLA),
+            text("sep-site.toml", site::F4B_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [a(
+                "F4b-①",
+                Assert::NotContains("public/index.html", "sep-analytics")
+            )]
+        )],
+    },
+    // F4c：合法 ID + 大小写 + respect_dnt + send_page_view。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F4c",
+        name: "analytics-edge",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F4A_ZOLA),
+            text("sep-site.toml", site::F4C_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F4c-①",
+                    Assert::Contains("public/index.html", "data-respect-dnt=\"true\"")
+                ),
+                a(
+                    "F4c-②",
+                    Assert::Contains("public/index.html", "data-send-page-view=\"false\"")
+                ),
+                a(
+                    "F4c-③",
+                    Assert::Contains("public/index.html", "js/analytics.js")
+                ),
+                a(
+                    "F4c-④",
+                    Assert::NotContains("public/index.html", "rel=\"preconnect\"")
+                ),
+            ]
+        )],
+    },
+    // F4d：CSP 与 GA 共存。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F4d",
+        name: "analytics-csp",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F4D_ZOLA),
+            text("sep-site.toml", site::F4D_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F4d-①",
+                    Assert::Contains(
+                        "public/index.html",
+                        "script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com"
+                    )
+                ),
+                a(
+                    "F4d-②",
+                    Assert::Contains(
+                        "public/index.html",
+                        "connect-src 'self' https://www.googletagmanager.com"
+                    )
+                ),
+                a(
+                    "F4d-③",
+                    Assert::Contains(
+                        "public/index.html",
+                        "name=\"sep-analytics\" content=\"G-CSP123456\""
+                    )
+                ),
+                a(
+                    "F4d-④",
+                    Assert::NotContains("public/index.html", "<script>")
+                ),
+            ]
+        )],
+    },
+    // F5：组件属性白名单。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F5",
+        name: "components",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F5_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/components.md", site::F5_COMPONENTS),
+            bytes("static/pixel.png", site::PIXEL_PNG),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a("F5-①", Assert::FileExists("public/components/index.html")),
+                a(
+                    "F5-②",
+                    Assert::Contains("public/components/index.html", "fetchpriority=\"high\"")
+                ),
+                a(
+                    "F5-③",
+                    Assert::NotContains("public/components/index.html", "onerror")
+                ),
+                a(
+                    "F5-④",
+                    Assert::NotContains("public/components/index.html", "onclick")
+                ),
+            ]
+        )],
+    },
+    // F6：javascript: 图片地址——构建失败或产物干净，二选一。
+    //
+    // 判定串是 `src="javascript:` 而不是裸的 `javascript:`。原因（迁移时实测）：
+    // `components/content.html:22` 对非 http(s) 的 src 走 `get_url(path=src)`，
+    // Zola 把它拼成 `<base_url>/javascript:alert(1)` —— 产物里是
+    // `src="https://example.com/javascript:alert(1)"`，**scheme 没有幸存**，只是
+    // 子串里带着 "javascript:"。用裸串判定会永远红（且无法通过修主题来变绿，
+    // 因为那不是 scheme 泄漏）。真正的判据是"scheme 有没有紧贴引号落到属性值开头"。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F6",
+        name: "bad-image",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F6_ZOLA),
+            text("content/_index.md", site::F6_HOME),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [a(
+                "F6-①",
+                Assert::BuildFailsOrTreeClean("src=\"javascript:")
+            )]
+        )],
+    },
+    // F7：站点身份 URL scheme —— 只做契约校验，**不构建**。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F7",
+        name: "bad-url",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F7_ZOLA),
+            text("sep-site.toml", site::F7_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            false,
+            [a("F7-①", Assert::SiteRejects("sep-site.toml"))]
+        )],
+    },
+    // F8：功能开关（含页面级重开）。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F8",
+        name: "switches",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F8_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/demo/_index.md", site::F8_SECTION),
+            text("content/demo/page.md", site::F8_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F8-①",
+                    Assert::NotContains("public/index.html", "js/math.js")
+                ),
+                a(
+                    "F8-②",
+                    Assert::NotContains("public/index.html", "js/copy-code.js")
+                ),
+                a(
+                    "F8-③",
+                    Assert::NotContains("public/index.html", "js/medium-zoom.min.js")
+                ),
+                a(
+                    "F8-④",
+                    Assert::NotContains("public/index.html", "js/search.js")
+                ),
+                a(
+                    "F8-⑤",
+                    Assert::NotContains("public/index.html", "sep-search")
+                ),
+                a(
+                    "F8-⑥",
+                    Assert::NotContains("public/index.html", "sep-search-btn")
+                ),
+                a(
+                    "F8-⑦",
+                    Assert::Contains("public/demo/page/index.html", "js/math.js")
+                ),
+            ]
+        )],
+    },
+    // F9：界面文案配置层，不需要站点 i18n/ 文件。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F9",
+        name: "i18n-extra",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F9_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [a(
+                "F9-①",
+                Assert::Contains("public/index.html", "跳到主要内容")
+            )]
+        )],
+    },
+    // F10：导航 href 的 scheme 白名单。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F10",
+        name: "nav-scheme",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F10_ZOLA),
+            text("sep-site.toml", site::F10_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F10-①",
+                    Assert::NotContains("public/index.html", "javascript:alert")
+                ),
+                a("F10-②", Assert::Contains("public/index.html", ">正常<")),
+            ]
+        )],
+    },
+    // F11：父分区 [extra] 覆盖。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F11",
+        name: "section-setting",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F11_ZOLA),
+            text("content/_index.md", site::F11_HOME),
+            text("content/part/_index.md", site::F11_SECTION),
+            text("content/part/page.md", site::F11_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F11-①",
+                    Assert::NotContains("public/part/page/index.html", "js/copy-code.js")
+                ),
+                a(
+                    "F11-②",
+                    Assert::Contains("public/index.html", "js/copy-code.js")
+                ),
+            ]
+        )],
+    },
+    // F12：数据驱动侧栏。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F12",
+        name: "sidebar-data",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F12_ZOLA),
+            text("sidebar.json", site::F12_SIDEBAR),
+            text("sidebar.en.json", site::F12_SIDEBAR_EN),
+            text("content/_index.md", site::F12_HOME),
+            text("content/demo/_index.md", site::F12_SECTION),
+            text("content/demo/page.md", site::F12_PAGE),
+            text("content/demo/page.en.md", site::F12_PAGE_EN),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F12-①",
+                    Assert::Contains("public/demo/page/index.html", "数据目录")
+                ),
+                a(
+                    "F12-②",
+                    Assert::Contains("public/demo/page/index.html", "sep-nav-page is-active")
+                ),
+                a(
+                    "F12-③",
+                    Assert::Contains("public/demo/page/index.html", ">外部链接<")
+                ),
+                a(
+                    "F12-④",
+                    Assert::NotContains("public/demo/page/index.html", "script:alert")
+                ),
+                a(
+                    "F12-⑤",
+                    Assert::NotContains("public/demo/page/index.html", "data-sidebar-source")
+                ),
+                a(
+                    "F12-⑥",
+                    Assert::Contains("public/en/demo/page/index.html", "Example page")
+                ),
+            ]
+        )],
+    },
+    // F13：控制字符走私 scheme。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F13",
+        name: "control-scheme",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F13_ZOLA),
+            text("sep-site.toml", site::F13_SITE),
+            text("content/_index.md", site::HOME_ZH),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a("F13-①", Assert::SiteRejects("sep-site.toml")),
+                a(
+                    "F13-②",
+                    Assert::NotContains("public/index.html", "script:alert")
+                ),
+                a("F13-③", Assert::Contains("public/index.html", ">正常<")),
+            ]
+        )],
+    },
+    // F14：JSON-LD 转义（`jsonld` 子命令）。
+    CaseSpec {
+        suite: Suite::Jsonld,
+        id: "F14",
+        name: "jsonld",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F14_ZOLA),
+            text("content/demo/_index.md", site::F14_SECTION),
+            text("content/demo/bad.md", site::F14_BAD),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a("F14-①", Assert::FileExists("public/demo/bad/index.html")),
+                a(
+                    "F14-②",
+                    Assert::Contains("public/demo/bad/index.html", "application/ld+json")
+                ),
+                a(
+                    "F14-③",
+                    Assert::NotContains("public/demo/bad/index.html", "<script>alert(1)</script>")
+                ),
+                // 标题里的 < 必须以 JSON 转义形式出现，而不是裸的 </script>
+                a(
+                    "F14-④",
+                    Assert::Contains("public/demo/bad/index.html", "\\u003c/script")
+                ),
+            ]
+        )],
+    },
+];
+
+/// 某子命令下的全部用例。
+#[must_use]
+pub fn cases_of(suite: Suite) -> Vec<&'static CaseSpec> {
+    CASES.iter().filter(|case| case.suite == suite).collect()
+}
+
+/// 某子命令的断言总数。
+#[must_use]
+pub fn assertion_total(suite: Suite) -> usize {
+    cases_of(suite)
+        .iter()
+        .map(|case| case.assertion_count())
+        .sum()
+}
+
+// ── 运行器 ───────────────────────────────────────────────────────────────────────
+
+/// 运行一个阶段的结果。
+#[derive(Debug, Clone, Default)]
+pub struct PhaseOutcome {
+    /// `zola build` 是否失败。
+    pub build_failed: bool,
+    /// 诊断。
+    pub findings: Vec<Finding>,
+}
+
+/// 一个用例的运行结果。
+#[derive(Debug, Clone)]
+pub struct CaseOutcome {
+    /// 用例编号。
+    pub id: &'static str,
+    /// 用例名。
+    pub name: &'static str,
+    /// 诊断。
+    pub findings: Vec<Finding>,
+}
+
+impl CaseOutcome {
+    /// 是否通过。
+    #[must_use]
+    pub fn passed(&self) -> bool {
+        !self
+            .findings
+            .iter()
+            .any(|finding| finding.level == Level::Error)
+    }
+}
+
+/// 把 `templates/`、`static/`（除 `static/mathjax`）、`theme.toml` 复制到 `<tmp>/_theme`。
+///
+/// 只做一次：后续每个 case 用硬链接树从这里"复制"主题，避免 16 × 23 MB 的复制。
+pub fn materialize_theme(root: &Path, tmp: &Path) -> Result<PathBuf, crate::Error> {
+    let target = tmp.join("_theme");
+    copy_tree(&root.join("templates"), &target.join("templates"), &[])?;
+    // MathJax 17 MB 且夹具从不断言它的内容；只留 head.html:37 需要的那个入口文件。
+    copy_tree(&root.join("static"), &target.join("static"), &["mathjax"])?;
+    let stub = target.join("static").join("mathjax").join("tex-svg.js");
+    if let Some(parent) = stub.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| crate::Error::io(parent, error))?;
+    }
+    std::fs::write(&stub, b"").map_err(|error| crate::Error::io(&stub, error))?;
+    let theme_toml = root.join("theme.toml");
+    std::fs::copy(&theme_toml, target.join("theme.toml"))
+        .map_err(|error| crate::Error::io(&theme_toml, error))?;
+    Ok(target)
+}
+
+/// 建一个 case 的站点目录：硬链接树铺主题 + 写 setup 文件。
+pub fn provision_site(tmp: &Path, theme: &Path, case: &CaseSpec) -> Result<PathBuf, crate::Error> {
+    let site = tmp.join(case.name);
+    let theme_dir = site.join("themes").join(case.theme_name);
+    link_tree(theme, &theme_dir)?;
+    std::fs::create_dir_all(site.join("content"))
+        .map_err(|error| crate::Error::io(&site, error))?;
+    write_all(&site, case.setup)?;
+    Ok(site)
+}
+
+/// 施加一个阶段的写入。
+pub fn apply_phase(site: &Path, phase: &Phase) -> Result<(), crate::Error> {
+    write_all(site, phase.writes)
+}
+
+/// 评估一个阶段的断言。
+///
+/// `build_failed` 由调用方传入：只有 `Assert::BuildFailsOrTreeClean` 会用到它。
+#[must_use]
+pub fn evaluate(site: &Path, phase: &Phase, build_failed: bool) -> PhaseOutcome {
+    let mut outcome = PhaseOutcome {
+        build_failed,
+        findings: Vec::new(),
+    };
+    for assertion in phase.assertions {
+        if let Some(message) = check_assertion(site, assertion, build_failed) {
+            outcome.findings.push(Finding::error(
+                format!("fixtures/{}", assertion.code),
+                format!("{}：{message}", assertion.code),
+            ));
+        }
+    }
+    outcome
+}
+
+/// 单条断言的判定；通过返回 `None`，失败返回人读原因。
+#[must_use]
+pub fn check_assertion(site: &Path, assertion: &Assertion, build_failed: bool) -> Option<String> {
+    match assertion.check {
+        Assert::FileExists(rel) => {
+            let path = site.join(rel);
+            if path.is_file() {
+                None
+            } else {
+                Some(format!("缺少产物 {rel}"))
+            }
+        }
+        Assert::FilesExist(rels) => {
+            let missing: Vec<&str> = rels
+                .iter()
+                .copied()
+                .filter(|rel| !site.join(rel).is_file())
+                .collect();
+            if missing.is_empty() {
+                None
+            } else {
+                Some(format!("缺少产物 {}", missing.join(", ")))
+            }
+        }
+        Assert::Contains(rel, needle) => match read(site, rel) {
+            None => Some(format!("无法读取 {rel}")),
+            Some(text) if text.contains(needle) => None,
+            Some(_) => Some(format!("{rel} 应包含 {needle:?}")),
+        },
+        Assert::NotContains(rel, needle) => match read(site, rel) {
+            None => Some(format!("无法读取 {rel}")),
+            Some(text) if text.contains(needle) => Some(format!("{rel} 不应包含 {needle:?}")),
+            Some(_) => None,
+        },
+        Assert::TreeNotContains(needle) => tree_hit(&site.join("public"), needle)
+            .map(|hit| format!("产物里出现了 {needle:?}：{hit}")),
+        Assert::SiteRejects(rel) => {
+            let path = site.join(rel);
+            match crate::site::check_file(&path) {
+                // 读不到 / 解析失败 / 有 error 结论，三种都算"拒绝"。
+                Err(_) => None,
+                Ok(report) if report.has_errors() => None,
+                Ok(_) => Some(format!("check-site 未拒绝 {rel}")),
+            }
+        }
+        Assert::BuildFailsOrTreeClean(needle) => {
+            if build_failed {
+                return None;
+            }
+            tree_hit(&site.join("public"), needle)
+                .map(|hit| format!("构建未失败，且产物里出现了 {needle:?}：{hit}"))
+        }
+    }
+}
+
+/// 读站点内文件（UTF-8 有损）。
+fn read(site: &Path, rel: &str) -> Option<String> {
+    std::fs::read(site.join(rel))
+        .ok()
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// 在目录树里找第一个包含 `needle` 的文件。
+fn tree_hit(dir: &Path, needle: &str) -> Option<String> {
+    if !dir.is_dir() {
+        return None;
+    }
+    for entry in WalkDir::new(dir).sort_by_file_name() {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(entry.path()) else {
+            continue;
+        };
+        if String::from_utf8_lossy(&bytes).contains(needle) {
+            return Some(entry.path().display().to_string());
+        }
+    }
+    None
+}
+
+/// 按顺序写一批文件（父目录自动建）。
+fn write_all(site: &Path, writes: &[Write]) -> Result<(), crate::Error> {
+    for write in writes {
+        let path = site.join(write.path);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| crate::Error::io(parent, error))?;
+        }
+        match write.body {
+            Body::Text(body) => {
+                std::fs::write(&path, body.as_bytes())
+                    .map_err(|error| crate::Error::io(&path, error))?;
+            }
+            Body::Bytes(body) => {
+                std::fs::write(&path, body).map_err(|error| crate::Error::io(&path, error))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 复制一棵目录树；`exclude` 是不进入的**一级子目录**名。
+fn copy_tree(src: &Path, dst: &Path, exclude: &[&str]) -> Result<(), crate::Error> {
+    for entry in WalkDir::new(src).sort_by_file_name() {
+        let entry = entry.map_err(|error| crate::Error::Other(format!("遍历失败：{error}")))?;
+        let rel = entry.path().strip_prefix(src).unwrap_or(entry.path());
+        if let Some(first) = rel.components().next() {
+            let name = first.as_os_str().to_string_lossy();
+            if exclude.contains(&name.as_ref()) {
+                continue;
+            }
+        }
+        let target = dst.join(rel);
+        if entry.file_type().is_dir() {
+            std::fs::create_dir_all(&target).map_err(|error| crate::Error::io(&target, error))?;
+        } else {
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent).map_err(|error| crate::Error::io(parent, error))?;
+            }
+            std::fs::copy(entry.path(), &target)
+                .map_err(|error| crate::Error::io(&target, error))?;
+        }
+    }
+    Ok(())
+}
+
+/// 用硬链接树复制（跨卷或权限不足时回退为整份复制）。
+///
+/// 为什么硬链接：主题目录 6.2 MB × 17 个 case，复制要几百毫秒到几秒；
+/// 硬链接后每个文件只多一个目录项。
+fn link_tree(src: &Path, dst: &Path) -> Result<(), crate::Error> {
+    for entry in WalkDir::new(src).sort_by_file_name() {
+        let entry = entry.map_err(|error| crate::Error::Other(format!("遍历失败：{error}")))?;
+        let rel = entry.path().strip_prefix(src).unwrap_or(entry.path());
+        let target = dst.join(rel);
+        if entry.file_type().is_dir() {
+            std::fs::create_dir_all(&target).map_err(|error| crate::Error::io(&target, error))?;
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| crate::Error::io(parent, error))?;
+        }
+        if std::fs::hard_link(entry.path(), &target).is_err() {
+            // 硬链接失败（跨卷、FAT、权限）→ 回退复制。不打印 warn：
+            // 这是正常的降级路径，打印会让夹具输出变吵。
+            std::fs::copy(entry.path(), &target)
+                .map_err(|error| crate::Error::io(&target, error))?;
+        }
+    }
+    Ok(())
+}
+
+/// 创建一个受管理的临时目录。
+pub fn scratch_dir() -> Result<TempDir, crate::Error> {
+    tempfile::Builder::new()
+        .prefix("sepctl-fixtures-")
+        .tempdir()
+        .map_err(|error| crate::Error::Other(format!("无法创建临时目录：{error}")))
+}
+
+// ── 用例表自检 ───────────────────────────────────────────────────────────────────
+
+/// 断言用例表与 ARCH §3.1 的期望一致。
+///
+/// 这条自检是"清单先于实现"的守卫：谁把 `CASES` 改错（少一条断言、多一个 case），
+/// 单测会直接红，而不是等到验收时才发现数字对不上。
+pub const FIXTURES_CASE_COUNT: usize = 16;
+/// ARCH §3.1：`fixtures` 断言合计。
+pub const FIXTURES_ASSERTION_COUNT: usize = 49;
+/// ARCH §3.1：`jsonld` use case 数。
+pub const JSONLD_CASE_COUNT: usize = 1;
+/// ARCH §3.1：`jsonld` 断言数。
+pub const JSONLD_ASSERTION_COUNT: usize = 4;
+/// ARCH §3.1：合计 `zola build` 次数。
+pub const TOTAL_BUILD_COUNT: usize = 16;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn case_counts_match_the_spec() {
+        assert_eq!(cases_of(Suite::Fixtures).len(), FIXTURES_CASE_COUNT);
+        assert_eq!(assertion_total(Suite::Fixtures), FIXTURES_ASSERTION_COUNT);
+        assert_eq!(cases_of(Suite::Jsonld).len(), JSONLD_CASE_COUNT);
+        assert_eq!(assertion_total(Suite::Jsonld), JSONLD_ASSERTION_COUNT);
+        assert_eq!(
+            CASES.iter().map(|case| case.build_count()).sum::<usize>(),
+            TOTAL_BUILD_COUNT
+        );
+    }
+
+    #[test]
+    fn case_ids_and_names_are_unique() {
+        let mut ids: Vec<&str> = CASES.iter().map(|case| case.id).collect();
+        ids.sort_unstable();
+        let before = ids.len();
+        ids.dedup();
+        assert_eq!(ids.len(), before, "case id 重复");
+
+        let mut names: Vec<&str> = CASES.iter().map(|case| case.name).collect();
+        names.sort_unstable();
+        let before = names.len();
+        names.dedup();
+        assert_eq!(names.len(), before, "case name 重复");
+    }
+
+    #[test]
+    fn assertion_codes_are_prefixed_by_their_case_id() {
+        for case in CASES {
+            for phase in case.phases {
+                for assertion in phase.assertions {
+                    assert!(
+                        assertion.code.starts_with(case.id),
+                        "{} 的断言编号 {} 与 case id 不匹配",
+                        case.id,
+                        assertion.code
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_f7_skips_the_build() {
+        let no_build: Vec<&str> = CASES
+            .iter()
+            .filter(|case| case.build_count() < case.phases.len())
+            .map(|case| case.id)
+            .collect();
+        assert_eq!(no_build, vec!["F7"]);
+    }
+
+    #[test]
+    fn materialize_and_provision_write_the_expected_layout() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let tmp = scratch_dir().expect("临时目录");
+        let theme = materialize_theme(&root, tmp.path()).expect("铺主题");
+        // 主题必须带 templates/ theme.toml 与 static/，且 mathjax 只剩桩。
+        assert!(theme.join("templates/base.html").is_file());
+        assert!(theme.join("theme.toml").is_file());
+        assert!(theme.join("static/css/tokens.css").is_file());
+        let mathjax = theme.join("static/mathjax");
+        let count = std::fs::read_dir(&mathjax).expect("mathjax 目录").count();
+        assert_eq!(
+            count, 1,
+            "mathjax 只应留一个 tex-svg.js 桩，实测 {count} 项"
+        );
+        assert!(mathjax.join("tex-svg.js").is_file());
+
+        let case = cases_of(Suite::Fixtures)[0];
+        let site = provision_site(tmp.path(), &theme, case).expect("铺站点");
+        assert!(site.join("zola.toml").is_file());
+        assert!(site.join("content/_index.md").is_file());
+        assert!(site
+            .join("themes")
+            .join(case.theme_name)
+            .join("theme.toml")
+            .is_file());
+    }
+
+    #[test]
+    fn assertion_checkers_behave() {
+        let tmp = scratch_dir().expect("临时目录");
+        let site = tmp.path();
+        std::fs::create_dir_all(site.join("public")).expect("建 public");
+        std::fs::write(site.join("public/a.html"), "<p>hello</p>").expect("写");
+
+        assert!(
+            check_assertion(site, &a("X-①", Assert::FileExists("public/a.html")), false).is_none()
+        );
+        assert!(check_assertion(
+            site,
+            &a("X-②", Assert::FileExists("public/nope.html")),
+            false
+        )
+        .is_some());
+        assert!(check_assertion(
+            site,
+            &a("X-③", Assert::Contains("public/a.html", "hello")),
+            false
+        )
+        .is_none());
+        assert!(check_assertion(
+            site,
+            &a("X-④", Assert::NotContains("public/a.html", "bye")),
+            false
+        )
+        .is_none());
+        assert!(check_assertion(
+            site,
+            &a("X-⑤", Assert::NotContains("public/a.html", "hello")),
+            false
+        )
+        .is_some());
+        assert!(
+            check_assertion(site, &a("X-⑥", Assert::TreeNotContains("hello")), false).is_some()
+        );
+        assert!(check_assertion(site, &a("X-⑦", Assert::TreeNotContains("bye")), false).is_none());
+        // F6 的二选一：构建失败时无条件通过。
+        assert!(check_assertion(
+            site,
+            &a("X-⑧", Assert::BuildFailsOrTreeClean("hello")),
+            true
+        )
+        .is_none());
+        assert!(check_assertion(
+            site,
+            &a("X-⑨", Assert::BuildFailsOrTreeClean("hello")),
+            false
+        )
+        .is_some());
+    }
+
+    #[test]
+    fn site_rejects_assertion_uses_in_process_check_site() {
+        let tmp = scratch_dir().expect("临时目录");
+        let site = tmp.path();
+        std::fs::write(
+            site.join("sep-site.toml"),
+            "github = \"javascript:alert(1)\"\n",
+        )
+        .expect("写");
+        assert!(
+            check_assertion(site, &a("X-①", Assert::SiteRejects("sep-site.toml")), false).is_none()
+        );
+        std::fs::write(site.join("sep-site.toml"), "license = \"MIT\"\n").expect("写");
+        assert!(
+            check_assertion(site, &a("X-①", Assert::SiteRejects("sep-site.toml")), false).is_some()
+        );
+    }
+}

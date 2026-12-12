@@ -7,6 +7,7 @@
 pub mod audit;
 pub mod browser;
 pub mod docs;
+pub mod fixtures;
 pub mod gates;
 pub mod i18n;
 pub mod links;

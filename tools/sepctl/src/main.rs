@@ -105,9 +105,15 @@ enum Command {
 
     /// JSON-LD 转义夹具（原 scripts/jsonld-fixture.sh）。
     Jsonld {
+        /// 保留临时站点目录并打印路径。
+        #[arg(long)]
+        keep: bool,
         /// zola 可执行文件路径。
         #[arg(long)]
         zola: Option<std::path::PathBuf>,
+        /// 仓库根。
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
     },
 
     /// 第三方产物完整性校验（原 scripts/verify-third-party-lock.py）。
@@ -371,8 +377,27 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         } => cmd::links::run(allowlist, concurrency, timeout, format),
         Command::Reuse { reuse, spdx_allow } => cmd::reuse::run(reuse, spdx_allow, format),
         Command::Browser { .. } => cmd::browser::run(format),
-        Command::Fixtures { .. } => cmd::not_implemented("fixtures"),
-        Command::Jsonld { .. } => cmd::not_implemented("jsonld"),
+        Command::Fixtures {
+            case,
+            keep,
+            list_cases,
+            zola,
+            root,
+        } => {
+            if list_cases {
+                cmd::fixtures::list_cases(sepctl_core::fixtures::Suite::Fixtures, format)
+            } else {
+                cmd::fixtures::run_suite(
+                    sepctl_core::fixtures::Suite::Fixtures,
+                    case.as_deref(),
+                    keep,
+                    zola,
+                    root,
+                    format,
+                )
+            }
+        }
+        Command::Jsonld { keep, zola, root } => cmd::fixtures::run_jsonld(keep, zola, root, format),
         Command::ThemeContract { .. } => cmd::not_implemented("theme-contract"),
         Command::InstallCheck { .. } => cmd::not_implemented("install-check"),
         Command::Metrics { .. } => cmd::not_implemented("metrics"),

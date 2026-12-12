@@ -1,0 +1,408 @@
+//! 夹具站点的**字面量内容**：每个 case 要写哪些文件、每个文件写什么。
+//!
+//! 逐条抄自 `scripts/fixture-build.sh` 的 heredoc 与 `scripts/jsonld-fixture.sh`。
+//! 抄写规则：
+//!   * 一律以 `\n` 结尾（`.gitattributes` 是 `eol=lf`；Windows 上也显式写 `\n`，
+//!     避免 Zola 的 front matter 解析在不同行尾下产生差异）；
+//!   * bash 的 `<<'TOML'` / `<<'MD'` / `<<'JSON'` 是**不解释转义**的，所以
+//!     `java\tscript:` 在文件里就是「反斜杠 + t」两个字符，由 TOML/JSON 解析器
+//!     转成真正的制表符。在 Rust 里对应写 `java\\tscript:`（普通字符串）或
+//!     `java\tscript:`（`r#"` 原样字符串）；
+//!   * 1×1 PNG 直接内嵌字节，不再依赖 base64 解码器（少一个依赖、少一处错位风险）。
+
+use super::{bytes, text, Write};
+
+// ── 复用片段 ─────────────────────────────────────────────────────────────────────
+
+/// 中文首页正文（F1/F3/F4a/F4d/F5/F9/F10/F11/F13 共用）。
+pub const HOME_ZH: &str = "+++\ntitle = \"首页\"\n+++\n正文。\n";
+
+/// 1×1 PNG（F5 的 `static/pixel.png`，与 bash 里 `base64 -d` 的结果逐字节相同）。
+pub const PIXEL_PNG: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x04, 0x00, 0x00, 0x00, 0xb5, 0x1c, 0x0c,
+    0x02, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0xfc, 0xff, 0x1f, 0x00,
+    0x03, 0x03, 0x02, 0x00, 0xef, 0xbf, 0xa7, 0xdb, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+    0xae, 0x42, 0x60, 0x82,
+];
+
+// ── F1：主题目录改名 + 无 sep-site.toml ─────────────────────────────────────────
+
+pub const F1_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Fixture\"
+theme = \"renamed-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+// ── F2：RTL 双语 + 站点 i18n 差量覆盖 ───────────────────────────────────────────
+
+pub const F2_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[languages.ar]
+title = \"اختبار\"
+";
+
+pub const F2_I18N_ZH: &str = "toc = \"检索\"\n";
+
+pub const F2_HOME_AR: &str = "+++\ntitle = \"الرئيسية\"\n+++\nنص.\n";
+
+pub const F2_PAGE: &str = "+++\ntitle = \"正文页\"\n+++\n## 小节\n\n正文。\n";
+
+// ── F3：Analytics 最小配置 ──────────────────────────────────────────────────────
+
+pub const F3_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Analytics Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+pub const F3_SITE: &str = "\
+[brand]
+zh = \"Analytics Fixture\"
+
+[analytics]
+service = \"google\"
+id = \"G-TEST123456\"
+";
+
+// ── F4a：config.extra 回退 ──────────────────────────────────────────────────────
+
+pub const F4A_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Analytics Edge\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.analytics]
+service = \"google\"
+id = \"G-EXTRA123456\"
+";
+
+// ── F4b：站点优先、非法 ID 不回退 ───────────────────────────────────────────────
+
+pub const F4B_SITE: &str = "\
+[brand]
+zh = \"Analytics Edge\"
+
+[analytics]
+service = \"google\"
+id = \"UA-LEGACY123\"
+";
+
+// ── F4c：大小写 + respect_dnt + send_page_view ─────────────────────────────────
+
+/// `service = "Google"`：大小写不敏感的验收点（旧 check-site.py 只收小写）。
+pub const F4C_SITE: &str = "\
+[brand]
+zh = \"Analytics Edge\"
+
+[analytics]
+service = \"Google\"
+id = \"G-EDGE123456\"
+respect_dnt = true
+send_page_view = false
+";
+
+// ── F4d：CSP 与 GA 共存 ────────────────────────────────────────────────────────
+
+pub const F4D_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Analytics CSP\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+csp = true
+";
+
+pub const F4D_SITE: &str = "\
+[brand]
+zh = \"Analytics CSP\"
+
+[analytics]
+service = \"google\"
+id = \"G-CSP123456\"
+";
+
+// ── F5：组件属性白名单 ─────────────────────────────────────────────────────────
+
+pub const F5_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Components Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+/// `onerror` / `onclick` 是故意写进去的：它们必须被短代码的属性白名单丢弃。
+pub const F5_COMPONENTS: &str = "\
++++
+title = \"组件\"
++++
+{{<image src=\"pixel.png\" alt=\"占位\" onerror=\"alert(1)\" fetchpriority=\"high\" />}}
+
+{{<figure src=\"pixel.png\" alt=\"图\" caption=\"说明\" onclick=\"alert(1)\" />}}
+";
+
+// ── F6：javascript: 图片地址 ────────────────────────────────────────────────────
+
+pub const F6_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Bad Image Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+pub const F6_HOME: &str = "\
++++
+title = \"首页\"
++++
+{{<image src=\"javascript:alert(1)\" alt=\"坏图\" />}}
+";
+
+// ── F7：站点身份 URL scheme ────────────────────────────────────────────────────
+
+pub const F7_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Bad URL Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+pub const F7_SITE: &str = "\
+github = \"javascript:alert(document.domain)\"
+
+[brand]
+zh = \"Bad URL\"
+
+[[nav]]
+key = \"nav_home\"
+url = \"javascript:alert(1)\"
+labels = { zh = \"首页\" }
+";
+
+// ── F8：功能开关 ────────────────────────────────────────────────────────────────
+
+pub const F8_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Switch Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+math = false
+copy_code = false
+lightbox = false
+pagefind = false
+";
+
+pub const F8_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
+
+/// 页面级 `math = true` 必须能压过站点级 `math = false`。
+pub const F8_PAGE: &str = "\
++++
+title = \"页\"
+[extra]
+math = true
++++
+正文。
+";
+
+// ── F9：界面文案配置层 ──────────────────────────────────────────────────────────
+
+pub const F9_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"i18n Extra\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep.i18n.zh]
+skip = \"跳到主要内容\"
+";
+
+// ── F10：导航 href 的 scheme 白名单 ─────────────────────────────────────────────
+
+pub const F10_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Nav Scheme\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+pub const F10_SITE: &str = "\
+[brand]
+zh = \"Nav Scheme\"
+
+[[nav]]
+text = \"安全\"
+url = \"javascript:alert(1)\"
+
+[[nav]]
+text = \"正常\"
+url = \"https://example.com/\"
+";
+
+// ── F11：父分区 [extra] 覆盖 ───────────────────────────────────────────────────
+
+pub const F11_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Section Setting\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+pub const F11_HOME: &str = "+++\ntitle = \"首页\"\n+++\n";
+
+pub const F11_SECTION: &str = "\
++++
+title = \"分区\"
+[extra]
+copy_code = false
++++
+";
+
+pub const F11_PAGE: &str = "+++\ntitle = \"子页\"\n+++\n正文。\n";
+
+// ── F12：数据驱动侧栏 ──────────────────────────────────────────────────────────
+
+pub const F12_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[languages.en]
+title = \"Sidebar Data\"
+";
+
+/// 注意 `java\tscript:alert(1)`：JSON 里 `\t` 是制表符转义，解析后是真正的 TAB。
+pub const F12_SIDEBAR: &str = r#"{
+  "groups": [
+    {
+      "title": "数据目录",
+      "key": "root",
+      "items": [
+        { "title": "首页", "path": "@/_index.md", "key": "_index" },
+        { "title": "分区", "path": "@/demo/_index.md", "key": "demo", "children": [
+          { "title": "示例页", "path": "@/demo/page.md", "key": "demo/page" },
+          { "title": "外部链接", "href": "https://example.com/" },
+          { "title": "坏链接", "href": "java\tscript:alert(1)" }
+        ] }
+      ]
+    }
+  ]
+}
+"#;
+
+pub const F12_SIDEBAR_EN: &str = r#"{
+  "groups": [
+    { "title": "Data contents", "key": "root", "items": [
+      { "title": "Home", "path": "@/_index.md", "key": "_index" },
+      { "title": "Demo", "path": "@/demo/_index.md", "key": "demo", "children": [
+        { "title": "Example page", "path": "@/demo/page.md", "key": "demo/page" }
+      ] }
+    ] }
+  ]
+}
+"#;
+
+pub const F12_HOME: &str = "+++\ntitle = \"首页\"\n+++\n";
+
+pub const F12_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
+
+pub const F12_PAGE: &str = "+++\ntitle = \"页\"\n+++\n正文。\n";
+
+pub const F12_PAGE_EN: &str = "+++\ntitle = \"Page\"\n+++\nBody.\n";
+
+// ── F13：控制字符走私 scheme ───────────────────────────────────────────────────
+
+pub const F13_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Control Scheme\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+/// `java\tscript:` 在 TOML 里解析后是 `java<TAB>script:`——浏览器解析 URL 时会剥掉 TAB，
+/// 于是变成 `javascript:`。check-site 必须先拒绝它。
+pub const F13_SITE: &str = "\
+[brand]
+zh = \"Control Scheme\"
+
+[[nav]]
+text = \"坏链接\"
+url = \"java\\tscript:alert(1)\"
+
+[[nav]]
+text = \"正常\"
+url = \"https://example.com/\"
+";
+
+// ── F14：JSON-LD 转义 ─────────────────────────────────────────────────────────
+
+pub const F14_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"JSON-LD Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+# JSON-LD 属 SEP 预设；不启用 preset 时页面不输出结构化数据。
+[extra.sep]
+preset = \"sep-cn\"
+";
+
+pub const F14_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
+
+pub const F14_BAD: &str = "\
++++
+title = \"</script><script>alert(1)</script>\"
+description = \"poc\"
+weight = 1
++++
+正文。
+";
+
+// ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
+
+/// F5 的 `static/pixel.png`（二进制写入）。
+pub fn pixel_png() -> Write {
+    bytes("static/pixel.png", PIXEL_PNG)
+}
+
+/// 把一个文本常量包成 Write（路径 + 内容）。
+pub const fn w(path: &'static str, body: &'static str) -> Write {
+    text(path, body)
+}
