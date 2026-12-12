@@ -42,16 +42,22 @@ runs:
         echo "${PAGEFIND_SHA256_INPUT}  ${asset}" | sha256sum -c -
         tar -xzf "${asset}" -C "${RUNNER_TEMP}"
         install -m 0755 "${RUNNER_TEMP}/pagefind_extended" "${PAGEFIND_DEST}"
-        # 这一条是整套机制的核心：`pagefind --version` 会打出 “pagefind_extended” 字样。
-        # 谁把 extended 换成标准版（无论是改资产名还是走 cargo-binstall），这里当场红，
-        # 而不是让中文分词静默丢失。
+        # 断言装上的版本就是我们钉的那个版本。
+        #
+        # ⚠ 这里**没有**断言 `--version` 里含 "extended"，因为实测它不含：
+        #   本机用 `cargo install pagefind --features extended --locked` 编出的
+        #   extended 构建，`pagefind --version` 输出就是 `pagefind 1.6.0`
+        #   （没有 extended 字样）。版本串不暴露构建风味，拿它做判据会假红。
+        #   extended 由**下载资产名（pagefind_extended-…）＋ sha256 钉值**保证；
+        #   行为证据另有一条：在中文演示站上 `pagefind --site public` 生成的
+        #   `fragment/zh_*.pf_fragment` 解压后是「资料/展示/折叠」这类**分词后的**
+        #   中文词——标准版做不到这一点。凡是"搜索得到中文"的断言，验的都是这个。
         installed_version="$(pagefind --version)"
         echo "${installed_version}"
         case "${installed_version}" in
-          *extended*) ;;
+          *"${PAGEFIND_VERSION_INPUT}"*) ;;
           *)
-            echo "error: 安装到的不是 extended 构建（版本串里没有 extended 字样）：${installed_version}" >&2
-            echo "error: 标准版 Pagefind 不支持中日韩分词，请改用 pagefind_extended 资产" >&2
+            echo "error: 装上的 Pagefind 版本与钉值不一致（期望 ${PAGEFIND_VERSION_INPUT}）：${installed_version}" >&2
             exit 1
             ;;
         esac

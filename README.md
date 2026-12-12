@@ -136,15 +136,21 @@ pagefind --version        # 输出里必须含 extended
 Pagefind 是 Rust 程序，不依赖 Node。三条获取路径都行：
 
 - GitHub Releases 下 `pagefind_extended-*` 资产（**推荐**，可校验 sha256）；
-- `cargo install pagefind --features extended`；
+- `cargo install pagefind --features extended --locked`（本仓本地验证用的就是这条）；
 - `python -m pip install 'pagefind[extended]'`。
 
 ⚠ 三条路径都必须带 extended：`cargo install pagefind`（不带 `--features extended`）、
 `pip install pagefind`（不带 `[extended]`）装的是**标准版，不支持中日韩分词**，
-中文站点的搜索结果会缺词。本仓的 CI 走第一条，并把安装收进
-`.github/actions/install-pagefind/action.yml`（下载 → sha256 校验 → 解压 → 安装 →
-断言 `pagefind --version` 含 `extended`）；版本与钉值只写在两份 workflow 的 `env:` 里，
-由 `sepctl vendor-pins --check` 守着不许漂移。
+中文站点的搜索结果会缺词。
+
+⚠ `pagefind --version` **不暴露构建风味**：extended 构建输出同样是 `pagefind 1.6.0`。
+所以"是不是 extended"不能靠版本串判，只能靠①下载资产名（`pagefind_extended-…`）
+加 sha256 钉值，②行为验证——在中文站点上跑一次，`pagefind/fragment/zh_*.pf_fragment`
+解压后应当出现「资料」「折叠」这类**分词后的**中文词；标准版生成的索引里没有它们。
+
+本仓的 CI 走第一条，并把安装收进 `.github/actions/install-pagefind/action.yml`
+（下载 → sha256 校验 → 解压 → 安装 → 断言版本与钉值一致）；版本与钉值只写在两份
+workflow 的 `env:` 里，由 `sepctl vendor-pins --check` 守着不许漂移。
 
 ## 站点身份（sep-site.toml）
 
