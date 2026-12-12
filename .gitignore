@@ -11,5 +11,9 @@ nul
 zola
 .vercel/
 
-# Rust 工具的编译产物
-tools/audit/target/
+# Rust 工具的编译产物（workspace 根在 tools/，产物落 tools/target/）
+tools/target/
+
+# 门禁与浏览器套件落盘的报告（CI 以 artifact 上传，不入库）
+reports/
+

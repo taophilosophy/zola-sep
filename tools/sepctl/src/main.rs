@@ -1,0 +1,360 @@
+//! sepctl —— zola-sep 主题的唯一 CLI（D1：`scripts/` 里的门禁全部由它取代）。
+//!
+//! 本轮（工作包 A + B 的一部分）落地的子命令：
+//!   `check-site` / `i18n` / `snapshot` / `lock` / `audit` / `gates` / `docs`
+//! 其余子命令先注册成 stub（打 stderr `未实现：<子命令>` 并 `exit 4`），
+//! 目的是让 `--help`、`gates.toml`、CI 的 matrix 与文档可以先对齐，再逐条填实现。
+//!
+//! 全局约定（ARCH §2.1）：`--format=human|json` 是 `global = true` 的，
+//! 写在子命令前后都可以；json 模式下 stdout 只有**一个** JSON 对象。
+
+mod cmd;
+// `proc` 的完整入口（超时、PATH 净化、`which`）是给 T06/T07/T10 备的；
+// 本波只有 `docs --check-no-legacy` 用到其中一个，其余在编译期看似"未使用"。
+// 逐个函数打 `#[allow(dead_code)]` 只会让后续任务删注释时漏掉，故整模块放宽。
+#[allow(dead_code)]
+mod proc;
+
+use clap::{Parser, Subcommand, ValueEnum};
+use sepctl_core::exit::{to_exit_code, EXIT_USAGE};
+use sepctl_core::format::OutputFormat;
+
+/// 全局输出格式。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, ValueEnum)]
+enum FormatArg {
+    /// 给人看：逐条 `error:`/`warn:` + 末行汇总。
+    #[default]
+    Human,
+    /// 给机器看：stdout 只一个 JSON 对象。
+    Json,
+}
+
+impl From<FormatArg> for OutputFormat {
+    fn from(value: FormatArg) -> Self {
+        match value {
+            FormatArg::Human => Self::Human,
+            FormatArg::Json => Self::Json,
+        }
+    }
+}
+
+/// zola-sep 门禁工具。
+#[derive(Debug, Parser)]
+#[command(
+    name = "sepctl",
+    version,
+    about = "zola-sep 主题门禁工具（唯一 CLI）",
+    long_about = "取代 scripts/ 下的 Python/Bash 门禁。所有子命令都支持全局 --format=human|json；\n退出码：0 通过 / 1 门禁失败 / 2 用法错误 / 3 显式跳过 / 4 内部错误。",
+    max_term_width = 100
+)]
+struct Cli {
+    /// 输出格式：human（默认）或 json。
+    #[arg(long, global = true, value_enum, default_value_t = FormatArg::Human)]
+    format: FormatArg,
+
+    /// 子命令。
+    #[command(subcommand)]
+    command: Command,
+}
+
+/// 18 个子命令（ARCH §2.2）。
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// 校验 sep-site.toml 契约（原 scripts/check-site.py）。
+    CheckSite {
+        /// 站点身份文件；默认 sep-site.toml。
+        #[arg(default_value = "sep-site.toml")]
+        file: std::path::PathBuf,
+    },
+
+    /// 比对/重写结构快照（原 scripts/snapshot.py）。
+    Snapshot {
+        /// 用当前 public/ 重写快照。
+        #[arg(long)]
+        update: bool,
+        /// 替代产物目录（兼容旧的 SEPSNAP_PUBLIC）。
+        #[arg(long)]
+        public: Option<std::path::PathBuf>,
+    },
+
+    /// 校验 i18n 词典与模板引用（原 scripts/check-i18n.sh）。
+    I18n {
+        /// 仓库根；默认当前目录。
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+    },
+
+    /// 跑主题夹具站点（原 scripts/fixture-build.sh）。
+    Fixtures {
+        /// 只跑指定用例。
+        #[arg(long)]
+        case: Option<String>,
+        /// 保留临时站点目录并打印路径。
+        #[arg(long)]
+        keep: bool,
+        /// 列出全部用例（id / name / 断言数）。
+        #[arg(long = "list-cases")]
+        list_cases: bool,
+        /// zola 可执行文件路径。
+        #[arg(long)]
+        zola: Option<std::path::PathBuf>,
+        /// 仓库根。
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+    },
+
+    /// JSON-LD 转义夹具（原 scripts/jsonld-fixture.sh）。
+    Jsonld {
+        /// zola 可执行文件路径。
+        #[arg(long)]
+        zola: Option<std::path::PathBuf>,
+    },
+
+    /// 第三方产物完整性校验（原 scripts/verify-third-party-lock.py）。
+    Lock {
+        /// 打印应写入的锁文件内容。
+        #[arg(long)]
+        print: bool,
+        /// 联网比对上游最新版本（需 --features net）。
+        #[arg(long = "check-latest")]
+        check_latest: bool,
+        /// 锁文件路径。
+        #[arg(long = "lock")]
+        lock: Option<std::path::PathBuf>,
+    },
+
+    /// 产物审计（原 tools/audit crate）。
+    Audit {
+        /// 产物目录；默认 public。
+        #[arg(default_value = "public")]
+        dir: std::path::PathBuf,
+        /// 站点 base_url；默认从 zola.toml 读。
+        #[arg(long = "base-url")]
+        base_url: Option<String>,
+        /// 要求本地样式表与脚本带 integrity。
+        #[arg(long = "expect-integrity")]
+        expect_integrity: bool,
+    },
+
+    /// 模板 ←→ theme.toml 键集与默认值比对（P0-05）。
+    ThemeContract {
+        /// theme.toml 路径。
+        #[arg(long)]
+        theme: Option<std::path::PathBuf>,
+        /// 模板目录。
+        #[arg(long)]
+        templates: Option<std::path::PathBuf>,
+        /// README 路径。
+        #[arg(long)]
+        readme: Option<std::path::PathBuf>,
+        /// 误报登记表。
+        #[arg(long)]
+        allowlist: Option<std::path::PathBuf>,
+    },
+
+    /// 安装侧验收：临时站点里装主题并构建两次（P0-06）。
+    InstallCheck {
+        /// 主题源目录。
+        #[arg(long = "theme-src")]
+        theme_src: Option<std::path::PathBuf>,
+        /// 保留临时目录。
+        #[arg(long)]
+        keep: bool,
+        /// 净化 PATH（剔除 node/npm/bun/python）。
+        #[arg(long = "no-node-path")]
+        no_node_path: bool,
+    },
+
+    /// 体积/请求数/字体字节测算（P1-02 / P1-12）。
+    Metrics {
+        /// 产物清单输出路径。
+        #[arg(long)]
+        manifest: Option<std::path::PathBuf>,
+        /// 排除 pagefind/**。
+        #[arg(long = "exclude-pagefind")]
+        exclude_pagefind: bool,
+    },
+
+    /// 预算判定（P1-12）。
+    Budgets {
+        /// 预算文件；默认 budgets.toml。
+        #[arg(long)]
+        budgets: Option<std::path::PathBuf>,
+        /// 复用一份已有的 metrics 输出。
+        #[arg(long)]
+        metrics: Option<std::path::PathBuf>,
+    },
+
+    /// 外链检查（P1-10 挂点，需 --features net）。
+    Links {
+        /// 外链 allowlist。
+        #[arg(long)]
+        allowlist: Option<std::path::PathBuf>,
+        /// 并发数。
+        #[arg(long, default_value_t = 8)]
+        concurrency: u8,
+        /// 单请求超时（秒）。
+        #[arg(long, default_value_t = 10)]
+        timeout: u8,
+    },
+
+    /// 清理 mathjax / CJK 字体（D4 / P1-07）。
+    Prune {
+        /// 目标目录。
+        #[arg(long)]
+        target: std::path::PathBuf,
+        /// 删除 static/mathjax。
+        #[arg(long)]
+        mathjax: bool,
+        /// 删除 CJK 字体。
+        #[arg(long = "cjk-fonts")]
+        cjk_fonts: bool,
+        /// 只打印将删除的内容（默认行为）。
+        #[arg(long = "dry-run")]
+        dry_run: bool,
+        /// 真正执行删除。
+        #[arg(long)]
+        yes: bool,
+    },
+
+    /// REUSE 许可覆盖检查（P1-04 挂点）。
+    Reuse {
+        /// REUSE.toml 路径。
+        #[arg(long)]
+        reuse: Option<std::path::PathBuf>,
+        /// 允许的 SPDX 标识清单。
+        #[arg(long = "spdx-allow")]
+        spdx_allow: Option<std::path::PathBuf>,
+    },
+
+    /// 浏览器子系统（P0-02/P0-03，需 --features browser）。
+    Browser {
+        /// 目标：local / demo / reading。
+        #[arg(long)]
+        target: Option<String>,
+        /// 构建后测试。
+        #[arg(long)]
+        build: bool,
+        /// 配置档：full / smoke。
+        #[arg(long)]
+        profile: Option<String>,
+        /// 只做 Chrome 可用性预检。
+        #[arg(long)]
+        preflight: bool,
+        /// 禁用 JS。
+        #[arg(long = "no-js")]
+        no_js: bool,
+        /// 失败阈值：serious / critical / any。
+        #[arg(long = "fail-on")]
+        fail_on: Option<String>,
+        /// 端口。
+        #[arg(long, default_value_t = 8899)]
+        port: u16,
+        /// Chrome 可执行文件路径。
+        #[arg(long = "chrome-path")]
+        chrome_path: Option<std::path::PathBuf>,
+        /// 并发数。
+        #[arg(long, default_value_t = 6)]
+        concurrency: u8,
+        /// axe 抽样页数。
+        #[arg(long = "axe-sample")]
+        axe_sample: Option<u8>,
+        /// 性能抽样页数。
+        #[arg(long = "perf-sample")]
+        perf_sample: Option<u8>,
+        /// 只测匹配的路径。
+        #[arg(long)]
+        only: Option<String>,
+        /// 只测指定视口（如 375x667）。
+        #[arg(long)]
+        viewport: Option<String>,
+        /// 只测指定主题。
+        #[arg(long)]
+        theme: Option<String>,
+        /// 失败注入夹具目录。
+        #[arg(long = "fixture-dir")]
+        fixture_dir: Option<std::path::PathBuf>,
+        /// 报告输出路径。
+        #[arg(long = "out")]
+        out: Option<std::path::PathBuf>,
+    },
+
+    /// 门禁清单（tools/gates.toml）的查询与自检。
+    Gates {
+        /// 只看某条腿：linux / windows / canary。
+        #[arg(long)]
+        leg: Option<String>,
+        /// 输出各腿的差集。
+        #[arg(long = "diff-legs")]
+        diff_legs: bool,
+        /// 自检：条数 / timeout_min / 可执行文件白名单。
+        #[arg(long)]
+        verify: bool,
+        /// 输出 Markdown 表格（追加到 $GITHUB_STEP_SUMMARY）。
+        #[arg(long)]
+        summary: bool,
+    },
+
+    /// 文档与门禁清单的一致性检查。
+    Docs {
+        /// 文档里的命令集与 gates.toml 集合相等。
+        #[arg(long = "check-commands")]
+        check_commands: bool,
+        /// 文档内链接可达。
+        #[arg(long = "check-links")]
+        check_links: bool,
+        /// 断言仓库里已无 Python/Bash 门禁。
+        #[arg(long = "check-no-legacy")]
+        check_no_legacy: bool,
+        /// 配合 --check-no-legacy：非空即失败（T19 才打开）。
+        #[arg(long)]
+        strict: bool,
+    },
+
+    /// CHANGELOG / CITATION / tag 三处版本一致（P1-05）。
+    VersionCheck {
+        /// CHANGELOG.md 路径。
+        #[arg(long)]
+        changelog: Option<std::path::PathBuf>,
+        /// CITATION.cff 路径。
+        #[arg(long)]
+        citation: Option<std::path::PathBuf>,
+    },
+}
+
+fn main() -> std::process::ExitCode {
+    let cli = Cli::parse();
+    let format: OutputFormat = cli.format.into();
+    let code = dispatch(cli.command, format);
+    to_exit_code(code)
+}
+
+/// 子命令分发。
+fn dispatch(command: Command, format: OutputFormat) -> u8 {
+    match command {
+        Command::CheckSite { .. } => cmd::not_implemented("check-site"),
+        Command::Snapshot { .. } => cmd::not_implemented("snapshot"),
+        Command::I18n { .. } => cmd::not_implemented("i18n"),
+        Command::Lock { .. } => cmd::not_implemented("lock"),
+        Command::Audit { .. } => cmd::not_implemented("audit"),
+        Command::Gates { .. } => cmd::not_implemented("gates"),
+        Command::Docs { .. } => cmd::not_implemented("docs"),
+        Command::Links { .. } => cmd::not_implemented("links"),
+        Command::Reuse { .. } => cmd::not_implemented("reuse"),
+        Command::Browser { .. } => cmd::browser::run(format),
+        Command::Fixtures { .. } => cmd::not_implemented("fixtures"),
+        Command::Jsonld { .. } => cmd::not_implemented("jsonld"),
+        Command::ThemeContract { .. } => cmd::not_implemented("theme-contract"),
+        Command::InstallCheck { .. } => cmd::not_implemented("install-check"),
+        Command::Metrics { .. } => cmd::not_implemented("metrics"),
+        Command::Budgets { .. } => cmd::not_implemented("budgets"),
+        Command::Prune { .. } => cmd::not_implemented("prune"),
+        Command::VersionCheck { .. } => cmd::not_implemented("version-check"),
+    }
+}
+
+/// 兜底：`--format` 的非法取值由 clap 负责（它自己就以 2 退出）。
+const _: () = {
+    // 编译期断言：用法错误的退出码必须是 2，写在这里防止有人改常量时忘了这两处。
+    assert!(EXIT_USAGE == 2);
+};

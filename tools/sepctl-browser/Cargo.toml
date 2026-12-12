@@ -1,0 +1,16 @@
+[package]
+name = "sepctl-browser"
+description = "sepctl 的浏览器子系统（本轮为空壳，T10–T13 填充实现）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# 本轮**故意零依赖**：T01 的验收要求默认构建的 `cargo tree -p sepctl`
+# 里不出现 chromiumoxide/tokio/reqwest/tiny_http，空壳是最省事的证明。
+# T10 再按 ARCH §4.2 引入 chromiumoxide 0.9.1 + tokio + tiny_http。
+[dependencies]

@@ -1,0 +1,29 @@
+# sepctl —— zola-sep 主题的门禁工具链（唯一 workspace 根）。
+#
+# 为什么 workspace 根放在 tools/ 而不是仓库根：主题仓库的根是 Zola 站点/主题目录，
+# 放 Cargo.toml 会让 `zola build` 的目录遍历与 `cargo` 的 target/ 相互污染；
+# 并且下游站点以 submodule 方式引入主题时只需要一个可独立编译的子目录。
+#
+# 三个 crate 的边界（ARCH §1.1）：
+#   sepctl-core    —— 纯逻辑库，不碰网络、不碰浏览器，默认编译；
+#   sepctl         —— 唯一 bin，clap 子命令编排；
+#   sepctl-browser —— 浏览器子系统，只经 `sepctl` 的可选依赖 + feature `browser` 引入。
+# 因此默认构建的 `cargo tree -p sepctl` 不含 chromiumoxide/tokio/reqwest/tiny_http。
+
+[workspace]
+resolver = "2"
+members = ["sepctl-core", "sepctl", "sepctl-browser"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+license = "BSD-2-Clause"
+repository = "https://github.com/taophilosophy/zola-sep"
+
+# 门禁工具不需要 unsafe；写死在 workspace 层，避免逐个 crate 声明时漏掉一个。
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

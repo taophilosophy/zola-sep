@@ -1,0 +1,6 @@
+# 固定 stable + clippy/rustfmt：CI 与本地跑同一条工具链；`--locked` 已经锁依赖，
+# 这里再锁"编译器的能力面"，避免某次 nightly 提升引入新的 lint 让门禁莫名变红。
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
