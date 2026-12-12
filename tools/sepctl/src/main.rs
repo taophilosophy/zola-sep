@@ -333,9 +333,13 @@ fn main() -> std::process::ExitCode {
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
         Command::CheckSite { file } => cmd::site::run(&file, format),
-        Command::Snapshot { .. } => cmd::not_implemented("snapshot"),
+        Command::Snapshot { update, public } => cmd::snapshot::run(update, public, format),
         Command::I18n { root } => cmd::i18n::run(root, format),
-        Command::Lock { .. } => cmd::not_implemented("lock"),
+        Command::Lock {
+            print,
+            check_latest,
+            lock,
+        } => cmd::lock::run(print, check_latest, lock, format),
         Command::Audit { .. } => cmd::not_implemented("audit"),
         Command::Gates {
             leg,

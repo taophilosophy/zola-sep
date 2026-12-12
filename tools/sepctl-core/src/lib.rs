@@ -14,6 +14,8 @@ pub mod exit;
 pub mod format;
 pub mod gates;
 pub mod i18n;
+pub mod lock;
 pub mod site;
+pub mod snapshot;
 
 pub use exit::Error;
