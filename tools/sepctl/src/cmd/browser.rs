@@ -331,6 +331,7 @@ fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
 ///
 /// 三份而不是一份，是因为三个消费者要的东西不一样：机器读 json、人读 summary、
 /// CI 读 junit。只写 json 会让人为了看结论去写 jq。
+#[cfg(feature = "browser")]
 fn write_reports(
     path: &std::path::Path,
     payload: &serde_json::Value,
@@ -356,6 +357,7 @@ fn write_reports(
 }
 
 /// 人读的汇总。
+#[cfg(feature = "browser")]
 fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
     let mut out = String::new();
     out.push_str("# 浏览器测试报告\n\n");
@@ -448,6 +450,7 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
 }
 
 /// JUnit XML（CI 直接消费）。
+#[cfg(feature = "browser")]
 fn junit_xml(report: &sepctl_browser::RunReport) -> String {
     let failures = report.failed_loads();
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -496,6 +499,7 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
 }
 
 /// XML 转义。
+#[cfg(feature = "browser")]
 fn xml_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
