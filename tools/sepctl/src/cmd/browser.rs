@@ -167,6 +167,53 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         root
     };
 
+    let fail_on = args
+        .fail_on
+        .clone()
+        .unwrap_or_else(|| "serious".to_string());
+    // `--no-js` 下 axe 无法运行（它自己是脚本），此时不注入、也不假装跑过。
+    let axe_source = if args.no_js {
+        None
+    } else {
+        match std::fs::read_to_string("tests/vendor/axe-core/axe.min.js") {
+            Ok(source) => Some(source),
+            Err(error) => {
+                eprintln!("error: 读不到 tests/vendor/axe-core/axe.min.js：{error}");
+                return EXIT_FAIL;
+            }
+        }
+    };
+    // allowlist：过期/缺 reason/缺 issue 一律 exit 4（ARCH §6.5 的"不允许匿名豁免"）。
+    let mut allow_rules: Vec<String> = Vec::new();
+    let allowlist_path = std::path::Path::new("tests/browser/allowlist.toml");
+    if allowlist_path.is_file() {
+        match sepctl_core::allowlist::load(
+            allowlist_path,
+            sepctl_core::allowlist::AllowlistKind::Browser,
+        ) {
+            Ok(list) => {
+                if list.has_errors() {
+                    for finding in &list.findings {
+                        eprintln!("{}", finding.human_line());
+                    }
+                    eprintln!("error: allowlist 不可用；先修条目再跑");
+                    return sepctl_core::exit::EXIT_INTERNAL;
+                }
+                allow_rules = list
+                    .entries
+                    .iter()
+                    .filter_map(|entry| entry.fields.get("rule"))
+                    .filter_map(|value| value.as_str())
+                    .filter(|value| !value.is_empty())
+                    .map(ToString::to_string)
+                    .collect();
+            }
+            Err(error) => {
+                eprintln!("error: {error}");
+                return EXIT_FAIL;
+            }
+        }
+    }
     let options = sepctl_browser::BrowserOptions {
         root: serve_root,
         port: args.port,
@@ -174,10 +221,10 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         only: args.only.clone(),
         viewports,
         themes,
-        fail_on: args
-            .fail_on
-            .clone()
-            .unwrap_or_else(|| "serious".to_string()),
+        fail_on: fail_on.clone(),
+        axe_source,
+        axe_threshold: sepctl_browser::axe::Threshold::from_fail_on(&fail_on),
+        allow_rules,
     };
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -204,9 +251,8 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let text = serde_json::to_string_pretty(&payload).unwrap_or_default();
-        if let Err(error) = std::fs::write(path, text) {
-            eprintln!("error: 写报告失败 {}：{error}", path.display());
+        if let Err(error) = write_reports(path, &payload, &report) {
+            eprintln!("error: {error}");
             return EXIT_FAIL;
         }
     }
@@ -222,7 +268,7 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
                 report.chrome_version
             );
             for load in &report.loads {
-                if load.navigation_error.is_some() || load.verdict.failed() {
+                if report.load_failed(load) {
                     println!(
                         "  失败 {}：console {} / log {} / csp {} / network {}",
                         load.id,
@@ -279,4 +325,180 @@ fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
         )),
         Err(error) => Err(error.to_string()),
     }
+}
+
+/// 写报告三件套：`*.json` / `*.summary.md` / `*.junit.xml`（ARCH §4.8）。
+///
+/// 三份而不是一份，是因为三个消费者要的东西不一样：机器读 json、人读 summary、
+/// CI 读 junit。只写 json 会让人为了看结论去写 jq。
+fn write_reports(
+    path: &std::path::Path,
+    payload: &serde_json::Value,
+    report: &sepctl_browser::RunReport,
+) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(payload).unwrap_or_default();
+    std::fs::write(path, json).map_err(|error| format!("写 {} 失败：{error}", path.display()))?;
+
+    let stem = path.file_stem().map_or_else(
+        || "browser".to_string(),
+        |stem| stem.to_string_lossy().into_owned(),
+    );
+    let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+
+    let summary = dir.join(format!("{stem}.summary.md"));
+    std::fs::write(&summary, summary_markdown(report))
+        .map_err(|error| format!("写 {} 失败：{error}", summary.display()))?;
+
+    let junit = dir.join(format!("{stem}.junit.xml"));
+    std::fs::write(&junit, junit_xml(report))
+        .map_err(|error| format!("写 {} 失败：{error}", junit.display()))?;
+    Ok(())
+}
+
+/// 人读的汇总。
+fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
+    let mut out = String::new();
+    out.push_str("# 浏览器测试报告\n\n");
+    out.push_str(&format!(
+        "- Chrome：`{}`（`{}`）\n- base_url：`{}`\n- 失败阈值：`{}`\n- 加载：{} 次，失败 {} 次\n\n",
+        report.chrome_version,
+        report.chrome_path,
+        report.base_url,
+        report.fail_on,
+        report.loads.len(),
+        report.failed_loads()
+    ));
+    out.push_str(
+        "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | axe(c/s/m) |\n",
+    );
+    out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    for load in &report.loads {
+        let critical = load
+            .axe
+            .iter()
+            .filter(|item| item.impact == "critical")
+            .count();
+        let serious = load
+            .axe
+            .iter()
+            .filter(|item| item.impact == "serious")
+            .count();
+        let moderate = load
+            .axe
+            .iter()
+            .filter(|item| item.impact == "moderate")
+            .count();
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |\n",
+            load.id,
+            load.requests,
+            load.elapsed_ms,
+            load.verdict.console_errors.len(),
+            load.verdict.log_errors.len(),
+            load.verdict.csp_violations.len(),
+            load.verdict.network_failures.len(),
+            load.dom.len(),
+            critical,
+            serious,
+            moderate
+        ));
+    }
+    let failing: Vec<&sepctl_browser::LoadResult> = report
+        .loads
+        .iter()
+        .filter(|load| report.load_failed(load))
+        .collect();
+    if !failing.is_empty() {
+        out.push_str("\n## 失败明细\n");
+        for load in failing {
+            out.push_str(&format!("\n### `{}`\n", load.id));
+            if let Some(error) = &load.navigation_error {
+                out.push_str(&format!("- 导航/axe 错误：{error}\n"));
+            }
+            for entry in &load.verdict.csp_violations {
+                out.push_str(&format!("- CSP：{}\n", entry.text));
+            }
+            for entry in &load.verdict.console_errors {
+                out.push_str(&format!("- console.{}：{}\n", entry.kind, entry.text));
+            }
+            for failure in &load.verdict.network_failures {
+                out.push_str(&format!(
+                    "- 网络（{}）：{} {}\n",
+                    failure.rule, failure.error_text, failure.url
+                ));
+            }
+            for item in &load.dom {
+                out.push_str(&format!("- DOM（{}）：{}\n", item.rule, item.detail));
+            }
+            for item in &load.axe {
+                out.push_str(&format!(
+                    "- axe（{}）：{} @ `{}` ×{}\n",
+                    item.impact, item.rule, item.target, item.occurrences
+                ));
+            }
+        }
+    }
+    if !report.mime_fallbacks.is_empty() {
+        out.push_str(&format!(
+            "\n## MIME fallback\n\n{}\n",
+            report.mime_fallbacks.join(", ")
+        ));
+    }
+    out
+}
+
+/// JUnit XML（CI 直接消费）。
+fn junit_xml(report: &sepctl_browser::RunReport) -> String {
+    let failures = report.failed_loads();
+    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    out.push_str(&format!(
+        "<testsuite name=\"sepctl-browser\" tests=\"{}\" failures=\"{}\" errors=\"0\">\n",
+        report.loads.len(),
+        failures
+    ));
+    for load in &report.loads {
+        let name = format!("{}@{}@{}", load.route, load.viewport, load.theme);
+        if report.load_failed(load) {
+            let mut message = String::new();
+            if let Some(error) = &load.navigation_error {
+                message.push_str(error);
+            } else {
+                message.push_str(&format!(
+                    "console={} log={} csp={} network={} dom={} axe={}",
+                    load.verdict.console_errors.len(),
+                    load.verdict.log_errors.len(),
+                    load.verdict.csp_violations.len(),
+                    load.verdict.network_failures.len(),
+                    load.dom.len(),
+                    load.axe.len()
+                ));
+            }
+            out.push_str(&format!(
+                "  <testcase name=\"{}\" time=\"{:.3}\">\n    <failure message=\"{}\">{}\n复现：sepctl browser --only=\"{}\" --viewport {} --theme {}</failure>\n  </testcase>\n",
+                xml_escape(&name),
+                load.elapsed_ms as f64 / 1000.0,
+                xml_escape(&message),
+                xml_escape(&message),
+                xml_escape(&load.route),
+                xml_escape(&load.viewport),
+                xml_escape(&load.theme)
+            ));
+        } else {
+            out.push_str(&format!(
+                "  <testcase name=\"{}\" time=\"{:.3}\"/>\n",
+                xml_escape(&name),
+                load.elapsed_ms as f64 / 1000.0
+            ));
+        }
+    }
+    out.push_str("</testsuite>\n");
+    out
+}
+
+/// XML 转义。
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }

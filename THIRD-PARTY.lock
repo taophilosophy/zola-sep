@@ -1,6 +1,6 @@
 # THIRD-PARTY.lock —— 随主题分发的第三方产物完整性清单。
 # 每组 sha256 = 对“每文件 sha256 + 相对路径”排序拼接后再取 sha256；
-# 用 python3 scripts/verify-third-party-lock.py 比对工作树。
+# 用 sepctl lock 比对工作树。
 # Pagefind 不随主题分发（构建后由站点生成），故不在此列。
 
 [mathjax-tex-svg]
@@ -93,6 +93,13 @@ license = SIL OFL 1.1
 source = https://github.com/google/fonts/raw/main/ofl/sourcesans3/SourceSans3%5Bopsz%2Cwght%5D.ttf
 count = 6
 sha256 = a1c21734791d9400976c5c28c2e019c0dfe390e9bcd3478ad18e54fb1f9be74d
+
+[axe-core]
+version = 4.14.1
+license = MPL-2.0
+source = https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz
+count = 1
+sha256 = 03419b0ec4f169af7d44ce481e2b2de536dab828b5f9e64327f959216dfd2754
 
 [fonts-license]
 version = SIL OFL 1.1

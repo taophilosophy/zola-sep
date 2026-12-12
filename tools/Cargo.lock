@@ -1303,11 +1303,13 @@ version = "1.0.0"
 dependencies = [
  "chromiumoxide",
  "futures-util",
+ "scraper",
  "sepctl-core",
  "serde",
  "serde_json",
  "tiny_http",
  "tokio",
+ "url",
  "walkdir",
 ]
 

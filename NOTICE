@@ -50,6 +50,13 @@ of Philosophy, SEP）的正文、译文或图片。演示内容为自写占位�
      International（CC BY-NC-SA 4.0）
    - 版权归原作者与 SEP 所有；本仓库不包含该等内容。
 
+11. axe-core
+   - 许可：Mozilla Public License 2.0（MPL-2.0）
+   - 版本：4.14.1
+   - 用途：浏览器套件的无障碍断言（`sepctl browser` 注入 `tests/vendor/axe-core/axe.min.js`）。
+     仅在维护侧的测试进程中执行，**不随主题分发、不进站点产物**。
+   - 源码：https://github.com/dequelabs/axe-core
+
 品牌声明：
 
 “SEP CN 主题”是非官方主题，供 SEP-CN 双语阅读站使用；与斯坦福大学或

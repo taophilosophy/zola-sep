@@ -1,3 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh"><head><meta charset="utf-8"><title>失败注入夹具</title></head>
-<body><h1>失败注入夹具</h1><p>本目录的页面**故意违规**，用于证明报告真的会红（ARCH §4.9）。</p></body></html>
+<body>
+<main>
+<h1>失败注入夹具</h1>
+<p>本目录的页面<strong>故意违规</strong>，用于证明报告真的会红（ARCH §4.9）。本页是干净对照页：它必须始终通过。</p>
+<ul>
+<li><code>console-error.html</code>：<code>console.error</code></li>
+<li><code>csp-violation.html</code>：内联脚本撞 CSP（只在 Log 域可见）</li>
+<li><code>network-404.html</code>：引用不存在的图片</li>
+<li><code>a11y-violations.html</code>：缺 alt / 重复 id / 两个 h1</li>
+</ul>
+</main>
+</body></html>

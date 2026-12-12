@@ -13,7 +13,9 @@
 //! 边界为什么是独立 crate 而不是 `#[cfg(feature)]`：见 ARCH §1.2 —— 依赖列表与
 //! 测试面都干净得多，默认构建必然是零浏览器依赖。
 
+pub mod axe;
 pub mod collect;
+pub mod dom;
 pub mod launch;
 pub mod matrix;
 pub mod ready;
@@ -39,7 +41,8 @@ use chromiumoxide::cdp::browser_protocol::network::{
     EventRequestWillBeSent, EventResponseReceived,
 };
 use chromiumoxide::cdp::browser_protocol::page::{
-    EnableParams as PageEnable, EventJavascriptDialogOpening,
+    AddScriptToEvaluateOnNewDocumentParams, EnableParams as PageEnable,
+    EventJavascriptDialogOpening,
 };
 use chromiumoxide::cdp::js_protocol::runtime::{
     EnableParams as RuntimeEnable, EventConsoleApiCalled, EventExceptionThrown,
@@ -61,8 +64,14 @@ pub struct BrowserOptions {
     pub viewports: Vec<Viewport>,
     /// 主题集。
     pub themes: Vec<Theme>,
-    /// 失败阈值（`serious` / `critical` / `any`），本轮写进报告。
+    /// 失败阈值（`serious` / `critical` / `any`）。
     pub fail_on: String,
+    /// axe 源码（`None` = 不跑 axe，例如 `--no-js`）。
+    pub axe_source: Option<String>,
+    /// axe 判定阈值。
+    pub axe_threshold: axe::Threshold,
+    /// allowlist 里登记的 axe 规则 id（命中即抑制，但计入 `axe_allowed`）。
+    pub allow_rules: Vec<String>,
 }
 
 /// 一次加载的结果。
@@ -84,6 +93,14 @@ pub struct LoadResult {
     pub elapsed_ms: u64,
     /// 加载本身是否失败（导航报错等）。
     pub navigation_error: Option<String>,
+    /// DOM 结构失败项。
+    pub dom: Vec<dom::DomFailure>,
+    /// axe 违规（已归一化）。
+    pub axe: Vec<axe::Violation>,
+    /// axe 是否真的跑起来了；`false` 时 `axe` 为空不代表没有违规。
+    pub axe_ran: bool,
+    /// 被 allowlist 抑制掉的 axe 违规条数（保留在报告里，防止"静默豁免"）。
+    pub axe_allowed: usize,
 }
 
 /// 一次运行的报告。
@@ -101,6 +118,8 @@ pub struct RunReport {
     pub loads: Vec<LoadResult>,
     /// 失败阈值。
     pub fail_on: String,
+    /// axe 判定阈值。
+    pub axe_threshold: axe::Threshold,
 }
 
 impl RunReport {
@@ -109,8 +128,17 @@ impl RunReport {
     pub fn failed_loads(&self) -> usize {
         self.loads
             .iter()
-            .filter(|load| load.navigation_error.is_some() || load.verdict.failed())
+            .filter(|load| self.load_failed(load))
             .count()
+    }
+
+    /// 单次加载是否失败（含 DOM 与 axe）。
+    #[must_use]
+    pub fn load_failed(&self, load: &LoadResult) -> bool {
+        load.navigation_error.is_some()
+            || load.verdict.failed()
+            || !load.dom.is_empty()
+            || axe::exceeds(&load.axe, self.axe_threshold)
     }
 
     /// 序列化为报告 JSON（ARCH §4.8 的字段子集）。
@@ -152,6 +180,11 @@ impl RunReport {
                 "log_errors": log_total,
                 "csp_violations": csp_total,
                 "network_failed": network_total,
+                "dom_failed": self.loads.iter().map(|load| load.dom.len()).sum::<usize>(),
+                "axe_critical": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "critical").count(),
+                "axe_serious": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "serious").count(),
+                "axe_moderate": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "moderate").count(),
+                "axe_minor": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "minor").count(),
             },
             "pages": self.loads.iter().map(|load| json!({
                 "id": load.id,
@@ -171,7 +204,11 @@ impl RunReport {
                 "network": { "failed": load.verdict.network_failures.iter().map(|failure| json!({
                     "url": failure.url, "error": failure.error_text, "rule": failure.rule,
                 })).collect::<Vec<_>>() },
-                "failed": load.navigation_error.is_some() || load.verdict.failed(),
+                "dom": load.dom.iter().map(dom::DomFailure::to_json).collect::<Vec<_>>(),
+                "axe": axe::to_json(&load.axe),
+                "axe_ran": load.axe_ran,
+                "axe_allowed": load.axe_allowed,
+                "failed": self.load_failed(load),
             })).collect::<Vec<_>>(),
         })
     }
@@ -216,6 +253,9 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
     let config = BrowserConfig::builder()
         .chrome_executable(&chrome.path)
         .args(args)
+        // axe 注入（653 KB）会让首帧明显变慢；默认请求超时会把正常加载判成超时。
+        .request_timeout(std::time::Duration::from_secs(120))
+        .launch_timeout(std::time::Duration::from_secs(60))
         .build()
         .map_err(|error| format!("Chrome 启动配置不合法：{error}"))?;
 
@@ -232,7 +272,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
 
     let mut loads: Vec<LoadResult> = Vec::new();
     for task in tasks {
-        loads.push(load_one(&browser, &base_url, &allowed_hosts, &task).await);
+        loads.push(load_one(&browser, &base_url, &allowed_hosts, &task, options).await);
     }
 
     let _ = browser.close().await;
@@ -248,6 +288,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
         mime_fallbacks,
         loads,
         fail_on: options.fail_on.clone(),
+        axe_threshold: options.axe_threshold,
     })
 }
 
@@ -271,7 +312,9 @@ async fn load_one(
     base_url: &str,
     allowed_hosts: &[String],
     task: &LoadTask,
+    options: &BrowserOptions,
 ) -> LoadResult {
+    let options_axe = options.axe_source.clone();
     let started = Instant::now();
     let mut result = LoadResult {
         id: task.id(),
@@ -282,6 +325,10 @@ async fn load_one(
         requests: 0,
         elapsed_ms: 0,
         navigation_error: None,
+        dom: Vec::new(),
+        axe: Vec::new(),
+        axe_ran: false,
+        axe_allowed: 0,
     };
 
     let page = match browser.new_page("about:blank").await {
@@ -302,6 +349,19 @@ async fn load_one(
         .build()
     {
         let _ = page.execute(metrics).await;
+    }
+
+    // axe 必须在**文档解析前**注册：导航后再 evaluate 会漏掉初始 DOM，
+    // 且导航会清掉之前注入的全局。
+    if let Some(source) = &options_axe {
+        // 用 CDP 结构体而不是高层封装（ARCH §4.5 明确要求）：0.9.1 的高层封装
+        // 会把脚本当"表达式"在**当前页**求值，而不是注册成"每次新文档前执行"。
+        if let Ok(params) = AddScriptToEvaluateOnNewDocumentParams::builder()
+            .source(axe::inject_script(source))
+            .build()
+        {
+            let _ = page.execute(params).await;
+        }
     }
 
     // 域必须先 enable 再导航；事件订阅同理。
@@ -484,6 +544,43 @@ async fn load_one(
         let _ = page.evaluate(ready::wait_script()).await;
     }
 
+    // axe：导航与就绪判定都完成后跑（它要的是稳定后的 DOM）。
+    if options_axe.is_some() && result.navigation_error.is_none() {
+        if let Ok(evaluation) = page.evaluate(axe::run_script()).await {
+            if let Some(value) = evaluation.value() {
+                if value["ok"].as_bool().unwrap_or(false) {
+                    result.axe_ran = true;
+                    if let Some(items) = value["violations"].as_array() {
+                        let all = axe::normalize(items);
+                        // allowlist 只按规则 id 抑制；被抑制的条数照样记进报告，
+                        // 否则"豁免"会变成看不见的静默通过。
+                        let (allowed, kept): (Vec<_>, Vec<_>) = all
+                            .into_iter()
+                            .partition(|item| options.allow_rules.contains(&item.rule));
+                        result.axe_allowed = allowed.iter().map(|item| item.occurrences).sum();
+                        result.axe = kept;
+                    }
+                } else {
+                    result.navigation_error = Some(format!(
+                        "axe 未能运行：{}",
+                        value["reason"].as_str().unwrap_or("unknown")
+                    ));
+                }
+            }
+        }
+    }
+
+    // DOM 结构断言：直接借 CDP 拿导航后的 HTML，再走与 audit 同一套判定。
+    if result.navigation_error.is_none() {
+        if let Ok(evaluation) = page.evaluate("document.documentElement.outerHTML").await {
+            if let Ok(html) = evaluation.into_value::<String>() {
+                let base = url::Url::parse(base_url)
+                    .unwrap_or_else(|_| url::Url::parse("http://127.0.0.1/").expect("兜底 base"));
+                result.dom = dom::check_html(&task.page.artifact, &html, &base);
+            }
+        }
+    }
+
     // 给事件任务一点时间把最后几条消息送进累加器。
     tokio::time::sleep(std::time::Duration::from_millis(80)).await;
     for handle in joined {
@@ -602,8 +699,13 @@ mod tests {
                 requests: 12,
                 elapsed_ms: 300,
                 navigation_error: None,
+                dom: Vec::new(),
+                axe: Vec::new(),
+                axe_ran: true,
+                axe_allowed: 0,
             }],
             fail_on: "serious".to_string(),
+            axe_threshold: axe::Threshold::default(),
         };
         let json = report.to_json();
         assert_eq!(
@@ -636,8 +738,13 @@ mod tests {
                 requests: 0,
                 elapsed_ms: 1,
                 navigation_error: None,
+                dom: Vec::new(),
+                axe: Vec::new(),
+                axe_ran: true,
+                axe_allowed: 0,
             }],
             fail_on: "serious".to_string(),
+            axe_threshold: axe::Threshold::default(),
         };
         assert_eq!(report.failed_loads(), 1);
         assert!(failed_urls(&report).is_empty());

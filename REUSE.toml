@@ -44,3 +44,9 @@ SPDX-License-Identifier = "MIT"
 path = ["content/toc.*.json"]
 SPDX-FileCopyrightText = "2026 ykla and contributors"
 SPDX-License-Identifier = "BSD-2-Clause"
+
+# axe-core：Mozilla Public License 2.0（测试期依赖，不进站点产物）
+[[annotations]]
+path = ["tests/vendor/axe-core/**"]
+SPDX-FileCopyrightText = "Deque Systems, Inc."
+SPDX-License-Identifier = "MPL-2.0"

@@ -34,7 +34,7 @@ pub struct Group {
     pub patterns: &'static [&'static str],
 }
 
-/// 14 组第三方产物（`GROUPS` 原样搬迁）。
+/// 第三方产物组。T12 起是 15 组（新增 `axe-core`，测试期依赖，不进站点产物）。
 pub const GROUPS: &[Group] = &[
     Group {
         name: "mathjax-tex-svg",
@@ -133,6 +133,15 @@ pub const GROUPS: &[Group] = &[
         license: "SIL OFL 1.1",
         source: "https://github.com/google/fonts/raw/main/ofl/sourcesans3/SourceSans3%5Bopsz%2Cwght%5D.ttf",
         patterns: &["static/fonts/sourcesanspro/*.woff2"],
+    },
+    Group {
+        name: "axe-core",
+        // axe 是**测试期**依赖（浏览器套件的 a11y 断言），不进站点产物，但同样要钉住：
+        // 换一份 axe.min.js 就能让整套 a11y 结论变样，这是最容易被忽略的一处供应链面。
+        version: "4.14.1",
+        license: "MPL-2.0",
+        source: "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz",
+        patterns: &["tests/vendor/axe-core/axe.min.js"],
     },
     Group {
         name: "fonts-license",
