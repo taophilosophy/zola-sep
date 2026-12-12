@@ -329,14 +329,63 @@ fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
         &args,
         std::time::Duration::from_secs(120),
     ) {
-        Ok(result) if result.success() => Ok(dir),
-        Ok(result) => Err(format!(
-            "zola build --base-url {base} 失败（退出码 {:?}）：{}",
-            result.code,
-            result.stderr_tail()
-        )),
-        Err(error) => Err(error.to_string()),
+        Ok(result) if result.success() => {}
+        Ok(result) => {
+            return Err(format!(
+                "zola build --base-url {base} 失败（退出码 {:?}）：{}",
+                result.code,
+                result.stderr_tail()
+            ))
+        }
+        Err(error) => return Err(error.to_string()),
     }
+    index_search(&output)?;
+    Ok(dir)
+}
+
+/// 在**被测目录**里生成 Pagefind 索引。
+///
+/// 为什么必须在这里做：`--build` 服务的是临时重建目录，而 `gates.toml` 原先用
+/// `post_build` 把 `pagefind --site public` 挂在门禁之前——索引落在仓库的
+/// `public/`，被测目录里一个索引文件都没有。QA 实测：把 pagefind 从 PATH 里
+/// 剔掉，套件照样 exit 0 全绿。搜索功能等于从未被测，绿的是"没测"不是"通过"。
+#[cfg(feature = "browser")]
+fn index_search(output: &std::path::Path) -> Result<(), String> {
+    if crate::proc::which("pagefind").is_none() {
+        return Err(
+            "找不到 pagefind，无法为被测目录生成搜索索引。\n\
+             继续跑下去只会得到一份\"搜索没测过\"的绿灯，所以这里直接失败。\n\
+             安装（必须是 extended 构建，标准版没有中日韩分词）：\n  \
+             cargo install pagefind --features extended --locked"
+                .to_string(),
+        );
+    }
+    let args = vec!["--site".to_string(), output.display().to_string()];
+    match crate::proc::run_with_timeout(
+        std::path::Path::new("."),
+        "pagefind",
+        &args,
+        std::time::Duration::from_secs(300),
+    ) {
+        Ok(result) if result.success() => {}
+        Ok(result) => {
+            return Err(format!(
+                "pagefind --site {} 失败（退出码 {:?}）：{}",
+                output.display(),
+                result.code,
+                result.stderr_tail()
+            ))
+        }
+        Err(error) => return Err(error.to_string()),
+    }
+    let entry = output.join("pagefind").join("pagefind.js");
+    if !entry.exists() {
+        return Err(format!(
+            "pagefind 执行成功但 {} 不存在——索引没落到被测目录，搜索仍未被覆盖",
+            entry.display()
+        ));
+    }
+    Ok(())
 }
 
 /// 写报告三件套：`*.json` / `*.summary.md` / `*.junit.xml`（ARCH §4.8）。

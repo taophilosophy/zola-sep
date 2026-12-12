@@ -143,5 +143,6 @@ run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", 
 legs = ["linux"]
 timeout_min = 8
 needs_artifact = "public"
-# 该 gate 运行前必须执行的一步：Pagefind 索引不进 public/pagefind 时搜索会 404（ARCH §8-4）。
-post_build = ["pagefind", "--site", "public"]
+# 搜索索引不在这里生成：`--build` 会把产物重建到临时目录，post_build 索引的
+# 仓库 public/ 与它无关（QA 实测：PATH 里没有 pagefind 时套件照样全绿）。
+# 索引现在由 `--build` 自己在被测目录里跑 pagefind 生成，缺 pagefind 直接失败。
