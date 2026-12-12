@@ -8,7 +8,8 @@
 # 本文件与 `.github/workflows/*` 同属 PR 可控文件。PR 本来就能改 workflow，
 # 所以动态 matrix 不构成新的攻击面。真正有价值的自检只有两条，都由
 # `sepctl gates --verify` 执行：
-#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 14，T19 改 15）；
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 15；T19 加
+#      `no-legacy-scripts` 后变 16，常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
 #      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本。
 #
@@ -115,6 +116,19 @@ needs_artifact = "none"
 id = "docs"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "docs", "--check-commands"]
 legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
+
+# ── 第三方钉值守卫（只 linux） ───────────────────────────────────────────────────
+# 只扫 `.github/**` 的文本，与平台无关；三腿重复跑没有增量证据，所以只留 linux。
+# 它换来一个腿差异项，因此 `sepctl_core::gates::EXPECTED_LEG_DIFF` 里多了 "vendor-pins"。
+# 守什么：pages.yml 与 gates.yml 的 PAGEFIND_VERSION / PAGEFIND_SHA256 必须一致、
+# 必须是 64 位小写 hex、action 调用不得把钉值写死、且不得用 `tool: pagefind` 形式的
+# install-action（该 action 不收录 pagefind，会静默装成不带中日韩分词的标准版）。
+[[gate]]
+id = "vendor-pins"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "vendor-pins", "--check"]
+legs = ["linux"]
 timeout_min = 1
 needs_artifact = "none"
 

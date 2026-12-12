@@ -1,0 +1,57 @@
+name: 安装 Pagefind
+description: 下载并校验 Pagefind 官方 release 的 pagefind_extended（extended 构建，含中日韩分词）
+
+# 为什么需要这个 composite action 而不是 `taiki-e/install-action`：
+#   1. `taiki-e/install-action` 的 TOOLS.md 收录列表里**没有 pagefind**。写
+#      `tool: pagefind@1.6.0` 会 fallback 到 cargo-binstall 去装 **crates.io 上的标准版**，
+#      标准版不带中日韩分词——中文站点会静默搜不到词，搜索断言全部建立在错误索引上。
+#   2. 官方 release 资产有独立 sha256 可钉，而 cargo-binstall 路线拿不到同一个钉值。
+# 所以这里自己下自己校验，并且**版本与钉值都只从调用方的工作流 env 传入**，
+# 不在 action 里再写一份（两份钉值是漂移的头号来源；`sepctl vendor-pins --check` 守这条）。
+#
+# 资产只有 x86_64-unknown-linux-musl：浏览器腿与部署腿都只在 linux 上跑。
+# 将来若要支持其它平台，必须**同时**补资产名与钉值，并让 vendor-pins 一起校验。
+
+inputs:
+  version:
+    description: Pagefind 版本号（不带 v 前缀），通常传 env.PAGEFIND_VERSION
+    required: true
+  sha256:
+    description: pagefind_extended 压缩包的 sha256（64 位小写 hex），通常传 env.PAGEFIND_SHA256
+    required: true
+  dest:
+    description: 安装后的可执行文件路径。默认把 pagefind_extended 重命名为 pagefind
+    required: false
+    default: /usr/local/bin/pagefind
+
+runs:
+  using: composite
+  steps:
+    - name: 下载、校验并安装 Pagefind（extended）
+      shell: bash
+      env:
+        PAGEFIND_VERSION_INPUT: ${{ inputs.version }}
+        PAGEFIND_SHA256_INPUT: ${{ inputs.sha256 }}
+        PAGEFIND_DEST: ${{ inputs.dest }}
+      run: |
+        set -euo pipefail
+        asset="pagefind_extended-v${PAGEFIND_VERSION_INPUT}-x86_64-unknown-linux-musl.tar.gz"
+        base="https://github.com/Pagefind/pagefind/releases/download/v${PAGEFIND_VERSION_INPUT}"
+        # `--proto '=https'` 只允许 https，`--proto-redir '=https'` 防跳转到别的协议。
+        curl -fsSL --proto '=https' --proto-redir '=https' -o "${asset}" "${base}/${asset}"
+        echo "${PAGEFIND_SHA256_INPUT}  ${asset}" | sha256sum -c -
+        tar -xzf "${asset}" -C "${RUNNER_TEMP}"
+        install -m 0755 "${RUNNER_TEMP}/pagefind_extended" "${PAGEFIND_DEST}"
+        # 这一条是整套机制的核心：`pagefind --version` 会打出 “pagefind_extended” 字样。
+        # 谁把 extended 换成标准版（无论是改资产名还是走 cargo-binstall），这里当场红，
+        # 而不是让中文分词静默丢失。
+        installed_version="$(pagefind --version)"
+        echo "${installed_version}"
+        case "${installed_version}" in
+          *extended*) ;;
+          *)
+            echo "error: 安装到的不是 extended 构建（版本串里没有 extended 字样）：${installed_version}" >&2
+            echo "error: 标准版 Pagefind 不支持中日韩分词，请改用 pagefind_extended 资产" >&2
+            exit 1
+            ;;
+        esac

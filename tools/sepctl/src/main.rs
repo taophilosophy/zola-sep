@@ -311,6 +311,13 @@ enum Command {
         strict: bool,
     },
 
+    /// workflow / composite action 里第三方钉值的一致性守卫。
+    VendorPins {
+        /// 显式检查模式（只有这一种模式，旗标用于让门禁清单自解释）。
+        #[arg(long)]
+        check: bool,
+    },
+
     /// CHANGELOG / CITATION / tag 三处版本一致（P1-05）。
     VersionCheck {
         /// CHANGELOG.md 路径。
@@ -371,6 +378,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         Command::Metrics { .. } => cmd::not_implemented("metrics"),
         Command::Budgets { .. } => cmd::not_implemented("budgets"),
         Command::Prune { .. } => cmd::not_implemented("prune"),
+        Command::VendorPins { check: _ } => cmd::vendor_pins::run(format),
         Command::VersionCheck { .. } => cmd::not_implemented("version-check"),
     }
 }

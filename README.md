@@ -113,16 +113,38 @@ csp = false
 主题使用不需要 Node、npm 或 Bun：CSS 与 JS 都是原生静态文件，没有打包步骤，站点只需要
 Zola 0.23.6。主题仓自带的校验脚本用 bash 编写，只在维护主题或站点 CI 时运行。
 
-搜索框在构建后读取 Pagefind 索引。在 `zola build` 之后运行 Pagefind 独立二进制即可
-（中文分词需要 `pagefind_extended`）：
+搜索框在构建后读取 Pagefind 索引。在 `zola build` 之后运行 Pagefind 二进制即可：
 
 ```sh
-pagefind_extended --site public
+pagefind --site public
 ```
 
-Pagefind 是 Rust 程序，不依赖 Node：可从 GitHub Releases 下载，或
-`python -m pip install 'pagefind[extended]'`，或 `cargo install pagefind --features extended`；
-不需要 npx 或 npm。
+**必须用 extended 构建（`pagefind_extended`）**：它带中日韩分词，标准版没有——中文站点
+用标准版会"能索引、搜不到词"。extended 与标准版的命令名在发布资产里不同：
+
+```sh
+# 下载的资产名是 pagefind_extended，解压出的可执行文件也叫 pagefind_extended；
+# 安装到 PATH 时可以重命名为 pagefind，之后的调用保持一致即可。
+curl -fsSL -o pagefind_extended.tar.gz \
+  https://github.com/Pagefind/pagefind/releases/download/v1.6.0/pagefind_extended-v1.6.0-x86_64-unknown-linux-musl.tar.gz
+echo "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07  pagefind_extended.tar.gz" | sha256sum -c -
+tar -xzf pagefind_extended.tar.gz
+install -m 0755 pagefind_extended /usr/local/bin/pagefind
+pagefind --version        # 输出里必须含 extended
+```
+
+Pagefind 是 Rust 程序，不依赖 Node。三条获取路径都行：
+
+- GitHub Releases 下 `pagefind_extended-*` 资产（**推荐**，可校验 sha256）；
+- `cargo install pagefind --features extended`；
+- `python -m pip install 'pagefind[extended]'`。
+
+⚠ 三条路径都必须带 extended：`cargo install pagefind`（不带 `--features extended`）、
+`pip install pagefind`（不带 `[extended]`）装的是**标准版，不支持中日韩分词**，
+中文站点的搜索结果会缺词。本仓的 CI 走第一条，并把安装收进
+`.github/actions/install-pagefind/action.yml`（下载 → sha256 校验 → 解压 → 安装 →
+断言 `pagefind --version` 含 `extended`）；版本与钉值只写在两份 workflow 的 `env:` 里，
+由 `sepctl vendor-pins --check` 守着不许漂移。
 
 ## 站点身份（sep-site.toml）
 

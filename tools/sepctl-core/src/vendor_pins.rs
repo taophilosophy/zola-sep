@@ -1,0 +1,584 @@
+//! `vendor-pins`：workflow / action 里第三方钉值的机械守卫。
+//!
+//! 为什么需要它：`pages.yml`（部署）与 `gates.yml`（门禁）都要装 Pagefind。
+//! 两份 workflow 各写一份版本与 sha256 是漂移的头号来源——升级时改了一处忘了另一处，
+//! 结果是部署腿与门禁腿跑在不同索引上，而两边都是绿的。把钉值收敛到 `env:` 之后，
+//! 仍然需要有人"看着"这件事，于是有了这条门禁。
+//!
+//! 四条断言（对应 T-PF 规格）：
+//!   ① 所有 `PAGEFIND_VERSION` 取值相同，且至少出现在两处（两份 workflow 各一处）；
+//!   ② 所有 `PAGEFIND_SHA256` 取值相同，且是 64 位小写 hex；
+//!   ③ 任何形如 `pagefind_extended-v<X>-…` 的**字面**资产名里的 X 与 ① 一致，
+//!      且所有 `./.github/actions/install-pagefind` 调用的 `version:` / `sha256:`
+//!      必须是 `${{ env.PAGEFIND_VERSION }}` / `${{ env.PAGEFIND_SHA256 }}`
+//!      —— 有人把钉值硬编码进 `with:` 就在这一刻被抓住；
+//!   ④ 任何 `tool: pagefind` 形式的 install-action 写法即报错。
+//!
+//! ④ 的理由必须写在这里而不是只写在 PR 描述里：`taiki-e/install-action` 的收录列表
+//! **没有** pagefind，`tool: pagefind@1.6.0` 会 fallback 到 cargo-binstall 去装
+//! crates.io 上的**标准版**——它不带中日韩分词，中文站点会静默搜不到词。
+
+use crate::format::Finding;
+use crate::Error;
+use regex::Regex;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// 版本变量名。
+pub const VERSION_KEY: &str = "PAGEFIND_VERSION";
+/// 钉值变量名。
+pub const SHA256_KEY: &str = "PAGEFIND_SHA256";
+/// 仓库内 composite action 的 `uses:` 目标。
+pub const ACTION_PATH: &str = "./.github/actions/install-pagefind";
+
+/// 一个文件里扫到的内容。
+#[derive(Debug, Default, Clone)]
+pub struct Scanned {
+    /// 该文件里 `PAGEFIND_VERSION` 的取值。
+    pub version: Option<String>,
+    /// 该文件里 `PAGEFIND_SHA256` 的取值。
+    pub sha256: Option<String>,
+    /// 该文件里出现的**字面** `pagefind_extended-v<X>` 资产版本片段。
+    pub asset_versions: Vec<String>,
+    /// `tool: pagefind…` 的行号。
+    pub tool_lines: Vec<u32>,
+    /// composite action 调用的行号。
+    pub action_calls: Vec<u32>,
+    /// `with:` 里把钉值写死（而非引用 env）的行号与原文。
+    pub bad_bindings: Vec<(u32, String)>,
+}
+
+/// 一次检查的结果。
+#[derive(Debug, Clone, Default)]
+pub struct PinReport {
+    /// 被扫描的文件（相对仓库根，posix 风格）。
+    pub files: Vec<String>,
+    /// 收敛后的版本（全部一致时才有值）。
+    pub version: Option<String>,
+    /// 收敛后的钉值（全部一致时才有值）。
+    pub sha256: Option<String>,
+    /// 诊断。
+    pub findings: Vec<Finding>,
+}
+
+impl PinReport {
+    /// 是否存在 error。
+    #[must_use]
+    pub fn has_errors(&self) -> bool {
+        self.findings
+            .iter()
+            .any(|finding| finding.level == crate::format::Level::Error)
+    }
+}
+
+/// 扫描 `root` 下的全部 workflow 与 composite action。
+pub fn check(root: &Path) -> Result<PinReport, Error> {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    collect_workflows(&root.join(".github").join("workflows"), &mut paths)?;
+    collect_actions(&root.join(".github").join("actions"), &mut paths)?;
+    paths.sort();
+
+    let mut report = PinReport {
+        files: paths
+            .iter()
+            .map(|path| relative_posix(root, path))
+            .collect(),
+        ..PinReport::default()
+    };
+
+    let mut versions: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut digests: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut asset_versions: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+    for path in &paths {
+        let label = relative_posix(root, path);
+        let text = std::fs::read_to_string(path).map_err(|error| Error::io(path, error))?;
+        let scanned = scan_text(&text);
+        if let Some(version) = scanned.version {
+            versions.entry(version).or_default().push(label.clone());
+        }
+        if let Some(digest) = scanned.sha256 {
+            digests.entry(digest).or_default().push(label.clone());
+        }
+        for asset in scanned.asset_versions {
+            asset_versions.entry(asset).or_default().push(label.clone());
+        }
+        for line in scanned.tool_lines {
+            report.findings.push(
+                Finding::error(
+                    format!("vendor-pins/install-action:{label}:{line}"),
+                    format!(
+                        "{label}:{line} 用 `tool: pagefind` 装 Pagefind —— taiki-e/install-action 不收录它，会 fallback 到 cargo-binstall 装标准版（无中日韩分词）且没有钉值；改用 {ACTION_PATH}"
+                    ),
+                )
+                .at_path(&label)
+                .at_line(line),
+            );
+        }
+        for (line, raw) in scanned.bad_bindings {
+            report.findings.push(
+                Finding::error(
+                    format!("vendor-pins/hardcoded-binding:{label}:{line}"),
+                    format!(
+                        "{label}:{line} 把钉值写死在 with: 里（{}）；必须引用 env，否则与另一份 workflow 必然漂移",
+                        raw.trim()
+                    ),
+                )
+                .at_path(&label)
+                .at_line(line),
+            );
+        }
+    }
+
+    if paths.is_empty() {
+        report.findings.push(Finding::error(
+            "vendor-pins/no-files",
+            "没有扫描到任何 workflow 或 composite action；钉值守卫实际上是空转".to_string(),
+        ));
+        return Ok(report);
+    }
+
+    // ① 版本唯一
+    match versions.len() {
+        0 => report.findings.push(Finding::error(
+            "vendor-pins/no-version",
+            format!("没有任何文件声明 {VERSION_KEY}；钉值守卫无法生效"),
+        )),
+        1 => {
+            let (version, files) = versions.iter().next().expect("len == 1");
+            report.version = Some(version.clone());
+            if files.len() < 2 {
+                report.findings.push(Finding::error(
+                    "vendor-pins/version-single",
+                    format!(
+                        "{VERSION_KEY} 只出现在 {} 处（{}）；两份 workflow 都要显式声明，否则改一处也不会有人发现",
+                        files.len(),
+                        files.join(", ")
+                    ),
+                ));
+            }
+        }
+        _ => {
+            for (version, files) in &versions {
+                report.findings.push(Finding::error(
+                    format!("vendor-pins/version-drift:{version}"),
+                    format!(
+                        "{VERSION_KEY} 取值不一致：{version} 出现在 {}",
+                        files.join(", ")
+                    ),
+                ));
+            }
+        }
+    }
+
+    // ② 钉值唯一 + 形态合法
+    match digests.len() {
+        0 => report.findings.push(Finding::error(
+            "vendor-pins/no-sha256",
+            format!("没有任何文件声明 {SHA256_KEY}；钉值守卫无法生效"),
+        )),
+        1 => {
+            let (digest, files) = digests.iter().next().expect("len == 1");
+            if !is_sha256_hex(digest) {
+                report.findings.push(Finding::error(
+                    format!("vendor-pins/sha256-shape:{digest}"),
+                    format!(
+                        "{SHA256_KEY} 必须是 64 位小写 hex（实测 {digest}，长度 {}）",
+                        digest.len()
+                    ),
+                ));
+            } else {
+                report.sha256 = Some(digest.clone());
+            }
+            if files.len() < 2 {
+                report.findings.push(Finding::error(
+                    "vendor-pins/sha256-single",
+                    format!("{SHA256_KEY} 只出现在 1 处（{}）", files.join(", ")),
+                ));
+            }
+        }
+        _ => {
+            for (digest, files) in &digests {
+                report.findings.push(Finding::error(
+                    format!("vendor-pins/sha256-drift:{digest}"),
+                    format!(
+                        "{SHA256_KEY} 取值不一致：{digest} 出现在 {}",
+                        files.join(", ")
+                    ),
+                ));
+            }
+        }
+    }
+
+    // ③ 字面资产名里的版本片段必须与 env 一致
+    for (asset_version, files) in &asset_versions {
+        if let Some(version) = &report.version {
+            if version != asset_version {
+                report.findings.push(Finding::error(
+                    format!("vendor-pins/asset-drift:{asset_version}"),
+                    format!(
+                        "资产名里的版本 {asset_version}（{}）与 {VERSION_KEY}={version} 不一致",
+                        files.join(", ")
+                    ),
+                ));
+            }
+        }
+    }
+
+    Ok(report)
+}
+
+/// 扫一段 workflow/action 文本。
+///
+/// 手写状态机而不是正则一把梭：只有"在 `uses: ./.github/actions/install-pagefind`
+/// 之后、缩进更深的那几行"才是该 action 的 `with:`，用正则跨行匹配既慢又会误伤口。
+#[must_use]
+pub fn scan_text(text: &str) -> Scanned {
+    let mut scanned = Scanned::default();
+    // 当前 action 调用的缩进；`Some(n)` 表示正处于该调用的 `with:` 块内。
+    let mut block_indent: Option<usize> = None;
+
+    for (index, line) in text.lines().enumerate() {
+        let lineno = u32::try_from(index + 1).unwrap_or(u32::MAX);
+        let indent = line.len() - line.trim_start().len();
+        let trimmed = line.trim();
+
+        if let Some(base) = block_indent {
+            // 空行与注释不结束块；缩进回到 <= base 的实义行结束块。
+            if !trimmed.is_empty() && !trimmed.starts_with('#') && indent <= base {
+                block_indent = None;
+            }
+        }
+
+        if let Some(value) = yaml_scalar(line, VERSION_KEY) {
+            scanned.version = Some(value);
+        }
+        if let Some(value) = yaml_scalar(line, SHA256_KEY) {
+            scanned.sha256 = Some(value);
+        }
+        for capture in asset_re().captures_iter(line) {
+            scanned.asset_versions.push(capture[1].to_string());
+        }
+        if tool_pagefind_re().is_match(line) {
+            scanned.tool_lines.push(lineno);
+        }
+        if uses_re().is_match(line) {
+            if line.contains(ACTION_PATH) {
+                scanned.action_calls.push(lineno);
+                block_indent = Some(indent);
+            }
+            continue;
+        }
+
+        if block_indent.is_some() {
+            for (key, expected) in [
+                ("version", "${{ env.PAGEFIND_VERSION }}"),
+                ("sha256", "${{ env.PAGEFIND_SHA256 }}"),
+            ] {
+                if let Some(value) = yaml_scalar(trimmed, key) {
+                    if value != expected {
+                        scanned.bad_bindings.push((lineno, line.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    scanned
+}
+
+/// 从 `KEY: "value"` / `KEY: value` 里取值。
+///
+/// 只认 YAML 的 `键: 值` 写法；取到的值会去掉包围引号。
+#[must_use]
+pub fn yaml_scalar(line: &str, key: &str) -> Option<String> {
+    let trimmed = line.trim_start().trim_start_matches("- ").trim_start();
+    let rest = trimmed.strip_prefix(key)?;
+    let rest = rest.strip_prefix(':')?;
+    let value = rest.trim();
+    let value = value.trim_matches('"').trim_matches('\'');
+    if value.is_empty() {
+        return None;
+    }
+    Some(value.to_string())
+}
+
+/// 64 位小写 hex。
+#[must_use]
+pub fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+/// `pagefind_extended-v<X>-…`（只匹配数字开头的字面版本）。
+fn asset_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"pagefind_extended-v([0-9][0-9A-Za-z.\-]*)-").expect("资产名正则必须可编译")
+    })
+}
+
+/// `tool: pagefind` / `tool: "pagefind@1.6.0"`
+fn tool_pagefind_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"(?i)^\s*tool:\s*["']?pagefind"#).expect("tool 行正则必须可编译")
+    })
+}
+
+/// `uses:` 行。
+fn uses_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\s*(-\s*)?uses:").expect("uses 行正则必须可编译"))
+}
+
+/// 收集 `<root>/.github/workflows/*.yml|*.yaml`（不递归）。
+fn collect_workflows(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file() && has_yaml_extension(&path) {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// 递归收集 `<root>/.github/actions/**/*.yml|*.yaml`。
+fn collect_actions(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    for entry in walkdir::WalkDir::new(dir) {
+        let entry = entry.map_err(|error| Error::Other(format!("遍历 actions 失败：{error}")))?;
+        if entry.file_type().is_file() && has_yaml_extension(entry.path()) {
+            out.push(entry.into_path());
+        }
+    }
+    Ok(())
+}
+
+/// 是否 yaml 文件。
+fn has_yaml_extension(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext == "yml" || ext == "yaml")
+}
+
+/// 相对 `root` 的 posix 路径。
+fn relative_posix(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PAGES: &str = r#"
+env:
+  ZOLA_VERSION: "0.23.6"
+  PAGEFIND_VERSION: "1.6.0"
+  PAGEFIND_SHA256: "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
+jobs:
+  build:
+    steps:
+      - name: 安装 Pagefind
+        uses: ./.github/actions/install-pagefind
+        with:
+          version: ${{ env.PAGEFIND_VERSION }}
+          sha256: ${{ env.PAGEFIND_SHA256 }}
+"#;
+
+    const GATES: &str = r#"
+env:
+  PAGEFIND_VERSION: "1.6.0"
+  PAGEFIND_SHA256: "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
+jobs:
+  gates:
+    steps:
+      - name: 安装 Pagefind（extended）
+        if: matrix.id == 'browser'
+        uses: ./.github/actions/install-pagefind
+        with:
+          version: ${{ env.PAGEFIND_VERSION }}
+          sha256: ${{ env.PAGEFIND_SHA256 }}
+"#;
+
+    const ACTION: &str = r#"
+inputs:
+  version:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PAGEFIND_VERSION_INPUT: ${{ inputs.version }}
+      run: |
+        asset="pagefind_extended-v${PAGEFIND_VERSION_INPUT}-x86_64-unknown-linux-musl.tar.gz"
+"#;
+
+    #[test]
+    fn scans_both_pins_and_action_call() {
+        let scanned = scan_text(PAGES);
+        assert_eq!(scanned.version.as_deref(), Some("1.6.0"));
+        assert_eq!(
+            scanned.sha256.as_deref(),
+            Some("20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07")
+        );
+        assert_eq!(scanned.action_calls, vec![10]);
+        assert!(scanned.bad_bindings.is_empty());
+        assert!(scanned.tool_lines.is_empty());
+    }
+
+    #[test]
+    fn no_literal_asset_version_in_composite_action() {
+        // action 里的资产名用 shell 变量拼，没有字面版本 → ③ 在这份文件上是空转，
+        // 由 `with:` 绑定检查兜底。这条测试钉住"不要为了好看把版本写死进 action"。
+        let scanned = scan_text(ACTION);
+        assert!(scanned.asset_versions.is_empty());
+        assert!(scanned.action_calls.is_empty());
+    }
+
+    #[test]
+    fn detects_hardcoded_binding() {
+        let text = "\
+      - uses: ./.github/actions/install-pagefind
+        with:
+          version: 1.5.0
+          sha256: ${{ env.PAGEFIND_SHA256 }}
+";
+        let scanned = scan_text(text);
+        assert_eq!(scanned.bad_bindings.len(), 1);
+        assert!(scanned.bad_bindings[0].1.contains("version: 1.5.0"));
+    }
+
+    #[test]
+    fn detects_install_action_pagefind() {
+        let scanned = scan_text(
+            "      - uses: taiki-e/install-action@abc\n        with:\n          tool: pagefind@1.6.0\n",
+        );
+        assert_eq!(scanned.tool_lines, vec![3]);
+    }
+
+    #[test]
+    fn detects_literal_asset_version() {
+        let scanned = scan_text(
+            "          asset=\"pagefind_extended-v1.5.0-x86_64-unknown-linux-musl.tar.gz\"\n",
+        );
+        assert_eq!(scanned.asset_versions, vec!["1.5.0".to_string()]);
+    }
+
+    #[test]
+    fn sha256_shape_is_strict_lowercase_hex() {
+        assert!(is_sha256_hex(
+            "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
+        ));
+        assert!(!is_sha256_hex(
+            "20A992FD64AF2EE4FBF39B99245A1135303B6813F79AF7AC72A5E27247919B07"
+        ));
+        assert!(!is_sha256_hex("20a992fd"));
+        assert!(!is_sha256_hex(
+            "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b0g"
+        ));
+    }
+
+    #[test]
+    fn yaml_scalar_is_not_greedy_about_prefixes() {
+        assert_eq!(
+            yaml_scalar("  PAGEFIND_VERSION: \"1.6.0\"", VERSION_KEY).as_deref(),
+            Some("1.6.0")
+        );
+        assert_eq!(
+            yaml_scalar("  PAGEFIND_VERSION: 1.6.0", VERSION_KEY).as_deref(),
+            Some("1.6.0")
+        );
+        assert_eq!(
+            yaml_scalar("  PAGEFIND_VERSION: ${{ x }}", VERSION_KEY).as_deref(),
+            Some("${{ x }}")
+        );
+        assert_eq!(
+            yaml_scalar("  PAGEFIND_VERSION_X: \"9\"", VERSION_KEY),
+            None
+        );
+        assert_eq!(yaml_scalar("  ZOLA_VERSION: \"0.23.6\"", VERSION_KEY), None);
+        assert_eq!(yaml_scalar("  PAGEFIND_VERSION:", VERSION_KEY), None);
+    }
+
+    #[test]
+    fn check_reports_drift_on_a_synthetic_tree() {
+        let root = scratch_dir("drift");
+        let workflows = root.join(".github/workflows");
+        std::fs::create_dir_all(&workflows).expect("建 workflows");
+        std::fs::write(workflows.join("pages.yml"), PAGES).expect("写 pages");
+        std::fs::write(
+            workflows.join("gates.yml"),
+            GATES.replace("\"1.6.0\"", "\"1.7.0\""),
+        )
+        .expect("写 gates");
+
+        let report = check(&root).expect("检查应能跑");
+        assert!(report.has_errors());
+        let messages: Vec<&str> = report.findings.iter().map(|f| f.message.as_str()).collect();
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("PAGEFIND_VERSION 取值不一致")),
+            "{messages:?}"
+        );
+        assert!(report.version.is_none());
+    }
+
+    #[test]
+    fn check_passes_on_a_consistent_tree() {
+        let root = scratch_dir("clean");
+        let workflows = root.join(".github/workflows");
+        let actions = root.join(".github/actions/install-pagefind");
+        std::fs::create_dir_all(&workflows).expect("建 workflows");
+        std::fs::create_dir_all(&actions).expect("建 actions");
+        std::fs::write(workflows.join("pages.yml"), PAGES).expect("写 pages");
+        std::fs::write(workflows.join("gates.yml"), GATES).expect("写 gates");
+        std::fs::write(actions.join("action.yml"), ACTION).expect("写 action");
+
+        let report = check(&root).expect("检查应能跑");
+        assert!(!report.has_errors(), "{:?}", report.findings);
+        assert_eq!(report.version.as_deref(), Some("1.6.0"));
+        assert_eq!(report.files.len(), 3);
+    }
+
+    #[test]
+    fn check_flags_missing_pins() {
+        let root = scratch_dir("missing");
+        let workflows = root.join(".github/workflows");
+        std::fs::create_dir_all(&workflows).expect("建 workflows");
+        std::fs::write(workflows.join("pages.yml"), "name: x\non: push\n").expect("写");
+        let report = check(&root).expect("检查应能跑");
+        assert!(report.has_errors());
+        let messages: Vec<&str> = report.findings.iter().map(|f| f.message.as_str()).collect();
+        assert!(messages
+            .iter()
+            .any(|m| m.contains("没有任何文件声明 PAGEFIND_VERSION")));
+        assert!(messages
+            .iter()
+            .any(|m| m.contains("没有任何文件声明 PAGEFIND_SHA256")));
+    }
+
+    fn scratch_dir(tag: &str) -> PathBuf {
+        let base = std::env::temp_dir().join(format!(
+            "sepctl-vendor-pins-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|delta| delta.as_nanos())
+                .unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&base).expect("建临时目录");
+        base
+    }
+}

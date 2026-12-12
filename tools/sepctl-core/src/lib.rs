@@ -8,6 +8,7 @@
 //!   audit    ← tools/audit/src/main.rs（整 crate 并入）
 //!   gates    ← 新增：tools/gates.toml 的解析与腿比对
 //!   allowlist← 新增：tests/*/allowlist.toml 的解析与到期校验（T12 的依赖）
+//!   vendor_pins← 新增：workflow/action 里第三方钉值的一致性守卫
 
 pub mod allowlist;
 pub mod audit;
@@ -18,5 +19,6 @@ pub mod i18n;
 pub mod lock;
 pub mod site;
 pub mod snapshot;
+pub mod vendor_pins;
 
 pub use exit::Error;

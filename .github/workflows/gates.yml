@@ -35,6 +35,15 @@ on:
 permissions:
   contents: read
 
+# Pagefind 的版本与钉值放在 workflow 级 env，与 pages.yml 用**同一组常量**：
+#   * 版本/钉值只能出现在 env 里，`sepctl vendor-pins --check` 会断言两份 workflow
+#     的取值完全一致，并把任何 `tool: pagefind` 形式的 install-action 写法判为错误
+#     （该 action 不收录 pagefind，会静默装成不带中日韩分词的标准版）；
+#   * 真正的下载/校验/安装逻辑在 ./.github/actions/install-pagefind。
+env:
+  PAGEFIND_VERSION: "1.6.0"
+  PAGEFIND_SHA256: "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
+
 jobs:
   plan:
     name: plan (${{ inputs.leg }})
@@ -118,13 +127,14 @@ jobs:
 
       # browser gate 的 `post_build`（gates.toml）在这里落地：Pagefind 索引不进
       # public/pagefind 时搜索会 404，报告会被假红灌满（ARCH §8-4）。
-      # ⚠ T16 待核实：taiki-e/install-action 是否收录 pagefind；不收录则改为
-      # actions/cache + sha256 校验的下载步骤（ARCH §5.4）。
-      - name: 安装 Pagefind
+      # 必须走仓库内 composite action：`taiki-e/install-action` 不收录 pagefind，
+      # `tool: pagefind@x` 会 fallback 到 cargo-binstall 装标准版（丢中日韩分词）且无钉值。
+      - name: 安装 Pagefind（extended）
         if: matrix.id == 'browser'
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        uses: ./.github/actions/install-pagefind
         with:
-          tool: pagefind@1.6.0
+          version: ${{ env.PAGEFIND_VERSION }}
+          sha256: ${{ env.PAGEFIND_SHA256 }}
 
       - name: 执行门禁
         shell: bash

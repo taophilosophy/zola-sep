@@ -95,8 +95,9 @@ pub struct Manifest {
 
 /// 当前预期的 gate 条数。
 ///
-/// T19 增加 `no-legacy-scripts` 后必须同步改成 15（`TASKS.md` T02 与 T19 两处都要改）。
-pub const EXPECTED_GATE_COUNT: usize = 14;
+/// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；T19 再加 `no-legacy-scripts` 会变成 16，
+/// 那时这条常量与 `tools/gates.toml` 头部注释要一起改。
+pub const EXPECTED_GATE_COUNT: usize = 15;
 
 /// 允许作为 `run[0]` 的可执行文件。
 ///
@@ -115,8 +116,10 @@ pub const FORBIDDEN_EXECUTABLES: &[&str] = &[
 
 /// 腿之间**允许**存在的差异集合（ARCH §5.1 约束 1）。
 ///
-/// windows 只允许"少 browser"这一项差异；canary 同样只跑文本门禁。
-pub const EXPECTED_LEG_DIFF: &[&str] = &["browser"];
+/// 允许的差异只有两项：`browser`（linux 独有，见 gates.toml 的注释）与
+/// `vendor-pins`（只读 workflow 文本，与平台无关，没必要三腿重复跑）。
+/// 新增任何差异必须同时改这里，否则 `--diff-legs` 会红——这是有意的。
+pub const EXPECTED_LEG_DIFF: &[&str] = &["browser", "vendor-pins"];
 
 impl Manifest {
     /// 读取并解析 `gates.toml`。
@@ -445,8 +448,8 @@ timeout_min = 1
                 .any(|m| m.contains("uses-python 的首个可执行文件 python3 不在允许集")),
             "{messages:?}"
         );
-        // 条数不等于 14 也必须报出来。
-        assert!(messages.iter().any(|m| m.contains("门禁条数为 2，应为 14")));
+        // 条数不等于 15 也必须报出来。
+        assert!(messages.iter().any(|m| m.contains("门禁条数为 2，应为 15")));
     }
 
     #[test]
