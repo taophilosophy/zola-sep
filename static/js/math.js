@@ -29,15 +29,88 @@ if (body) {
       startup: { typeset: false }
     };
 
+    // MathJax 的渲染是**分批**的：每批产出若干 mjx-container，typesetPromise
+    // 结束前 axe/读屏就可能扫到中间态。只靠"排版完成后扫一遍"会漏——实测
+    // 4 次加载里 3 次漏 3 个未命名 svg。改用 MutationObserver 兜底：
+    // svg 一出现就命名，不依赖任何完成时序。观察 childList（setAttribute
+    // 不触发），命名过程自身不会造成回调风暴。
+    // attributeFilter 也是必需的：MathJax 会在节点插入**之后**的某个任务里
+    // 重设 svg 的 role="img"，把降级的 presentation 盖回去；只看 childList
+    // 就永远追不上这个后手（实测 math-fallback 每两轮漏 1 个 4.221ex 的 svg）。
+    // 命名过的 svg 会被 labelMathSvg 跳过，所以这不会造成回调风暴。
+    const mathObserver = new MutationObserver(() => labelMathSvg());
+    mathObserver.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['role', 'aria-label']
+    });
+
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
     script.addEventListener('load', () => {
       const startup = window.MathJax && window.MathJax.startup;
       if (startup && startup.promise) {
-        startup.promise.then(() => window.MathJax.typesetPromise()).catch(() => {});
+        startup.promise
+          .then(() => window.MathJax.typesetPromise())
+          .then(labelMathSvg)
+          .catch(() => {});
       }
     });
     document.head.append(script);
+  }
+}
+
+// 给 MathJax 产出的 SVG 补可访问名（axe svg-img-alt serious 的根因修复）。
+// MathJax 的 SVG 输出带 role="img" 却不带 aria-label；语义在旁边的
+// mjx-assistive-mml（隐藏的 MathML）里。用 MathML 的语义给 SVG 命名，
+// 比凭空造一句描述更忠实：那个文本就是 TeX 的规范读法。
+// 读序：assistive MathML 的 aria-label → 其文本 → 容器的 aria-label →
+// 容器文本。全部拿不到时降级 role="presentation"，让语义留在 MathML 上，
+// 而不是留一个无名的 role="img"（那正是 axe 要抓的违规）。
+let labeling = false;
+
+function labelMathSvg() {
+  // 重入闸：本函数会改 role 与 aria-label，而观察器正盯着这两个属性。
+  // 没有闸门时，找不到可访问名的分支持续 setAttribute 同一个值——按规范
+  // 每次写属性都会排队一条 mutation record，于是回调再进来，形成无限微任务
+  // 循环，页面主线程被饿死（实测 /demo/math/ 直接挂到超时，/demo/entry/ 正常）。
+  if (labeling) return;
+  labeling = true;
+  try {
+    for (const container of document.querySelectorAll('mjx-container')) {
+      // 一个容器可能有多个 svg：MathJax 会给根 svg 加 role="img"，伸展型
+      // 定界符等还会另生成带 role="img" 的 svg。只处理第一个会漏——实测
+      // /demo/math/ 残留一条 svg[width="3.372ex"]。
+      // 策略：第一个 svg 承担语义（用 MathML 的可访问名），其余一律降级为
+      // 装饰。给每个 svg 复制同一句话会让读屏重复朗读同一个公式。
+      const svgs = container.querySelectorAll('svg');
+      if (!svgs.length) continue;
+      const assistive = container.querySelector('mjx-assistive-mml math');
+      let label = '';
+      if (assistive) {
+        label = (assistive.getAttribute('aria-label') || assistive.textContent || '').trim();
+      }
+      if (!label) {
+        label = (container.getAttribute('aria-label') || container.textContent || '').trim();
+      }
+      svgs.forEach((svg, index) => {
+        // aria-label 已就位 = 本函数处理过它；MathJax 之后重设 role 也不会
+        // 撤掉 aria-label，所以"已命名"是稳定状态，跳过即可。
+        if (svg.getAttribute('aria-label')) return;
+        // 先比再写：值相同就不碰属性，避免给观察器制造无意义的唤醒。
+        if (index === 0 && label) {
+          if (svg.getAttribute('aria-label') !== label) {
+            svg.setAttribute('role', 'img');
+            svg.setAttribute('aria-label', label);
+          }
+        } else if (svg.getAttribute('role') !== 'presentation') {
+          svg.setAttribute('role', 'presentation');
+        }
+      });
+    }
+  } finally {
+    labeling = false;
   }
 }

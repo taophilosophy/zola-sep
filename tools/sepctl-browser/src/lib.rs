@@ -701,10 +701,31 @@ async fn load_one(
         )
     };
 
-    if let Err(error) = page.goto(url.clone()).await {
-        result.navigation_error = Some(format!("导航失败 {url}：{error}"));
-    } else {
-        // L1 由 goto 返回（它内部等 load）；L2 等网络空闲；L3 跑语义脚本。
+    // 不用 CDP 的 Page.navigate（`page.goto` 同理）：chromiumoxide 把它的
+    // 响应与「页面 load 生命周期」绑在一起，且等待上限**硬编码** 30 s
+    // （FrameNavigationRequest::new 的默认 timeout，不受 BrowserConfig 的
+    // request_timeout 影响）。MathJax 页在十几页并发下 `load` 可能晚于 30 s，
+    // 正常加载会被误判成 "Request timed out"（实测 56 次加载里 8 次，全是
+    // math 两页；Page.navigate 与 goto 一样中招）。
+    // 改用 about:blank 上的一行 JS 改 location.href：导航不经过 CDP 的
+    // navigation watcher，没有 30 s 上限；就绪判定完全交给我们的 L2/L3。
+    // 副作用：导航层错误（连接被拒等）不再有专门的错误消息，而是表现为
+    // 网络失败项（loadingFailed 且从未成功），判定结果一致。
+    let jump = format!(
+        "window.location.href = {}",
+        serde_json::to_string(&url).unwrap_or_else(|_| format!("'{url}'"))
+    );
+    let navigated = match page.evaluate(jump).await {
+        Ok(_) => true,
+        Err(error) => {
+            result.navigation_error = Some(format!("导航失败 {url}：{error}"));
+            false
+        }
+    };
+    if navigated {
+        // L2 的前置条件：先等到**至少一个请求在途**（≤5 s），否则导航提交后
+        // 请求尚未发出时会立刻观察到"空闲窗口"，L2 空转通过。
+        let _ = wait_first_request(&Arc::clone(&outstanding), 5_000).await;
         let _ = wait_network_idle(
             &Arc::clone(&outstanding),
             ready::L2_IDLE_MS,
@@ -837,6 +858,20 @@ async fn load_one(
 }
 
 /// 轮询"在途请求数"，观察 500 ms 空闲窗口。
+/// 等到第一个在途请求出现（导航提交与首个请求发出之间有窗口）。
+async fn wait_first_request(counter: &Arc<AtomicI64>, timeout_ms: u64) -> bool {
+    let started = Instant::now();
+    loop {
+        if counter.load(Ordering::Relaxed) > 0 {
+            return true;
+        }
+        if started.elapsed().as_millis() >= u128::from(timeout_ms) {
+            return false;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
 async fn wait_network_idle(counter: &Arc<AtomicI64>, idle_ms: u64, timeout_ms: u64) -> bool {
     let started = Instant::now();
     let mut quiet_since: Option<Instant> = None;
