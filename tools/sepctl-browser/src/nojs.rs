@@ -4,8 +4,9 @@
 //! 能读到正文、目录、脚注与代码。所以 `--no-js` 不是"顺便测一下"，而是那条设计的兜底证明。
 //!
 //! 判定放在 Rust 里而不是页面脚本里：`Emulation.setScriptExecutionDisabled(true)` 之后
-//! `Runtime.evaluate` 自己也被禁掉了——想在页面里跑断言是自相矛盾的。HTML 通过
-//! `DOM.getOuterHTML` 取（DOM 域不受脚本开关影响），再在这里用 scraper 判。
+//! `Runtime.evaluate` **既不返回也不报错**（实测会永久挂起——不是超时，是永远没有响应），
+//! 想在页面里跑断言是自相矛盾的。HTML 只能通过 `DOM.getOuterHTML` 取（DOM 域不受
+//! 脚本开关影响），再在这里用 scraper 判。**下一个人改这条通路前先记住这一行。**
 //!
 //! 搜索入口**不纳入断言**：搜索依赖 Pagefind 的 wasm 与脚本，JS 关掉后不可用是已知取舍。
 //! 把它写成"允许失败的例外"等于给 allowlist 增加一条永久噪声，不如不测。

@@ -213,6 +213,39 @@ pub fn expand(
     tasks
 }
 
+/// 解析 `--viewport`：可重复传入，也接受逗号列表（`375x667,390x844`）。
+///
+/// 空输入 = 全部六档默认视口。重复项去重（同一档跑两次没有意义，只会让报告
+/// 出现两行同名结果）。这条通路是 CI 分片的前提：一个进程只跑一片视口。
+pub fn parse_viewports(values: &[String]) -> Result<Vec<Viewport>, String> {
+    if values.is_empty() {
+        return Ok(DEFAULT_VIEWPORTS.to_vec());
+    }
+    let mut parsed: Vec<Viewport> = Vec::new();
+    for text in values {
+        for piece in text.split(',') {
+            let piece = piece.trim();
+            if piece.is_empty() {
+                continue;
+            }
+            match Viewport::parse(piece) {
+                Some(viewport) => {
+                    if !parsed.contains(&viewport) {
+                        parsed.push(viewport);
+                    }
+                }
+                None => {
+                    return Err(format!("--viewport 需要 WxH，例如 375x667；收到 {piece:?}"));
+                }
+            }
+        }
+    }
+    if parsed.is_empty() {
+        return Err("--viewport 没有解析出任何视口".to_string());
+    }
+    Ok(parsed)
+}
+
 /// 设备画像：`(DPR, mobile)`（ARCH §4.7）。
 ///
 /// 375/390 是 iPhone 的两档 → DPR 3；768 是 iPad 竖屏 → DPR 2；桌面 → 1。
@@ -402,6 +435,26 @@ mod tests {
         assert!(viewports.contains(&"1280x900".to_string()));
         assert!(tasks.iter().all(|task| task.theme == Theme::Light));
         assert!(perf_tasks(&pages, 0).is_empty());
+    }
+
+    #[test]
+    fn viewport_lists_are_repeatable_and_comma_friendly() {
+        assert_eq!(
+            parse_viewports(&[]).expect("空输入取默认").len(),
+            DEFAULT_VIEWPORTS.len()
+        );
+        let repeated =
+            parse_viewports(&["375x667".to_string(), "768x1024".to_string()]).expect("重复旗标");
+        assert_eq!(repeated.len(), 2);
+        let comma = parse_viewports(&["375x667,390x844".to_string()]).expect("逗号列表");
+        assert_eq!(comma.len(), 2);
+        // 去重：同一档给两次只跑一次。
+        let deduped =
+            parse_viewports(&["375x667".to_string(), "375x667,375x667".to_string()]).expect("去重");
+        assert_eq!(deduped.len(), 1);
+        // 坏输入必须报错，不能静默忽略。
+        assert!(parse_viewports(&["375".to_string()]).is_err());
+        assert!(parse_viewports(&[",".to_string()]).is_err());
     }
 
     #[test]

@@ -115,20 +115,12 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     };
 
     // ── 视口 / 主题 ─────────────────────────────────────────────────────────
-    let viewports = if args.viewport.is_empty() {
-        matrix::DEFAULT_VIEWPORTS.to_vec()
-    } else {
-        let mut parsed = Vec::with_capacity(args.viewport.len());
-        for text in &args.viewport {
-            match matrix::Viewport::parse(text) {
-                Some(viewport) => parsed.push(viewport),
-                None => {
-                    eprintln!("error: --viewport 需要 WxH，例如 375x667；收到 {text:?}");
-                    return EXIT_USAGE;
-                }
-            }
+    let viewports = match matrix::parse_viewports(&args.viewport) {
+        Ok(viewports) => viewports,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return EXIT_USAGE;
         }
-        parsed
     };
     let themes = match &args.theme {
         None => vec![matrix::Theme::Light, matrix::Theme::Dark],
