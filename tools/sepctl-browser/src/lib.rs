@@ -19,6 +19,7 @@ pub mod dom;
 pub mod launch;
 pub mod matrix;
 pub mod nojs;
+pub mod perf;
 pub mod ready;
 pub mod server;
 
@@ -30,19 +31,21 @@ use matrix::{LoadTask, PageRoute, Theme, Viewport};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::cdp::browser_protocol::dom::{GetDocumentParams, GetOuterHtmlParams};
 use chromiumoxide::cdp::browser_protocol::emulation::{
-    SetDeviceMetricsOverrideParams, SetScriptExecutionDisabledParams,
+    MediaFeature, SetCpuThrottlingRateParams, SetDeviceMetricsOverrideParams,
+    SetEmulatedMediaParams, SetScriptExecutionDisabledParams,
 };
 use chromiumoxide::cdp::browser_protocol::log::{EnableParams as LogEnable, EventEntryAdded};
 use chromiumoxide::cdp::browser_protocol::network::{
     EnableParams as NetworkEnable, EventLoadingFailed, EventLoadingFinished,
-    EventRequestWillBeSent, EventResponseReceived,
+    EventRequestWillBeSent, EventResponseReceived, OverrideNetworkStateParams,
+    SetCacheDisabledParams,
 };
 use chromiumoxide::cdp::browser_protocol::page::{
     AddScriptToEvaluateOnNewDocumentParams, EnableParams as PageEnable,
@@ -78,6 +81,12 @@ pub struct BrowserOptions {
     pub allow_rules: Vec<String>,
     /// 关掉脚本执行（`--no-js`），改做静态可读性断言。
     pub no_js: bool,
+    /// 并发度（`--concurrency`，默认 6；CLI 上限 8）。
+    pub concurrency: usize,
+    /// 性能抽样页数（`--perf-sample`，默认 5；0 = 不采样）。
+    pub perf_sample: usize,
+    /// 主题走"跟随系统"通道：URL 不带 `?theme=`，由 `prefers-color-scheme` 决定。
+    pub theme_follow: bool,
 }
 
 /// 一次加载的结果。
@@ -109,6 +118,10 @@ pub struct LoadResult {
     pub axe_allowed: usize,
     /// `--no-js` 的静态可读性失败项。
     pub nojs: Vec<nojs::NoJsFailure>,
+    /// 页面实际的 `document.documentElement.dataset.theme`（JS 关掉时为 `None`）。
+    pub theme_actual: Option<String>,
+    /// 性能采样（仅 `task.perf` 的加载有值）。
+    pub perf: Option<perf::PerfSample>,
 }
 
 /// 一次运行的报告。
@@ -122,8 +135,10 @@ pub struct RunReport {
     pub chrome_path: String,
     /// 命中兜底 MIME 的路径。
     pub mime_fallbacks: Vec<String>,
-    /// 逐次加载结果。
+    /// 逐次加载结果（矩阵阶段，已按 id 稳定排序）。
     pub loads: Vec<LoadResult>,
+    /// 性能采样结果（串行阶段，已按 id 稳定排序）。
+    pub perf: Vec<LoadResult>,
     /// 失败阈值。
     pub fail_on: String,
     /// axe 判定阈值。
@@ -147,6 +162,7 @@ impl RunReport {
             || load.verdict.failed()
             || !load.dom.is_empty()
             || !load.nojs.is_empty()
+            || theme_mismatch(load)
             || axe::exceeds(&load.axe, self.axe_threshold)
     }
 
@@ -191,6 +207,9 @@ impl RunReport {
                 "network_failed": network_total,
                 "dom_failed": self.loads.iter().map(|load| load.dom.len()).sum::<usize>(),
                 "nojs_failed": self.loads.iter().map(|load| load.nojs.len()).sum::<usize>(),
+                "theme_mismatch": self.loads.iter().filter(|load| theme_mismatch(load)).count(),
+                "perf_samples": self.perf.len(),
+                "perf_missing": self.perf.iter().filter(|load| load.perf.is_none()).count(),
                 "axe_critical": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "critical").count(),
                 "axe_serious": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "serious").count(),
                 "axe_moderate": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "moderate").count(),
@@ -221,10 +240,33 @@ impl RunReport {
                 "axe": axe::to_json(&load.axe),
                 "axe_ran": load.axe_ran,
                 "axe_allowed": load.axe_allowed,
+                "theme_actual": load.theme_actual,
                 "failed": self.load_failed(load),
+            })).collect::<Vec<_>>(),
+            "perf_pages": self.perf.iter().map(|load| json!({
+                "id": load.id,
+                "route": load.route,
+                "viewport": load.viewport,
+                "theme": load.theme,
+                "elapsed_ms": load.elapsed_ms,
+                "navigation_error": load.navigation_error,
+                "theme_actual": load.theme_actual,
+                "perf": load.perf.as_ref().map(perf::to_json),
             })).collect::<Vec<_>>(),
         })
     }
+}
+
+/// 主题断言失败：页面 JS 报出来的 `dataset.theme` 与任务主题不一致。
+///
+/// 这条抓的正是"CSP 把 `theme-init.js` 拦了"那类缺陷——静态 HTML 的
+/// `data-theme="light"` 会让人以为一切正常，但深色用户看到的仍是亮色。
+/// JS 被关掉时 `theme_actual` 为 `None`，不做断言（那是 `--no-js` 的已知取舍）。
+#[must_use]
+pub fn theme_mismatch(load: &LoadResult) -> bool {
+    load.theme_actual
+        .as_deref()
+        .is_some_and(|actual| actual != load.theme)
 }
 
 /// 跑一次浏览器测试。
@@ -267,6 +309,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
         .chrome_executable(&chrome.path)
         .args(args)
         // axe 注入（653 KB）会让首帧明显变慢；默认请求超时会把正常加载判成超时。
+        // 性能采集还要额外等最长 5 s 的 CLS 稳定窗口，同样走这条超时。
         .request_timeout(std::time::Duration::from_secs(120))
         .launch_timeout(std::time::Duration::from_secs(60))
         .build()
@@ -283,10 +326,61 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
         .map(|value| value.product)
         .unwrap_or_else(|_| "unknown".to_string());
 
-    let mut loads: Vec<LoadResult> = Vec::new();
-    for task in tasks {
-        loads.push(load_one(&browser, &base_url, &allowed_hosts, &task, options).await);
+    // 矩阵阶段：并发跑，结果按任务下标落槽，最后按 id 稳定排序。
+    // 事件隔离靠"每次加载一个独立 Target + 独立累加器"，不共享可变状态。
+    let total = tasks.len();
+    let slots: Arc<Mutex<Vec<Option<LoadResult>>>> =
+        Arc::new(Mutex::new((0..total).map(|_| None).collect()));
+    let cursor = Arc::new(AtomicUsize::new(0));
+    let concurrency = options.concurrency.max(1).min(total);
+    let mut workers = Vec::with_capacity(concurrency);
+    for _ in 0..concurrency {
+        let slots = Arc::clone(&slots);
+        let cursor = Arc::clone(&cursor);
+        // `async move` 需要把共享状态按值捕获；这里先把长生命周期的东西
+        // shadow 成引用（引用本身是 Copy），避免把 Browser 整个搬进协程。
+        let browser = &browser;
+        let base_url = &base_url;
+        let allowed_hosts = &allowed_hosts;
+        let tasks = &tasks;
+        workers.push(async move {
+            loop {
+                let index = cursor.fetch_add(1, Ordering::SeqCst);
+                if index >= tasks.len() {
+                    break;
+                }
+                let load = load_one(browser, base_url, allowed_hosts, &tasks[index], options).await;
+                if let Ok(mut guard) = slots.lock() {
+                    guard[index] = Some(load);
+                }
+            }
+        });
     }
+    futures_util::future::join_all(workers).await;
+    let mut loads: Vec<LoadResult> = slots
+        .lock()
+        .map(|mut guard| guard.drain(..).flatten().collect())
+        .unwrap_or_default();
+    loads.sort_by(|left, right| left.id.cmp(&right.id));
+
+    // 性能阶段：**必须串行**（ARCH §4.6）。并发会让同一台机器的 CPU 争抢
+    // 直接反映成 TBT 虚高——那不是站点的性能，是测量方式的性能。
+    // 性能抽样跟随 --only：带着过滤条件跑的时候，用户想看的是被过滤页的性能，
+    // 而不是全站均匀抽 5 页。不带过滤时才是全站均匀抽样。
+    let perf_pages: Vec<PageRoute> = match options.only.as_deref() {
+        Some(filter) => pages
+            .iter()
+            .filter(|page| matrix::matches_only(&page.route, filter))
+            .cloned()
+            .collect(),
+        None => pages.clone(),
+    };
+    let perf_tasks = matrix::perf_tasks(&perf_pages, options.perf_sample);
+    let mut perf: Vec<LoadResult> = Vec::with_capacity(perf_tasks.len());
+    for task in &perf_tasks {
+        perf.push(load_one(&browser, &base_url, &allowed_hosts, task, options).await);
+    }
+    perf.sort_by(|left, right| left.id.cmp(&right.id));
 
     let _ = browser.close().await;
     handler_task.abort();
@@ -300,6 +394,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
         chrome_path: chrome.path.display().to_string(),
         mime_fallbacks,
         loads,
+        perf,
         fail_on: options.fail_on.clone(),
         axe_threshold: options.axe_threshold,
     })
@@ -343,6 +438,8 @@ async fn load_one(
         axe_ran: false,
         axe_allowed: 0,
         nojs: Vec::new(),
+        theme_actual: None,
+        perf: None,
     };
 
     let page = match browser.new_page("about:blank").await {
@@ -363,6 +460,50 @@ async fn load_one(
         .build()
     {
         let _ = page.execute(metrics).await;
+    }
+
+    // 主题双路之一：`prefers-color-scheme`。主路径仍是 `?theme=`（theme-init.js
+    // 先读查询参数），这里模拟的系统偏好只在"不带参数"时生效——`--theme-follow`
+    // 正是用这条通道验证"跟随系统"，两路不互相覆盖（ARCH §4.7）。
+    let media = SetEmulatedMediaParams::builder()
+        .media("screen")
+        .feature(MediaFeature::new(
+            "prefers-color-scheme",
+            task.theme.as_str(),
+        ))
+        .build();
+    let _ = page.execute(media).await;
+
+    // 性能采样的三件事：冷缓存、移动条件节流、观测器。都必须在导航前设好。
+    let throttle = if task.perf {
+        let _ = page.execute(SetCacheDisabledParams::new(true)).await;
+        if task.viewport.width <= 768 {
+            // Slow 4G：1.6 Mbps / 750 kbps / 150 ms + CPU 4×（ARCH §4.6）。
+            let _ = page.execute(SetCpuThrottlingRateParams::new(4.0)).await;
+            let _ = page
+                // `Network.emulateNetworkConditions` 已被 CDP 标记 deprecated，
+                // 官方推荐 `overrideNetworkState`，语义相同（离线/延迟/上下行吞吐）。
+                .execute(OverrideNetworkStateParams::new(
+                    false,
+                    150.0,
+                    1.6 * 1024.0 * 1024.0 / 8.0,
+                    750.0 * 1024.0 / 8.0,
+                ))
+                .await;
+            "slow4g+cpu4x"
+        } else {
+            "none"
+        }
+    } else {
+        "none"
+    };
+    if task.perf {
+        if let Ok(params) = AddScriptToEvaluateOnNewDocumentParams::builder()
+            .source(perf::observer_script())
+            .build()
+        {
+            let _ = page.execute(params).await;
+        }
     }
 
     // `--no-js`：在导航前关掉脚本执行。注意这也会禁掉 `Runtime.evaluate`，
@@ -544,13 +685,17 @@ async fn load_one(
         }));
     }
 
+    let suffix = if options.theme_follow {
+        String::new()
+    } else {
+        format!("?theme={}", task.theme.as_str())
+    };
     let url = if task.page.route == "/" {
-        format!("{base_url}?theme={}", task.theme.as_str())
+        format!("{base_url}{suffix}")
     } else {
         format!(
-            "{base_url}{}?theme={}",
-            task.page.route.trim_start_matches('/'),
-            task.theme.as_str()
+            "{base_url}{}{suffix}",
+            task.page.route.trim_start_matches('/')
         )
     };
 
@@ -572,8 +717,33 @@ async fn load_one(
         }
     }
 
+    // 主题断言：`theme-init.js` 若被 CSP 拦掉，静态 HTML 的 data-theme 仍是
+    // 模板里的 "light"，但这里读到的会是 light——正是要抓的缺陷。
+    if !options.no_js && result.navigation_error.is_none() {
+        if let Ok(evaluation) = page
+            .evaluate("document.documentElement.dataset.theme || ''")
+            .await
+        {
+            if let Ok(actual) = evaluation.into_value::<String>() {
+                if !actual.is_empty() {
+                    result.theme_actual = Some(actual);
+                }
+            }
+        }
+    }
+
+    // 性能采集：观测器已在文档解析前注入，这里读回并等 CLS 稳定窗口。
+    // 采样页不跑 axe：653 KB 的注入本身会污染 TBT/LCP。
+    if task.perf && !options.no_js && result.navigation_error.is_none() {
+        if let Ok(evaluation) = page.evaluate(perf::collect_script()).await {
+            if let Some(value) = evaluation.value() {
+                result.perf = perf::parse(value, throttle);
+            }
+        }
+    }
+
     // axe：导航与就绪判定都完成后跑（它要的是稳定后的 DOM）。
-    if options_axe.is_some() && !options.no_js && result.navigation_error.is_none() {
+    if options_axe.is_some() && !options.no_js && !task.perf && result.navigation_error.is_none() {
         if let Ok(evaluation) = page.evaluate(axe::run_script()).await {
             if let Some(value) = evaluation.value() {
                 if value["ok"].as_bool().unwrap_or(false) {
@@ -748,9 +918,12 @@ mod tests {
                 axe_ran: true,
                 axe_allowed: 0,
                 nojs: Vec::new(),
+                theme_actual: None,
+                perf: None,
             }],
             fail_on: "serious".to_string(),
             axe_threshold: axe::Threshold::default(),
+            perf: Vec::new(),
         };
         let json = report.to_json();
         assert_eq!(
@@ -788,9 +961,12 @@ mod tests {
                 axe_ran: true,
                 axe_allowed: 0,
                 nojs: Vec::new(),
+                theme_actual: None,
+                perf: None,
             }],
             fail_on: "serious".to_string(),
             axe_threshold: axe::Threshold::default(),
+            perf: Vec::new(),
         };
         assert_eq!(report.failed_loads(), 1);
         assert!(failed_urls(&report).is_empty());

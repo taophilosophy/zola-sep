@@ -21,8 +21,8 @@ use std::path::PathBuf;
 
 /// `browser` 的全部参数（从 clap 透传）。
 ///
-/// 少数字段（`target`/`profile`/`concurrency`/`perf_sample`/`fixture_dir`）
-/// 本轮只保留 CLI 形状而不使用：它们属于 T12/T13 的实现面，先让 gates.toml 与文档能写全。
+/// `target` / `profile` 仍只保留 CLI 形状：它们是 T16 的分档（full/smoke）与
+/// 目标（local/demo/reading）切换，本轮固定 local + 全矩阵。
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct Args {
@@ -42,17 +42,19 @@ pub struct Args {
     pub port: u16,
     /// Chrome 路径。
     pub chrome_path: Option<PathBuf>,
-    /// 并发（本轮顺序执行，字段保留）。
+    /// 并发数（默认 6）。
     pub concurrency: u8,
-    /// 性能抽样（本轮未实现）。
+    /// 性能抽样页数（默认 5；0 关闭）。
     pub perf_sample: Option<u8>,
+    /// 主题走"跟随系统"通道（URL 不带 `?theme=`）。
+    pub theme_follow: bool,
     /// 只测匹配路由。
     pub only: Option<String>,
-    /// 只测某视口。
-    pub viewport: Option<String>,
+    /// 只测某些视口（可重复给多个）。
+    pub viewport: Vec<String>,
     /// 只测某主题。
     pub theme: Option<String>,
-    /// 失败注入夹具目录（本轮未实现）。
+    /// 失败注入夹具目录。
     pub fixture_dir: Option<PathBuf>,
     /// 报告输出路径。
     pub out: Option<PathBuf>,
@@ -113,15 +115,20 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     };
 
     // ── 视口 / 主题 ─────────────────────────────────────────────────────────
-    let viewports = match &args.viewport {
-        None => matrix::DEFAULT_VIEWPORTS.to_vec(),
-        Some(text) => match matrix::Viewport::parse(text) {
-            Some(viewport) => vec![viewport],
-            None => {
-                eprintln!("error: --viewport 需要 WxH，例如 375x667；收到 {text:?}");
-                return EXIT_USAGE;
+    let viewports = if args.viewport.is_empty() {
+        matrix::DEFAULT_VIEWPORTS.to_vec()
+    } else {
+        let mut parsed = Vec::with_capacity(args.viewport.len());
+        for text in &args.viewport {
+            match matrix::Viewport::parse(text) {
+                Some(viewport) => parsed.push(viewport),
+                None => {
+                    eprintln!("error: --viewport 需要 WxH，例如 375x667；收到 {text:?}");
+                    return EXIT_USAGE;
+                }
             }
-        },
+        }
+        parsed
     };
     let themes = match &args.theme {
         None => vec![matrix::Theme::Light, matrix::Theme::Dark],
@@ -224,6 +231,9 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         axe_threshold: sepctl_browser::axe::Threshold::from_fail_on(&fail_on),
         allow_rules,
         no_js: args.no_js,
+        concurrency: usize::from(args.concurrency).clamp(1, 8),
+        perf_sample: usize::from(args.perf_sample.unwrap_or(5)),
+        theme_follow: args.theme_follow,
     };
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -279,6 +289,14 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
                         load.nojs.len()
                     );
                 }
+            }
+            if !report.perf.is_empty() {
+                let missing = report
+                    .perf
+                    .iter()
+                    .filter(|load| load.perf.is_none())
+                    .count();
+                println!("  性能采样 {} 条（缺失 {missing} 条）", report.perf.len());
             }
             if !report.mime_fallbacks.is_empty() {
                 println!("  MIME fallback：{}", report.mime_fallbacks.join(", "));
@@ -448,6 +466,32 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             }
         }
     }
+    if !report.perf.is_empty() {
+        out.push_str(
+            "\n## 性能采样（串行、冷缓存、移动档 CPU 4× + Slow 4G）\n\n| 页面@视口 | LCP ms | CLS | TBT ms | 长任务 | 位移 | 稳定窗口 ms |\n| --- | --- | --- | --- | --- | --- | --- |\n",
+        );
+        for load in &report.perf {
+            match &load.perf {
+                Some(sample) => out.push_str(&format!(
+                    "| `{}` | {} | {:.4} | {:.1} | {} | {} | {} |\n",
+                    load.id,
+                    sample
+                        .lcp_ms
+                        .map(|value| format!("{value:.1}"))
+                        .unwrap_or_else(|| "null".to_string()),
+                    sample.cls,
+                    sample.tbt_ms,
+                    sample.long_tasks,
+                    sample.shifts,
+                    sample.window_ms
+                )),
+                None => out.push_str(&format!(
+                    "| `{}` | 采样缺失 | — | — | — | — | — |\n",
+                    load.id
+                )),
+            }
+        }
+    }
     if !report.mime_fallbacks.is_empty() {
         out.push_str(&format!(
             "\n## MIME fallback\n\n{}\n",
@@ -500,6 +544,19 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
                 "  <testcase name=\"{}\" time=\"{:.3}\"/>\n",
                 xml_escape(&name),
                 load.elapsed_ms as f64 / 1000.0
+            ));
+        }
+    }
+    for load in &report.perf {
+        if load.perf.is_none() {
+            out.push_str(&format!(
+                "  <testcase name=\"perf {}@{}@{} \">\n    <failure message=\"性能采样缺失（观测器未装上或导航失败）\">复现：sepctl browser --only=\"{}\" --viewport {} --theme {}</failure>\n  </testcase>\n",
+                xml_escape(&load.route),
+                xml_escape(&load.viewport),
+                xml_escape(&load.theme),
+                xml_escape(&load.route),
+                xml_escape(&load.viewport),
+                xml_escape(&load.theme)
             ));
         }
     }

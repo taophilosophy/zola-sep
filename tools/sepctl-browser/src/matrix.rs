@@ -167,6 +167,8 @@ pub struct LoadTask {
     pub viewport: Viewport,
     /// 主题。
     pub theme: Theme,
+    /// 是否属于性能采样阶段（串行执行、带节流、不跑 axe）。
+    pub perf: bool,
 }
 
 impl LoadTask {
@@ -203,8 +205,60 @@ pub fn expand(
                     page: page.clone(),
                     viewport: *viewport,
                     theme: *theme,
+                    perf: false,
                 });
             }
+        }
+    }
+    tasks
+}
+
+/// 性能采样阶段的视口（ARCH §4.6：375 与 1280 各一档，共 10 条）。
+pub const PERF_VIEWPORTS: &[Viewport] = &[
+    Viewport {
+        width: 375,
+        height: 667,
+    },
+    Viewport {
+        width: 1280,
+        height: 900,
+    },
+];
+
+/// 生成性能采样任务：均匀抽 `sample` 个页面 × 2 视口 × 浅色。
+///
+/// 均匀抽样而不是"取前 5 个"：产物按路径排序，前 5 个会全落在 `/`、`/404.html`
+/// 与 `demo/` 这几个前缀里，测不到内容深处的长页（MathJax、代码高亮都靠后）。
+/// 首页永远入选——它是用户实际的第一屏。
+#[must_use]
+pub fn perf_tasks(pages: &[PageRoute], sample: usize) -> Vec<LoadTask> {
+    if sample == 0 || pages.is_empty() {
+        return Vec::new();
+    }
+    let count = sample.min(pages.len());
+    let mut chosen: Vec<&PageRoute> = Vec::new();
+    for index in 0..count {
+        // 四舍五入的等距取点：count == pages.len() 时恰好每个都取一次。
+        let position = (index as f64 * pages.len() as f64 / count as f64).round() as usize;
+        let page = &pages[position.min(pages.len() - 1)];
+        if !chosen.iter().any(|existing| existing.route == page.route) {
+            chosen.push(page);
+        }
+    }
+    if let Some(home) = pages.iter().find(|page| page.route == "/") {
+        if !chosen.iter().any(|existing| existing.route == "/") {
+            chosen.insert(0, home);
+        }
+    }
+    let mut tasks = Vec::new();
+    for page in chosen {
+        for viewport in PERF_VIEWPORTS {
+            tasks.push(LoadTask {
+                page: page.clone(),
+                viewport: *viewport,
+                theme: Theme::Light,
+                perf: true,
+            });
         }
     }
     tasks
@@ -308,6 +362,32 @@ mod tests {
         );
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].id(), "/demo/entry/ 375x667 dark");
+        assert!(tasks.iter().all(|task| !task.perf));
+    }
+
+    #[test]
+    fn perf_tasks_sample_evenly_and_include_home() {
+        let pages: Vec<PageRoute> = (0..10)
+            .map(|index| PageRoute {
+                route: if index == 0 {
+                    "/".to_string()
+                } else {
+                    format!("/p{index}/")
+                },
+                artifact: format!("p{index}/index.html"),
+            })
+            .collect();
+        let tasks = perf_tasks(&pages, 5);
+        // 5 页 × 2 视口。
+        assert_eq!(tasks.len(), 10);
+        assert!(tasks.iter().all(|task| task.perf));
+        assert!(tasks.iter().any(|task| task.page.route == "/"));
+        // 视口就是 ARCH 的两档，主题固定浅色。
+        let viewports: Vec<String> = tasks.iter().map(|task| task.viewport.to_string()).collect();
+        assert!(viewports.contains(&"375x667".to_string()));
+        assert!(viewports.contains(&"1280x900".to_string()));
+        assert!(tasks.iter().all(|task| task.theme == Theme::Light));
+        assert!(perf_tasks(&pages, 0).is_empty());
     }
 
     fn scratch(tag: &str) -> std::path::PathBuf {

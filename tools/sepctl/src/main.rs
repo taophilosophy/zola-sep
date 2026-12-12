@@ -265,15 +265,18 @@ enum Command {
         /// 并发数。
         #[arg(long, default_value_t = 6)]
         concurrency: u8,
-        /// 性能抽样页数。
+        /// 性能抽样页数（默认 5；0 关闭）。
         #[arg(long = "perf-sample")]
         perf_sample: Option<u8>,
+        /// 主题跟随系统（URL 不带 ?theme=，用 prefers-color-scheme 模拟）。
+        #[arg(long = "theme-follow")]
+        theme_follow: bool,
         /// 只测匹配的路径。
         #[arg(long)]
         only: Option<String>,
-        /// 只测指定视口（如 375x667）。
+        /// 只测指定视口（如 375x667，可重复给多个）。
         #[arg(long)]
-        viewport: Option<String>,
+        viewport: Vec<String>,
         /// 只测指定主题。
         #[arg(long)]
         theme: Option<String>,
@@ -387,6 +390,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             chrome_path,
             concurrency,
             perf_sample,
+            theme_follow,
             only,
             viewport,
             theme,
@@ -404,6 +408,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                 chrome_path,
                 concurrency,
                 perf_sample,
+                theme_follow,
                 only,
                 viewport,
                 theme,
