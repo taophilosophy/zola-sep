@@ -11,5 +11,6 @@
 
 pub mod exit;
 pub mod format;
+pub mod gates;
 
 pub use exit::Error;

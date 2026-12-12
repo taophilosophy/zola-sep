@@ -1,0 +1,131 @@
+# gates.yml —— 唯一门禁实现（`workflow_call` 可复用）。
+#
+# 三条腿跑的是同一份 `tools/gates.toml`：
+#   ① `plan` 作业用 `sepctl gates --leg <leg> --format json` 把清单取成 JSON；
+#   ② `gates` 作业用 `fromJSON(...)` 把它变成 job-level matrix，一个 gate 一个并行作业。
+# 因此"某条腿漏跑一条门禁"在结构上不可能发生——差异只可能来自 gates.toml 里的 `legs`，
+# 而那由 `sepctl gates --diff-legs` 与 `--verify` 单独守着。
+#
+# 为什么 matrix 必须挂在 **job** 上而不是 step 上：GitHub Actions 的 `strategy.matrix`
+# 是作业级键，写在 step 上是无效 YAML（ARCH §5.2 的片段在这点上写错了，此处按规范落地）。
+# 代价是每个 gate 一个作业、各自 checkout + 装工具，靠 rust-cache 把冷编译摊平；
+# T16 若实测单 leg 超 8 min，可把纯文本 gate 合并成一个作业内的循环。
+#
+# 所有 `uses:` 一律 SHA 钉版（禁止 `@v4` 这类浮动 tag），行尾注释写对应版本号，
+# 便于升级时比对。本文件自身没有触发条件，只被 `ci.yml` / `compat.yml` 调用。
+
+name: gates
+
+on:
+  workflow_call:
+    inputs:
+      # linux | windows | canary —— 直接对应 gates.toml 里的 legs 字面量。
+      leg:
+        description: "门禁腿：linux | windows | canary"
+        type: string
+        required: true
+      # 是否把浏览器子系统编进 sepctl。只影响编译与缓存键：
+      # 跑哪条 gate 由 gates.toml 的 `legs` 决定，两个开关不要混用。
+      browser:
+        description: "是否带 --features browser 编译 sepctl"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: plan (${{ inputs.leg }})
+    runs-on: ${{ inputs.leg == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: 检出
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: 取门禁清单
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          # SOURCE_DATE_EPOCH 必须在第一次 zola build 之前落进 $GITHUB_ENV（ARCH §5.6）。
+          # 不用 `pushed_at`（随仓库变动、不随 commit 变动），也不写死常量（与 commit 脱钩）。
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          json="$(cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gates --leg ${{ inputs.leg }} --format json)"
+          echo "matrix={\"include\":$json}" >> "$GITHUB_OUTPUT"
+
+  gates:
+    name: gate ${{ matrix.id }} (${{ inputs.leg }})
+    needs: plan
+    runs-on: ${{ inputs.leg == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: ${{ matrix.timeout_min }}
+    # 一条红不该让其余门禁不跑：PR 上要能一次看到全部问题。
+    # 注意这里**没有** `continue-on-error`：canary 也不许静默失败（ARCH §5.3）。
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: 检出
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Windows 上解压 zip 需要 unzip（runner 镜像不一定带）。
+      - name: Windows 预置 unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
+      - name: 安装 Zola
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: zola@0.23.6
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      # 分键缓存：带 browser 与不带 browser 的产物若共用键会互相失效并反复冷编译（ARCH §5.4）。
+      - name: 缓存 Rust 产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "tools -> target"
+          shared-key: ${{ inputs.leg }}${{ inputs.browser && '-browser' || '' }}
+
+      # 每个 gate 是独立作业，不共享工作区；依赖 public/ 的 gate 必须自己先构建。
+      # `build` 这条 gate 本身就是 `zola build`，再跑一次只会浪费时间。
+      - name: 准备产物
+        if: matrix.id != 'build'
+        shell: bash
+        run: zola build
+
+      # browser gate 的 `post_build`（gates.toml）在这里落地：Pagefind 索引不进
+      # public/pagefind 时搜索会 404，报告会被假红灌满（ARCH §8-4）。
+      # ⚠ T16 待核实：taiki-e/install-action 是否收录 pagefind；不收录则改为
+      # actions/cache + sha256 校验的下载步骤（ARCH §5.4）。
+      - name: 安装 Pagefind
+        if: matrix.id == 'browser'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: pagefind@1.6.0
+
+      - name: 执行门禁
+        shell: bash
+        run: ${{ join(matrix.run, ' ') }}

@@ -5,6 +5,8 @@
 //! 这样单测不需要起进程。
 
 pub mod browser;
+pub mod docs;
+pub mod gates;
 
 use sepctl_core::exit::{EXIT_INTERNAL, EXIT_USAGE};
 

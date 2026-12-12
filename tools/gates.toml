@@ -1,0 +1,132 @@
+# tools/gates.toml —— 门禁清单**单一真源**。
+#
+# CI 不再手抄命令片段：`sepctl gates --leg <leg> --format json` 输出
+# `[{"id","run","timeout_min"}]`，`gates.yml` 直接把它喂给 `fromJSON` 生成 matrix。
+# 三条腿跑的是同一份数据，因此"某条腿漏跑一条门禁"这件事在结构上不可能发生。
+#
+# 安全边界（不设签名、不设白名单校验的原因）：
+# 本文件与 `.github/workflows/*` 同属 PR 可控文件。PR 本来就能改 workflow，
+# 所以动态 matrix 不构成新的攻击面。真正有价值的自检只有两条，都由
+# `sepctl gates --verify` 执行：
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 14，T19 改 15）；
+#   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
+#      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本。
+#
+# legs 的取值只有 linux / windows / canary。**顺序即执行顺序**，第一条是 build，
+# 因为 `SOURCE_DATE_EPOCH` 由 gates.yml 的 plan 步骤在第一个 gate 之前写入 `$GITHUB_ENV`
+# （ARCH §5.6），而 zola build 必须读到它。
+#
+# ⚠ 与 ARCH §5.1 的一处偏差（已在交付报告里单列）：
+# ARCH §5.1 的示例把 `budgets` / `install-check` 写成仅 linux、把文本门禁写成
+# "linux+windows"。这与同一节的「约束 1」（windows 只允许少 browser 一项差异）、
+# §5.7 的时长表（canary = 同 linux 文本腿）以及 `TASKS.md` T02 的验收
+# （"差异集合必须只有 {browser}"）互相矛盾。本文件以**验收判据**为准：
+# 全部文本门禁在三条腿上等价，只有 `browser` 是 linux 独有。
+# 若 T16 实测 Windows 上 budgets 抖动，正确做法是把 `budgets` 从 windows 的 legs 里去掉
+# **并同时**把 `EXPECTED_LEG_DIFF` 加进白名单，而不是单方面改 legs 让门禁静默消失。
+
+# ── 构建 ────────────────────────────────────────────────────────────────────────────
+[[gate]]
+id = "build"
+run = ["zola", "build"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 2
+desc = "构建演示站"
+
+[[gate]]
+id = "check-links"
+run = ["zola", "check", "--skip-external-links"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+desc = "站内链接检查（外链交给 links/周任务）"
+
+# ── 文本门禁（全部三腿等价） ─────────────────────────────────────────────────────
+[[gate]]
+id = "check-site"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "check-site", "sep-site.toml"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
+
+[[gate]]
+id = "snapshot"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "snapshot"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "public"
+
+[[gate]]
+id = "i18n"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "i18n"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
+
+[[gate]]
+id = "fixtures"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "fixtures"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "none"
+
+[[gate]]
+id = "jsonld"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "jsonld"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 2
+needs_artifact = "none"
+
+[[gate]]
+id = "lock"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "lock"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
+
+[[gate]]
+id = "audit"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "audit", "public", "--expect-integrity"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "public"
+
+[[gate]]
+id = "theme-contract"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "theme-contract"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
+
+[[gate]]
+id = "budgets"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "budgets", "--budgets", "budgets.toml"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 2
+needs_artifact = "public"
+
+[[gate]]
+id = "install-check"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "install-check"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "none"
+
+[[gate]]
+id = "docs"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "docs", "--check-commands"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
+
+# ── 浏览器腿（唯一一条 linux 独有） ───────────────────────────────────────────────
+# 为什么 Windows 不跑：产物跨平台一致性由 `manifest-compare` 证明，渲染结果与 OS 无关；
+# Windows runner 更慢、Chrome 版本随镜像漂移，跑 372 次加载只引入抖动不增加证据。
+# Windows 只跑 `browser --preflight`（那是 gates.yml 之外的一步，见 ARCH §5.5）。
+[[gate]]
+id = "browser"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--features", "browser", "--", "browser", "--target", "local", "--build", "--fail-on", "serious"]
+legs = ["linux"]
+timeout_min = 8
+needs_artifact = "public"
+# 该 gate 运行前必须执行的一步：Pagefind 索引不进 public/pagefind 时搜索会 404（ARCH §8-4）。
+post_build = ["pagefind", "--site", "public"]
