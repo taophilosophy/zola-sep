@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>横向溢出夹具</title>
+</head>
+<body>
+<main>
+<h1>横向溢出</h1>
+<p>这一页故意超出视口宽度，用来证明 layout 断言真的会红。</p>
+<!-- 200vw 的块在任何视口都会把 scrollWidth 撑到两倍，且不依赖具体断点。 -->
+<div style="width: 200vw; height: 2rem; background: #c00;"></div>
+</main>
+</body>
+</html>

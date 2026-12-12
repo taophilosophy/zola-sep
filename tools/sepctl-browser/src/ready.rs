@@ -66,6 +66,16 @@ pub fn wait_script() -> String {
 
   // 末帧：连续两次 rAF，保证布局稳定后再量 scrollWidth
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  // 横向溢出度量必须在末帧之后取：字体换行、MathJax 撑宽都会改变 scrollWidth，
+  // 早取会量到中间态。html 与 body 都取，理由见 layout.rs 的注释。
+  const doc = document.documentElement;
+  const body = document.body;
+  out.layout = {{
+    innerWidth: window.innerWidth,
+    htmlScrollWidth: doc ? doc.scrollWidth : 0,
+    bodyScrollWidth: body ? body.scrollWidth : 0,
+    clientWidth: doc ? doc.clientWidth : 0
+  }};
   out.ok = true;
   return out;
 }})()"#,
@@ -115,6 +125,10 @@ mod tests {
             script.contains(&format!("{L3_TIMEOUT_MS}")),
             "必须带 L3 超时"
         );
+        // 布局度量必须在末帧之后：顺序反了会量到字体换行前的中间态。
+        let frames = script.find("requestAnimationFrame").expect("缺 rAF");
+        let layout = script.find("htmlScrollWidth").expect("缺布局度量");
+        assert!(frames < layout, "布局度量必须在两次 rAF 之后");
     }
 
     #[test]

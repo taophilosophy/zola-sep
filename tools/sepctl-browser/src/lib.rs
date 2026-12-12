@@ -17,6 +17,7 @@ pub mod axe;
 pub mod collect;
 pub mod dom;
 pub mod launch;
+pub mod layout;
 pub mod matrix;
 pub mod nojs;
 pub mod perf;
@@ -118,6 +119,8 @@ pub struct LoadResult {
     pub axe_allowed: usize,
     /// `--no-js` 的静态可读性失败项。
     pub nojs: Vec<nojs::NoJsFailure>,
+    /// 横向溢出等布局失败项（来自 L3 的实测 scrollWidth）。
+    pub layout: Vec<layout::LayoutFailure>,
     /// 页面实际的 `document.documentElement.dataset.theme`（JS 关掉时为 `None`）。
     pub theme_actual: Option<String>,
     /// 性能采样（仅 `task.perf` 的加载有值）。
@@ -162,6 +165,7 @@ impl RunReport {
             || load.verdict.failed()
             || !load.dom.is_empty()
             || !load.nojs.is_empty()
+            || !load.layout.is_empty()
             || theme_mismatch(load)
             || axe::exceeds(&load.axe, self.axe_threshold)
     }
@@ -207,6 +211,7 @@ impl RunReport {
                 "network_failed": network_total,
                 "dom_failed": self.loads.iter().map(|load| load.dom.len()).sum::<usize>(),
                 "nojs_failed": self.loads.iter().map(|load| load.nojs.len()).sum::<usize>(),
+                "layout_failed": self.loads.iter().map(|load| load.layout.len()).sum::<usize>(),
                 "theme_mismatch": self.loads.iter().filter(|load| theme_mismatch(load)).count(),
                 "perf_samples": self.perf.len(),
                 "perf_missing": self.perf.iter().filter(|load| load.perf.is_none()).count(),
@@ -237,6 +242,7 @@ impl RunReport {
                 "nojs": load.nojs.iter().map(|failure| json!({
                     "rule": failure.rule, "detail": failure.detail,
                 })).collect::<Vec<_>>(),
+                "layout": load.layout.iter().map(layout::LayoutFailure::to_json).collect::<Vec<_>>(),
                 "axe": axe::to_json(&load.axe),
                 "axe_ran": load.axe_ran,
                 "axe_allowed": load.axe_allowed,
@@ -438,6 +444,7 @@ async fn load_one(
         axe_ran: false,
         axe_allowed: 0,
         nojs: Vec::new(),
+        layout: Vec::new(),
         theme_actual: None,
         perf: None,
     };
@@ -736,7 +743,15 @@ async fn load_one(
         // Chrome 不返回也不报错），所以 L3 的语义等待必须跳过：
         // 静态 HTML 没有字体/MathJax/Pagefind 需要等。
         if !options.no_js {
-            let _ = page.evaluate(ready::wait_script()).await;
+            // L3 的返回值不只是"等到没等到"，它还带着末帧后的布局度量；
+            // 丢返回值等于把横向溢出的唯一证据扔掉（DoD #10）。
+            if let Ok(evaluation) = page.evaluate(ready::wait_script()).await {
+                if let Some(value) = evaluation.value() {
+                    if let Some(metrics) = layout::from_l3(value) {
+                        result.layout = layout::assertions(metrics);
+                    }
+                }
+            }
         }
     }
 
@@ -955,6 +970,7 @@ mod tests {
                 axe_ran: true,
                 axe_allowed: 0,
                 nojs: Vec::new(),
+                layout: Vec::new(),
                 theme_actual: None,
                 perf: None,
             }],
@@ -998,6 +1014,7 @@ mod tests {
                 axe_ran: true,
                 axe_allowed: 0,
                 nojs: Vec::new(),
+                layout: Vec::new(),
                 theme_actual: None,
                 perf: None,
             }],

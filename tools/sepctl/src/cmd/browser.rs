@@ -271,14 +271,15 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
             for load in &report.loads {
                 if report.load_failed(load) {
                     println!(
-                        "  失败 {}：console {} / log {} / csp {} / network {} / dom {} / nojs {}",
+                        "  失败 {}：console {} / log {} / csp {} / network {} / dom {} / nojs {} / layout {}",
                         load.id,
                         load.verdict.console_errors.len(),
                         load.verdict.log_errors.len(),
                         load.verdict.csp_violations.len(),
                         load.verdict.network_failures.len(),
                         load.dom.len(),
-                        load.nojs.len()
+                        load.nojs.len(),
+                        load.layout.len()
                     );
                 }
             }
@@ -450,6 +451,9 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
                     failure.rule, failure.detail
                 ));
             }
+            for failure in &load.layout {
+                out.push_str(&format!("- 布局（{}）：{}\n", failure.rule, failure.detail));
+            }
             for item in &load.axe {
                 out.push_str(&format!(
                     "- axe（{}）：{} @ `{}` ×{}\n",
@@ -511,13 +515,14 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
                 message.push_str(error);
             } else {
                 message.push_str(&format!(
-                    "console={} log={} csp={} network={} dom={} nojs={} axe={}",
+                    "console={} log={} csp={} network={} dom={} nojs={} layout={} axe={}",
                     load.verdict.console_errors.len(),
                     load.verdict.log_errors.len(),
                     load.verdict.csp_violations.len(),
                     load.verdict.network_failures.len(),
                     load.dom.len(),
                     load.nojs.len(),
+                    load.layout.len(),
                     load.axe.len()
                 ));
             }
