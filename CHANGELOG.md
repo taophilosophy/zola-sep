@@ -1,5 +1,27 @@
 # Changelog
 
+## [未发布]
+
+门禁工具从 `scripts/`（Python/Bash）迁到 Rust `tools/sepctl`。本节只记**行为变化**，
+命令名映射、破坏性变更与版本号统一由 2.0.0 段落负责。
+
+### 放宽
+
+- `sep-site.toml` 的 `analytics.service` 改为**大小写不敏感**（`google` / `Google` / `GOOGLE`
+  均可）。原 `check-site.py` 只接受严格小写，而 `templates/partials/analytics.html` 的注释、
+  它的 `| lower` 实现与 `sep-site` 夹具 F4c 三处都承诺不敏感 —— 门禁是唯一的少数派，按承诺修正。
+
+### 收紧
+
+- `sep-site.toml` 的 `active_match` 改用 Rust `regex` 引擎校验：不再接受反向引用与
+  lookaround（`(?=…)`/`(?<=…)`）。与 Tera `matching()` 实际使用的引擎一致，避免"门禁通过、
+  构建失败"。现有站点与夹具均不受影响。
+- `sepctl i18n` 的"未被模板直接引用"从 `warn` 升级为 `error`，只有显式白名单
+  （`sepctl_core::i18n::UNREFERENCED_ALLOW`）里的动态键可豁免。旧脚本打的是 8 条没人会读的
+  warn，漏登记的键实质上没有被任何门禁看着。
+- `sepctl lock` 新增 `count` 比对：旧脚本在锁文件里写了 `count` 却从不校验，"少一个字体
+  文件"只要聚合值没被重算过就发现不了。
+
 ## 1.2.3 — 2026-12-11
 
 ### 字体
