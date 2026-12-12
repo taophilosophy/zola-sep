@@ -799,19 +799,30 @@ mod tests {
         );
     }
 
+    /// 取第一个组件单元。
+    ///
+    /// 不能直接用 `units[0]`：`{%- set m %}{{<…/>}}{% endset -%}` 会被拆成
+    /// Block（`{%- set m %}`）与 Component（`{{<…/>}}`）两个单元，[0] 是前者。
+    fn first_component(units: &[Unit]) -> &Unit {
+        units
+            .iter()
+            .find(|unit| unit.kind == UnitKind::Component)
+            .expect("测试用例里必须有组件调用单元")
+    }
+
     #[test]
     fn setting_fallback_rules() {
         let good = scan_template(
             "b.html",
             "{%- set m %}{{<sep.setting key=\"math\" fallback={math_default} page={p} section={s} />}}{% endset -%}",
         );
-        assert!(check_setting_fallback(&good[0]).is_empty());
+        assert!(check_setting_fallback(first_component(&good)).is_empty());
 
         let literal = scan_template(
             "b.html",
             "{%- set m %}{{<sep.setting key=\"math\" fallback=\"true\" page={p} />}}{% endset -%}",
         );
-        let findings = check_setting_fallback(&literal[0]);
+        let findings = check_setting_fallback(first_component(&literal));
         assert_eq!(findings.len(), 1);
         assert!(findings[0].message.contains("写死"));
 
@@ -819,7 +830,7 @@ mod tests {
             "b.html",
             "{%- set m %}{{<sep.setting key=\"math\" fallback={lightbox_default} />}}{% endset -%}",
         );
-        let findings = check_setting_fallback(&mismatched[0]);
+        let findings = check_setting_fallback(first_component(&mismatched));
         assert_eq!(findings.len(), 1);
         assert!(findings[0].message.contains("应为 math_default"));
     }
