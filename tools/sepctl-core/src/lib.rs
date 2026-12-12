@@ -9,6 +9,7 @@
 //!   gates    ← 新增：tools/gates.toml 的解析与腿比对
 //!   allowlist← 新增：tests/*/allowlist.toml 的解析与到期校验（T12 的依赖）
 
+pub mod allowlist;
 pub mod exit;
 pub mod format;
 pub mod gates;

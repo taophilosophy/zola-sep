@@ -1,0 +1,22 @@
+# tests/links/allowlist.toml —— `sepctl links` 的外链已知例外清单。
+#
+# 本文件由 `sepctl-core::allowlist`（`AllowlistKind::Links`）解析。
+# 与外链的"偶发失败"不同，这里是"确定会失败但我们接受"的豁免：
+# 典型场景是某些站点对 HEAD 请求返回 403/429，而对 GET 正常。
+#
+# 本轮（T01/T20）只是占位：文件为空表示"没有豁免"。`links` 的抓取逻辑在 T12/T16 填。
+#
+# 字段（ARCH §6.5）：
+#   host    = "doi.org"          按 host 豁免（比按完整 URL 稳：URL 会变）
+#   status  = [403, 429]         只豁免这些状态码；其它状态码仍算失败
+#   reason  = "为什么放它过去"     必填
+#   issue   = "https://…"        可选（按 host 的豁免常常没有对应工单；有就写）
+#   expires = 2027-06-01         必填，TOML 日期；到期即失效
+#
+# 示例（取消注释后填写真实值）：
+#
+# [[allow]]
+# host    = "doi.org"
+# status  = [403, 429]
+# reason  = "Crossref 对 HEAD 请求返回 403"
+# expires = 2027-06-01

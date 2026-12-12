@@ -1,0 +1,34 @@
+# tests/browser/allowlist.toml —— 浏览器套件（`sepctl browser`）的已知例外清单。
+#
+# 本文件由 `sepctl-core::allowlist`（`AllowlistKind::Browser`）解析；
+# 过期条目自动失效，原违规重新计入失败。**不允许匿名豁免**：
+# 每条必须同时有 `reason`、`issue`、`expires`，缺任一项即解析失败（退出码 4）。
+#
+# 本轮（T01/T20）只是占位：文件为空表示"没有任何豁免"，因此浏览器门禁一旦开跑，
+# 任何违规都必须真正修掉。T12 会在拿到第一份 axe 报告后再往里加条目。
+#
+# 字段（ARCH §6.5）：
+#   target   = "local" | "demo" | "reading"         测试目标
+#   page     = "/en/demo/entry/" | "*"              精确路径或通配
+#   viewport = "*" | "375x667"                      视口
+#   theme    = "*" | "light" | "dark"               主题
+#   kind     = "console" | "exception" | "network" | "log" | "axe"
+#   match    = "子串"                                子串匹配（不是正则：避免转义地狱与 ReDoS）
+#   rule     = ""                                    kind = "axe" 时填规则 id（如 "color-contrast"）
+#   reason   = "为什么放它过去"                      必填
+#   issue    = "https://…/issues/N"                 必填，豁免必须有跟进链接
+#   expires  = 2027-03-01                           必填，TOML 日期；到期即失效
+#
+# 示例（取消注释后填写真实值；`expires` 不要超过 6 个月，逼迫回头复核）：
+#
+# [[allow]]
+# target   = "reading"
+# page     = "/en/demo/entry/"
+# viewport = "*"
+# theme    = "*"
+# kind     = "console"
+# match    = "Refused to execute inline script"
+# rule     = ""
+# reason   = "GitHub Pages 注入的 404 处理脚本，源码不可改"
+# issue    = "https://github.com/taophilosophy/zola-sep/issues/123"
+# expires  = 2027-03-01
