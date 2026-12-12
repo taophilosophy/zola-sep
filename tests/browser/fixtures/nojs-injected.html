@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>JS 注入正文</title></head>
+<body class="sep-body has-sidebar has-aside">
+<nav class="sep-breadcrumbs" aria-label="面包屑"><ol><li><a href="/">首页</a></li><li aria-current="page">JS 注入正文</li></ol></nav>
+<div class="sep-layout">
+<aside class="sep-sidebar" aria-label="侧栏"><ul>
+<li><a href="/a/">甲</a></li><li><a href="/b/">乙</a></li><li><a href="/c/">丙</a></li>
+</ul></aside>
+<main>
+<h1 id="top">JS 注入正文</h1>
+<div id="slot"></div>
+<script>
+// 故意作为 --no-js 的负向夹具：正文只在脚本执行后才存在。
+// 关掉脚本时 main 里只剩标题，nojs/main_paragraphs 与 nojs/main_text 必须命中。
+document.getElementById('slot').innerHTML =
+  '<p>这一段正文由脚本注入，静态 HTML 里并不存在，用来证明 --no-js 的断言真的会红。</p>';
+</script>
+</main>
+<aside class="sep-toc" aria-label="本页目录"><ul><li><a href="#top">小节</a></li></ul></aside>
+</div>
+</body></html>

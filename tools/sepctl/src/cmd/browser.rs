@@ -223,6 +223,7 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         axe_source,
         axe_threshold: sepctl_browser::axe::Threshold::from_fail_on(&fail_on),
         allow_rules,
+        no_js: args.no_js,
     };
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -268,12 +269,14 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
             for load in &report.loads {
                 if report.load_failed(load) {
                     println!(
-                        "  失败 {}：console {} / log {} / csp {} / network {}",
+                        "  失败 {}：console {} / log {} / csp {} / network {} / dom {} / nojs {}",
                         load.id,
                         load.verdict.console_errors.len(),
                         load.verdict.log_errors.len(),
                         load.verdict.csp_violations.len(),
-                        load.verdict.network_failures.len()
+                        load.verdict.network_failures.len(),
+                        load.dom.len(),
+                        load.nojs.len()
                     );
                 }
             }
@@ -369,9 +372,9 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
         report.failed_loads()
     ));
     out.push_str(
-        "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | axe(c/s/m) |\n",
+        "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | noJS | axe(c/s/m) |\n",
     );
-    out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
     for load in &report.loads {
         let critical = load
             .axe
@@ -389,7 +392,7 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             .filter(|item| item.impact == "moderate")
             .count();
         out.push_str(&format!(
-            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |\n",
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |\n",
             load.id,
             load.requests,
             load.elapsed_ms,
@@ -398,6 +401,7 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             load.verdict.csp_violations.len(),
             load.verdict.network_failures.len(),
             load.dom.len(),
+            load.nojs.len(),
             critical,
             serious,
             moderate
@@ -429,6 +433,12 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             }
             for item in &load.dom {
                 out.push_str(&format!("- DOM（{}）：{}\n", item.rule, item.detail));
+            }
+            for failure in &load.nojs {
+                out.push_str(&format!(
+                    "- 静态可读性（{}）：{}\n",
+                    failure.rule, failure.detail
+                ));
             }
             for item in &load.axe {
                 out.push_str(&format!(
@@ -465,12 +475,13 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
                 message.push_str(error);
             } else {
                 message.push_str(&format!(
-                    "console={} log={} csp={} network={} dom={} axe={}",
+                    "console={} log={} csp={} network={} dom={} nojs={} axe={}",
                     load.verdict.console_errors.len(),
                     load.verdict.log_errors.len(),
                     load.verdict.csp_violations.len(),
                     load.verdict.network_failures.len(),
                     load.dom.len(),
+                    load.nojs.len(),
                     load.axe.len()
                 ));
             }

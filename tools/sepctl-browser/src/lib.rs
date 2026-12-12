@@ -18,6 +18,7 @@ pub mod collect;
 pub mod dom;
 pub mod launch;
 pub mod matrix;
+pub mod nojs;
 pub mod ready;
 pub mod server;
 
@@ -34,7 +35,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use chromiumoxide::browser::{Browser, BrowserConfig};
-use chromiumoxide::cdp::browser_protocol::emulation::SetDeviceMetricsOverrideParams;
+use chromiumoxide::cdp::browser_protocol::dom::{GetDocumentParams, GetOuterHtmlParams};
+use chromiumoxide::cdp::browser_protocol::emulation::{
+    SetDeviceMetricsOverrideParams, SetScriptExecutionDisabledParams,
+};
 use chromiumoxide::cdp::browser_protocol::log::{EnableParams as LogEnable, EventEntryAdded};
 use chromiumoxide::cdp::browser_protocol::network::{
     EnableParams as NetworkEnable, EventLoadingFailed, EventLoadingFinished,
@@ -72,6 +76,8 @@ pub struct BrowserOptions {
     pub axe_threshold: axe::Threshold,
     /// allowlist 里登记的 axe 规则 id（命中即抑制，但计入 `axe_allowed`）。
     pub allow_rules: Vec<String>,
+    /// 关掉脚本执行（`--no-js`），改做静态可读性断言。
+    pub no_js: bool,
 }
 
 /// 一次加载的结果。
@@ -101,6 +107,8 @@ pub struct LoadResult {
     pub axe_ran: bool,
     /// 被 allowlist 抑制掉的 axe 违规条数（保留在报告里，防止"静默豁免"）。
     pub axe_allowed: usize,
+    /// `--no-js` 的静态可读性失败项。
+    pub nojs: Vec<nojs::NoJsFailure>,
 }
 
 /// 一次运行的报告。
@@ -138,6 +146,7 @@ impl RunReport {
         load.navigation_error.is_some()
             || load.verdict.failed()
             || !load.dom.is_empty()
+            || !load.nojs.is_empty()
             || axe::exceeds(&load.axe, self.axe_threshold)
     }
 
@@ -181,6 +190,7 @@ impl RunReport {
                 "csp_violations": csp_total,
                 "network_failed": network_total,
                 "dom_failed": self.loads.iter().map(|load| load.dom.len()).sum::<usize>(),
+                "nojs_failed": self.loads.iter().map(|load| load.nojs.len()).sum::<usize>(),
                 "axe_critical": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "critical").count(),
                 "axe_serious": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "serious").count(),
                 "axe_moderate": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "moderate").count(),
@@ -205,6 +215,9 @@ impl RunReport {
                     "url": failure.url, "error": failure.error_text, "rule": failure.rule,
                 })).collect::<Vec<_>>() },
                 "dom": load.dom.iter().map(dom::DomFailure::to_json).collect::<Vec<_>>(),
+                "nojs": load.nojs.iter().map(|failure| json!({
+                    "rule": failure.rule, "detail": failure.detail,
+                })).collect::<Vec<_>>(),
                 "axe": axe::to_json(&load.axe),
                 "axe_ran": load.axe_ran,
                 "axe_allowed": load.axe_allowed,
@@ -329,6 +342,7 @@ async fn load_one(
         axe: Vec::new(),
         axe_ran: false,
         axe_allowed: 0,
+        nojs: Vec::new(),
     };
 
     let page = match browser.new_page("about:blank").await {
@@ -349,6 +363,15 @@ async fn load_one(
         .build()
     {
         let _ = page.execute(metrics).await;
+    }
+
+    // `--no-js`：在导航前关掉脚本执行。注意这也会禁掉 `Runtime.evaluate`，
+    // 所以后续取 HTML 必须走 `DOM.getOuterHTML`（DOM 域不受脚本开关影响）。
+    if options.no_js {
+        let params = SetScriptExecutionDisabledParams::new(true);
+        {
+            let _ = page.execute(params).await;
+        }
     }
 
     // axe 必须在**文档解析前**注册：导航后再 evaluate 会漏掉初始 DOM，
@@ -541,11 +564,16 @@ async fn load_one(
             ready::L2_TIMEOUT_MS,
         )
         .await;
-        let _ = page.evaluate(ready::wait_script()).await;
+        // no-js 模式下 `Runtime.evaluate` 会**永久挂起**（实测：脚本执行被禁后
+        // Chrome 不返回也不报错），所以 L3 的语义等待必须跳过：
+        // 静态 HTML 没有字体/MathJax/Pagefind 需要等。
+        if !options.no_js {
+            let _ = page.evaluate(ready::wait_script()).await;
+        }
     }
 
     // axe：导航与就绪判定都完成后跑（它要的是稳定后的 DOM）。
-    if options_axe.is_some() && result.navigation_error.is_none() {
+    if options_axe.is_some() && !options.no_js && result.navigation_error.is_none() {
         if let Ok(evaluation) = page.evaluate(axe::run_script()).await {
             if let Some(value) = evaluation.value() {
                 if value["ok"].as_bool().unwrap_or(false) {
@@ -570,14 +598,19 @@ async fn load_one(
         }
     }
 
-    // DOM 结构断言：直接借 CDP 拿导航后的 HTML，再走与 audit 同一套判定。
+    // 取导航后的 HTML：一律走 `DOM.getOuterHTML`（no-js 下 `evaluate` 已被禁掉，
+    // 而 DOM 域不受脚本开关影响——这条也是 no-js 能成立的前提）。
     if result.navigation_error.is_none() {
-        if let Ok(evaluation) = page.evaluate("document.documentElement.outerHTML").await {
-            if let Ok(html) = evaluation.into_value::<String>() {
-                let base = url::Url::parse(base_url)
-                    .unwrap_or_else(|_| url::Url::parse("http://127.0.0.1/").expect("兜底 base"));
-                result.dom = dom::check_html(&task.page.artifact, &html, &base);
+        if let Some(html) = outer_html(&page).await {
+            let base = url::Url::parse(base_url)
+                .unwrap_or_else(|_| url::Url::parse("http://127.0.0.1/").expect("兜底 base"));
+            result.dom = dom::check_html(&task.page.artifact, &html, &base);
+            if options.no_js {
+                result.nojs = nojs::assertions(&html);
             }
+        } else {
+            result.navigation_error =
+                Some("无法取得页面 HTML（DOM.getOuterHTML 失败）".to_string());
         }
     }
 
@@ -679,6 +712,17 @@ pub fn failed_urls(report: &RunReport) -> BTreeSet<String> {
         .collect()
 }
 
+/// 用 DOM 域取整份 HTML（不依赖 `Runtime.evaluate`，因此 `--no-js` 下也能用）。
+async fn outer_html(page: &chromiumoxide::page::Page) -> Option<String> {
+    let params = GetDocumentParams::builder().depth(-1).build();
+    let document = page.execute(params).await.ok()?;
+    let params = GetOuterHtmlParams::builder()
+        .node_id(document.result.root.node_id)
+        .build();
+    let html = page.execute(params).await.ok()?;
+    Some(html.result.outer_html)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -703,6 +747,7 @@ mod tests {
                 axe: Vec::new(),
                 axe_ran: true,
                 axe_allowed: 0,
+                nojs: Vec::new(),
             }],
             fail_on: "serious".to_string(),
             axe_threshold: axe::Threshold::default(),
@@ -742,6 +787,7 @@ mod tests {
                 axe: Vec::new(),
                 axe_ran: true,
                 axe_allowed: 0,
+                nojs: Vec::new(),
             }],
             fail_on: "serious".to_string(),
             axe_threshold: axe::Threshold::default(),
