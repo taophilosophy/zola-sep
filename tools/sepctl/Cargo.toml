@@ -17,11 +17,13 @@ clap = { version = "4.6.10", features = ["derive"] }
 serde_json = "1.0.157"
 tempfile = "3.27.0"
 walkdir = "3.1.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread"], optional = true }
 
 [features]
 default = []
 # 浏览器子系统（T10–T13）。默认关闭：文本门禁腿不能吃 chromiumoxide 的 ~150 s 冷编译。
-browser = ["dep:sepctl-browser"]
+browser = ["dep:sepctl-browser", "dep:tokio"]
 # 触网能力（links / lock --check-latest）。本轮只占位，T12/T16 填 reqwest + tokio；
 # 键必须先存在，否则 `--features net` 会直接报 "unknown feature" 从而破坏 CI 写法。
 net = []
+tokio = ["dep:tokio"]

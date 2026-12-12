@@ -14,3 +14,11 @@ workspace = true
 # 里不出现 chromiumoxide/tokio/reqwest/tiny_http，空壳是最省事的证明。
 # T10 再按 ARCH §4.2 引入 chromiumoxide 0.9.1 + tokio + tiny_http。
 [dependencies]
+sepctl-core = { path = "../sepctl-core" }
+chromiumoxide = { version = "0.9.1", default-features = false }
+futures-util = "0.3.34"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tiny_http = "0.12.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "time", "sync"] }
+walkdir = "3.1.0"

@@ -1,0 +1,135 @@
+//! 就绪判定（ARCH §4.4）。**不许用 `sleep` 猜。**
+//!
+//! 三层叠加：L1 文档事件（Rust 侧等 `load`）、L2 网络空闲（Rust 侧轮询计数）、
+//! L3 语义条件（本文件的 JS，一次 `evaluate` 跑完）。
+//!
+//! 为什么 L3 要写成"一次 async IIFE"而不是多次 evaluate：每次 `Runtime.evaluate`
+//! 都要一次 round-trip，六七次往返在 372 次加载上就是几万次 IPC；而且分开写容易
+//! 忘记"末帧两次 rAF"。合成一个 Promise 后，超时语义也只在一个地方。
+
+/// L1 文档事件的上限。
+pub const L1_TIMEOUT_MS: u64 = 20_000;
+/// L2 网络空闲窗口。
+pub const L2_IDLE_MS: u64 = 500;
+/// L2 上限。
+pub const L2_TIMEOUT_MS: u64 = 10_000;
+/// L3 单条上限。
+pub const L3_TIMEOUT_MS: u64 = 8_000;
+
+/// L3 的等待脚本。
+///
+/// 返回 `{ok, reason, fonts, mathjax, pagefind, frames}`：`reason` 说明哪一条没等到，
+/// 便于报告里直接看出"是字体没就绪还是 MathJax 没起来"。
+pub fn wait_script() -> String {
+    format!(
+        r#"(async () => {{
+  const withTimeout = (promise, ms, reason) =>
+    Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve({{ ok: false, reason }}), ms))]);
+  const out = {{ ok: true, reason: "", fonts: "unknown", mathjax: "n/a", pagefind: "n/a", frames: 2 }};
+
+  // readyState 必须 complete（L1 的补强：defer 脚本此时才跑完）
+  if (document.readyState !== "complete") {{
+    await withTimeout(
+      new Promise((resolve) => window.addEventListener("load", resolve, {{ once: true }})),
+      {l3}, "readyState"
+    );
+  }}
+
+  // 字体：就绪或 500 ms 放过（font-display: optional 下可能永久 pending）
+  if (document.fonts && document.fonts.status !== "loaded") {{
+    await withTimeout(document.fonts.ready.then(() => true), 500, "fonts");
+  }}
+  out.fonts = document.fonts ? document.fonts.status : "unsupported";
+
+  // MathJax：仅当页面真的有公式时才等它，17 MB 是超时误判的主要来源
+  if (document.querySelector(".sep-math") && window.MathJax) {{
+    const started = await withTimeout(
+      Promise.resolve(window.MathJax.startup && window.MathJax.startup.promise).then(() => true),
+      {l3}, "mathjax"
+    );
+    out.mathjax = started && started.ok === false ? started.reason : "ready";
+  }} else if (document.querySelector(".sep-math")) {{
+    out.mathjax = "svg-only";
+  }}
+
+  // Pagefind：wasm 懒加载，早读会 404
+  if (document.querySelector("[data-search-open]") && window.pagefind) {{
+    try {{
+      await withTimeout(window.pagefind.options(), {l3}, "pagefind");
+      out.pagefind = "ready";
+    }} catch (error) {{
+      out.pagefind = "error: " + String(error);
+    }}
+  }} else if (document.querySelector("[data-search-open]")) {{
+    out.pagefind = "pending";
+  }}
+
+  // 末帧：连续两次 rAF，保证布局稳定后再量 scrollWidth
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  out.ok = true;
+  return out;
+}})()"#,
+        l3 = L3_TIMEOUT_MS
+    )
+}
+
+/// 网络空闲判定（纯函数，便于单测）。
+///
+/// 输入是"在途请求数"的时间序列采样，输出是否观察到至少一个 ≥`idle_ms` 的空闲窗口。
+#[must_use]
+pub fn observed_idle_window(samples: &[(u64, i64)], idle_ms: u64) -> bool {
+    let mut last_busy: Option<u64> = None;
+    for (timestamp, outstanding) in samples {
+        if *outstanding > 0 {
+            last_busy = Some(*timestamp);
+            continue;
+        }
+        if let Some(busy) = last_busy {
+            if timestamp.saturating_sub(busy) >= idle_ms {
+                return true;
+            }
+        }
+    }
+    // 全程无在途请求也算空闲。
+    samples.iter().all(|(_, outstanding)| *outstanding == 0) && !samples.is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn script_embeds_the_three_semantic_waits() {
+        let script = wait_script();
+        for needle in [
+            "document.fonts",
+            "window.MathJax",
+            "window.pagefind",
+            ".sep-math",
+            "requestAnimationFrame",
+            "document.readyState",
+        ] {
+            assert!(script.contains(needle), "等待脚本缺 {needle}");
+        }
+        assert!(
+            script.contains(&format!("{L3_TIMEOUT_MS}")),
+            "必须带 L3 超时"
+        );
+    }
+
+    #[test]
+    fn idle_window_needs_the_full_quiet_period() {
+        // 忙碌到 1000，之后一直空闲到 1600 ⇒ 600 ms 空闲窗口
+        let samples = vec![(0, 3), (500, 2), (1000, 1), (1100, 0), (1600, 0)];
+        assert!(observed_idle_window(&samples, 500));
+        // 只有 200 ms 的安静期，不够
+        let samples = vec![(0, 3), (1000, 1), (1100, 0), (1300, 0)];
+        assert!(!observed_idle_window(&samples, 500));
+    }
+
+    #[test]
+    fn never_busy_counts_as_idle() {
+        assert!(observed_idle_window(&[(0, 0), (100, 0)], 500));
+        assert!(!observed_idle_window(&[], 500), "没有采样不算观察到空闲");
+    }
+}
