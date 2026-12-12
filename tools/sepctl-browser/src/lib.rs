@@ -452,11 +452,13 @@ async fn load_one(
     };
 
     // 视口必须在导航前设好：布局断言读的是导航后的首帧。
+    // DPR 与 mobile 按 ARCH §4.7：375/390 → 3、768 → 2，三档都是 mobile（触摸语义）。
+    let (device_scale_factor, mobile) = matrix::device_profile(task.viewport);
     if let Ok(metrics) = SetDeviceMetricsOverrideParams::builder()
         .width(i64::from(task.viewport.width))
         .height(i64::from(task.viewport.height))
-        .device_scale_factor(1.0)
-        .mobile(false)
+        .device_scale_factor(device_scale_factor)
+        .mobile(mobile)
         .build()
     {
         let _ = page.execute(metrics).await;

@@ -213,6 +213,20 @@ pub fn expand(
     tasks
 }
 
+/// 设备画像：`(DPR, mobile)`（ARCH §4.7）。
+///
+/// 375/390 是 iPhone 的两档 → DPR 3；768 是 iPad 竖屏 → DPR 2；桌面 → 1。
+/// `mobile: true` 不只是打标：它会切换 Chrome 的触摸事件与 `:hover` 语义，
+/// 主题里 `@media (hover: hover)` 一类规则只在这条通路下才会被真正测到。
+#[must_use]
+pub fn device_profile(viewport: Viewport) -> (f64, bool) {
+    match viewport.width {
+        0..=390 => (3.0, true),
+        391..=768 => (2.0, true),
+        _ => (1.0, false),
+    }
+}
+
 /// 性能采样阶段的视口（ARCH §4.6：375 与 1280 各一档，共 10 条）。
 pub const PERF_VIEWPORTS: &[Viewport] = &[
     Viewport {
@@ -388,6 +402,16 @@ mod tests {
         assert!(viewports.contains(&"1280x900".to_string()));
         assert!(tasks.iter().all(|task| task.theme == Theme::Light));
         assert!(perf_tasks(&pages, 0).is_empty());
+    }
+
+    #[test]
+    fn device_profile_matches_arch() {
+        let profile = |width: u32| device_profile(Viewport { width, height: 800 });
+        assert_eq!(profile(375), (3.0, true));
+        assert_eq!(profile(390), (3.0, true));
+        assert_eq!(profile(768), (2.0, true));
+        assert_eq!(profile(1280), (1.0, false));
+        assert_eq!(profile(1920), (1.0, false));
     }
 
     fn scratch(tag: &str) -> std::path::PathBuf {
