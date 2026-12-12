@@ -401,7 +401,12 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             }
         }
         Command::Jsonld { keep, zola, root } => cmd::fixtures::run_jsonld(keep, zola, root, format),
-        Command::ThemeContract { .. } => cmd::not_implemented("theme-contract"),
+        Command::ThemeContract {
+            theme: _,
+            templates: _,
+            readme: _,
+            allowlist: _,
+        } => cmd::theme::run(format),
         Command::InstallCheck {
             theme_src,
             keep,

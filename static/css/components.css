@@ -1092,3 +1092,54 @@ html[lang="en"] .sep-search input[type="search"] {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
+
+/* 面包屑：正文容器顶部、h1 之前（templates/partials/breadcrumbs.html）。
+   窄屏策略选**折行**而不是省略号截断：面包屑唯一的用处是"告诉用户在哪一层、
+   怎么回去"，把上级节点截成 "…" 正好抹掉这个用处；分区名通常只有几个字，
+   两三层折行后也就两行，比丢信息划算。
+   折行靠 flex-wrap + 子项 min-width: 0（flex 子项默认 min-width: auto，
+   长单词／长路径会撑破容器，这是横向溢出的经典来源）。 */
+.sep-breadcrumbs {
+  margin: 0 0 0.75rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--sep-text-muted);
+}
+
+.sep-breadcrumbs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sep-breadcrumbs-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* 分隔符用 ::before 生成：读屏不会把它念成文本。forced-colors 的可见性见 a11y.css。 */
+.sep-breadcrumbs-item + .sep-breadcrumbs-item::before {
+  content: "/";
+  color: var(--sep-hairline-strong);
+}
+
+.sep-breadcrumbs-link {
+  color: var(--sep-link);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.sep-breadcrumbs-link:hover {
+  text-decoration: underline;
+}
+
+.sep-breadcrumbs-current {
+  color: var(--sep-ink);
+  overflow-wrap: anywhere;
+}

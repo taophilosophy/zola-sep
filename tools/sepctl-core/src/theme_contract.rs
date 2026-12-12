@@ -1,0 +1,839 @@
+//! `theme-contract`：`theme.toml` ⇄ `templates/` ⇄ `README.md` 的机械一致性（ARCH §6.2/§6.6）。
+//!
+//! 主题有两份默认值：`theme.toml` 的 `[extra.sep]`（给人读的真源）与
+//! `templates/partials/sep-defaults.html`（"把 templates/ 复制进站点、不装成主题"
+//! 时唯一还能生效的那一份）。两份必然可能漂移，所以用门禁挡住。
+//!
+//! ## 为什么不用正则蛮力
+//!
+//! Tera 的语句里允许嵌套过滤器、字符串里的 `|`、`{ }` 表参数。纯正则会在
+//! 这类地方误伤（本仓 `base.html` 里就有 `fm.aside | default(value=sep_cfg.aside | …)`
+//! 这种嵌套）。所以分两层：
+//!   1. **结构层**：逐字符扫描，把 `{# #}` 注释段丢掉、`{{ }}` 输出段跳过、
+//!      `{% %}` 语句段与 `{{< … />}}` 组件调用段**保留**并记录行号。
+//!      跳过时按实际换行数推进行号，所以报告里的行号始终是原文行号。
+//!   2. **语句层**：先把语句里的字符串字面量内容替换成等长空格（保留索引），
+//!      再在其中找 `sep_cfg.<key>` / `config.extra.sep.<key>`。这样
+//!      `{% include "sep_cfg.xxx" %}` 这类字面量不会被当成读取。
+//!
+//! ## 八条规则
+//!
+//! | 码 | 判据 |
+//! | --- | --- |
+//! | E01 | 模板读了 `[extra.sep]` 里没有声明的键（`outline_level` 是文档化别名，豁免） |
+//! | E02 | `[extra.sep]` 声明了但没有任何模板读取（死键，allowlist 初始为空） |
+//! | E03 | `sep-defaults.html` 的某个键与 `[extra.sep]` 的类型/字面量不一致 |
+//! | E04 | 两边的键集不相等（`i18n` 是表、`outline`/`outline_level` 是数组/别名，三者豁免） |
+//! | E05 | `sep.setting` 的 `fallback` 写死了字面量，或引用了与 `key` 不匹配的默认值变量 |
+//! | E06 | `[extra.sep]` 出现 schema 白名单外的键（防 `pagefnd` 这类拼错） |
+//! | E07 | README 配置表的键集 ≠ `[extra.sep]` 键集（`outline_level` 作为别名豁免） |
+//! | E08 | 出现动态键 `sep_cfg[expr]` / `config.extra.sep[expr]`，无法静态校验 |
+
+use crate::format::Finding;
+use crate::Error;
+use regex::Regex;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use walkdir::WalkDir;
+
+/// `[extra.sep]` 的 schema 白名单（ARCH §6.2 的字段表）。
+///
+/// E06 用它兜"拼错的键"：`pagefnd = true` 这种在 TOML 里完全合法，
+/// 模板读不到它、站点以为配上了，是最难查的一类配置事故。
+pub const SCHEMA_KEYS: &[&str] = &[
+    "preset",
+    "nav_mode",
+    "toc_per_doc",
+    "outline",
+    "outline_level",
+    "sidebar",
+    "aside",
+    "site_title",
+    "breadcrumbs",
+    "edit_link",
+    "last_updated",
+    "og_image",
+    "sidebar_source",
+    "math",
+    "lightbox",
+    "copy_code",
+    "integrity",
+    "pagefind",
+    "catalog_switch",
+    "footer_meta",
+    "csp",
+    "i18n",
+];
+
+/// E01 的豁免：模板读了、但 `theme.toml` 故意不设默认的键。
+///
+/// `outline_level` 是 `outline` 的 1.x 别名（2.0 起只保留 `outline`），
+/// 模板仍接受它以便老站点平滑迁移，但它不该有独立默认值（有了就会和 `outline` 打架）。
+pub const READ_ALLOW: &[&str] = &["outline_level"];
+
+/// E04 的豁免：不参与"键集必须相等"比较的键。
+///
+/// * `i18n` 是**表**不是标量，模板侧默认是 `{}`，与"字面量"不可比；
+/// * `outline` / `outline_level` 是数组/别名，文本无法回转数组，仍在 base.html
+///   以字面量 `[2, 3]` 提供（单点但不在 sep-defaults.html 里）。
+pub const DEFAULTS_KEY_ALLOW: &[&str] = &["i18n", "outline", "outline_level"];
+
+/// E07 的豁免：README 里允许出现、但不属于 `[extra.sep]` 的条目。
+pub const README_ALLOW: &[&str] = &["outline_level"];
+
+/// E08 的登记表：允许出现动态键访问的位置（文件相对 `templates/` 的 posix 路径）。
+///
+/// 只有一处：`components/setting.html` 按调用方传入的 `key` 取配置——那正是
+/// "页面 → 父分区 → 站点 [extra.sep] 三级覆盖"的唯一实现点。它必须是动态的，
+/// 否则每个键都要抄一遍三级覆盖。登记在这里等于"我们知道它动态，且只有它动态"。
+pub const DYNAMIC_ALLOW: &[&str] = &["components/setting.html"];
+
+/// 一段结构单元。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UnitKind {
+    /// `{% … %}` 语句。
+    Block,
+    /// `{{< … />}}` 组件调用。
+    Component,
+}
+
+/// 一个结构单元。
+#[derive(Debug, Clone)]
+pub struct Unit {
+    /// 相对 `templates/` 的文件路径（posix）。
+    pub file: String,
+    /// 原文行号（1 起）。
+    pub line: usize,
+    /// 单元种类。
+    pub kind: UnitKind,
+    /// 单元内文（含定界符）。
+    pub body: String,
+}
+
+/// `sep-defaults.html` 里一个键的默认值。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Literal {
+    /// 布尔。
+    Bool(bool),
+    /// 整数。
+    Int(i64),
+    /// 字符串（空字符串也算）。
+    Str(String),
+    /// 无法归类（数组、表等），只带类型名。
+    Other(String),
+}
+
+impl Literal {
+    /// 从一段文本推断字面量。
+    #[must_use]
+    pub fn from_text(text: &str) -> Self {
+        let trimmed = text.trim();
+        match trimmed {
+            "true" => Self::Bool(true),
+            "false" => Self::Bool(false),
+            "" => Self::Str(String::new()),
+            _ => match trimmed.parse::<i64>() {
+                Ok(value) => Self::Int(value),
+                Err(_) => Self::Str(trimmed.to_string()),
+            },
+        }
+    }
+
+    /// 从 TOML 值推断字面量。
+    #[must_use]
+    pub fn from_toml(value: &toml::Value) -> Self {
+        match value {
+            toml::Value::Boolean(flag) => Self::Bool(*flag),
+            toml::Value::Integer(number) => Self::Int(*number),
+            toml::Value::String(text) => Self::Str(text.clone()),
+            toml::Value::Array(_) => Self::Other("array".to_string()),
+            toml::Value::Table(_) => Self::Other("table".to_string()),
+            toml::Value::Float(_) => Self::Other("float".to_string()),
+            toml::Value::Datetime(_) => Self::Other("datetime".to_string()),
+        }
+    }
+
+    /// 便于报告的类型名。
+    #[must_use]
+    pub fn type_name(&self) -> &str {
+        match self {
+            Self::Bool(_) => "bool",
+            Self::Int(_) => "int",
+            Self::Str(_) => "string",
+            Self::Other(name) => name.as_str(),
+        }
+    }
+}
+
+impl std::fmt::Display for Literal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Bool(flag) => write!(f, "{flag}"),
+            Self::Int(number) => write!(f, "{number}"),
+            Self::Str(text) => write!(f, "{text:?}"),
+            Self::Other(name) => write!(f, "<{name}>"),
+        }
+    }
+}
+
+/// 一次校验的统计。
+#[derive(Debug, Clone, Default)]
+pub struct Stats {
+    /// 模板文件数。
+    pub templates: usize,
+    /// `[extra.sep]` 的键数。
+    pub theme_keys: usize,
+    /// 模板里出现的不同读取键数。
+    pub read_keys: usize,
+    /// `sep-defaults.html` 声明的默认值数。
+    pub defaults: usize,
+    /// README 配置表的键数。
+    pub readme_keys: usize,
+}
+
+/// 一次校验的结果。
+#[derive(Debug, Clone, Default)]
+pub struct Report {
+    /// 统计。
+    pub stats: Stats,
+    /// 诊断（按 E01…E08 顺序）。
+    pub findings: Vec<Finding>,
+}
+
+impl Report {
+    /// 是否存在 error。
+    #[must_use]
+    pub fn has_errors(&self) -> bool {
+        self.findings
+            .iter()
+            .any(|finding| finding.level == crate::format::Level::Error)
+    }
+
+    /// 每类规则各报了几条（首跑结果用）。
+    #[must_use]
+    pub fn counts(&self) -> BTreeMap<String, usize> {
+        let mut map: BTreeMap<String, usize> = BTreeMap::new();
+        for finding in &self.findings {
+            let code = finding
+                .code
+                .split(':')
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            *map.entry(code).or_default() += 1;
+        }
+        map
+    }
+}
+
+/// 校验仓库根下的主题契约。
+pub fn check(root: &Path) -> Result<Report, Error> {
+    let theme_path = root.join("theme.toml");
+    let text =
+        std::fs::read_to_string(&theme_path).map_err(|error| Error::io(&theme_path, error))?;
+    let theme: toml::Value =
+        toml::from_str(&text).map_err(|error| Error::parse(theme_path.display(), error))?;
+    let sep = theme
+        .get("extra")
+        .and_then(|extra| extra.get("sep"))
+        .and_then(toml::Value::as_table)
+        .cloned()
+        .unwrap_or_default();
+
+    let templates_dir = root.join("templates");
+    let mut files: Vec<PathBuf> = Vec::new();
+    for entry in WalkDir::new(&templates_dir).sort_by_file_name() {
+        let entry = entry.map_err(|error| Error::Other(format!("遍历 templates 失败：{error}")))?;
+        if entry.file_type().is_file()
+            && entry
+                .path()
+                .extension()
+                .is_some_and(|extension| extension == "html")
+        {
+            files.push(entry.into_path());
+        }
+    }
+
+    let mut units: Vec<Unit> = Vec::new();
+    for file in &files {
+        let label = relative_posix(&templates_dir, file);
+        let body = std::fs::read_to_string(file).map_err(|error| Error::io(file, error))?;
+        units.extend(scan_template(&label, &body));
+    }
+
+    let defaults_path = templates_dir.join("partials").join("sep-defaults.html");
+    let defaults_text = std::fs::read_to_string(&defaults_path)
+        .map_err(|error| Error::io(&defaults_path, error))?;
+    let defaults = parse_defaults(&defaults_text);
+
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap_or_default();
+    let readme_keys = parse_readme_keys(&readme);
+
+    let mut report = Report {
+        stats: Stats {
+            templates: files.len(),
+            theme_keys: sep.len(),
+            read_keys: 0,
+            defaults: defaults.len(),
+            readme_keys: readme_keys.len(),
+        },
+        findings: Vec::new(),
+    };
+
+    // 收集模板读取。
+    let mut reads: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
+    let mut dynamic: Vec<(String, usize)> = Vec::new();
+    for unit in &units {
+        for (file, line, key) in extract_reads(unit) {
+            reads.entry(key).or_default().push((file, line));
+        }
+        // `{{<sep.setting key="math" … />}}` 也是一次**读取**：组件内部按 key 取
+        // `config.extra.sep[key]`。不把它算进来，math/lightbox/copy_code/breadcrumbs
+        // 就会被 E02 误判成死键（第一版实现就是这么误报的）。
+        if unit.kind == UnitKind::Component {
+            if let Some(key) = setting_key_of(unit) {
+                reads
+                    .entry(key)
+                    .or_default()
+                    .push((unit.file.clone(), unit.line));
+            }
+        }
+        if is_dynamic_access(&unit.body) && !DYNAMIC_ALLOW.contains(&unit.file.as_str()) {
+            dynamic.push((unit.file.clone(), unit.line));
+        }
+    }
+    report.stats.read_keys = reads.len();
+
+    let theme_keys: BTreeSet<String> = sep.keys().cloned().collect();
+
+    // ── E01 读了但没声明 ───────────────────────────────────────────────────────
+    for (key, sites) in &reads {
+        if theme_keys.contains(key) || READ_ALLOW.contains(&key.as_str()) {
+            continue;
+        }
+        let where_ = sites
+            .iter()
+            .take(3)
+            .map(|(file, line)| format!("{file}:{line}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        report.findings.push(
+            Finding::error(
+                format!("theme-contract/E01:{key}"),
+                format!("E01 模板读取了 theme.toml [extra.sep] 未声明的键 {key}（{where_}）"),
+            )
+            .with_hint(
+                "在 theme.toml 的 [extra.sep] 与 sep-defaults.html 同时补上，或改掉模板里的键名",
+            ),
+        );
+    }
+
+    // ── E02 声明了但没人读 ─────────────────────────────────────────────────────
+    for key in &theme_keys {
+        if reads.contains_key(key) {
+            continue;
+        }
+        report.findings.push(
+            Finding::error(
+                format!("theme-contract/E02:{key}"),
+                format!("E02 theme.toml 声明了 {key}，但没有任何模板读取（死键）"),
+            )
+            .with_hint("要么在模板里消费它，要么从 theme.toml 删掉"),
+        );
+    }
+
+    // ── E03 默认值字面量不一致 ─────────────────────────────────────────────────
+    for (key, default) in &defaults {
+        let Some(value) = sep.get(key) else {
+            continue; // E04 负责键集差异
+        };
+        let expected = Literal::from_toml(value);
+        if expected != *default {
+            report.findings.push(Finding::error(
+                format!("theme-contract/E03:{key}"),
+                format!(
+                    "E03 {key} 的默认值不一致：theme.toml 是 {expected}（{}），sep-defaults.html 是 {default}（{}）",
+                    expected.type_name(),
+                    default.type_name()
+                ),
+            ));
+        }
+    }
+
+    // ── E04 键集必须相等 ───────────────────────────────────────────────────────
+    let default_keys: BTreeSet<String> = defaults.keys().cloned().collect();
+    for key in &default_keys {
+        if theme_keys.contains(key) || DEFAULTS_KEY_ALLOW.contains(&key.as_str()) {
+            continue;
+        }
+        report.findings.push(Finding::error(
+            format!("theme-contract/E04-defaults-only:{key}"),
+            format!("E04 sep-defaults.html 有 {key}，theme.toml [extra.sep] 没有"),
+        ));
+    }
+    for key in &theme_keys {
+        if default_keys.contains(key) || DEFAULTS_KEY_ALLOW.contains(&key.as_str()) {
+            continue;
+        }
+        report.findings.push(Finding::error(
+            format!("theme-contract/E04-theme-only:{key}"),
+            format!("E04 theme.toml [extra.sep] 有 {key}，sep-defaults.html 没有"),
+        ));
+    }
+
+    // ── E05 sep.setting 的 fallback ───────────────────────────────────────────
+    for unit in &units {
+        if unit.kind != UnitKind::Component {
+            continue;
+        }
+        for problem in check_setting_fallback(unit) {
+            report.findings.push(problem);
+        }
+    }
+
+    // ── E06 schema 白名单 ─────────────────────────────────────────────────────
+    for key in &theme_keys {
+        if !SCHEMA_KEYS.contains(&key.as_str()) {
+            report.findings.push(
+                Finding::error(
+                    format!("theme-contract/E06:{key}"),
+                    format!("E06 theme.toml [extra.sep] 出现 schema 白名单外的键 {key}（拼错？）"),
+                )
+                .with_hint("对照 ARCH §6.2 的字段表；新增键必须同时进 SCHEMA_KEYS"),
+            );
+        }
+    }
+
+    // ── E07 README 配置表 ────────────────────────────────────────────────────
+    for key in &readme_keys {
+        if theme_keys.contains(key) || README_ALLOW.contains(&key.as_str()) {
+            continue;
+        }
+        report.findings.push(Finding::error(
+            format!("theme-contract/E07-readme-only:{key}"),
+            format!("E07 README 配置表列了 {key}，但 theme.toml [extra.sep] 没有"),
+        ));
+    }
+    for key in &theme_keys {
+        if readme_keys.contains(key) {
+            continue;
+        }
+        report.findings.push(Finding::error(
+            format!("theme-contract/E07-theme-only:{key}"),
+            format!("E07 theme.toml [extra.sep] 有 {key}，README 配置表没有"),
+        ));
+    }
+
+    // ── E08 动态键 ───────────────────────────────────────────────────────────
+    for (file, line) in dynamic {
+        report.findings.push(
+            Finding::error(
+                format!("theme-contract/E08:{file}:{line}"),
+                format!("E08 {file}:{line} 使用了动态键访问（sep_cfg[…]），无法静态校验"),
+            )
+            .with_hint("改成字面键名，或在 theme_contract 里登记该处"),
+        );
+    }
+
+    Ok(report)
+}
+
+// ── 结构扫描 ─────────────────────────────────────────────────────────────────────
+
+/// 把模板拆成语句单元与组件调用单元。
+///
+/// 丢弃：`{# … #}` 注释（本仓大量注释里有 `sep_cfg.xxx` 的例子，是最容易被忽略的误报源）
+/// 与 `{{ … }}` 输出表达式（`{{ sep_cfg.x }}` 是"直接输出"，不算"读取配置"）。
+pub fn scan_template(file: &str, text: &str) -> Vec<Unit> {
+    let mut units = Vec::new();
+    let mut index = 0usize;
+    let mut line = 1usize;
+    while index < text.len() {
+        let rest = &text[index..];
+        if rest.starts_with("{#") {
+            index = advance(text, index, "#}", &mut line);
+            continue;
+        }
+        if rest.starts_with("{{<") {
+            let start_line = line;
+            let end = advance(text, index, ">}}", &mut line);
+            units.push(Unit {
+                file: file.to_string(),
+                line: start_line,
+                kind: UnitKind::Component,
+                body: text[index..end].to_string(),
+            });
+            index = end;
+            continue;
+        }
+        if rest.starts_with("{{") {
+            index = advance(text, index, "}}", &mut line);
+            continue;
+        }
+        if rest.starts_with("{%") {
+            let start_line = line;
+            let end = advance(text, index, "%}", &mut line);
+            units.push(Unit {
+                file: file.to_string(),
+                line: start_line,
+                kind: UnitKind::Block,
+                body: text[index..end].to_string(),
+            });
+            index = end;
+            continue;
+        }
+        let mut chars = rest.chars();
+        if let Some(ch) = chars.next() {
+            if ch == '\n' {
+                line += 1;
+            }
+            index += ch.len_utf8();
+        }
+    }
+    units
+}
+
+/// 从 `from` 起找到 `needle`，返回其后的索引，并推进行号。
+fn advance(text: &str, from: usize, needle: &str, line: &mut usize) -> usize {
+    let rest = &text[from..];
+    match rest.find(needle) {
+        Some(offset) => {
+            let end = from + offset + needle.len();
+            *line += text[from..end].matches('\n').count();
+            end
+        }
+        None => {
+            // 未闭合：吃到文末。
+            *line += rest.matches('\n').count();
+            text.len()
+        }
+    }
+}
+
+/// 把字符串字面量的内容替换成等长空格（保留索引与长度）。
+#[must_use]
+pub fn blank_strings(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut quote: Option<char> = None;
+    for ch in body.chars() {
+        match quote {
+            None => {
+                if ch == '"' || ch == '\'' {
+                    quote = Some(ch);
+                    out.push(ch);
+                } else {
+                    out.push(ch);
+                }
+            }
+            Some(active) => {
+                if ch == active {
+                    quote = None;
+                    out.push(ch);
+                } else {
+                    out.push(' ');
+                }
+            }
+        }
+    }
+    out
+}
+
+/// 从一个语句单元里抽出所有 `sep_cfg.<key>` / `config.extra.sep.<key>` 读取。
+#[must_use]
+pub fn extract_reads(unit: &Unit) -> Vec<(String, usize, String)> {
+    let blanked = blank_strings(&unit.body);
+    let mut out = Vec::new();
+    for captures in read_re().captures_iter(&blanked) {
+        if let Some(key) = captures.get(1) {
+            out.push((unit.file.clone(), unit.line, key.as_str().to_string()));
+        }
+    }
+    out
+}
+
+/// 是否出现动态键访问。
+#[must_use]
+pub fn is_dynamic_access(body: &str) -> bool {
+    let blanked = blank_strings(body);
+    dynamic_re().is_match(&blanked)
+}
+
+/// 从一个 `sep.setting` 组件调用里取 `key="…"`。
+#[must_use]
+pub fn setting_key_of(unit: &Unit) -> Option<String> {
+    if !unit.body.contains("sep.setting") {
+        return None;
+    }
+    setting_key_re()
+        .captures(&unit.body)
+        .and_then(|captures| captures.get(1))
+        .map(|matched| matched.as_str().to_string())
+}
+
+/// `sep.setting` 的 fallback 检查。
+fn check_setting_fallback(unit: &Unit) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let Some(key) = setting_key_of(unit) else {
+        return findings;
+    };
+    let Some(fallback_caps) = fallback_re().captures(&unit.body) else {
+        findings.push(Finding::error(
+            format!("theme-contract/E05-missing:{}:{}", unit.file, unit.line),
+            format!(
+                "E05 {}:{} sep.setting(key=\"{key}\") 没有 fallback；默认值必须来自 sep-defaults.html",
+                unit.file, unit.line
+            ),
+        ));
+        return findings;
+    };
+    let quoted = fallback_caps.get(1).map(|matched| matched.as_str());
+    let braced = fallback_caps.get(2).map(|matched| matched.as_str());
+    let bare = fallback_caps.get(3).map(|matched| matched.as_str());
+
+    if let Some(literal) = quoted {
+        findings.push(Finding::error(
+            format!("theme-contract/E05-literal:{}:{}", unit.file, unit.line),
+            format!(
+                "E05 {}:{} sep.setting(key=\"{key}\") 的 fallback 写死成 \"{literal}\"；必须引用 sep-defaults.html 的单点",
+                unit.file, unit.line
+            ),
+        ));
+        return findings;
+    }
+    let name = braced.or(bare).unwrap_or_default();
+    let expected = format!("{key}_default");
+    if name != expected {
+        findings.push(Finding::error(
+            format!("theme-contract/E05-mismatch:{}:{}", unit.file, unit.line),
+            format!(
+                "E05 {}:{} sep.setting(key=\"{key}\") 的 fallback 引用了 {name}，应为 {expected}",
+                unit.file, unit.line
+            ),
+        ));
+    }
+    findings
+}
+
+/// 解析 `sep-defaults.html` 的 `key → 字面量` 映射。
+///
+/// 该文件形态是固定的（组件 + `{%- if/elif key == "x" -%}<字面量>`），
+/// 所以按行解析即可；格式一旦被改坏，`__UNKNOWN_KEY__` 哨兵与 E04 会一起报警。
+#[must_use]
+pub fn parse_defaults(text: &str) -> BTreeMap<String, Literal> {
+    let mut map = BTreeMap::new();
+    for line in text.lines() {
+        let Some(captures) = defaults_branch_re().captures(line) else {
+            continue;
+        };
+        let key = captures
+            .get(1)
+            .map(|matched| matched.as_str().to_string())
+            .unwrap_or_default();
+        let body = captures.get(2).map_or("", |matched| matched.as_str());
+        if key.is_empty() {
+            continue;
+        }
+        map.insert(key, Literal::from_text(body));
+    }
+    map
+}
+
+/// 解析 README 配置表的键（`| \`[extra.sep].key\` | ...`）。
+///
+/// `[extra.sep].i18n.<lang>` 归一成 `i18n`：那是同一张表，README 用它说明"按语言写"。
+#[must_use]
+pub fn parse_readme_keys(text: &str) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    for line in text.lines() {
+        let Some(captures) = readme_row_re().captures(line) else {
+            continue;
+        };
+        let raw = captures.get(1).map_or("", |matched| matched.as_str());
+        let key = raw.split('.').next().unwrap_or_default().to_string();
+        if !key.is_empty() {
+            keys.insert(key);
+        }
+    }
+    keys
+}
+
+fn read_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?:sep_cfg|config\.extra\.sep)\.([a-z][a-z0-9_]*)")
+            .expect("读取正则必须可编译")
+    })
+}
+
+fn dynamic_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?:sep_cfg|config\.extra\.sep)\s*\[").expect("动态键正则必须可编译")
+    })
+}
+
+fn setting_key_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"sep\.setting[^>]*?key\s*=\s*"([a-z0-9_]+)""#)
+            .expect("setting key 正则必须可编译")
+    })
+}
+
+fn fallback_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"fallback\s*=\s*(?:"([^"]*)"|\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}|([A-Za-z_][A-Za-z0-9_]*))"#)
+            .expect("fallback 正则必须可编译")
+    })
+}
+
+fn defaults_branch_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"^\s*\{%-?\s*(?:if|elif)\s+key\s*==\s*"([a-z][a-z0-9_]*)"\s*-?%\}(.*)$"#)
+            .expect("默认值分支正则必须可编译")
+    })
+}
+
+fn readme_row_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"^\|\s*`\[extra\.sep\]\.([A-Za-z0-9_.<>]+)`").expect("README 行正则必须可编译")
+    })
+}
+
+/// 相对 `root` 的 posix 路径。
+fn relative_posix(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scanner_drops_comments_and_outputs_keeps_blocks() {
+        let text = "{# sep_cfg.commented #}\n{{ sep_cfg.output }}\n{% set x = sep_cfg.block %}\n{{<sep.setting key=\"math\" fallback={math_default} />}}\n";
+        let units = scan_template("t.html", text);
+        assert_eq!(units.len(), 2);
+        assert_eq!(units[0].kind, UnitKind::Block);
+        assert_eq!(units[0].line, 3);
+        assert_eq!(units[1].kind, UnitKind::Component);
+        assert_eq!(units[1].line, 4);
+    }
+
+    #[test]
+    fn scanner_keeps_original_line_numbers_across_multiline_comments() {
+        let text = "{#\n  多行\n  注释 sep_cfg.nope\n#}\n{% set x = sep_cfg.real %}";
+        let units = scan_template("t.html", text);
+        assert_eq!(units.len(), 1);
+        assert_eq!(units[0].line, 5);
+        assert_eq!(
+            extract_reads(&units[0])
+                .into_iter()
+                .map(|(_, _, key)| key)
+                .collect::<Vec<_>>(),
+            vec!["real"]
+        );
+    }
+
+    #[test]
+    fn string_literals_do_not_count_as_reads() {
+        let text = "{% include \"sep_cfg.inside_string\" %}";
+        let units = scan_template("t.html", text);
+        assert_eq!(extract_reads(&units[0]).len(), 0);
+    }
+
+    #[test]
+    fn reads_include_the_config_extra_form() {
+        let text = "{% set i = config.extra.sep.integrity | default(value=true) %}";
+        let units = scan_template("t.html", text);
+        assert_eq!(
+            extract_reads(&units[0])
+                .into_iter()
+                .map(|(_, _, key)| key)
+                .collect::<Vec<_>>(),
+            vec!["integrity"]
+        );
+    }
+
+    #[test]
+    fn dynamic_access_is_detected() {
+        let text = "{% set v = sep_cfg[mode] %}";
+        let units = scan_template("t.html", text);
+        assert!(is_dynamic_access(&units[0].body));
+        assert!(!is_dynamic_access("{% set v = sep_cfg.math %}"));
+    }
+
+    #[test]
+    fn defaults_parser_reads_key_and_literal() {
+        let text = "{%- if key == \"preset\" -%}\n{%- elif key == \"math\" -%}false\n{%- elif key == \"nav_mode\" -%}auto\n{%- elif key == \"outline\" -%}[2, 3]\n";
+        let map = parse_defaults(text);
+        assert_eq!(map["preset"], Literal::Str(String::new()));
+        assert_eq!(map["math"], Literal::Bool(false));
+        assert_eq!(map["nav_mode"], Literal::Str("auto".to_string()));
+        assert_eq!(map["outline"], Literal::Str("[2, 3]".to_string()));
+    }
+
+    #[test]
+    fn readme_rows_are_normalised() {
+        let text = "\
+| `[extra.sep].sidebar` | 布尔 | `true` | x |
+| `[extra.sep].i18n.<lang>` | 表 | — | x |
+| `[extra.sep].outline_level` | 布尔/整数 | — | x |
+| `brand` | 本地化表 | — | 不是 [extra.sep] 的行 |
+";
+        let keys = parse_readme_keys(text);
+        assert_eq!(
+            keys.into_iter().collect::<Vec<_>>(),
+            vec![
+                "i18n".to_string(),
+                "outline_level".to_string(),
+                "sidebar".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn setting_fallback_rules() {
+        let good = scan_template(
+            "b.html",
+            "{%- set m %}{{<sep.setting key=\"math\" fallback={math_default} page={p} section={s} />}}{% endset -%}",
+        );
+        assert!(check_setting_fallback(&good[0]).is_empty());
+
+        let literal = scan_template(
+            "b.html",
+            "{%- set m %}{{<sep.setting key=\"math\" fallback=\"true\" page={p} />}}{% endset -%}",
+        );
+        let findings = check_setting_fallback(&literal[0]);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].message.contains("写死"));
+
+        let mismatched = scan_template(
+            "b.html",
+            "{%- set m %}{{<sep.setting key=\"math\" fallback={lightbox_default} />}}{% endset -%}",
+        );
+        let findings = check_setting_fallback(&mismatched[0]);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].message.contains("应为 math_default"));
+    }
+
+    #[test]
+    fn literal_comparison_is_type_strict() {
+        assert_eq!(Literal::from_text("true"), Literal::Bool(true));
+        assert_eq!(Literal::from_text("false"), Literal::Bool(false));
+        assert_eq!(Literal::from_text("auto"), Literal::Str("auto".to_string()));
+        assert_eq!(Literal::from_text("2"), Literal::Int(2));
+        assert_ne!(Literal::from_text("2"), Literal::Str("2".to_string()));
+        assert_eq!(
+            Literal::from_toml(&toml::Value::Boolean(false)),
+            Literal::Bool(false)
+        );
+    }
+}

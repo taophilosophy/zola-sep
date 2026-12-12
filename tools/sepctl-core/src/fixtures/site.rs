@@ -369,6 +369,18 @@ text = \"正常\"
 url = \"https://example.com/\"
 ";
 
+// ── F15：主题默认值（T08） ──────────────────────────────────────────────────────
+
+/// 站点**不写** `[extra.sep]`：所有行为都取 theme.toml 的默认值。
+/// 用来钉住 `math = false` / `pagefind = false` 这两个默认值（此前无人覆盖）。
+pub const F15_ZOLA: &str = "base_url = \"https://example.com/\"
+title = \"Theme Defaults Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
 // ── F14：JSON-LD 转义 ─────────────────────────────────────────────────────────
 
 pub const F14_ZOLA: &str = "\

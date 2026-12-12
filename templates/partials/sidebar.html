@@ -36,12 +36,15 @@
   {% endif %}
 {% endif %}
 
-{% set nav_mode = "auto" %}
+{# 默认值单点：见 partials/sep-defaults.html。 #}
+{% set nav_mode_default %}{{<sep.default key="nav_mode" />}}{% endset %}
+{% set nav_mode = nav_mode_default | trim %}
 {% if sep_cfg.nav_mode is defined %}
   {% set raw_mode = sep_cfg.nav_mode | lower %}
   {% if raw_mode == "data" or raw_mode == "section" or raw_mode == "auto" %}{% set nav_mode = raw_mode %}{% endif %}
 {% endif %}
-{% set toc_per_doc = sep_cfg.toc_per_doc | default(value=true) %}
+{% set toc_per_doc_default %}{{<sep.default key="toc_per_doc" />}}{% endset %}
+{% set toc_per_doc = sep_cfg.toc_per_doc | default(value=(toc_per_doc_default | trim == "true")) %}
 
 {# 载入一套目录：doc 前缀 → 全站 → 空。返回 map 或 false。 #}
 {% set summary_data = false %}
@@ -90,7 +93,8 @@
 </aside>
 <div class="sep-sidebar-scrim" data-sidebar-close hidden></div>
 {% else %}
-{% set sidebar_source = sep_cfg.sidebar_source | default(value="") %}
+{% set sidebar_source_default %}{{<sep.default key="sidebar_source" />}}{% endset %}
+{% set sidebar_source = sep_cfg.sidebar_source | default(value=sidebar_source_default) %}
 {% if sidebar_source and nav_mode != "data" %}
   {% set base = config.base_url | trim_end(pat="/") %}
   {% set sub = sidebar_source | trim_start(pat="/") | trim_end(pat="/") %}

@@ -21,6 +21,24 @@
   {%- if section.relative_path == "_index.md" or section.relative_path is starting_with(pat="_index.") %}{% set is_home = true %}{% endif -%}
 {%- endif -%}
 {%- set sep_cfg = config.extra.sep | default(value={}) -%}
+{# 模板侧默认值：**全部**来自 partials/sep-defaults.html 的单点（ARCH §6.2.1）。
+   为什么在这里捕获：Tera 的 include 是单向的，被包含模板里 set 的变量带不出来，
+   所以必须在本模板的上下文里先落成变量，才能被 include 进来的 partial 读到。
+   `default(value=(X_default | trim == "true"))` 这种写法实测能给到**真布尔**
+   （否则 default 会返回字符串，后面再和布尔比较就会类型不匹配）。 #}
+{%- set sidebar_default %}{{<sep.default key="sidebar" />}}{% endset -%}
+{%- set aside_default %}{{<sep.default key="aside" />}}{% endset -%}
+{%- set edit_link_default %}{{<sep.default key="edit_link" />}}{% endset -%}
+{%- set last_updated_default %}{{<sep.default key="last_updated" />}}{% endset -%}
+{%- set footer_meta_default %}{{<sep.default key="footer_meta" />}}{% endset -%}
+{%- set math_default %}{{<sep.default key="math" />}}{% endset -%}
+{%- set lightbox_default %}{{<sep.default key="lightbox" />}}{% endset -%}
+{%- set copy_code_default %}{{<sep.default key="copy_code" />}}{% endset -%}
+{%- set breadcrumbs_default %}{{<sep.default key="breadcrumbs" />}}{% endset -%}
+{%- set integrity_default %}{{<sep.default key="integrity" />}}{% endset -%}
+{%- set pagefind_default %}{{<sep.default key="pagefind" />}}{% endset -%}
+{%- set site_title_default %}{{<sep.default key="site_title" />}}{% endset -%}
+{%- set catalog_switch_default %}{{<sep.default key="catalog_switch" />}}{% endset -%}
 {%- set html_lang = lang | default(value=config.default_language) -%}
 {# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。
    math / lightbox / copy_code 走 components/setting.html 的同一套顺序。 #}
@@ -45,14 +63,14 @@
 {# 侧栏：layout = "page"、sidebar = false 与首页关闭（首页只做入口，不显示目录）。
    非首页的正文页默认显示目录，由 partials/sidebar.html 选择数据源。 #}
 {%- set has_sidebar = false -%}
-{%- if (sep_cfg.sidebar | default(value=true)) and layout != "page" and not is_home -%}
+{%- if (sep_cfg.sidebar | default(value=(sidebar_default | trim == "true"))) and layout != "page" and not is_home -%}
   {%- if fm.sidebar | default(value=true) %}{% set has_sidebar = true %}{% endif -%}
 {%- endif -%}
 {# 右栏：首页与 layout = "page" 没有；aside 可为 true / false / "left"。 #}
 {%- set has_aside = false -%}
 {%- set aside_left = false -%}
 {%- if not is_home and layout != "page" -%}
-  {%- set want_aside = fm.aside | default(value=sep_cfg.aside | default(value=true)) -%}
+  {%- set want_aside = fm.aside | default(value=sep_cfg.aside | default(value=(aside_default | trim == "true"))) -%}
   {%- if want_aside != false -%}
     {%- set has_aside = true -%}
     {%- if want_aside == "left" %}{% set aside_left = true %}{% endif -%}
@@ -88,22 +106,24 @@
 {%- endif -%}
 {%- set has_outline = outline_max >= outline_min -%}
 {# 文末：编辑链接与更新时间可逐页或全站关闭。 #}
-{%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=true)) -%}
-{%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=true)) -%}
+{%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=(edit_link_default | trim == "true"))) -%}
+{%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=(last_updated_default | trim == "true"))) -%}
 {# 页脚附加信息（GitHub／问题反馈／许可）：站点可一键关闭，只留一句话。 #}
-{%- set footer_meta = sep_cfg.footer_meta | default(value=true) -%}
+{%- set footer_meta = sep_cfg.footer_meta | default(value=(footer_meta_default | trim == "true")) -%}
 {# 功能开关：math / lightbox / copy_code 走 setting 组件三级覆盖（页面 → 父分区 →
    站点 [extra.sep] → 内置 true）；pagefind 与 integrity 是站点级开关。 #}
 {%- set setting_page = page | default(value={}) -%}
 {%- set setting_section = section | default(value={}) -%}
-{%- set math_raw %}{{<sep.setting key="math" fallback="true" page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set math_raw %}{{<sep.setting key="math" fallback={math_default} page={setting_page} section={setting_section} />}}{% endset -%}
 {%- set math_on = math_raw | trim != "false" -%}
-{%- set lightbox_raw %}{{<sep.setting key="lightbox" fallback="true" page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set lightbox_raw %}{{<sep.setting key="lightbox" fallback={lightbox_default} page={setting_page} section={setting_section} />}}{% endset -%}
 {%- set lightbox_on = lightbox_raw | trim != "false" -%}
-{%- set copy_code_raw %}{{<sep.setting key="copy_code" fallback="true" page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set copy_code_raw %}{{<sep.setting key="copy_code" fallback={copy_code_default} page={setting_page} section={setting_section} />}}{% endset -%}
 {%- set copy_code_on = copy_code_raw | trim != "false" -%}
-{%- set pagefind_on = sep_cfg.pagefind | default(value=true) -%}
-{%- set integrity_on = sep_cfg.integrity | default(value=true) -%}
+{%- set breadcrumbs_raw %}{{<sep.setting key="breadcrumbs" fallback={breadcrumbs_default} page={setting_page} section={setting_section} />}}{% endset -%}
+{%- set breadcrumbs_on = breadcrumbs_raw | trim != "false" -%}
+{%- set pagefind_on = sep_cfg.pagefind | default(value=(pagefind_default | trim == "true")) -%}
+{%- set integrity_on = sep_cfg.integrity | default(value=(integrity_default | trim == "true")) -%}
 {# 界面文案：主题词典放 static/sep-i18n/（Zola 的 load_data 会按
    “站点根 → 站点 static → 主题 static”的顺序解析），站点差量放站点根 i18n/。
    两条路径分开取，因此站点文件只写差量也能与主题默认值合并。
@@ -161,12 +181,12 @@
 {%- set site_edit_base = site.edit_base | default(value="") -%}
 {%- set site_og_image = site.og_image | default(value="") -%}
 {%- set site_nav = site.nav | default(value=[]) -%}
-{%- set show_site_title = sep_cfg.site_title | default(value=true) -%}
+{%- set show_site_title = sep_cfg.site_title | default(value=(site_title_default | trim == "true")) -%}
 {# 目录切换按钮：只有在侧栏开启且存在第二套目录数据时才输出。
    summary 目录 = toc.doc.<doc_key>（按卷）；分类目录 = toc.catalog.<doc_key>（按卷）。
    两套都由站点构建器生成，主题只负责呈现与切换偏好记忆。 #}
 {%- set show_catalog_switch = false -%}
-{%- if has_sidebar and not is_home and sep_cfg.catalog_switch | default(value=true) -%}
+{%- if has_sidebar and not is_home and sep_cfg.catalog_switch | default(value=(catalog_switch_default | trim == "true")) -%}
   {%- set doc_key_for_switch = "" -%}
   {%- set path_for_switch = "" -%}
   {%- if page is defined %}{% set path_for_switch = page.path %}{% elif section is defined %}{% set path_for_switch = section.path %}{% endif -%}

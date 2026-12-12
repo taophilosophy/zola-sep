@@ -5,9 +5,11 @@
    SEP 词条语义（ScholarlyArticle JSON-LD、作者/版次/pubinfo）放在
    templates/presets/sep-cn/ 下，仅当 [extra.sep].preset == "sep-cn" 时包含。
    未启用预设时产物不含任何 SEP 标记。 #}
-{% set preset = sep_cfg.preset | default(value="") %}
+{% set preset_default %}{{<sep.default key="preset" />}}{% endset %}
+{% set preset = sep_cfg.preset | default(value=preset_default) %}
 {% if preset == "sep-cn" %}{% include "presets/sep-cn/page-meta.html" %}{% endif %}
 <article class="sep-entry">
+  {% include "partials/breadcrumbs.html" %}
   <header class="sep-entry-header">
     <h1 class="sep-entry-title" data-pagefind-meta="title">{{ page.title }}</h1>
     {% if preset == "sep-cn" %}{% include "presets/sep-cn/entry-meta.html" %}{% endif %}

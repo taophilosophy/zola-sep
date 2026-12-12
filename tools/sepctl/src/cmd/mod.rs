@@ -17,6 +17,7 @@ pub mod prune;
 pub mod reuse;
 pub mod site;
 pub mod snapshot;
+pub mod theme;
 pub mod vendor_pins;
 
 use sepctl_core::exit::{EXIT_INTERNAL, EXIT_USAGE};

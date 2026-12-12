@@ -631,6 +631,44 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F15：主题默认值（T08 新增，补 ARCH §3.1 的覆盖空洞）。
+    //
+    // 为什么必须补：T08 之前，`base.html:99` 的 `fallback="true"`（math）与
+    // `base.html:105` 的 `default(value=true)`（pagefind）写死在模板里，与 theme.toml
+    // 文档声明的 `false` 相反；而**没有任何一条夹具钉住这两个默认值**——把 theme.toml
+    // 的 math 改成 true，16 个 case 照样全绿（迁移 T06 时实测，等价性四步的第 3 步因此
+    // 一度成了空转）。本 case 就是那条缺失的断言：
+    // 站点完全不写 [extra.sep] 时，产物必须体现「math=false、pagefind=false」。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F15",
+        name: "theme-defaults",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F15_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F2_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F15-①",
+                    Assert::NotContains("public/index.html", "js/math.js")
+                ),
+                a("F15-②", Assert::Contains("public/js/math.js", "MathJax")),
+                a(
+                    "F15-③",
+                    Assert::NotContains("public/index.html", "js/search.js")
+                ),
+                a(
+                    "F15-④",
+                    Assert::NotContains("public/index.html", "sep-search-btn")
+                ),
+            ]
+        )],
+    },
     // F14：JSON-LD 转义（`jsonld` 子命令）。
     CaseSpec {
         suite: Suite::Jsonld,
@@ -937,15 +975,20 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 ///
 /// 这条自检是"清单先于实现"的守卫：谁把 `CASES` 改错（少一条断言、多一个 case），
 /// 单测会直接红，而不是等到验收时才发现数字对不上。
-pub const FIXTURES_CASE_COUNT: usize = 16;
+///
+/// 与 ARCH §3.1 的 16 case / 49 断言相比，T08 按 `TASKS.md` T08 的验收要求补了
+/// **F15「主题默认值」**（+1 case / +4 断言 / +1 build）。理由是原清单里没有任何
+/// 一条断言钉住 `math` / `pagefind` 的默认值——把 theme.toml 的 math 改成 true，
+/// 16 个 case 照样全绿，等于这两个默认值没有门禁。
+pub const FIXTURES_CASE_COUNT: usize = 17;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 49;
+pub const FIXTURES_ASSERTION_COUNT: usize = 53;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 16;
+pub const TOTAL_BUILD_COUNT: usize = 17;
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,43 @@
+{# 主题行为选项的**模板侧默认值**单点（ARCH §6.2.1）。
+   与 theme.toml 的 [extra.sep] 是"两份副本 + 机械一致性门禁"：theme.toml 是给人读的
+   真源，本文件是"把 templates/ 直接复制进站点、不装成主题"时唯一还能生效的那一份
+   （那种用法里 theme.toml 不参与合并，config.extra.sep 是空的）。
+   `sepctl theme-contract` 的 E03/E04/E05 就是比对这两份。
+
+   ⚠ 形态为什么是 **component** 而不是 `{% set %}`：
+   实测（Zola 0.23.6 / Tera 2）——`{% include %}` 是单向的，被包含模板里的
+   `{% set %}` 与 `{% set_global %}` 对调用方**都不可见**（base.html:4 的注释说的是同一件事）。
+   所以默认值只能通过"组件输出文本 + 调用方捕获"传递：
+       {% set math_default %}{{<sep.default key="math" />}}{% endset %}
+   捕获到的是字符串，布尔值由调用方用 `| trim == "true"` 转回布尔，与
+   `components/setting.html` 返回 "true"/"false" 文本的既有约定一致。
+
+   本组件**只做 key → 字面量**，不做任何判断、不读 config：
+   一旦它开始读配置，它就变成第二个真源，E03/E04 也就失去意义。
+
+   不在本表里的三个键（见 theme_contract::KEY_ALLOWLIST 的理由）：
+     outline / outline_level —— 数组字面量无法从文本转回数组，仍由 base.html:69 提供；
+     i18n                    —— 是表不是标量，模板侧默认 `{}`，单列不算默认值。 #}
+{% component sep.default(key: string) %}
+{%- if key == "preset" -%}
+{%- elif key == "nav_mode" -%}auto
+{%- elif key == "toc_per_doc" -%}true
+{%- elif key == "sidebar" -%}true
+{%- elif key == "aside" -%}true
+{%- elif key == "site_title" -%}true
+{%- elif key == "breadcrumbs" -%}true
+{%- elif key == "edit_link" -%}true
+{%- elif key == "last_updated" -%}true
+{%- elif key == "og_image" -%}
+{%- elif key == "sidebar_source" -%}
+{%- elif key == "math" -%}false
+{%- elif key == "lightbox" -%}true
+{%- elif key == "copy_code" -%}true
+{%- elif key == "integrity" -%}true
+{%- elif key == "pagefind" -%}false
+{%- elif key == "catalog_switch" -%}true
+{%- elif key == "footer_meta" -%}true
+{%- elif key == "csp" -%}false
+{%- else -%}__UNKNOWN_KEY__
+{%- endif -%}
+{% endcomponent sep.default %}

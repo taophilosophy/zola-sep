@@ -20,6 +20,7 @@ pub mod i18n;
 pub mod lock;
 pub mod site;
 pub mod snapshot;
+pub mod theme_contract;
 pub mod vendor_pins;
 
 pub use exit::Error;

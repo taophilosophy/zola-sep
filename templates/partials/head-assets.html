@@ -1,7 +1,9 @@
 {# 基础资源：字符集、视口、配色方案与全部样式表。base 与 base-bare 共用。
    主题初始化脚本必须早于样式与正文，避免深浅色首帧闪烁；外置文件让 CSP 不需要内联哈希。
    SRI（[extra.sep].integrity，默认 true）：base-bare 直接读配置，不改调用方上下文。 #}
-{% set integrity_attr_on = config.extra.sep.integrity | default(value=true) %}
+{# 默认值单点：见 partials/sep-defaults.html。本片段被 base 与 base-bare 共用，故自行捕获。 #}
+{% set integrity_default %}{{<sep.default key="integrity" />}}{% endset %}
+{% set integrity_attr_on = config.extra.sep.integrity | default(value=(integrity_default | trim == "true")) %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">

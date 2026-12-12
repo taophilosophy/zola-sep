@@ -212,7 +212,8 @@ fn json_mode_reports_numbers() {
     assert_eq!(value["warnings"], serde_json::json!(0));
 }
 
-/// 仓库真实内容也要能过（等价性基线：64 个键、56 个引用、0 warn）。
+/// 仓库真实内容也要能过（等价性基线：65 个键、57 个引用、0 warn）。
+/// T08 新增 breadcrumbs 键并立即被 partials/breadcrumbs.html 引用，两个数同步 +1。
 #[test]
 fn repository_corpus_passes() {
     // 集成测试的 cwd 是 package 目录（tools/sepctl），仓库根要往上两级。
@@ -231,7 +232,7 @@ fn repository_corpus_passes() {
     );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim_end(),
-        "i18n 校验通过：64 个键，模板引用 56 个"
+        "i18n 校验通过：65 个键，模板引用 57 个"
     );
 }
 

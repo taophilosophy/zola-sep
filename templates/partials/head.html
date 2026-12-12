@@ -17,7 +17,7 @@
    最后主题配置 [extra.sep].og_image。 #}
 {% set og_image = fm.image | default(value="") %}
 {% if not og_image %}{% set og_image = site_og_image %}{% endif %}
-{% if not og_image %}{% set og_image = sep_cfg.og_image | default(value="") %}{% endif %}
+{% if not og_image %}{% set og_image_default %}{{<sep.default key="og_image" />}}{% endset %}{% set og_image = sep_cfg.og_image | default(value=og_image_default) %}{% endif %}
 {% if og_image and not (og_image is starting_with(pat="http")) and not (og_image is starting_with(pat="//")) %}{% set og_image = get_url(path=og_image) %}{% endif %}
 {% set og_type = "website" %}
 {% if is_page %}{% set og_type = "article" %}{% endif %}

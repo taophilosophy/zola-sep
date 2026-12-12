@@ -11,3 +11,21 @@
     border: 1px solid CanvasText;
   }
 }
+
+@media (forced-colors: active) {
+  /* 面包屑分隔符是 ::before 生成的文本，强制颜色模式下必须显式给系统色，
+     否则它可能与底色同色而"消失"，三段路径挤成一串无从分辨。 */
+  .sep-breadcrumbs-item + .sep-breadcrumbs-item::before {
+    color: CanvasText;
+  }
+
+  /* 强制颜色模式下颜色不再传达"这是链接"，链接必须回到下划线。 */
+  .sep-breadcrumbs-link {
+    color: LinkText;
+    text-decoration: underline;
+  }
+
+  .sep-breadcrumbs-current {
+    color: CanvasText;
+  }
+}

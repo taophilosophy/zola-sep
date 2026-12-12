@@ -222,6 +222,12 @@ labels = { zh = "分类目录" }
 
 | 键 | 类型 | 默认值 | 说明 |
 | ---- | ---- | ------ | ---- |
+| `[extra.sep].preset` | 字符串 | `""` | `""` 纯通用文档主题；`"sep-cn"` 启用 SEP 词条语义（作者/版次/JSON-LD） |
+| `[extra.sep].nav_mode` | 字符串 | `"auto"` | 侧栏数据源：`auto`（有目录数据用数据，否则 section 树）／`data`／`section` |
+| `[extra.sep].toc_per_doc` | 布尔 | `true` | 优先按顶层目录读 `toc.doc.<doc_key>[.<lang>].json`；`false` 只用全站文件 |
+| `[extra.sep].breadcrumbs` | 布尔 | `true` | 面包屑（由 `page.ancestors` 生成）；逐页 `[extra].breadcrumbs = false` 关闭 |
+| `[extra.sep].catalog_switch` | 布尔 | `true` | 侧栏存在第二套目录数据（`toc.catalog.<doc_key>`）时显示"原版/分类"切换按钮 |
+| `[extra.sep].footer_meta` | 布尔 | `true` | 页脚附加信息（GitHub／问题反馈／许可）；`false` 只留 tagline |
 | `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别：`false`、数字、`[min, max]` 或 `"deep"`；逐页 `[extra].outline` 优先 |
 | `[extra.sep].sidebar` | 布尔 | `true` | 全站关闭左栏目录；逐页 `[extra].sidebar = false` 关闭单页 |
 | `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏页内大纲；`"left"` 放到正文左侧，`false` 关闭 |

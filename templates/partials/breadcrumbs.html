@@ -1,0 +1,25 @@
+{# 面包屑：由 `page.ancestors`（分区链）生成，末项是当前页。
+   结构对齐 WAI-ARIA 的面包屑模式：<nav aria-label> > <ol> > <li>。
+   末项必须是**纯文本** + `aria-current="page"`（不是链接）——否则屏幕阅读器会念出
+   "链接 示例词条，当前页"，用户也会困惑"为什么当前页还要再点一次"。
+
+   只由 page.html 引入：首页是 section（不是 page），走不到这里；404 用 base-bare，
+   根本没有导航骨架。section.html 不引入——分区页的 h1 就是分区名，上面再挂一条
+   "首页 / 分区" 属同义重复，而分区页正文已经是子页卡片列表。
+
+   空白控制：循环内的控制标签挤在一行且用 `-%}` 收白，保证每个 <li> 恰好一行、
+   不留空行（产物 diff 里不出现无意义的空行）。 #}
+{% if breadcrumbs_on and page is defined and page.ancestors is defined and page.ancestors | length > 0 %}
+<nav class="sep-breadcrumbs" aria-label="{{ i18n.breadcrumbs }}">
+  <ol class="sep-breadcrumbs-list">
+    {%- for ancestor in page.ancestors -%}
+    {%- set ancestor_path = ancestor | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
+    {%- set ancestor_section = get_section(path=ancestor_path, lang=html_lang, allow_missing=true) -%}
+    {%- if ancestor_section is map %}
+    <li class="sep-breadcrumbs-item"><a class="sep-breadcrumbs-link" href="{{ ancestor_section.permalink }}">{{ ancestor_section.title }}</a></li>
+    {%- endif -%}
+    {%- endfor %}
+    <li class="sep-breadcrumbs-item sep-breadcrumbs-current" aria-current="page">{{ page.title }}</li>
+  </ol>
+</nav>
+{% endif %}

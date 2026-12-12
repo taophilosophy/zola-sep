@@ -30,8 +30,6 @@ preset = ""
 nav_mode = "auto"
 # 优先按顶层目录读 toc.doc.<doc_key>[.<lang>].json；false 则只用全站文件。
 toc_per_doc = true
-# 强制指定全站 TOC 文件（相对站点根，load_data 路径）；空 = 自动选择。
-toc_file = ""
 
 # 布局 ------------------------------------------------------------------------
 # 页内大纲级别：false、单个层级（2–6）、[min, max] 或 "deep"（2–6）。
@@ -73,6 +71,13 @@ integrity = true
 # 搜索界面：站点未生成 Pagefind 索引时保持 false，避免渲染空搜索框。
 pagefind = false
 
+# 目录切换按钮：侧栏存在第二套目录数据（toc.catalog.<doc_key>）时出现。
+# 模板早已读取该键，这里补上声明，否则它是"模板读了但 theme.toml 没声明"的死读。
+catalog_switch = true
+# 页脚附加信息（GitHub／问题反馈／许可）；false 时页脚只留一句 tagline。
+# 同上：模板早已读取，此处补声明。
+footer_meta = true
+
 # 界面文案覆盖 ----------------------------------------------------------------
 # [extra.sep.i18n.<lang>] 是词典之上的最高优先层，用户不必新建 i18n/ 文件
 # 也能在 zola.toml 里改文案；键必须是 static/sep-i18n/*.toml 的已知键。
@@ -85,3 +90,12 @@ pagefind = false
 # 当前策略固定包含 style-src 'unsafe-inline'（提示块文案走内联 CSS 变量）与
 # 'wasm-unsafe-eval'（Pagefind 检索需要）；站点若不需要搜索/数学，可用响应头另行收紧。
 csp = false
+
+# 界面文案覆盖（键集声明） ------------------------------------------------------
+# 这里是**空表**：不写任何默认文案，只把「i18n 是 [extra.sep] 的一个键」显式声明出来，
+# 让 `sepctl theme-contract` 的键集比对能闭合（否则模板读 i18n、theme.toml 却没声明，
+# E01 会报"读了未声明的键"）。站点按语言覆盖时写：
+#   [extra.sep.i18n.zh]
+#   toc = "本页目录"
+# 键必须是 static/sep-i18n/*.toml 的已知键（`sepctl i18n` 校验）。
+[extra.sep.i18n]
