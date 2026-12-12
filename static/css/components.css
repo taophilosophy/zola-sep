@@ -1054,6 +1054,9 @@ html[lang="en"] .sep-search input[type="search"] {
   position: relative;
 }
 
+/* 配色取 tokens.css 的 --sep-code-btn-*（明暗两套都 >= 4.5:1，实算 6.89/16.1 与
+   8.46/15.0）。不再用 opacity 表达"次要"——0.55 的不透明度会把文字混到 2.51:1，
+   axe 只认颜色对比，加粗或阴影都救不回来。 */
 .sep-copy-code {
   position: absolute;
   top: 0.45rem;
@@ -1061,20 +1064,20 @@ html[lang="en"] .sep-search input[type="search"] {
   padding: 0.18em 0.55em;
   border: 1px solid var(--sep-hairline);
   border-radius: var(--sep-radius);
-  background: var(--sep-bg);
-  color: var(--sep-text-muted);
+  background: var(--sep-code-btn-bg);
+  color: var(--sep-code-btn-fg);
   font-family: inherit;
   font-size: 0.78rem;
   line-height: 1.4;
   cursor: pointer;
-  opacity: 0.55;
-  transition: opacity 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .sep-copy-code:hover,
 .sep-copy-code:focus-visible,
 .sep-copy-code.is-copied {
-  opacity: 1;
+  background: var(--sep-code-btn-bg-active);
+  color: var(--sep-code-btn-fg-active);
 }
 
 .sep-entry-body pre[data-lang] {

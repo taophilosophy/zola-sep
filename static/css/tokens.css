@@ -29,6 +29,17 @@
   --sep-link: var(--sep-cardinal);
   --sep-link-hover: #6f1010;
 
+  /* 复制代码按钮（axe color-contrast x60 的根因修复）：
+     旧实现用 opacity: 0.55 表达"次要"，把 #505050 混成约 #999694，
+     对比度只剩 2.51:1。改用显式语义对，状态差异用背景色表达：
+     亮  默认 #505050 on #f2ece8 = 6.89:1，hover #1a1a1a on #f9f5f3 = 16.1:1
+     暗  默认 #b8ada6 on #171210 = 8.46:1，hover #f1ece8 on #1e1815 = 15.0:1
+     三种状态（默认 / hover+focus-visible+is-copied）全部 >= 4.5:1。 */
+  --sep-code-btn-fg: var(--sep-ink-muted);
+  --sep-code-btn-bg: var(--sep-bg);
+  --sep-code-btn-fg-active: var(--sep-ink);
+  --sep-code-btn-bg-active: var(--sep-bg-raised);
+
   /* 字体全部自托管（static/fonts，OFL）：Source Sans Pro 与 SEP 正文同款，
      霞鹜文楷 GB 为简体中文正文，霞鹜文楷等宽 GB 为代码实体。 */
   --sep-font-sans: "Source Sans Pro", "Source Sans 3", "Segoe UI", "PingFang SC",
