@@ -13,5 +13,7 @@ pub mod allowlist;
 pub mod exit;
 pub mod format;
 pub mod gates;
+pub mod i18n;
+pub mod site;
 
 pub use exit::Error;

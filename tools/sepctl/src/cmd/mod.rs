@@ -7,8 +7,10 @@
 pub mod browser;
 pub mod docs;
 pub mod gates;
+pub mod i18n;
 pub mod links;
 pub mod reuse;
+pub mod site;
 
 use sepctl_core::exit::{EXIT_INTERNAL, EXIT_USAGE};
 

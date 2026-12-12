@@ -332,9 +332,9 @@ fn main() -> std::process::ExitCode {
 /// 子命令分发。
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
-        Command::CheckSite { .. } => cmd::not_implemented("check-site"),
+        Command::CheckSite { file } => cmd::site::run(&file, format),
         Command::Snapshot { .. } => cmd::not_implemented("snapshot"),
-        Command::I18n { .. } => cmd::not_implemented("i18n"),
+        Command::I18n { root } => cmd::i18n::run(root, format),
         Command::Lock { .. } => cmd::not_implemented("lock"),
         Command::Audit { .. } => cmd::not_implemented("audit"),
         Command::Gates {
