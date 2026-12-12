@@ -21,7 +21,7 @@ use std::path::PathBuf;
 
 /// `browser` 的全部参数（从 clap 透传）。
 ///
-/// 少数字段（`target`/`profile`/`no_js`/`concurrency`/`axe_sample`/`perf_sample`/`fixture_dir`）
+/// 少数字段（`target`/`profile`/`concurrency`/`perf_sample`/`fixture_dir`）
 /// 本轮只保留 CLI 形状而不使用：它们属于 T12/T13 的实现面，先让 gates.toml 与文档能写全。
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
@@ -44,8 +44,6 @@ pub struct Args {
     pub chrome_path: Option<PathBuf>,
     /// 并发（本轮顺序执行，字段保留）。
     pub concurrency: u8,
-    /// axe 抽样（本轮未实现）。
-    pub axe_sample: Option<u8>,
     /// 性能抽样（本轮未实现）。
     pub perf_sample: Option<u8>,
     /// 只测匹配路由。

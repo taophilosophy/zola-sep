@@ -126,19 +126,23 @@ impl std::fmt::Display for Viewport {
     }
 }
 
-/// 默认视口集：6 个（31 页 × 6 × 2 主题 = 372，与 DoD #6 的口径一致）。
+/// 默认视口集：ARCH §4.7 的六个（31 页 × 6 × 2 主题 = 372，与 DoD #6 的口径一致）。
+///
+/// 375x667 是 iPhone SE、390x844 是 iPhone 12/13/14——两者都留，是因为最小两台手机的
+/// 宽度只差 15 px，而断点常压在中间。1024x768 被去掉：它与 768x1024 同档平板，
+/// 留着只让矩阵多 1/6 时长、没有新信息。
 pub const DEFAULT_VIEWPORTS: &[Viewport] = &[
     Viewport {
         width: 375,
         height: 667,
     },
     Viewport {
-        width: 768,
-        height: 1024,
+        width: 390,
+        height: 844,
     },
     Viewport {
-        width: 1024,
-        height: 768,
+        width: 768,
+        height: 1024,
     },
     Viewport {
         width: 1280,
@@ -261,6 +265,8 @@ mod tests {
         assert_eq!(Viewport::parse("375X667"), None);
         assert_eq!(Viewport::parse("nope"), None);
         assert_eq!(DEFAULT_VIEWPORTS.len(), 6);
+        let widths: Vec<u32> = DEFAULT_VIEWPORTS.iter().map(|v| v.width).collect();
+        assert_eq!(widths, vec![375, 390, 768, 1280, 1536, 1920]);
     }
 
     #[test]

@@ -265,9 +265,6 @@ enum Command {
         /// 并发数。
         #[arg(long, default_value_t = 6)]
         concurrency: u8,
-        /// axe 抽样页数。
-        #[arg(long = "axe-sample")]
-        axe_sample: Option<u8>,
         /// 性能抽样页数。
         #[arg(long = "perf-sample")]
         perf_sample: Option<u8>,
@@ -389,7 +386,6 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             port,
             chrome_path,
             concurrency,
-            axe_sample,
             perf_sample,
             only,
             viewport,
@@ -407,7 +403,6 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                 port,
                 chrome_path,
                 concurrency,
-                axe_sample,
                 perf_sample,
                 only,
                 viewport,
