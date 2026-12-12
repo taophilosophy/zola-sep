@@ -4,6 +4,7 @@
 //! 诊断喂给 `format::Reporter`、把退出码返回去。**判定逻辑一律在 `sepctl-core` 里**，
 //! 这样单测不需要起进程。
 
+pub mod audit;
 pub mod browser;
 pub mod docs;
 pub mod gates;

@@ -340,7 +340,11 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             check_latest,
             lock,
         } => cmd::lock::run(print, check_latest, lock, format),
-        Command::Audit { .. } => cmd::not_implemented("audit"),
+        Command::Audit {
+            dir,
+            base_url,
+            expect_integrity,
+        } => cmd::audit::run(&dir, base_url.as_deref(), expect_integrity, format),
         Command::Gates {
             leg,
             diff_legs,
