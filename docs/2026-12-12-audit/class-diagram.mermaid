@@ -1,0 +1,201 @@
+%% 对应 ARCH-rust-gate-toolchain.md §1.3 / §4 / §6
+%% 说明：这些是 Rust 侧的类型与职责边界，不是面向对象的类继承关系。
+classDiagram
+    direction LR
+
+    class Finding {
+        +Level level
+        +String code
+        +String path
+        +Option~u32~ line
+        +String message
+        +Option~String~ hint
+    }
+
+    class Report {
+        +String tool
+        +String version
+        +Vec~Finding~ findings
+        +fn verdict() ExitCode
+        +fn render(Format) String
+    }
+
+    class ExitCode {
+        <<enum>>
+        Ok
+        Fail
+        Usage
+        Skipped
+        Internal
+    }
+
+    class SiteContract {
+        +SegSpec schema
+        +fn validate(text: &str) Report
+    }
+
+    class I18nContract {
+        +Vec~String~ dict_keys
+        +Vec~Ref~ template_refs
+        +Vec~String~ data_only_allowlist
+        +fn validate(root: &Path) Report
+    }
+
+    class SnapshotRules {
+        +Map~String,String~ patterns
+        +Vec~CaseSpec~ cases
+        +fn extract(html: &str, keys) String
+        +fn normalize(fragment: &str) String
+    }
+
+    class LockGroups {
+        +Vec~Group~ groups
+        +fn aggregate(files) String
+        +fn verify(lock_text: &str) Report
+        +fn render() String
+    }
+
+    class AssetAudit {
+        +Url base
+        +bool expect_integrity
+        +const ALLOWED_ZOLA_GENERATED
+        +fn audit_html(html: &str, rel: &str) Vec~Finding~
+    }
+
+    class ThemeContract {
+        +TomlValue declared
+        +Map~String,Literal~ template_defaults
+        +Vec~Usage~ usages
+        +fn extract(templates: &Path) Vec~Usage~
+        +fn check() Report
+    }
+
+    class Metrics {
+        +Vec~FileMetric~ files
+        +fn manifest(dir: &Path) Manifest
+        +fn gzip_totals() Totals
+    }
+
+    class Budgets {
+        +TomlValue thresholds
+        +fn evaluate(metrics: Metrics) Vec~Finding~
+    }
+
+    class FixtureEnv {
+        +TempDir root
+        +Path theme_src
+        +fn materialize_theme(name) Path
+        +fn write_site(spec) Path
+        +fn run_zola(site) Output
+    }
+
+    class FixtureCase {
+        +String id
+        +Vec~Assertion~ assertions
+        +fn check(artifacts: &Path) Vec~Finding~
+    }
+
+    class GatesManifest {
+        +Vec~GateSpec~ gates
+        +fn for_leg(Leg) Vec~GateSpec~
+        +fn diff_legs() Vec~String~
+        +fn verify() Report
+    }
+
+    class ChromeLauncher {
+        +Path chrome_path
+        +Path user_data_dir
+        +fn resolve() Result~Path~
+        +fn launch() Result~Browser~
+        +fn preflight() PreflightStatus
+    }
+
+    class StaticServer {
+        +u16 port
+        +Path root
+        +Vec~String~ mime_fallbacks
+        +fn start() Result~Handle~
+        +fn handle(req) Response
+    }
+
+    class Collector {
+        +Vec~ConsoleEvent~ console
+        +Vec~ExceptionEvent~ exceptions
+        +Vec~LogEntry~ log_entries
+        +Vec~NetworkFailure~ failures
+        +Vec~String~ aborted_ignored
+        +fn subscribe(page) Subscription
+        +fn finalize(ok_urls) Vec~Finding~
+    }
+
+    class Readiness {
+        +Duration load_timeout
+        +Duration idle_window
+        +Vec~WaitFor~ wait_fors
+        +fn wait(page, page_kind) Result~()~
+    }
+
+    class AxeRunner {
+        +Path axe_js
+        +Vec~String~ run_only_tags
+        +fn inject(page) Result~()~
+        +fn run(page) AxeResult
+        +fn normalize(AxeResult) Vec~AxeViolation~
+    }
+
+    class PerfSampler {
+        +u32 cpu_throttle
+        +NetworkProfile network
+        +fn inject(page) Result~()~
+        +fn read(page) PerfSample
+        +fn stabilize(page) Duration
+    }
+
+    class BrowserMatrix {
+        +Vec~Viewport~ viewports
+        +Vec~Theme~ themes
+        +u8 concurrency
+        +fn combinations() Vec~Combination~
+        +fn run(profile) BrowserReport
+    }
+
+    class BrowserReport {
+        +Environment environment
+        +ServerInfo server
+        +Vec~PageResult~ pages
+        +Summary summary
+        +fn to_json() String
+        +fn to_markdown() String
+        +fn to_junit() String
+    }
+
+    class Allowlist {
+        +Vec~AllowEntry~ entries
+        +fn load(path: &Path) Result~Allowlist~
+        +fn match_event(event) bool
+        +fn expired(LocalDate) Vec~AllowEntry~
+    }
+
+    Report *-- Finding
+    Report --> ExitCode
+    SiteContract ..> Report
+    I18nContract ..> Report
+    SnapshotRules ..> Report
+    LockGroups ..> Report
+    AssetAudit ..> Report
+    ThemeContract ..> Report
+    Budgets ..> Finding
+    Metrics --> Budgets
+    FixtureEnv --> FixtureCase
+    FixtureCase ..> Finding
+    GatesManifest ..> Report
+
+    ChromeLauncher --> StaticServer
+    StaticServer --> BrowserMatrix
+    Collector --> BrowserReport
+    Readiness --> BrowserMatrix
+    AxeRunner --> BrowserReport
+    PerfSampler --> BrowserReport
+    Allowlist --> Collector
+    Allowlist --> AxeRunner
+    BrowserReport *-- Summary

@@ -1,0 +1,65 @@
+%% 对应 ARCH-rust-gate-toolchain.md §4：`sepctl browser --target local --build` 的关键调用序
+sequenceDiagram
+    autonumber
+    participant CLI as sepctl (bin)
+    participant Core as sepctl-core
+    participant Zola as zola / pagefind 子进程
+    participant Srv as tiny_http 静态服务器
+    participant Ch as Chrome (CfT 159)
+    participant Rep as reports/
+
+    CLI->>CLI: 解析参数（--target local --build --port 8899 --concurrency 6）
+    CLI->>Core: gates 校验 + allowlist 加载（tests/browser/allowlist.toml）
+    Core-->>CLI: Allowlist（过期条目即报错退出）
+
+    rect rgb(235, 245, 255)
+    Note over CLI,Zola: 本地产物的 base_url 必须与服务器同源（ARCH §9-6）
+    CLI->>Zola: zola build --base-url http://127.0.0.1:8899/ --output-dir <tmp>/public
+    Zola-->>CLI: 退出 0（否则 EXIT_FAIL 并回显 stderr 尾部）
+    CLI->>Zola: pagefind --site <tmp>/public
+    Zola-->>CLI: 生成 pagefind/ 索引（缺失即失败，不静默跳过）
+    end
+
+    CLI->>Srv: start(root=<tmp>/public, port=8899)
+    Srv-->>CLI: Handle（绑定失败立刻报错，不自动换端口）
+
+    CLI->>Ch: resolve() → --chrome-path / SEPCTL_CHROME / 内置探测 / 常见路径
+    alt Chrome 解析失败
+        Ch-->>CLI: Err
+        CLI->>Rep: 写 browser-skip-<os>.json（status=unavailable, probed_paths[]）
+        CLI-->>CLI: 退出码 3（SKIPPED，显式记录）
+    else 解析成功
+        CLI->>Ch: Browser::launch(headless=new, --no-sandbox[CI], --disable-dev-shm-usage,
+        CLI->>Ch:   --disable-background-networking, --user-data-dir=<tmp>/cft-profile)
+        Ch-->>CLI: (Browser, Handler stream)；spawn handler 循环
+        loop 每个组合（页面 × 视口 × 主题，并发 6，性能段串行）
+            CLI->>Ch: browser.new_page() 建立新 Target（冷缓存，不复用）
+            CLI->>Ch: Runtime.enable / Log.enable / Network.enable / Page.enable
+            CLI->>Ch: Emulation.setDeviceMetricsOverride(w,h,dpr,mobile)
+            CLI->>Ch: Emulation.setEmulatedMedia（仅无参跟随断言使用）
+            CLI->>Ch: Network.setCacheDisabled(true)
+            CLI->>Ch: Page.addScriptToEvaluateOnNewDocument(axe.min.js)
+            CLI->>Ch: Page.addScriptToEvaluateOnNewDocument(perf observer)
+            Note over Ch: 注入必须在首次导航之前，否则导航会清掉全局
+            CLI->>Ch: Page.navigate(http://127.0.0.1:8899<path>?theme=dark)
+            Ch-->>CLI: 事件流：consoleAPICalled / exceptionThrown / Log.entryAdded
+            Ch-->>CLI: 事件流：loadingFailed / responseReceived / requestWillBeSent
+            CLI->>Ch: Page.loadEventFired（L1 就绪）
+            CLI->>Ch: 轮询在途请求数 → 连续 500ms 空闲（L2 就绪）
+            CLI->>Ch: Runtime.evaluate(waitFor 选择器：search panel / pagefind / MathJax / TOC)
+            Ch-->>CLI: L3 就绪
+            CLI->>Ch: Runtime.evaluate(axe.run(document, runOnly=[wcag2a..wcag22aa,best-practice]))
+            Ch-->>CLI: violations[]
+            CLI->>Ch: Runtime.evaluate(window.__sepctl_perf) → LCP/CLS/TBT
+            CLI->>Ch: Runtime.evaluate(scrollWidth / h1 / main / nav labels)
+            Note over CLI: 两遍后处理：先收集成功 URL，再剔除"已成功 URL 的 ERR_ABORTED"
+            CLI->>Ch: Target.close()
+        end
+        CLI->>Ch: Browser::close()（Drop 兜底 kill，CI 另有 pkill）
+        CLI->>Srv: Server::unblock() + join 线程
+    end
+
+    CLI->>Core: 归一化 + allowlist 过滤 + 优先级排序（csp > exception > network > console > axe）
+    Core-->>CLI: Vec<Finding>
+    CLI->>Rep: browser-local.json / .summary.md / .junit.xml
+    CLI-->>CLI: 退出码 0（无失败）/ 1（有失败）/ 3（跳过）
