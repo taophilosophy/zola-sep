@@ -13,6 +13,7 @@ pub mod i18n;
 pub mod install;
 pub mod links;
 pub mod lock;
+pub mod merge;
 pub mod prune;
 pub mod reuse;
 pub mod site;

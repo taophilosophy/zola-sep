@@ -19,6 +19,7 @@ pub mod gates;
 pub mod i18n;
 pub mod lock;
 pub mod mime;
+pub mod report_merge;
 pub mod site;
 pub mod snapshot;
 pub mod theme_contract;

@@ -143,6 +143,16 @@ enum Command {
     },
 
     /// 模板 ←→ theme.toml 键集与默认值比对（P0-05）。
+    /// 合并分片浏览器报告（不依赖 browser 特性，CI 聚合作业用）。
+    BrowserMerge {
+        /// 分片报告（`browser --out` 生成的 `*.json`）。
+        #[arg(required = true)]
+        files: Vec<std::path::PathBuf>,
+        /// 输出前缀；生成 `.json` / `.summary.md` / `.junit.xml` 三份。
+        #[arg(long)]
+        out: std::path::PathBuf,
+    },
+
     ThemeContract {
         /// theme.toml 路径。
         #[arg(long)]
@@ -435,6 +445,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             }
         }
         Command::Jsonld { keep, zola, root } => cmd::fixtures::run_jsonld(keep, zola, root, format),
+        Command::BrowserMerge { files, out } => cmd::merge::run(files, out, format),
         Command::ThemeContract {
             theme,
             templates,
