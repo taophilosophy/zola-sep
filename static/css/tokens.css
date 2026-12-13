@@ -40,6 +40,16 @@
   --sep-code-btn-fg-active: var(--sep-ink);
   --sep-code-btn-bg-active: var(--sep-bg-raised);
 
+  /* 代码底色不再用 Zola 生成的纯白：暖色纸面里一块 #FFFFFF 太跳，
+     读者会先看到"一块白"再看到代码。取比纸色略浅的暖色，让代码仍像
+     纸张上的一处内凹，而不是贴上来的一张贴纸。
+     行间代码反而比纸色**更深**一点点，靠明度差 + 边框区分，不靠纯白。 */
+  --sep-code-bg: #f5f0ec;
+  --sep-code-inline-bg: #ede7e2;
+  /* github 系浅色配色的注释 token #66707B 在纯白上才刚过 4.5:1，
+     换成暖色底后会掉到 4.4 左右；这里压深一档，保证Comment仍可读。 */
+  --sep-code-comment: #565e67;
+
   /* 字体全部自托管（static/fonts，OFL）：Source Sans Pro 与 SEP 正文同款，
      霞鹜文楷 GB 为简体中文正文，霞鹜文楷等宽 GB 为代码实体。 */
   --sep-font-sans: "Source Sans Pro", "Source Sans 3", "Segoe UI", "PingFang SC",
@@ -108,6 +118,12 @@ html[data-theme="dark"] {
   --sep-ink-faint: #8a7f78;
   --sep-hairline: #3a2f2a;
   --sep-hairline-strong: #4a3b34;
+
+  /* 暗色同样把 Zola 的冷蓝黑代码块拉回暖色系，避免和暖棕底色打架。
+     github-dark 的注释 token 在暖底上仍过阈值，这里只做兜底同值。 */
+  --sep-code-bg: #1d1714;
+  --sep-code-inline-bg: #262019;
+  --sep-code-comment: #8b949e;
 
   --sep-band: #4a0d0d;
   --sep-link-hover: #f0a5a3;

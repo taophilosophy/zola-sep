@@ -29,3 +29,28 @@
     color: CanvasText;
   }
 }
+
+/* 不新增按钮的前提下提高代码可读性：给代码容器补强制颜色模式与
+   prefers-contrast 边界。颜色不是唯一线索——行间代码本来就有 1px 边框，
+   这里只保证系统在"强迫用系统色"时边框仍在，代码块不会化成一整片。 */
+@media (forced-colors: active) {
+  code,
+  pre,
+  .sep-copy-code {
+    border: 1px solid CanvasText;
+  }
+
+  .sep-copy-code {
+    color: ButtonText;
+    background: ButtonFace;
+  }
+}
+
+@media (prefers-contrast: more) {
+  code,
+  pre,
+  .z-l-code,
+  .z-d-code {
+    border-color: var(--sep-ink-muted);
+  }
+}

@@ -1146,3 +1146,18 @@ html[lang="en"] .sep-search input[type="search"] {
   color: var(--sep-ink);
   overflow-wrap: anywhere;
 }
+
+/* Zola 生成的 giallo 配色表写在输出根，源文件里改不到；这里用同名选择器覆盖。
+   components.css 在 giallo 两张表之后加载，同优先级下后写者胜，无需 !important。
+   两个类名同时挂在 pre 上（z-l-code z-d-code），所以明暗两套都指向同一令牌：
+   实际取哪套由 html[data-theme] 决定，与 media 查询无关。 */
+.z-l-code,
+.z-d-code {
+  background-color: var(--sep-code-bg);
+  color: var(--sep-text);
+}
+
+/* github 系浅色的注释 token 在纯白上才刚过 4.5:1，暖底上会掉档。 */
+.z-l-6 {
+  color: var(--sep-code-comment);
+}

@@ -28,7 +28,7 @@ github_alerts = true
 # 且深浅两套主题无法用媒体查询切换。
 [markdown.highlighting]
 style = "class"
-light_theme = "github-light"
+light_theme = "github-light-high-contrast"
 dark_theme = "github-dark"
 # 未标注或标注错误的语言直接让构建失败：静默渲染成无高亮的灰块，
 # 在文档站里很难被发现，构建期报错是唯一可靠的发现时机。

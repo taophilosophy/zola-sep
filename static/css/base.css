@@ -140,9 +140,11 @@ pre {
 
 code {
   padding: 0.12em 0.32em;
-  border: 1px solid var(--sep-hairline);
+  /* 比纸色更深的暖灰 + 边框：行间代码靠明度差和轮廓识别，不靠一块纯白。
+     边框同时保证高对比度/强制颜色模式下仍有清楚边界。 */
+  border: 1px solid var(--sep-hairline-strong);
   border-radius: var(--sep-radius);
-  background: var(--sep-bg-raised);
+  background: var(--sep-code-inline-bg);
   color: var(--sep-text);
 }
 
