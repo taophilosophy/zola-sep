@@ -229,7 +229,7 @@ jobs:
           toolchain: stable
 
       - name: 下载分片报告
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0 (Node 24)
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0（上游仍声明 node20，v4/v5/v6 皆然；node24 版本发布后才能消掉弃用告警）
         with:
           pattern: browser-*
           merge-multiple: true
