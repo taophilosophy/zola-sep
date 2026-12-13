@@ -29,6 +29,56 @@ use collect::{
     RawFailure, Verdict,
 };
 use matrix::{LoadTask, PageRoute, Theme, Viewport};
+
+/// 运行期错误。
+///
+/// 区分两类不是为了好看：**启动失败是环境问题，不是页面不达标**。两者都报
+/// exit 1 的话，CI 上 Chrome 起不来会被读成"主题有缺陷"，排查方向一开始就错。
+/// 内部错误走 4（与 sepctl-core 的 EXIT_INTERNAL 对齐），判定失败走 1。
+#[derive(Debug, Clone)]
+pub enum RunError {
+    /// 环境/内部问题（浏览器起不来、端口占用等）。
+    Internal(String),
+    /// 页面判定失败或前置条件不满足（产物缺失、筛选为空等）。
+    Fail(String),
+}
+
+impl RunError {
+    /// 对应的进程退出码。
+    #[must_use]
+    pub fn exit_code(&self) -> u8 {
+        match self {
+            Self::Internal(_) => 4,
+            Self::Fail(_) => 1,
+        }
+    }
+
+    /// 人类可读的消息。
+    #[must_use]
+    pub fn message(&self) -> &str {
+        match self {
+            Self::Internal(message) | Self::Fail(message) => message,
+        }
+    }
+}
+
+impl std::fmt::Display for RunError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.message())
+    }
+}
+
+impl From<String> for RunError {
+    fn from(message: String) -> Self {
+        Self::Fail(message)
+    }
+}
+
+impl From<&str> for RunError {
+    fn from(message: &str) -> Self {
+        Self::Fail(message.to_string())
+    }
+}
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -277,15 +327,16 @@ pub fn theme_mismatch(load: &LoadResult) -> bool {
 
 /// 跑一次浏览器测试。
 ///
-/// 顺序执行任务。`--concurrency` 本轮不生效：先保证"单页真的跑起来"这件事正确；
-/// 并发属 T12/T13 的工程量（多 Target 的事件隔离需要每个 Target 一套累加器）。
-pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
+/// 跑完整矩阵。并发由 `--concurrency` 控制（每个任务一个独立 Target 与独立
+/// 累加器，因此不需要共享可变状态）；性能采样阶段强制串行，避免互相争 CPU
+/// 把 LCP/TBT 测成噪声。
+pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     let pages = matrix::enumerate(&options.root);
     if pages.is_empty() {
-        return Err(format!(
+        return Err(RunError::Fail(format!(
             "{} 下没有任何 HTML 产物；先跑 zola build",
             options.root.display()
-        ));
+        )));
     }
     let tasks = matrix::expand(
         &pages,
@@ -294,36 +345,54 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, String> {
         options.only.as_deref(),
     );
     if tasks.is_empty() {
-        return Err(format!(
+        return Err(RunError::Fail(format!(
             "--only {:?} 没有匹配任何页面",
             options.only.clone().unwrap_or_default()
-        ));
+        )));
     }
 
-    let server = server::StaticServer::start(&options.root, options.port)?;
+    let server =
+        server::StaticServer::start(&options.root, options.port).map_err(RunError::Internal)?;
     let base_url = server.base_url();
     let allowed_hosts = vec![server.address.to_string()];
 
-    let profile = profile_dir()?;
+    let profile = profile_dir().map_err(RunError::Internal)?;
     let args = launch::launch_args(&profile);
     let resolved = launch::resolve(options.chrome_path.as_deref());
     let chrome = resolved
         .chrome
         .ok_or_else(|| "找不到 Chrome/Chromium；用 --chrome-path 或装一份".to_string())?;
 
-    let config = BrowserConfig::builder()
-        .chrome_executable(&chrome.path)
-        .args(args)
-        // axe 注入（653 KB）会让首帧明显变慢；默认请求超时会把正常加载判成超时。
-        // 性能采集还要额外等最长 5 s 的 CLS 稳定窗口，同样走这条超时。
-        .request_timeout(std::time::Duration::from_secs(120))
-        .launch_timeout(std::time::Duration::from_secs(60))
-        .build()
-        .map_err(|error| format!("Chrome 启动配置不合法：{error}"))?;
-
-    let (mut browser, mut handler) = Browser::launch(config)
-        .await
-        .map_err(|error| format!("启动 Chrome 失败：{error}"))?;
+    // 启动失败重试一次：CI 上 Chrome 偶发以 21 退出（QA 复现 3 次），
+    // 这不是页面缺陷。重试仍失败按 Internal(4) 报，不让它冒充"主题不达标"。
+    // 配置在循环内重建：BrowserConfig 不保证 Clone，重建比依赖实现细节稳。
+    let mut launched = None;
+    let mut last_error = String::new();
+    for attempt in 0..2 {
+        let config = BrowserConfig::builder()
+            .chrome_executable(&chrome.path)
+            .args(args.clone())
+            // axe 注入（653 KB）会让首帧明显变慢；默认请求超时会把正常加载判成超时。
+            // 性能采集还要额外等最长 5 s 的 CLS 稳定窗口，同样走这条超时。
+            .request_timeout(std::time::Duration::from_secs(120))
+            .launch_timeout(std::time::Duration::from_secs(60))
+            .build()
+            .map_err(|error| format!("Chrome 启动配置不合法：{error}"))?;
+        match Browser::launch(config).await {
+            Ok(pair) => {
+                launched = Some(pair);
+                break;
+            }
+            Err(error) => {
+                last_error = format!("启动 Chrome 失败（第 {} 次）：{error}", attempt + 1);
+                if attempt == 0 {
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            }
+        }
+    }
+    let (mut browser, mut handler) =
+        launched.ok_or_else(|| RunError::Internal(last_error.clone()))?;
     let handler_task = tokio::spawn(async move { while handler.next().await.is_some() {} });
 
     let version = browser

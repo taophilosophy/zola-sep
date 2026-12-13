@@ -76,6 +76,11 @@ impl Threshold {
                 serious: usize::MAX,
                 moderate: usize::MAX,
             },
+            "moderate" => Self {
+                critical: 0,
+                serious: 0,
+                moderate: 0,
+            },
             "any" => Self {
                 critical: 0,
                 serious: 0,

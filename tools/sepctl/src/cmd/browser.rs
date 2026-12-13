@@ -13,7 +13,7 @@
 #[cfg(not(feature = "browser"))]
 use sepctl_core::exit::EXIT_USAGE as _UNUSED_EXIT_USAGE;
 #[cfg(feature = "browser")]
-use sepctl_core::exit::{EXIT_FAIL, EXIT_OK, EXIT_SKIPPED, EXIT_USAGE};
+use sepctl_core::exit::{EXIT_FAIL, EXIT_INTERNAL, EXIT_OK, EXIT_SKIPPED, EXIT_USAGE};
 use sepctl_core::format::OutputFormat;
 #[cfg(feature = "browser")]
 use serde_json::json;
@@ -164,10 +164,17 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         root
     };
 
-    let fail_on = args
-        .fail_on
-        .clone()
-        .unwrap_or_else(|| "serious".to_string());
+    // 非法值必须报配置错误，不能静默退回 serious——那会让拼错的
+    // `--fail-on critcal` 看起来"跑了但没红"，是最难查的一类假绿。
+    let fail_on = match args.fail_on.as_deref().unwrap_or("serious") {
+        value @ ("critical" | "serious" | "moderate" | "any") => value.to_string(),
+        other => {
+            eprintln!(
+                "error: --fail-on 只接受 critical / serious / moderate / any；收到 \"{other}\""
+            );
+            return EXIT_USAGE;
+        }
+    };
     // `--no-js` 下 axe 无法运行（它自己是脚本），此时不注入、也不假装跑过。
     let axe_source = if args.no_js {
         None
@@ -240,9 +247,15 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     };
     let report = match runtime.block_on(sepctl_browser::run(&options)) {
         Ok(report) => report,
-        Err(message) => {
-            eprintln!("error: {message}");
-            return EXIT_FAIL;
+        Err(error) => {
+            // 环境问题（Chrome 起不来、端口被占）走 4，页面判定失败走 1：
+            // 两者混成一个码，CI 上会把"跑不起来"读成"主题有缺陷"。
+            eprintln!("error: {}", error.message());
+            return if error.exit_code() == 4 {
+                EXIT_INTERNAL
+            } else {
+                EXIT_FAIL
+            };
         }
     };
     drop(built_dir);
@@ -352,13 +365,11 @@ fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
 #[cfg(feature = "browser")]
 fn index_search(output: &std::path::Path) -> Result<(), String> {
     if crate::proc::which("pagefind").is_none() {
-        return Err(
-            "找不到 pagefind，无法为被测目录生成搜索索引。\n\
+        return Err("找不到 pagefind，无法为被测目录生成搜索索引。\n\
              继续跑下去只会得到一份\"搜索没测过\"的绿灯，所以这里直接失败。\n\
              安装（必须是 extended 构建，标准版没有中日韩分词）：\n  \
              cargo install pagefind --features extended --locked"
-                .to_string(),
-        );
+            .to_string());
     }
     let args = vec!["--site".to_string(), output.display().to_string()];
     match crate::proc::run_with_timeout(

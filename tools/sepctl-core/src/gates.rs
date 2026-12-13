@@ -224,11 +224,10 @@ impl Manifest {
     #[must_use]
     pub fn diff_legs(&self) -> Vec<LegDiff> {
         let mut diffs = Vec::new();
-        for left in Leg::ALL {
-            for right in Leg::ALL {
-                if left == right {
-                    continue;
-                }
+        // 只输出无序对：差集是对称信息（only_in_left / only_in_right 各存一份），
+        // 有序对会把同一组差异打印两遍，读的人会以为有两处不一致。
+        for (index, left) in Leg::ALL.iter().enumerate() {
+            for right in Leg::ALL.iter().skip(index + 1) {
                 let left_ids = self.gate_ids(*left);
                 let right_ids = self.gate_ids(*right);
                 diffs.push(LegDiff {
