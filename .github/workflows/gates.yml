@@ -108,7 +108,7 @@ jobs:
         run: choco install unzip -y --no-progress
 
       - name: 安装 Zola
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: zola@0.23.6
 
@@ -184,7 +184,7 @@ jobs:
           shared-key: ${{ inputs.leg }}-browser
 
       - name: 安装 Zola（钉版）
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: zola@0.23.6
 
@@ -229,7 +229,7 @@ jobs:
           toolchain: stable
 
       - name: 下载分片报告
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0（上游仍声明 node20，v4/v5/v6 皆然；node24 版本发布后才能消掉弃用告警）
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v6.0.0（上游仍声明 node20，v4/v5/v6 皆然；node24 版本发布后才能消掉弃用告警）
         with:
           pattern: browser-*
           merge-multiple: true
