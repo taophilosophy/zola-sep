@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- \
-            gates --leg linux --run --except browser,fixtures,install-check,links,compat
+            gates --leg linux --run --except browser,fixtures,install-check
 
       - name: 演示断言
         run: |
