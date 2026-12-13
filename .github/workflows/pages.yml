@@ -83,38 +83,54 @@ jobs:
       - name: 站内链接检查
         run: zola check --skip-external-links
 
-      - name: 生成搜索索引
-        run: pagefind --site public
-
       # 部署前门禁一律走 sepctl（Rust），不再调用 python3 / bash scripts。
       # 与 ci.yml 共用同一份 tools/gates.toml，避免"PR 绿、部署红"的分叉。
+      #
+      # 必须排除 build：`build` gate 就是 `zola build`，而 Zola 会清空输出目录，
+      # 把 base_url 换回仓库默认值、并顺手删掉已经生成的 pagefind 索引。
+      # 首次首跑就栽在这里：索引被删 → `test -d public/pagefind` 失败。
       # 浏览器矩阵与安装侧构建在 ci.yml 里跑过，部署腿不重复。
       - name: 部署前门禁
         shell: bash
         run: |
           cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- \
-            gates --leg linux --run --except browser,fixtures,install-check
+            gates --leg linux --run --except browser,build,fixtures,install-check
+
+      # 索引必须在所有会重建产物的步骤之后生成：它索引的是 public/ 的快照，
+      # 任何一次 zola build 都会让它失效（文件被删）或过期（内容已换）。
+      - name: 生成搜索索引
+        run: pagefind --site public
 
       - name: 演示断言
         run: |
           set -euo pipefail
-          test -f public/index.html
-          test -f public/generic/intro/index.html
-          test -f public/manual/chapter-one/index.html
-          test -f public/demo/entry/index.html
-          test -d public/pagefind
-          test -f public/pagefind/pagefind.js
+          # 每条断言都带一句人读的失败原因：裸 `test`/`grep -q` 失败时 GitHub 只给
+          # "exit code 1"，一句输出都没有——首跑就是这么红的，只能靠猜。
+          need() {
+            local why="$1"; shift
+            if ! "$@"; then echo "FAIL: $why"; exit 1; fi
+          }
+          contains() {
+            local why="$1" pattern="$2" file="$3"
+            if ! grep -Eq "$pattern" "$file"; then
+              echo "FAIL: $why（$file 里找不到 /$pattern/）"
+              exit 1
+            fi
+          }
+          need "缺少首页" test -f public/index.html
+          need "缺少通用模式页" test -f public/generic/intro/index.html
+          need "缺少手写模式页" test -f public/manual/chapter-one/index.html
+          need "缺少 SEP 词条页" test -f public/demo/entry/index.html
+          need "缺少搜索索引目录" test -d public/pagefind
+          need "缺少 pagefind.js" test -f public/pagefind/pagefind.js
           # 首页无侧栏（用计数判断，避免 `! grep` 与 set -e 的交互歧义）
-          test "$(grep -c 'has-sidebar' public/index.html || true)" = "0"
-          # 通用模式：零数据文件也出侧栏
-          grep -q 'sep-nav-page' public/generic/intro/index.html
-          # 手写模式：两套面板 + 切换按钮
-          grep -q 'data-catalog-panel="catalog"' public/manual/chapter-one/index.html
-          grep -q 'data-catalog-switch' public/manual/chapter-one/index.html
-          # SEP 预设：JSON-LD 只在预设启用时出现
-          grep -q 'ScholarlyArticle' public/demo/entry/index.html
-          # 无卷属根条目：空 title 顶层分组不渲染分组头，直接平铺条目
-          grep -q 'href="/generic/">通用模式' public/demo/index.html
+          need "首页不该有侧栏标记" test "$(grep -c 'has-sidebar' public/index.html || true)" = "0"
+          contains "通用模式零数据也应出侧栏" 'sep-nav-page' public/generic/intro/index.html
+          contains "手写模式缺目录面板" 'data-catalog-panel="catalog"' public/manual/chapter-one/index.html
+          contains "手写模式缺面板切换" 'data-catalog-switch' public/manual/chapter-one/index.html
+          contains "SEP 预设缺 JSON-LD" 'ScholarlyArticle' public/demo/entry/index.html
+          # base_url 带子路径时前缀会变，只断言"指向 generic 且文案正确"。
+          contains "根条目未平铺" 'href="[^"]*generic/">通用模式' public/demo/index.html
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

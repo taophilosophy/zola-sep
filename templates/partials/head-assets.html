@@ -19,8 +19,12 @@
    audit --expect-integrity 对这两个文件名有白名单（见 tools/sepctl-core/src/audit.rs）。
    必须排在 theme-init.js **之前**：初始化脚本要在首帧把不匹配的那张表的 media 关掉，
    否则会出现"系统浅色 + 用户选深色"时浅色代码块贴在深色页面上。 #}
-<link rel="stylesheet" href="{{ config.base_url }}giallo-light.css" media="(prefers-color-scheme: light)" data-sep-giallo="light">
-<link rel="stylesheet" href="{{ config.base_url }}giallo-dark.css" media="(prefers-color-scheme: dark)" data-sep-giallo="dark">
+{# config.base_url 是否带尾斜杠取决于调用方式：zola.toml 里写了斜杠，`zola build --base-url`
+   传进来的通常没有。直接拼接会得到 `.../zola-sepgiallo-light.css`（CI 首跑实测），
+   所以先 trim 再补一个斜杠。与 util.html / sidebar.html 的取法保持一致。 #}
+{%- set giallo_base = config.base_url | trim_end(pat="/") -%}
+<link rel="stylesheet" href="{{ giallo_base }}/giallo-light.css" media="(prefers-color-scheme: light)" data-sep-giallo="light">
+<link rel="stylesheet" href="{{ giallo_base }}/giallo-dark.css" media="(prefers-color-scheme: dark)" data-sep-giallo="dark">
 <script src="{{ get_url(path='js/theme-init.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/theme-init.js', sha_type=384, base64=true) }}"{% endif %}></script>
 <link rel="stylesheet" href="{{ get_url(path='css/fonts.css', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='css/fonts.css', sha_type=384, base64=true) }}"{% endif %}>
 <link rel="stylesheet" href="{{ get_url(path='css/tokens.css', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='css/tokens.css', sha_type=384, base64=true) }}"{% endif %}>
