@@ -194,7 +194,6 @@ pub fn verify_with(root: &Path, lock_path: &Path) -> Result<LockReport, Error> {
     };
     for group in GROUPS {
         let files = files_of(root, group.patterns);
-        let actual = aggregate(root, &files)?;
         let Some(entry) = entries.get(group.name) else {
             report.findings.push(Finding::error(
                 format!("lock/unregistered:{}", group.name),
@@ -202,6 +201,33 @@ pub fn verify_with(root: &Path, lock_path: &Path) -> Result<LockReport, Error> {
             ));
             continue;
         };
+        // 先查文件数，再查哈希。顺序反过来会让"删掉一个文件"报成
+        // "哈希不符（期望 xxx，实际 e3b0c442…）"——空集合的哈希，读者根本
+        // 看不出是少了文件还是内容变了。旧 Python 脚本两版都有这个毛病。
+        if let Some(expected) = entry.count {
+            if expected != files.len() {
+                let missing = missing_literals(root, group.patterns);
+                let detail = if missing.is_empty() {
+                    format!(
+                        "{} 文件数不符（期望 {expected}，实际 {}）",
+                        group.name,
+                        files.len()
+                    )
+                } else {
+                    format!(
+                        "{} 缺文件：{}（期望 {expected} 个，实际 {} 个）",
+                        group.name,
+                        missing.join("、"),
+                        files.len()
+                    )
+                };
+                report
+                    .findings
+                    .push(Finding::error(format!("lock/count:{}", group.name), detail));
+                continue;
+            }
+        }
+        let actual = aggregate(root, &files)?;
         if entry.sha256 != actual {
             report.findings.push(Finding::error(
                 format!("lock/hash:{}", group.name),
@@ -211,19 +237,6 @@ pub fn verify_with(root: &Path, lock_path: &Path) -> Result<LockReport, Error> {
                 ),
             ));
             continue;
-        }
-        if let Some(expected) = entry.count {
-            if expected != files.len() {
-                report.findings.push(Finding::error(
-                    format!("lock/count:{}", group.name),
-                    format!(
-                        "{} 文件数不符（期望 {expected}，实际 {}）",
-                        group.name,
-                        files.len()
-                    ),
-                ));
-                continue;
-            }
         }
         report.passed.push((group.name.to_string(), files.len()));
     }
@@ -265,6 +278,21 @@ pub fn parse_lock(text: &str) -> std::collections::BTreeMap<String, LockEntry> {
         }
     }
     entries
+}
+
+/// 列出 glob 里**字面量部分**缺失的路径，用于把"少了哪个文件"写进错误消息。
+/// 带 `*` 的模式无法预知应有哪几个文件，只在文件数不符时由调用方报告总数。
+fn missing_literals(root: &Path, patterns: &[&str]) -> Vec<String> {
+    let mut missing = Vec::new();
+    for pattern in patterns {
+        if pattern.contains('*') {
+            continue;
+        }
+        if !root.join(pattern).is_file() {
+            missing.push((*pattern).to_string());
+        }
+    }
+    missing
 }
 
 /// 按 glob 收集文件，按 posix 相对路径排序。
