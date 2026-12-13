@@ -48,13 +48,42 @@ fn check_command_consistency(format: OutputFormat) -> u8 {
     };
     let mut reporter = Reporter::new(format);
     reporter.extend(manifest.verify());
+    // README 的"开发"段必须与清单同构：命令前缀正确、没有回到旧脚本。
+    // 这是 T17 之后打开的检查——文档里写着 python3 而 CI 早已不用它，
+    // 比门禁本身失效更难被发现，因为每条命令单独看都是对的。
+    match std::fs::read_to_string("README.md") {
+        Ok(readme) => {
+            for forbidden in [
+                "python3 scripts/",
+                "bash scripts/",
+                "tools/audit/Cargo.toml",
+            ] {
+                if readme.contains(forbidden) {
+                    reporter.push(sepctl_core::format::Finding::error(
+                        format!("docs/legacy:{}", forbidden),
+                        format!("README.md 仍引用已删除的 {forbidden}"),
+                    ));
+                }
+            }
+            if !readme.contains("tools/Cargo.toml") {
+                reporter.push(sepctl_core::format::Finding::error(
+                    "docs/sepctl-prefix",
+                    "README.md 没有 sepctl 的完整 cargo 调用前缀",
+                ));
+            }
+        }
+        Err(error) => reporter.push(sepctl_core::format::Finding::error(
+            "docs/readme-missing",
+            format!("读不到 README.md：{error}"),
+        )),
+    }
     reporter.finish(
         &format!(
-            "文档命令校验通过：{} 条门禁内部一致（README 校验留待 T17）",
+            "文档命令校验通过：{} 条门禁内部一致，README 无旧脚本引用",
             manifest.gate.len()
         ),
         &format!("\n文档命令校验失败：{} 项", reporter.error_count()),
-        Some(json!({ "gate_total": manifest.gate.len(), "readme_checked": false })),
+        Some(json!({ "gate_total": manifest.gate.len(), "readme_checked": true })),
     )
 }
 

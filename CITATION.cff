@@ -1,11 +1,11 @@
-cff-version: 2.0.0
+cff-version: 1.2.0
 message: "If you use this theme, please cite it as below."
 title: "zola-sep: 通用 Zola 文档主题（含 SEP-CN 预设）"
 abstract: "A general-purpose Zola documentation theme with a pluggable TOC
   data contract, optional SEP entry preset, multilingual support and
   Pagefind search. Not affiliated with Stanford University or the Stanford
   Encyclopedia of Philosophy."
-version: 1.2.0
+version: 2.0.0
 date-released: 2026-12-09
 license: BSD-2-Clause
 repository-code: "https://github.com/taophilosophy/zola-sep"

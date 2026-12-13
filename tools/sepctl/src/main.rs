@@ -518,7 +518,10 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             yes,
         } => cmd::prune::run(&target, mathjax, cjk_fonts, dry_run, yes, format),
         Command::VendorPins { check: _ } => cmd::vendor_pins::run(format),
-        Command::VersionCheck { .. } => cmd::not_implemented("version-check"),
+        Command::VersionCheck {
+            changelog,
+            citation,
+        } => cmd::version::run(changelog.as_deref(), citation.as_deref(), format),
     }
 }
 

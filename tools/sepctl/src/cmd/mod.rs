@@ -21,6 +21,7 @@ pub mod site;
 pub mod snapshot;
 pub mod theme;
 pub mod vendor_pins;
+pub mod version;
 
 use sepctl_core::exit::{EXIT_INTERNAL, EXIT_USAGE};
 
