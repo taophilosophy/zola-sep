@@ -31,14 +31,14 @@
 id = "build"
 run = ["zola", "build"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 2
+timeout_min = 5
 desc = "构建演示站"
 
 [[gate]]
 id = "check-links"
 run = ["zola", "check", "--skip-external-links"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 desc = "站内链接检查（外链交给 links/周任务）"
 
 # ── 文本门禁（全部三腿等价） ─────────────────────────────────────────────────────
@@ -46,21 +46,21 @@ desc = "站内链接检查（外链交给 links/周任务）"
 id = "check-site"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "check-site", "sep-site.toml"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
 
 [[gate]]
 id = "snapshot"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "snapshot"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "public"
 
 [[gate]]
 id = "i18n"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "i18n"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
 
 [[gate]]
@@ -74,35 +74,35 @@ needs_artifact = "none"
 id = "jsonld"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "jsonld"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 2
+timeout_min = 5
 needs_artifact = "none"
 
 [[gate]]
 id = "lock"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "lock"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
 
 [[gate]]
 id = "audit"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "audit", "public", "--expect-integrity"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "public"
 
 [[gate]]
 id = "theme-contract"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "theme-contract"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
 
 [[gate]]
 id = "budgets"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "budgets", "--budgets", "budgets.toml"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 2
+timeout_min = 5
 needs_artifact = "public"
 
 [[gate]]
@@ -116,7 +116,7 @@ needs_artifact = "none"
 id = "docs"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "docs", "--check-commands"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
 
 # ── 第三方钉值守卫（三腿） ───────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ needs_artifact = "none"
 id = "vendor-pins"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "vendor-pins", "--check"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
 
 # ── 浏览器腿（唯一一条 linux 独有） ───────────────────────────────────────────────
@@ -141,11 +141,18 @@ needs_artifact = "none"
 id = "browser"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--features", "browser", "--", "browser", "--target", "local", "--build", "--fail-on", "serious"]
 legs = ["linux"]
-timeout_min = 8
+timeout_min = 15
 needs_artifact = "public"
 # 搜索索引不在这里生成：`--build` 会把产物重建到临时目录，post_build 索引的
 # 仓库 public/ 与它无关（QA 实测：PATH 里没有 pagefind 时套件照样全绿）。
 # 索引现在由 `--build` 自己在被测目录里跑 pagefind 生成，缺 pagefind 直接失败。
+
+# ── 超时口径 ──────────────────────────────────────────────────────────────────────
+# timeout_min 必须按**最慢的腿**定，不能按本机 Linux 的经验值。每个 gate 是独立作业，
+# 各自 checkout + 冷编译一次 Rust；Windows runner 上单次冷编译约 70–90 秒，
+# 原来 1 分钟的上限让 9 条门禁在首跑里全部被判 "exceeded the maximum execution time"。
+# 现状：cargo 门禁 5 分钟、browser 15 分钟（分片后单片的实测上界约 7.5 分钟）。
+# 超时不是等待时间，抬高只是把"慢"和"坏"区分开。
 
 # ── 清理守卫 ──────────────────────────────────────────────────────────────────────
 # 旧 Python/Bash 门禁已全部迁入 sepctl；这条保证它们不会以"临时救急"的名义回来。
@@ -153,5 +160,5 @@ needs_artifact = "public"
 id = "no-legacy-scripts"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "docs", "--check-no-legacy", "--strict"]
 legs = ["linux", "windows", "canary"]
-timeout_min = 1
+timeout_min = 5
 needs_artifact = "none"
