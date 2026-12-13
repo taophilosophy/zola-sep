@@ -1,0 +1,93 @@
+name: compat
+
+# 每周兼容性巡检：不进 PR 门禁。
+# 上游 Zola 升版与线上站点的健康度都不该堵住日常提交，但也不该没人看——
+# 失败自动开 issue，把"悄悄坏掉"变成"有人收到通知"。
+#
+# 这里没有 continue-on-error：作业失败是信号，open-issue 步骤用 always()
+# 保证无论成功失败都执行，并按结论决定开不开单。
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"   # 每周一 03:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  upstream:
+    name: 最新 Zola 兼容性
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 安装最新版 Zola（不钉版，这正是本作业的目的）
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: zola
+
+      - name: 记录实际版本
+        id: version
+        run: echo "version=$(zola --version)" >> "$GITHUB_OUTPUT"
+
+      - name: 构建与站内链接检查
+        id: check
+        shell: bash
+        run: |
+          set -uo pipefail
+          zola build && zola check --skip-external-links
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+
+      - name: 失败则开 issue
+        if: failure() && steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          gh issue create \
+            --title "上游兼容警告：$VERSION 下构建或链接检查失败" \
+            --body "每周 compat 作业在 $VERSION 下失败。详见本次 workflow 日志。请先对比 COMPATIBILITY.md 的支持矩阵，再决定是否升级 min_version 或修模板。" \
+            --label "compatibility"
+
+  live-sites:
+    name: 线上站点存活与关键资源
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 演示站与主阅读站冒烟
+        id: smoke
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          for url in \
+            "https://taophilosophy.github.io/zola-sep/" \
+            "https://taophilosophy.github.io/zola-sep/demo/code/" \
+            "https://taophilosophy.github.io/zola-sep/giallo-light.css" \
+            "https://taophilosophy.github.io/zola-sep/pagefind/pagefind.js" \
+            "https://taophilosophy.github.io/" \
+            "https://taophilosophy.github.io/sitemap.xml"
+          do
+            code="$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)"
+            echo "$code  $url"
+            [ "$code" = "200" ] || fail=1
+          done
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+          exit "$fail"
+
+      - name: 失败则开 issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh issue create \
+            --title "线上站点冒烟失败（每周巡检）" \
+            --body "演示站或主阅读站的关键 URL 非 200。详见本次 workflow 日志。注意：本作业只做 HTTP 存活检查，控制台与 axe 的全量远程矩阵仍需 \`sepctl browser --target remote\` 落地后纳入。" \
+            --label "live-site"

@@ -73,7 +73,11 @@ jobs:
           # SOURCE_DATE_EPOCH 必须在第一次 zola build 之前落进 $GITHUB_ENV（ARCH §5.6）。
           # 不用 `pushed_at`（随仓库变动、不随 commit 变动），也不写死常量（与 commit 脱钩）。
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-          json="$(cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gates --leg ${{ inputs.leg }} --format json)"
+          # browser 单独拆成两个视口分片作业（见本文件末尾的 browser / merge），
+          # 全量 372 次加载在并发 6 下约 11 分钟，塞进单作业会撞 8 分钟上限。
+          # 从 matrix 里排除它，其余门禁的并行结构不变。
+          json="$(cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gates --leg ${{ inputs.leg }} --format json \
+            | jq -c '[.[] | select(.id != "browser")]')"
           echo "matrix={\"include\":$json}" >> "$GITHUB_OUTPUT"
 
   gates:
@@ -125,8 +129,9 @@ jobs:
         shell: bash
         run: zola build
 
-      # browser gate 的 `post_build`（gates.toml）在这里落地：Pagefind 索引不进
-      # public/pagefind 时搜索会 404，报告会被假红灌满（ARCH §8-4）。
+      # 只有 browser 分片作业需要 Pagefind（见本文件末尾）。索引由 `browser --build`
+      # 自己落到被测的临时目录里，gates.toml 里那条外挂 post_build 已删除——
+      # 它索引的是仓库 public/，与被测目录无关（QA MAJ-2）。
       # 必须走仓库内 composite action：`taiki-e/install-action` 不收录 pagefind，
       # `tool: pagefind@x` 会 fallback 到 cargo-binstall 装标准版（丢中日韩分词）且无钉值。
       - name: 安装 Pagefind（extended）
@@ -139,3 +144,108 @@ jobs:
       - name: 执行门禁
         shell: bash
         run: ${{ join(matrix.run, ' ') }}
+
+  # 浏览器全量矩阵按视口切成两片，各约 5–6 分钟。
+  # 只有调用方显式 inputs.browser=true 且腿为 linux 时才跑；
+  # Windows 没有可靠的中文字体渲染与 Chrome 钉版，不在此处假装有覆盖。
+  browser:
+    name: browser shard ${{ matrix.shard }}
+    needs: plan
+    if: inputs.browser && inputs.leg == 'linux'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: mobile
+            viewports: 375x667,390x844,768x1024
+          - shard: desktop
+            viewports: 1280x900,1536x864,1920x1080
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: 缓存 Rust 产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "tools -> target"
+          shared-key: ${{ inputs.leg }}-browser
+
+      - name: 安装 Zola（钉版）
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: zola@0.23.6
+
+      - name: 安装 Pagefind（extended）
+        uses: ./.github/actions/install-pagefind
+        with:
+          version: ${{ env.PAGEFIND_VERSION }}
+          sha256: ${{ env.PAGEFIND_SHA256 }}
+
+      - name: 跑分片矩阵
+        run: |
+          cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --features browser -- \
+            browser --target local --build --fail-on serious \
+            --viewport ${{ matrix.viewports }} \
+            --out reports/browser-${{ matrix.shard }}.json
+
+      - name: 上传分片报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-${{ matrix.shard }}
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 合并两份分片报告。合并会按 (route, viewport, theme) 去重并拒绝视口重叠，
+  # 因此"少跑一档视口却照样报绿"在结构上不成立。
+  merge:
+    name: merge browser reports
+    needs: browser
+    if: inputs.browser && inputs.leg == 'linux'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: 下载分片报告
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: browser-*
+          merge-multiple: true
+          path: shards/
+
+      - name: 合并
+        run: |
+          cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- \
+            browser-merge shards/browser-mobile.json shards/browser-desktop.json \
+            --out reports/browser-merged
+
+      - name: 写入 Summary
+        run: cat reports/browser-merged.summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传合并报告
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-merged
+          path: reports/
+          retention-days: 14

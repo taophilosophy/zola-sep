@@ -86,20 +86,14 @@ jobs:
       - name: 生成搜索索引
         run: pagefind --site public
 
-      - name: 站点身份契约
-        run: python3 scripts/check-site.py sep-site.toml
-
-      - name: i18n 契约
-        run: bash scripts/check-i18n.sh
-
-      - name: 契约 fixtures
-        run: bash scripts/fixture-build.sh
-
-      - name: 第三方产物完整性
-        run: python3 scripts/verify-third-party-lock.py
-
-      - name: 产物审计（Rust）
-        run: cargo run --locked --manifest-path tools/audit/Cargo.toml --quiet -- public --expect-integrity
+      # 部署前门禁一律走 sepctl（Rust），不再调用 python3 / bash scripts。
+      # 与 ci.yml 共用同一份 tools/gates.toml，避免"PR 绿、部署红"的分叉。
+      # 浏览器矩阵与安装侧构建在 ci.yml 里跑过，部署腿不重复。
+      - name: 部署前门禁
+        shell: bash
+        run: |
+          cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- \
+            gates --leg linux --run --except browser,fixtures,install-check,links,compat
 
       - name: 演示断言
         run: |

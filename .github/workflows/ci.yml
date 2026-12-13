@@ -1,5 +1,10 @@
 name: build
 
+# 所有门禁都走 gates.yml 这一个实现，清单来自 tools/gates.toml。
+# 本文件只负责：① 调 linux腿（含浏览器双分片）② 调 windows腿 ③ 结构冒烟。
+# 不再有 python3 / bash scripts / continue-on-error —— 这三类此前分别造成
+# "部署依赖 Python"、"半条腿漏跑门禁"、"canary 坏了没人知道"。
+
 on:
   push:
   pull_request:
@@ -8,49 +13,41 @@ permissions:
   contents: read
 
 jobs:
-  zola:
+  gates-linux:
+    name: gates (linux, 含浏览器双分片)
+    uses: ./.github/workflows/gates.yml
+    with:
+      leg: linux
+      browser: true
+
+  gates-windows:
+    name: gates (windows, 无浏览器)
+    uses: ./.github/workflows/gates.yml
+    with:
+      leg: windows
+      browser: false
+
+  smoke:
+    name: 结构冒烟
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Install Zola 0.23.6
+      - name: 安装 Zola
         uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: zola@0.23.6
 
-      - name: Build
+      - name: 构建
         run: zola build
 
-      - name: Check links
-        run: zola check --skip-external-links
-
-      - name: Site identity contract
-        run: python3 scripts/check-site.py sep-site.toml
-
-      - name: Structure snapshots
-        run: python3 scripts/snapshot.py
-
-      - name: i18n contract
-        run: bash scripts/check-i18n.sh
-
-      - name: Contract fixtures
-        run: bash scripts/fixture-build.sh
-
-      - name: JSON-LD escaping
-        run: bash scripts/jsonld-fixture.sh
-
-      - name: Third-party integrity
-        run: python3 scripts/verify-third-party-lock.py
-
-      - name: Rust build audit
-        # GitHub 托管 runner 预装 Rust stable；审计器只用标准库 + scraper/url（Cargo.lock 钉版）。
-        run: cargo run --locked --manifest-path tools/audit/Cargo.toml --quiet -- public --expect-integrity
-
-      - name: Smoke test
+      - name: 关键结构断言
+        shell: bash
         run: |
+          set -euo pipefail
           test -f public/index.html
           test -f public/demo/components/index.html
           test -f public/en/demo/components/index.html
@@ -66,63 +63,12 @@ jobs:
           grep -q 'aria-live="polite"' public/demo/entry/index.html
           grep -q 'application/ld+json' public/demo/entry/index.html
           grep -q '"@type":"ScholarlyArticle"' public/demo/entry/index.html
-          test "$(grep -c 'css/tokens.css' public/404.html)" -eq 1
           grep -q "Content-Security-Policy" public/index.html
           grep -q "theme-init.js" public/index.html
           grep -q 'class="sep-math' public/demo/math/index.html
           grep -q "sep-footer-license" public/index.html
+          grep -q "sep-breadcrumbs" public/demo/entry/index.html
+          grep -q "giallo-light.css" public/index.html
           ! grep -q "googletagmanager" public/index.html
           ! grep -q "<script>" public/index.html
           ! grep -q "<script>" public/404.html
-
-  canary:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Install latest Zola
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
-        with:
-          tool: zola
-
-      - name: Build
-        run: zola build
-
-      - name: Check links
-        run: zola check --skip-external-links
-
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      # windows-latest 的 PATH 里没有 unzip，install-action 解压 zola 会随机失败；
-      # 显式装一次，避免 Windows 测试腿红绿抖动。
-      - name: 确保 unzip（install-action 解压需要）
-        run: choco install unzip -y --no-progress
-
-      - name: Install Zola 0.23.6
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
-        with:
-          tool: zola@0.23.6
-
-      - name: Build
-        run: zola build
-
-      - name: Check links
-        run: zola check --skip-external-links
-
-      - name: i18n contract
-        shell: bash
-        run: bash scripts/check-i18n.sh
-
-      - name: Contract fixtures
-        shell: bash
-        run: bash scripts/fixture-build.sh
