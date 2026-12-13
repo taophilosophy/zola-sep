@@ -1,0 +1,16 @@
+# 产物体积预算（P1-12）。单位写在键名里，判定时只比数值。
+#
+# 数字来自 2026-12-13 的实测：工具 `sepctl metrics`（`zola build` 产物，
+# 不含 pagefind 索引——它按内容规模增长，不是主题能控制的）。
+# 预算留约 10% 余量：门禁要抓的是"无意识长大"，不是把每次升级都判红。
+#
+# 项值为 null 或省略表示暂不判定。`critical_css_gzip_kb` 等 fonts.css
+# 拆出关键路径后再填（当前 CJK 的 108 条 @font-face 仍在关键路径上）。
+
+[budgets]
+js_gzip_kb = 40
+css_gzip_kb = 80
+fonts_mb = 5.5
+mathjax_mb = 17.5
+total_mb = 24.5
+# critical_css_gzip_kb = 25

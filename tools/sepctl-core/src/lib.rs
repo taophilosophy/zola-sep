@@ -18,6 +18,7 @@ pub mod format;
 pub mod gates;
 pub mod i18n;
 pub mod lock;
+pub mod metrics;
 pub mod mime;
 pub mod report_merge;
 pub mod site;

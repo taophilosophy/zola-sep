@@ -10,6 +10,80 @@ use sepctl_core::gates::{Leg, Manifest};
 use serde_json::json;
 use std::path::Path;
 
+/// 依次执行某条腿上的门禁。
+///
+/// 为什么由 Rust 执行而不是在 YAML 里逐条写：清单是 `gates.toml` 这个单一真源，
+/// 一旦 CI 里另抄一份，两条腿的覆盖面就会悄悄分叉——历史上 windows 腿只跑了
+/// 一半门禁，正是这么来的。这里只有"读清单、按序跑、汇总退出码"三件事。
+pub fn execute(leg: Leg, except: &[String], format: OutputFormat) -> u8 {
+    let manifest = match Manifest::load(Path::new(MANIFEST)) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            eprintln!("error: {error}");
+            return error.exit_code();
+        }
+    };
+    let gates = manifest.for_leg(leg);
+    let mut ran = 0usize;
+    let mut failed: Vec<String> = Vec::new();
+    for gate in gates {
+        if except.iter().any(|skip| skip == &gate.id) {
+            println!("- 跳过 {}（--except）", gate.id);
+            continue;
+        }
+        if gate.run.is_empty() {
+            eprintln!("error: {} 的 run 为空", gate.id);
+            return EXIT_USAGE;
+        }
+        let minutes = gate.timeout_min.unwrap_or(10);
+        let timeout = std::time::Duration::from_secs(u64::from(minutes) * 60);
+        println!("▶ {}（上限 {minutes} 分钟）", gate.id);
+        let outcome =
+            crate::proc::run_with_timeout(Path::new("."), &gate.run[0], &gate.run[1..], timeout);
+        ran += 1;
+        match outcome {
+            Ok(output) if output.success() => println!("✓ {}", gate.id),
+            Ok(output) => {
+                eprintln!("✗ {}（退出码 {:?}）", gate.id, output.code);
+                let tail = output.stderr_tail();
+                if !tail.is_empty() {
+                    eprintln!("{tail}");
+                }
+                failed.push(gate.id.clone());
+            }
+            Err(error) => {
+                eprintln!("✗ {}：{error}", gate.id);
+                failed.push(gate.id.clone());
+            }
+        }
+    }
+    let summary = format!(
+        "门禁执行完成：{} 条腿，跑 {} 条，失败 {} 条",
+        leg.as_str(),
+        ran,
+        failed.len()
+    );
+    match format {
+        OutputFormat::Json => {
+            println!(
+                "{}",
+                json!({ "leg": leg.as_str(), "ran": ran, "failed": failed })
+            );
+        }
+        OutputFormat::Human => {
+            println!("{summary}");
+            for id in &failed {
+                println!("  失败：{id}");
+            }
+        }
+    }
+    if failed.is_empty() {
+        sepctl_core::exit::EXIT_OK
+    } else {
+        sepctl_core::exit::EXIT_FAIL
+    }
+}
+
 /// `gates.toml` 的位置：workspace 根下的 `tools/gates.toml`。
 pub const MANIFEST: &str = "tools/gates.toml";
 

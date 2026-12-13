@@ -300,6 +300,12 @@ enum Command {
         /// 只看某条腿：linux / windows / canary。
         #[arg(long)]
         leg: Option<String>,
+        /// 依次执行该腿的门禁（需要 --leg）。
+        #[arg(long)]
+        run: bool,
+        /// 执行时跳过这些 gate（逗号分隔）；分片跑 browser 时用它排除整条。
+        #[arg(long)]
+        except: Option<String>,
         /// 输出各腿的差集。
         #[arg(long = "diff-legs")]
         diff_legs: bool,
@@ -370,10 +376,35 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         } => cmd::audit::run(&dir, base_url.as_deref(), expect_integrity, format),
         Command::Gates {
             leg,
+            run,
+            except,
             diff_legs,
             verify,
             summary,
-        } => cmd::gates::run(leg.as_deref(), diff_legs, verify, summary, format),
+        } => {
+            if run {
+                let Some(leg_name) = leg.as_deref() else {
+                    eprintln!("error: --run 需要 --leg <linux|windows|canary>");
+                    return sepctl_core::exit::EXIT_USAGE;
+                };
+                let Some(parsed) = sepctl_core::gates::Leg::parse(leg_name) else {
+                    eprintln!("error: 未知的腿 {leg_name}");
+                    return sepctl_core::exit::EXIT_USAGE;
+                };
+                let skip: Vec<String> = except
+                    .as_deref()
+                    .map(|raw| {
+                        raw.split(',')
+                            .map(|item| item.trim().to_string())
+                            .filter(|item| !item.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                cmd::gates::execute(parsed, &skip, format)
+            } else {
+                cmd::gates::run(leg.as_deref(), diff_legs, verify, summary, format)
+            }
+        }
         Command::Docs {
             check_commands,
             check_links,
@@ -464,8 +495,21 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             no_node_path,
             zola,
         } => cmd::install::run(theme_src, keep, no_node_path, zola, format),
-        Command::Metrics { .. } => cmd::not_implemented("metrics"),
-        Command::Budgets { .. } => cmd::not_implemented("budgets"),
+        Command::Metrics {
+            manifest,
+            exclude_pagefind,
+        } => cmd::metrics::run(
+            std::path::Path::new("public"),
+            manifest.as_deref(),
+            exclude_pagefind,
+            format,
+        ),
+        Command::Budgets { budgets, metrics } => cmd::metrics::run_budgets(
+            std::path::Path::new("public"),
+            budgets.as_deref(),
+            metrics.as_deref(),
+            format,
+        ),
         Command::Prune {
             target,
             mathjax,

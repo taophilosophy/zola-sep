@@ -14,6 +14,7 @@ pub mod install;
 pub mod links;
 pub mod lock;
 pub mod merge;
+pub mod metrics;
 pub mod prune;
 pub mod reuse;
 pub mod site;
