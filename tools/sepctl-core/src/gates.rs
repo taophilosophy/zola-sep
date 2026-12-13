@@ -95,9 +95,9 @@ pub struct Manifest {
 
 /// 当前预期的 gate 条数。
 ///
-/// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；T19 再加 `no-legacy-scripts` 会变成 16，
-/// 那时这条常量与 `tools/gates.toml` 头部注释要一起改。
-pub const EXPECTED_GATE_COUNT: usize = 15;
+/// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；16 是 T19 加的 `no-legacy-scripts`。
+/// 增减门禁时这条常量与 `tools/gates.toml` 头部注释必须一起改，`gates --verify` 会守。
+pub const EXPECTED_GATE_COUNT: usize = 16;
 
 /// 允许作为 `run[0]` 的可执行文件。
 ///

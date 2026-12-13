@@ -1,9 +1,9 @@
 # Changelog
 
-## [未发布]
+## [2.0.0] - 2026-12-13
 
 门禁工具从 `scripts/`（Python/Bash）迁到 Rust `tools/sepctl`。本节只记**行为变化**，
-命令名映射、破坏性变更与版本号统一由 2.0.0 段落负责。
+命令名映射与破坏性变更见 `MIGRATION-3.0.md`，兼容矩阵见 `COMPATIBILITY.md`。
 
 ### 放宽
 

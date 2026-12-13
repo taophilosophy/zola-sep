@@ -14,12 +14,14 @@
 ```sh
 zola build
 zola check --skip-external-links
-python3 scripts/check-site.py sep-site.toml
-bash scripts/check-i18n.sh
-bash scripts/fixture-build.sh
-python3 scripts/snapshot.py
-bash scripts/jsonld-fixture.sh
-python3 scripts/verify-third-party-lock.py
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- check-site sep-site.toml
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- i18n
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- fixtures
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- jsonld
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- snapshot
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- lock
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- theme-contract
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- gates --leg linux --run --except browser
 cargo run --locked --manifest-path tools/audit/Cargo.toml -- public --expect-integrity
 ```
 

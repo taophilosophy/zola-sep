@@ -232,7 +232,7 @@ labels = { zh = "分类目录" }
 但它同样能通过 `load_data` 读到主题词典与站点覆盖。
 
 约束：词典值不得含双引号、反斜杠或换行（`head.html` 会把提示块文案注入 CSS 字符串）；
-`bash scripts/check-i18n.sh` 会校验键集完整性与这条约束。
+`sepctl i18n` 会校验键集完整性与这条约束。
 
 ## 配置
 
@@ -416,19 +416,51 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 ## 开发
 
 ```sh
+# 下面所有命令从仓库根执行；SEPCTL_ROOT 可把执行目录指到别的站点根。
 zola build                       # 演示站
-zola check --skip-external-links # 链接检查
-bash scripts/check-i18n.sh       # 词典键集与模板引用校验
-python3 scripts/check-site.py sep-site.toml   # 站点身份契约
-python3 scripts/snapshot.py      # 结构片段快照比对（--update 重写）
-bash scripts/fixture-build.sh    # 契约 fixture：改名、无站点身份、单语、RTL、开关、数据侧栏等
-cargo run --manifest-path tools/audit/Cargo.toml -- public --expect-integrity  # 产物审计
+zola check --skip-external-links # 站内链接
+
+S='cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --'
+$S check-site sep-site.toml      # sep-site.toml 身份契约
+$S i18n                          # 词典键集与模板引用
+$S snapshot                      # 结构片段快照（--update 重写）
+$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏等 17 个用例
+$S jsonld                        # JSON-LD 转义
+$S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源
+$S audit public --expect-integrity
+$S lock                          # 第三方产物完整性
+$S budgets                       # 产物体积预算
+$S vendor-pins --check           # pagefind 版本/钉值一致性
+$S gates --leg linux --run --except browser   # 一次跑完整条文本门禁链
 ```
 
-除 Zola 外只需要 bash 与 Python 3.11+（标准库 `tomllib`）；产物审计器需要 Rust（仅维护侧），
-使用者不需要 Node、npm 或 Bun。
-浏览器级测试（CSP、MathJax、Pagefind、导航屏焦点、3 宽×2 主题布局、axe、零外联）在
-站点壳仓的 `tests/quality/`，由壳仓的 Bun/Playwright 质量工作流运行，主题本身不引入 Node 依赖。
+浏览器级测试（CSP、MathJax 可访问名、Pagefind、横向溢出、6 视口 × 深浅主题、axe）在 Rust 里：
+
+```sh
+cargo install pagefind --features extended --locked   # 必须是 extended：标准版没有中日韩分词
+$S browser --target local --build --fail-on serious
+$S browser --fixture-dir tests/browser/fixtures       # 负向夹具：应 exit 1
+$S browser-merge reports/browser-mobile.json reports/browser-desktop.json --out reports/browser-merged
+```
+
+`browser --build` 自己重建产物、在**被测目录**里跑 Pagefind、再起静态服务；缺 pagefind 会直接失败。
+本机浏览测试需要 Chrome/Chromium（支持 `--chrome-path`），CI 用 runner 预装的 Chrome。
+
+## 零 Node 边界
+
+主题与部署链只依赖 `cargo` / `zola` / `pagefind` / `git`。唯一的例外是 GitHub 官方 action
+内部使用的 Node 运行时——它属于 CI 平台实现，不进入主题产物，也不需要站点安装任何 JS 工具链。
+早先壳仓的 Bun/Playwright 质量工作流已由本仓的 Rust 套件取代；迁移方案见
+`docs/2026-12-12-audit/PLAN-debun-taophilosophy.md`。
+
+不需要数学公式的下游站点可裁剪随主题分发的 17 MB MathJax：
+
+```sh
+$S prune --target public --mathjax          # 默认 dry-run，打印将删字节数
+$S prune --target public --mathjax --yes    # 真删（目标必须是构建产物目录）
+```
+
+注意 `math = false` 只关掉脚本加载，Zola 仍会复制主题的 `static/`；要减体积必须跑 prune。
 
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
 

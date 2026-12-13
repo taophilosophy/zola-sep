@@ -2,5 +2,8 @@
 .github/workflows/ @ykla
 scripts/ @ykla
 THIRD-PARTY.lock @ykla
-vercel.json @ykla
+templates/ @ykla
+static/ @ykla
+content/ @ykla
+budgets.toml @ykla
 SECURITY.md @ykla

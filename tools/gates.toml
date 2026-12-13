@@ -8,8 +8,8 @@
 # 本文件与 `.github/workflows/*` 同属 PR 可控文件。PR 本来就能改 workflow，
 # 所以动态 matrix 不构成新的攻击面。真正有价值的自检只有两条，都由
 # `sepctl gates --verify` 执行：
-#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 15；T19 加
-#      `no-legacy-scripts` 后变 16，常量与此处注释要一起改）；
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 16；已加
+#      `no-legacy-scripts` 后已是 16，常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
 #      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本。
 #
@@ -146,3 +146,12 @@ needs_artifact = "public"
 # 搜索索引不在这里生成：`--build` 会把产物重建到临时目录，post_build 索引的
 # 仓库 public/ 与它无关（QA 实测：PATH 里没有 pagefind 时套件照样全绿）。
 # 索引现在由 `--build` 自己在被测目录里跑 pagefind 生成，缺 pagefind 直接失败。
+
+# ── 清理守卫 ──────────────────────────────────────────────────────────────────────
+# 旧 Python/Bash 门禁已全部迁入 sepctl；这条保证它们不会以"临时救急"的名义回来。
+[[gate]]
+id = "no-legacy-scripts"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "docs", "--check-no-legacy", "--strict"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 1
+needs_artifact = "none"
