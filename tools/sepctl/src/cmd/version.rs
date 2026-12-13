@@ -36,7 +36,10 @@ pub fn run(changelog: Option<&Path>, citation: Option<&Path>, format: OutputForm
     }
     // finish() 会消费 reporter 并写 JSON，所以最终版本串必须在那之前取好；
     // 这里 clone 而不是 move，避免把 Option<String> 借走后又拿去序列化。
-    let version = changelog_version.clone().or_else(|| citation_version.clone()).unwrap_or_default();
+    let version = changelog_version
+        .clone()
+        .or_else(|| citation_version.clone())
+        .unwrap_or_default();
     reporter.finish(
         &format!("版本一致：{version}"),
         &format!("\n版本校验失败：{} 项", reporter.error_count()),
