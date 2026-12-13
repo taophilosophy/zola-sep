@@ -1,8 +1,12 @@
-// 页内大纲的当前项高亮，对齐旧站的大纲跟随：右栏与窄屏下拉共用同一套链接。
+// 页内大纲的当前项高亮，对齐旧站的大纲跟随：右栏、窄屏下拉与左栏同页锚点共用一套逻辑。
 // 判定：取文档位置不晚于“滚动位置＋标题的 scroll-margin-top＋4px”的最后一个标题；
-// 页面顶部不高亮；滚到底时取最后一个标题。右栏不可见（<80rem）时不跟随滚动。
+// 页面顶部不高亮；滚到底时取最后一个标题。右栏不可见（<80rem）时不跟随滚动，
+// 但左栏若含同页锚点（如分类目录页的 H1 分类），仍在抽屉里跟随高亮。
 
-const links = Array.from(document.querySelectorAll('.sep-toc a[href^="#"], .sep-outline a[href^="#"]'));
+const outlineLinks = Array.from(document.querySelectorAll('.sep-toc a[href^="#"], .sep-outline a[href^="#"]'));
+// 左栏同页锚点（href 以 # 开头）才参与：跨页目录条目的绝对 URL 不在此列。
+const sidebarLinks = Array.from(document.querySelectorAll('.sep-sidebar-nav a[href^="#"]'));
+const links = [...outlineLinks, ...sidebarLinks];
 
 if (links.length) {
   // 畸形 % 序列会让 decodeURIComponent 抛错并中断整段大纲逻辑；解码失败保持原样。
@@ -44,12 +48,13 @@ if (links.length) {
       link.classList.add('is-active');
       link.setAttribute('aria-current', 'location');
     }
-    const follow = current.find((link) => link.closest('.sep-toc'));
+    const follow = current.find((link) => link.closest('.sep-toc') || link.closest('.sep-sidebar-nav'));
     if (follow && follow.offsetParent) follow.scrollIntoView({ block: 'nearest' });
   }
 
   function update() {
-    if (!headings.length || !asideVisible.matches) return;
+    // 右栏隐藏时仍要给左栏同页锚点跟随；两套都没有才停。
+    if (!headings.length || (!asideVisible.matches && !sidebarLinks.length)) return;
     const scrollY = window.scrollY;
     const atBottom = scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
     const marks = headings
@@ -89,10 +94,14 @@ if (links.length) {
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule);
   if (asideVisible.addEventListener) asideVisible.addEventListener('change', update);
-  document.querySelector('.sep-toc')?.addEventListener('click', (event) => {
-    const hash = event.target instanceof Element ? event.target.closest('a')?.hash : null;
-    if (hash) activate(hash);
-  });
+  // 点击即高亮：右栏大纲与左栏同页锚点共用；滚动可能不产生事件（如点到当前节）。
+  for (const host of [document.querySelector('.sep-toc'), document.querySelector('.sep-sidebar-nav')]) {
+    host?.addEventListener('click', (event) => {
+      const hash = event.target instanceof Element ? event.target.closest('a')?.hash : null;
+      if (hash) activate(hash);
+    });
+  }
+  window.addEventListener('hashchange', () => activate(window.location.hash || null));
 
   update();
 }
