@@ -76,8 +76,10 @@ jobs:
           # browser 单独拆成两个视口分片作业（见本文件末尾的 browser / merge），
           # 全量 372 次加载在并发 6 下约 11 分钟，塞进单作业会撞 8 分钟上限。
           # 从 matrix 里排除它，其余门禁的并行结构不变。
-          json="$(cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gates --leg ${{ inputs.leg }} --format json \
-            | jq -c '[.[] | select(.id != "browser")]')"
+          # 过滤由 sepctl 自己做（--except），不引 jq：Windows runner 不保证有 jq，
+          # 缺一个外部命令会让整条腿的门禁全部失败，而且失败原因看上去像"门禁本身坏了"。
+          json="$(cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- \
+            gates --leg ${{ inputs.leg }} --except browser --format json)"
           echo "matrix={\"include\":$json}" >> "$GITHUB_OUTPUT"
 
   gates:

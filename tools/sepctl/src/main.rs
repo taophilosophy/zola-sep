@@ -382,6 +382,15 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             verify,
             summary,
         } => {
+            let skip: Vec<String> = except
+                .as_deref()
+                .map(|raw| {
+                    raw.split(',')
+                        .map(|item| item.trim().to_string())
+                        .filter(|item| !item.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
             if run {
                 let Some(leg_name) = leg.as_deref() else {
                     eprintln!("error: --run 需要 --leg <linux|windows|canary>");
@@ -391,18 +400,9 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                     eprintln!("error: 未知的腿 {leg_name}");
                     return sepctl_core::exit::EXIT_USAGE;
                 };
-                let skip: Vec<String> = except
-                    .as_deref()
-                    .map(|raw| {
-                        raw.split(',')
-                            .map(|item| item.trim().to_string())
-                            .filter(|item| !item.is_empty())
-                            .collect()
-                    })
-                    .unwrap_or_default();
                 cmd::gates::execute(parsed, &skip, format)
             } else {
-                cmd::gates::run(leg.as_deref(), diff_legs, verify, summary, format)
+                cmd::gates::run(leg.as_deref(), &skip, diff_legs, verify, summary, format)
             }
         }
         Command::Docs {

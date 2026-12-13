@@ -90,6 +90,7 @@ pub const MANIFEST: &str = "tools/gates.toml";
 /// 执行 `sepctl gates`。
 pub fn run(
     leg: Option<&str>,
+    except: &[String],
     diff_legs: bool,
     verify: bool,
     summary: bool,
@@ -126,8 +127,17 @@ pub fn run(
 
     match format {
         OutputFormat::Json => {
-            // 裸数组：matrix 用。
-            println!("{}", manifest.matrix_json(parsed));
+            // 裸数组：matrix 用。`--except` 在这里过滤，而不是让 workflow 去调 jq——
+            // Windows runner 不保证有 jq，一个缺失的外部命令会让整条腿的门禁全灭。
+            // matrix_json 已经是 Value，不必再解析一次（多一层解析只会多一个失败点）。
+            let mut value = manifest.matrix_json(parsed);
+            if let Some(items) = value.as_array_mut() {
+                items.retain(|item| {
+                    let id = item["id"].as_str().unwrap_or_default();
+                    !except.iter().any(|skip| skip == id)
+                });
+            }
+            println!("{value}");
             sepctl_core::exit::EXIT_OK
         }
         OutputFormat::Human => {
