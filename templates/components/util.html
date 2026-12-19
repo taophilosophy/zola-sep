@@ -27,7 +27,7 @@
     {%- set label = item.labels | get(key=lang, default="") -%}
     {%- if label == "" -%}{%- set label = item.labels | get(key=config.default_language, default="") -%}{%- endif -%}
   {%- endif -%}
-  {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ i18n[item.key] | default(value=item.key) }}{%- endif -%}
+  {%- if label != "" -%}{{ label }}{%- elif item.text is defined and item.text != "" -%}{{ item.text }}{%- elif item.key is defined -%}{{ i18n[item.key] | default(value="") }}{%- endif -%}
 {%- endcomponent %}
 
 {# 导航条目的链接：url 原样（拒绝 javascript:/data:/vbscript:/file: 等可执行 scheme，
@@ -39,7 +39,8 @@
   {%- if item.url is defined -%}
     {%- set url = item.url | trim -%}
     {%- set has_scheme = url is matching(pat="(?i)^[a-z][a-z0-9+.-]*:") -%}
-    {%- set safe_scheme = url is matching(pat="(?i)^(https?|mailto|tel):") -%}
+    {%- set allowed_schemes = config.extra.sep.allowed_schemes | default(value="https?,mailto,tel") | replace(from=",", to="|") -%}
+    {%- set safe_scheme = url is matching(pat="(?i)^(" ~ allowed_schemes ~ "):") -%}
     {%- if url and not (url is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}{{- url -}}{%- endif -%}
   {%- elif item.path is defined -%}
     {%- set path = item.path | trim_start(pat="@/") -%}

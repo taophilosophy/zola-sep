@@ -1353,6 +1353,7 @@ name = "sepctl-core"
 version = "1.0.0"
 dependencies = [
  "flate2",
+ "percent-encoding",
  "regex",
  "scraper",
  "serde",

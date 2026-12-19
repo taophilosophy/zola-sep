@@ -68,11 +68,11 @@ fn healthy(tag: &str) -> Scratch {
     let scratch = Scratch::new(tag);
     scratch.write(
         "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\nnav_home = \"首页\"\n",
+        "skip = \"跳到正文\"\nextra_entries = \"首页\"\n",
     );
     scratch.write(
         "static/sep-i18n/en.toml",
-        "skip = \"Skip\"\nnav_home = \"Home\"\n",
+        "skip = \"Skip\"\nextra_entries = \"Home\"\n",
     );
     scratch.write("templates/base.html", "{{ trans(key=\"i18n.skip\") }}");
     // 造一个真实的 zola.toml 交叉校验输入：键必须在词典里。
@@ -88,23 +88,23 @@ fn reports_key_and_reference_counts() {
     let scratch = healthy("ok");
     let (code, stdout, stderr) = scratch.run();
     assert_eq!(code, 0, "stderr={stderr}");
-    // 2 个键；只引用了 skip；nav_home 在 UNREFERENCED_ALLOW 里，因此 0 条 warn。
-    assert_eq!(stdout.trim_end(), "i18n 校验通过：2 个键，模板引用 1 个");
+    // 2 个核心键；只引用了 skip；extra_entries 在 UNREFERENCED_ALLOW 里，因此 0 条 warn。
+    assert_eq!(
+        stdout.trim_end(),
+        "i18n 校验通过：2 个核心键 + 0 个预设键，模板引用 1 个"
+    );
     assert!(stderr.is_empty(), "白名单命中的键不该产生 warn：{stderr}");
 }
 
 #[test]
 fn missing_key_in_en_fails_with_matching_wording() {
     let scratch = healthy("missing-en");
-    // `nav_demo` 在 UNREFERENCED_ALLOW 里，因此本条只会产生"en 缺失"一个错误。
-    scratch.write(
-        "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\nnav_home = \"首页\"\nnav_demo = \"演示\"\n",
-    );
+    // extra_entries 在 UNREFERENCED_ALLOW 里，因此本条只会产生"en 缺失"一个错误。
+    scratch.write("static/sep-i18n/en.toml", "skip = \"Skip\"\n");
     let (code, _, stderr) = scratch.run();
     assert_eq!(code, 1, "stderr={stderr}");
     assert!(
-        stderr.contains("error: zh.toml 有键 nav_demo，en.toml 缺失"),
+        stderr.contains("error: zh.toml 有键 extra_entries，en.toml 缺失"),
         "{stderr}"
     );
     assert!(stderr.contains("i18n 校验失败：1 项"), "{stderr}");
@@ -131,11 +131,11 @@ fn unreferenced_key_outside_allowlist_is_an_error() {
     let scratch = healthy("unreferenced");
     scratch.write(
         "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\nnav_home = \"首页\"\nbrand_new = \"新键\"\n",
+        "skip = \"跳到正文\"\nextra_entries = \"首页\"\nbrand_new = \"新键\"\n",
     );
     scratch.write(
         "static/sep-i18n/en.toml",
-        "skip = \"Skip\"\nnav_home = \"Home\"\nbrand_new = \"New\"\n",
+        "skip = \"Skip\"\nextra_entries = \"Home\"\nbrand_new = \"New\"\n",
     );
     let (code, _, stderr) = scratch.run();
     assert_eq!(code, 1, "stderr={stderr}");
@@ -150,12 +150,12 @@ fn value_with_backslash_breaks_css_injection_and_fails() {
     let scratch = healthy("bad-value");
     scratch.write(
         "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\nnav_home = \"首\\页\"\n",
+        "skip = \"跳到正文\"\nextra_entries = \"首\\页\"\n",
     );
     let (code, _, stderr) = scratch.run();
     assert_eq!(code, 1, "stderr={stderr}");
     assert!(
-        stderr.contains("zh.toml: 键 nav_home 的值含双引号、反斜杠或换行"),
+        stderr.contains("zh.toml: 键 extra_entries 的值含双引号、反斜杠或换行"),
         "{stderr}"
     );
 }
@@ -180,16 +180,19 @@ fn crlf_dictionaries_are_accepted() {
     let scratch = Scratch::new("crlf");
     scratch.write(
         "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\r\nnav_home = \"首页\"\r\n",
+        "skip = \"跳到正文\"\r\nextra_entries = \"首页\"\r\n",
     );
     scratch.write(
         "static/sep-i18n/en.toml",
-        "skip = \"Skip\"\r\nnav_home = \"Home\"\r\n",
+        "skip = \"Skip\"\r\nextra_entries = \"Home\"\r\n",
     );
     scratch.write("templates/base.html", "{{ trans(key=\"i18n.skip\") }}");
     let (code, stdout, stderr) = scratch.run();
     assert_eq!(code, 0, "stderr={stderr}");
-    assert_eq!(stdout.trim_end(), "i18n 校验通过：2 个键，模板引用 1 个");
+    assert_eq!(
+        stdout.trim_end(),
+        "i18n 校验通过：2 个核心键 + 0 个预设键，模板引用 1 个"
+    );
 }
 
 #[test]
@@ -208,6 +211,7 @@ fn json_mode_reports_numbers() {
         .expect("stdout 必须是合法 JSON");
     assert_eq!(value["status"], serde_json::json!("ok"));
     assert_eq!(value["keys"], serde_json::json!(2));
+    assert_eq!(value["preset_keys"], serde_json::json!(0));
     assert_eq!(value["referenced"], serde_json::json!(1));
     assert_eq!(value["warnings"], serde_json::json!(0));
 }
@@ -232,7 +236,7 @@ fn repository_corpus_passes() {
     );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim_end(),
-        "i18n 校验通过：65 个键，模板引用 57 个"
+        "i18n 校验通过：51 个核心键 + 10 个预设键，模板引用 59 个"
     );
 }
 

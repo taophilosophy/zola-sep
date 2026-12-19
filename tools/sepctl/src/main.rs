@@ -58,13 +58,41 @@ struct Cli {
 }
 
 /// 18 个子命令（ARCH §2.2）。
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// 校验 sep-site.toml 契约（原 scripts/check-site.py）。
+    /// 校验 site.toml 契约（原 scripts/check-site.py）。
     CheckSite {
-        /// 站点身份文件；默认 sep-site.toml。
-        #[arg(default_value = "sep-site.toml")]
+        /// 站点身份文件；默认 site.toml（缺失时回退 sep-site.toml）。
+        #[arg(default_value = "site.toml")]
         file: std::path::PathBuf,
+    },
+
+    /// 每页正文第一张图 loading=lazy → eagar（主题钩子 data-pagefind-body）。
+    EagerFirstImage {
+        /// 产物目录；默认 public。
+        #[arg(default_value = "public")]
+        dir: std::path::PathBuf,
+    },
+
+    /// 数据驱动烟雾断言（[[case]] path/contains/absent）。
+    Smoke {
+        /// 产物目录；默认 public。
+        #[arg(default_value = "public")]
+        dir: std::path::PathBuf,
+        /// 用例文件；默认 tests/deploy-smoke.toml。
+        #[arg(long, default_value = "tests/deploy-smoke.toml")]
+        cases: std::path::PathBuf,
+    },
+
+    /// 渲染后 HTML 的站内链接与锚点检查。
+    Linkcheck {
+        /// 产物目录；默认 public。
+        #[arg(default_value = "public")]
+        dir: std::path::PathBuf,
+        /// 忽略表；默认 tools/linkcheck-ignore.txt。
+        #[arg(long, default_value = "tools/linkcheck-ignore.txt")]
+        ignore: std::path::PathBuf,
     },
 
     /// 比对/重写结构快照（原 scripts/snapshot.py）。
@@ -293,6 +321,15 @@ enum Command {
         /// 报告输出路径。
         #[arg(long = "out")]
         out: Option<std::path::PathBuf>,
+        /// 页面产物目录；默认 public（--build 时用临时构建目录）。
+        #[arg(long)]
+        public: Option<std::path::PathBuf>,
+        /// axe-core 脚本路径；默认 tests/vendor/axe-core/axe.min.js。
+        #[arg(long)]
+        axe: Option<std::path::PathBuf>,
+        /// 浏览器 allowlist 路径；默认 tests/browser/allowlist.toml。
+        #[arg(long)]
+        allowlist: Option<std::path::PathBuf>,
     },
 
     /// 门禁清单（tools/gates.toml）的查询与自检。
@@ -362,6 +399,9 @@ fn main() -> std::process::ExitCode {
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
         Command::CheckSite { file } => cmd::site::run(&file, format),
+        Command::EagerFirstImage { dir } => cmd::sitecheck::run_eager(&dir, format),
+        Command::Smoke { dir, cases } => cmd::sitecheck::run_smoke(&dir, &cases, format),
+        Command::Linkcheck { dir, ignore } => cmd::sitecheck::run_linkcheck(&dir, &ignore, format),
         Command::Snapshot { update, public } => cmd::snapshot::run(update, public, format),
         Command::I18n { root } => cmd::i18n::run(root, format),
         Command::Lock {
@@ -434,6 +474,9 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             theme,
             fixture_dir,
             out,
+            public,
+            axe,
+            allowlist,
         } => cmd::browser::run(
             cmd::browser::Args {
                 target,
@@ -452,6 +495,9 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                 theme,
                 fixture_dir,
                 out,
+                public,
+                axe,
+                allowlist,
             },
             format,
         ),

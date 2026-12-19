@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.1.0] - 2026-12-20
+
+### 新增
+
+- 预设词典层：`static/sep-i18n/presets/<preset>/{zh,en}.toml`（仅 `preset` 非空时加载），
+  SEP 专属文案从核心词典移入 `presets/sep-cn/`；新增核心键 `search_loading`、`git_hub`。
+- `site.toml` 首选名落地（1.x `sep-site.toml` 兼容回退）；`language_labels` 与构建器
+  `[build]` 表进入站点身份契约（`sepctl check-site` 支持自动探测、双文件告警）。
+- TOC 分组空 `title` + `key` 按 `i18n[key]` 本地化（`extra_entries`）。
+- `sepctl` 新增 `eager-first-image`、`smoke`、`linkcheck`；`browser` 新增 `--public`、
+  `--axe`、`--allowlist`；`theme-contract` 新增 E09（README 默认值列）、E10/E11（演示
+  zola.toml 死键/漏项）。
+- `[extra.sep]` 新选项：`allowed_schemes`、`search_result_limit`、`search_max_pages`、`csp_extra`。
+- 内容钩子契约 `contracts/hooks.md`。
+
+### 变更
+
+- 核心 i18n 去掉 SEP 词条键、演示导航键（`nav_*`）与语言名键（`lang_*`）；语言名由
+  `site.toml [language_labels]` 提供。
+- `anchor-link.html` 去掉按语言码写死的文案分支；`partials/search.html` 去除写死
+  `aria-label="Loading"`；页脚/顶栏 GitHub 文案走词典。
+- `footnotes.js` 从 `body[data-footnote-back]` 写 `sep-bib-backref` 的 `aria-label`。
+
+### 修复
+
+- `theme.toml`/演示 `zola.toml` 删除死键 `toc_file`，补齐全部选项；README 默认值
+  （`math`/`pagefind` 为 `false`）与过时脚本引用修正。
+
 ## [2.0.1] - 2026-12-14
 
 ### 侧栏

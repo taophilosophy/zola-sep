@@ -15,7 +15,8 @@ const baseMeta = document.querySelector('meta[name="sep-base"]');
 const siteBase = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
 const QUERY_KEY = 'sep-search-query';
 const DETAILED_KEY = 'sep-search-detailed';
-const RESULT_LIMIT = 20;
+const RESULT_LIMIT = dialog && dialog.dataset.resultLimit ? Number(dialog.dataset.resultLimit) : 20;
+const MAX_PAGES = dialog && dialog.dataset.maxPages ? Number(dialog.dataset.maxPages) : 10;
 const textNoResults = dialog ? dialog.dataset.textNoResults || '' : '';
 const textError = dialog ? dialog.dataset.textError || '' : '';
 
@@ -299,7 +300,7 @@ async function runSearch(query) {
     if (current !== seq) return;
     const gate = createMatchGate(pf, q);
     // 大词条（术语表、人名表、分类目录）的片段一两秒一份；只取前 10 页，条目仍截到 RESULT_LIMIT
-    const hits = search.results.slice(0, Math.min(RESULT_LIMIT, 10));
+    const hits = search.results.slice(0, Math.min(RESULT_LIMIT, MAX_PAGES));
     const batch = [];
     let next = 0;
     const worker = async () => {

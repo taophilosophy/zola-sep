@@ -1,6 +1,6 @@
 name = "SEP CN 主题"
 description = "通用 Zola 文档主题：左侧目录（SUMMARY/手写/目录树三种来源可切换）、右侧页内大纲、多语言、Pagefind 搜索；SEP-CN 词条语义以预设形式可选。"
-tags = ["documentation", "reading", "i18n", "gitbook-summary", "toc"]
+tags = ["documentation", "reading", "i18n", "toc"]
 license = "BSD-2-Clause"
 homepage = "https://github.com/taophilosophy/zola-sep"
 min_version = "0.23.6"
@@ -15,7 +15,7 @@ homepage = "https://github.com/taophilosophy"
 # Zola 会把本表与站点 [extra] 递归合并，不必整份复制。
 # 这些值同时是模板的内置回退——把 templates/ 直接复制进站点（不装成主题）时，
 # theme.toml 不参与合并，模板仍按同一组默认值工作。
-# 站点身份（品牌、导航、仓库、编辑入口、分享图）不在本表，见站点根 sep-site.toml。
+# 站点身份（品牌、导航、仓库、编辑入口、分享图、语言显示名）不在本表，见站点根 site.toml（1.x 兼容名 sep-site.toml）。
 
 [extra.sep]
 # 预设 ------------------------------------------------------------------------
@@ -53,7 +53,7 @@ edit_link = true
 last_updated = true
 
 # 分享与目录 ------------------------------------------------------------------
-# 页面级分享图缺省值；优先页面 [extra].image，其次 sep-site.toml 的 og_image。
+# 页面级分享图缺省值；优先页面 [extra].image，其次 site.toml 的 og_image。
 og_image = ""
 # 侧栏全树片段目录前缀（构建后产物，如 "nav"，取 /nav/<lang>.html）；留空回退同语言首页。
 sidebar_source = ""
@@ -85,6 +85,13 @@ footer_meta = true
 # [extra.sep.i18n.en]
 # toc = "On this page"
 
+# 链接安全：允许出现在 href/src 的 scheme（逗号分隔的正则片段）。
+allowed_schemes = "https?,mailto,tel"
+# 搜索：结果上限与最多取页数（Pagefind 查询）。
+search_result_limit = 20
+search_max_pages = 10
+# CSP 追加指令（meta policy 末尾；可信站点配置，不得含双引号）。
+csp_extra = ""
 # 安全 ------------------------------------------------------------------------
 # true 在 <head> 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 frame-ancestors。
 # 当前策略固定包含 style-src 'unsafe-inline'（提示块文案走内联 CSS 变量）与

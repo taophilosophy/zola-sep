@@ -62,6 +62,10 @@ pub const SCHEMA_KEYS: &[&str] = &[
     "pagefind",
     "catalog_switch",
     "footer_meta",
+    "allowed_schemes",
+    "search_result_limit",
+    "search_max_pages",
+    "csp_extra",
     "csp",
     "i18n",
 ];
@@ -466,6 +470,66 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
         );
     }
 
+    // ── E09 README 配置表的默认值列 ──────────────────────────────────────────
+    for (key, expected) in &parse_readme_defaults(&readme) {
+        if README_ALLOW.contains(&key.as_str()) || DEFAULTS_KEY_ALLOW.contains(&key.as_str()) {
+            continue;
+        }
+        let Some(value) = sep.get(key) else {
+            continue;
+        };
+        let actual = Literal::from_toml(value);
+        if actual != *expected {
+            report.findings.push(Finding::error(
+                format!("theme-contract/E09:{key}"),
+                format!(
+                    "E09 README 默认值列与 theme.toml 不一致：README 是 {expected}，theme.toml 是 {actual}"
+                ),
+            ));
+        }
+    }
+
+    // ── E10/E11 演示 zola.toml 的 [extra.sep] 键集 ─────────────────────────────
+    let zola_path = paths
+        .theme
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("zola.toml");
+    if zola_path.is_file() {
+        let zola_text =
+            std::fs::read_to_string(&zola_path).map_err(|error| Error::io(&zola_path, error))?;
+        let zola: toml::Value =
+            toml::from_str(&zola_text).map_err(|error| Error::parse(zola_path.display(), error))?;
+        let demo_sep = zola
+            .get("extra")
+            .and_then(|extra| extra.get("sep"))
+            .and_then(toml::Value::as_table);
+        if let Some(demo_sep) = demo_sep {
+            let demo_keys: BTreeSet<String> = demo_sep.keys().cloned().collect();
+            for key in &demo_keys {
+                if !SCHEMA_KEYS.contains(&key.as_str()) {
+                    report.findings.push(Finding::error(
+                        format!("theme-contract/E10:{key}"),
+                        format!(
+                            "E10 演示 zola.toml [extra.sep] 出现 schema 白名单外的键 {key}（死键）"
+                        ),
+                    ));
+                }
+            }
+            for key in &theme_keys {
+                if key == "i18n" {
+                    continue;
+                }
+                if !demo_keys.contains(key) {
+                    report.findings.push(Finding::error(
+                        format!("theme-contract/E11:{key}"),
+                        format!("E11 演示 zola.toml [extra.sep] 未列出选项 {key}（README 承诺演示站列全）"),
+                    ));
+                }
+            }
+        }
+    }
+
     Ok(report)
 }
 
@@ -669,6 +733,50 @@ pub fn parse_defaults(text: &str) -> BTreeMap<String, Literal> {
     map
 }
 
+/// 解析 README 配置表的默认值列（`| \`[extra.sep].key\` | 类型 | \`默认\` | 说明 |`）。
+///
+/// 只读取能确定为标量的格子（布尔、整数、带引号字符串）；数组、表、`—` 与
+/// 别名行一律跳过（它们在主题侧是数组/表或 1.x 别名，不是可比较字面量）。
+#[must_use]
+pub fn parse_readme_defaults(text: &str) -> BTreeMap<String, Literal> {
+    let mut map = BTreeMap::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if !trimmed.starts_with("| `[extra.sep].") {
+            continue;
+        }
+        let fields: Vec<&str> = trimmed.split('|').collect();
+        if fields.len() < 4 {
+            continue;
+        }
+        let key_cell = fields[1].trim().trim_matches('`').trim();
+        let Some(rest) = key_cell.strip_prefix("[extra.sep].") else {
+            continue;
+        };
+        let key = rest.split('.').next().unwrap_or_default();
+        if key.is_empty() || key == "i18n" {
+            continue;
+        }
+        let default = fields[3].trim().trim_matches('`').trim();
+        if default.is_empty() || default == "—" {
+            continue;
+        }
+        let literal = if default == "true" {
+            Literal::Bool(true)
+        } else if default == "false" {
+            Literal::Bool(false)
+        } else if default.starts_with('"') && default.ends_with('"') && default.len() >= 2 {
+            Literal::Str(default[1..default.len() - 1].to_string())
+        } else if let Ok(number) = default.parse::<i64>() {
+            Literal::Int(number)
+        } else {
+            continue;
+        };
+        map.insert(key.to_string(), literal);
+    }
+    map
+}
+
 /// 解析 README 配置表的键（`| \`[extra.sep].key\` | ...`）。
 ///
 /// `[extra.sep].i18n.<lang>` 归一成 `i18n`：那是同一张表，README 用它说明"按语言写"。
@@ -808,6 +916,23 @@ mod tests {
         assert_eq!(map["math"], Literal::Bool(false));
         assert_eq!(map["nav_mode"], Literal::Str("auto".to_string()));
         assert_eq!(map["outline"], Literal::Str("[2, 3]".to_string()));
+    }
+
+    #[test]
+    fn readme_defaults_parse_only_scalars() {
+        let text = "\
+| `[extra.sep].math` | 布尔 | `false` | x |
+| `[extra.sep].nav_mode` | 字符串 | `\"auto\"` | x |
+| `[extra.sep].outline` | 数组 | `[2, 3]` | x |
+| `[extra.sep].outline_level` | 别名 | — | x |
+| `[extra.sep].i18n.<lang>` | 表 | — | x |
+";
+        let map = parse_readme_defaults(text);
+        assert_eq!(map["math"], Literal::Bool(false));
+        assert_eq!(map["nav_mode"], Literal::Str("auto".to_string()));
+        assert!(!map.contains_key("outline"));
+        assert!(!map.contains_key("outline_level"));
+        assert!(!map.contains_key("i18n"));
     }
 
     #[test]

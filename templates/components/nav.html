@@ -16,6 +16,7 @@
       {%- set href = <sep.nav_href item={item} /> -%}
       {%- if href -%}
         {%- set label = <sep.nav_label item={item} /> -%}
+        {%- if label -%}
         {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
         {%- set rel = <sep.rel_path href={href} /> -%}
         {%- set cls = "is-active" if rel == here else "" -%}
@@ -23,6 +24,7 @@
         <li class="sep-menu-link">
           <a href="{{ href }}"{% if cls %} class="{{ cls }}"{% endif %}{% if rel == here %} aria-current="page"{% endif %}{% if item.target is defined %} target="{{ item.target }}"{% if item.target == "_blank" %} rel="noopener"{% endif %}{% elif external %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>
         </li>
+        {%- endif -%}
       {%- endif -%}
     {%- endif -%}
   {%- endfor -%}
@@ -36,6 +38,10 @@
   {%- for item in items -%}
     {%- set show = true -%}
     {%- if item.langs is defined and not (lang in item.langs) -%}{% set show = false %}{%- endif -%}
+    {%- if show -%}
+      {%- set label = <sep.nav_label item={item} /> -%}
+      {%- if label == "" -%}{% set show = false %}{%- endif -%}
+    {%- endif -%}
     {%- if show -%}
       {%- set label = <sep.nav_label item={item} /> -%}
       {%- if item.items is defined -%}
@@ -73,6 +79,10 @@
   {%- for item in items -%}
     {%- set show = true -%}
     {%- if item.langs is defined and not (lang in item.langs) -%}{% set show = false %}{%- endif -%}
+    {%- if show -%}
+      {%- set label = <sep.nav_label item={item} /> -%}
+      {%- if label == "" -%}{% set show = false %}{%- endif -%}
+    {%- endif -%}
     {%- if show -%}
       {%- set label = <sep.nav_label item={item} /> -%}
       {%- if item.items is defined -%}

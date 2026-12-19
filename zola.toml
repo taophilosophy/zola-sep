@@ -57,6 +57,7 @@ outline = [2, 3]
 sidebar = true
 aside = true
 site_title = true
+breadcrumbs = true
 
 # 预设：演示站启用 SEP 词条语义（作者/版次/pubinfo/JSON-LD）。
 preset = "sep-cn"
@@ -64,15 +65,16 @@ preset = "sep-cn"
 # 导航
 nav_mode = "auto"
 toc_per_doc = true
-toc_file = ""
 
 # 文档页脚
 edit_link = true
 last_updated = true
+footer_meta = true
 
 # 分享与目录
 og_image = ""
 sidebar_source = ""
+catalog_switch = true
 
 # 功能开关
 math = true
@@ -83,3 +85,8 @@ pagefind = true
 
 # 安全：演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
 csp = true
+# 链接 scheme 白名单、搜索参数与 CSP 追加指令（演示站取默认值）。
+allowed_schemes = "https?,mailto,tel"
+search_result_limit = 20
+search_max_pages = 10
+csp_extra = ""

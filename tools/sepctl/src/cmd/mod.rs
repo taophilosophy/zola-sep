@@ -18,6 +18,7 @@ pub mod metrics;
 pub mod prune;
 pub mod reuse;
 pub mod site;
+pub mod sitecheck;
 pub mod snapshot;
 pub mod theme;
 pub mod vendor_pins;

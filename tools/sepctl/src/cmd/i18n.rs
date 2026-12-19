@@ -36,8 +36,8 @@ pub fn run(root: Option<PathBuf>, format: OutputFormat) -> u8 {
     reporter.extend(report.findings.clone());
     let stats = report.stats;
     let ok_line = format!(
-        "i18n 校验通过：{} 个键，模板引用 {} 个",
-        stats.zh_keys, stats.used_keys
+        "i18n 校验通过：{} 个核心键 + {} 个预设键，模板引用 {} 个",
+        stats.zh_keys, stats.preset_keys, stats.used_keys
     );
     let fail_line = format!("\ni18n 校验失败：{} 项", reporter.error_count());
     reporter.finish(
@@ -45,6 +45,7 @@ pub fn run(root: Option<PathBuf>, format: OutputFormat) -> u8 {
         &fail_line,
         Some(json!({
             "keys": stats.zh_keys,
+            "preset_keys": stats.preset_keys,
             "referenced": stats.used_keys,
             "warnings": reporter.warn_count(),
         })),

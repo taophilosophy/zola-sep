@@ -58,6 +58,12 @@ pub struct Args {
     pub fixture_dir: Option<PathBuf>,
     /// 报告输出路径。
     pub out: Option<PathBuf>,
+    /// 页面产物目录；默认 public（--build 时用临时构建目录）。
+    pub public: Option<PathBuf>,
+    /// axe-core 脚本路径；默认 tests/vendor/axe-core/axe.min.js。
+    pub axe: Option<PathBuf>,
+    /// 浏览器 allowlist 路径；默认 tests/browser/allowlist.toml。
+    pub allowlist: Option<PathBuf>,
 }
 
 /// 执行 `sepctl browser`。
@@ -156,9 +162,15 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
             }
         }
     } else {
-        let root = std::path::Path::new("public").to_path_buf();
+        let root = args
+            .public
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("public"));
         if !root.is_dir() {
-            eprintln!("error: 找不到 public/；先跑 zola build，或用 --build");
+            eprintln!(
+                "error: 找不到 {}；先跑 zola build，或用 --build",
+                root.display()
+            );
             return EXIT_USAGE;
         }
         root
@@ -176,23 +188,30 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         }
     };
     // `--no-js` 下 axe 无法运行（它自己是脚本），此时不注入、也不假装跑过。
+    let axe_path = args
+        .axe
+        .clone()
+        .unwrap_or_else(|| PathBuf::from("tests/vendor/axe-core/axe.min.js"));
     let axe_source = if args.no_js {
         None
     } else {
-        match std::fs::read_to_string("tests/vendor/axe-core/axe.min.js") {
+        match std::fs::read_to_string(&axe_path) {
             Ok(source) => Some(source),
             Err(error) => {
-                eprintln!("error: 读不到 tests/vendor/axe-core/axe.min.js：{error}");
+                eprintln!("error: 读不到 {}：{error}", axe_path.display());
                 return EXIT_FAIL;
             }
         }
     };
     // allowlist：过期/缺 reason/缺 issue 一律 exit 4（ARCH §6.5 的"不允许匿名豁免"）。
     let mut allow_rules: Vec<String> = Vec::new();
-    let allowlist_path = std::path::Path::new("tests/browser/allowlist.toml");
+    let allowlist_path = args
+        .allowlist
+        .clone()
+        .unwrap_or_else(|| PathBuf::from("tests/browser/allowlist.toml"));
     if allowlist_path.is_file() {
         match sepctl_core::allowlist::load(
-            allowlist_path,
+            &allowlist_path,
             sepctl_core::allowlist::AllowlistKind::Browser,
         ) {
             Ok(list) => {

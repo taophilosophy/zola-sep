@@ -1,6 +1,8 @@
 {# 搜索弹窗（对齐阅读站搜索弹窗 的结构）：搜索栏（返回／输入／加载／详细列表／清空）、
    结果列表、底部快捷键提示。界面文案经 data-* 传给 search.js。 #}
-<dialog class="sep-search" id="sep-search" aria-label="{{ i18n.search }}" data-text-no-results="{{ i18n.search_no_results }}" data-text-error="{{ i18n.search_error }}">
+{% set search_limit = sep_cfg.search_result_limit | default(value=20) %}
+{% set search_max_pages = sep_cfg.search_max_pages | default(value=10) %}
+<dialog class="sep-search" id="sep-search" aria-label="{{ i18n.search }}" data-text-no-results="{{ i18n.search_no_results }}" data-text-error="{{ i18n.search_error }}" data-result-limit="{{ search_limit }}" data-max-pages="{{ search_max_pages }}">
   <form method="dialog" class="sep-search-bar">
     <span class="sep-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
     <div class="sep-search-actions sep-search-actions-before">
@@ -9,7 +11,7 @@
     <label class="sep-sr-only" for="sep-search-input">{{ i18n.search }}</label>
     <input id="sep-search-input" type="search" name="q" placeholder="{{ i18n.search }}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="go" data-search-input aria-controls="sep-search-list" aria-autocomplete="both">
     <div class="sep-search-actions">
-      <span class="sep-search-loading" data-search-loading role="status" aria-label="Loading"></span>
+      <span class="sep-search-loading" data-search-loading role="status" aria-label="{{ i18n.search_loading }}"></span>
       <button class="sep-search-btn sep-search-toggle" type="button" title="{{ i18n.search_details }}" aria-label="{{ i18n.search_details }}" aria-pressed="false" data-search-detailed><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       <button class="sep-search-btn sep-search-clear" type="reset" title="{{ i18n.search_reset }}" aria-label="{{ i18n.search_reset }}" disabled data-search-clear><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </div>

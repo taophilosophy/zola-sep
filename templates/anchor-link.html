@@ -11,7 +11,4 @@
   {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
 {%- endfor -%}
 {%- set anchor_label = i18n.anchor_link | default(value="") -%}
-{%- if anchor_label == "" -%}
-  {%- if lang == "zh" -%}{%- set anchor_label = "锚点链接" -%}{%- else -%}{%- set anchor_label = "Anchor link" -%}{%- endif -%}
-{%- endif -%}
-<a class="zola-anchor" href="#{{ id }}" aria-label="{{ anchor_label }}: {{ id }}" data-pagefind-ignore>#</a>
+<a class="zola-anchor" href="#{{ id }}"{% if anchor_label %} aria-label="{{ anchor_label }}: {{ id }}"{% endif %} data-pagefind-ignore>#</a>

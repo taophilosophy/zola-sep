@@ -447,8 +447,8 @@ timeout_min = 1
                 .any(|m| m.contains("uses-python 的首个可执行文件 python3 不在允许集")),
             "{messages:?}"
         );
-        // 条数不等于 15 也必须报出来。
-        assert!(messages.iter().any(|m| m.contains("门禁条数为 2，应为 15")));
+        // 条数不等于 16 也必须报出来。
+        assert!(messages.iter().any(|m| m.contains("门禁条数为 2，应为 16")));
     }
 
     #[test]

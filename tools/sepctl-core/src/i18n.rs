@@ -26,22 +26,10 @@ use std::sync::OnceLock;
 
 /// 未被模板直接引用、但属正常（动态键或预留文案）的键。
 ///
-/// 这份清单是**唯一**允许"存在但没人用"的白名单。新增键若确定是动态键，
-/// 请在这里加一行并写明用途；否则门禁会以 `error` 级别拦下来。
-///
-/// 现状来源：`bash scripts/check-i18n.sh` 实测输出 8 条 warn。
-/// `lang_en` / `lang_zh` 由 `lang_<code>` 动态拼；`nav_*` 五个由 `sep-site.toml`
-/// 的 `key =` 消费，模板不直接写 `i18n.<key>`；`extra_entries` 由目录组件读取。
-pub const UNREFERENCED_ALLOW: &[&str] = &[
-    "extra_entries",
-    "lang_en",
-    "lang_zh",
-    "nav_catalog",
-    "nav_demo",
-    "nav_home",
-    "nav_library",
-    "nav_zola",
-];
+/// 核心词典只剩 `extra_entries` 由 TOC 组件按分组 `key` 动态读取；
+/// `lang_<code>` 已改由 site.toml 的 `language_labels` 提供，`nav_*` 由站点
+/// site.toml 的 labels 提供，均不再进主题核心词典。
+pub const UNREFERENCED_ALLOW: &[&str] = &["extra_entries"];
 
 /// 词典行正则：与 awk 的 `/^[A-Za-z0-9_]+[ \t]*=[ \t]*".*"[ \t]*$/` 等价。
 fn dict_line_re() -> &'static Regex {
@@ -74,8 +62,10 @@ fn cfg_key_re() -> &'static Regex {
 /// 一次校验的统计数字（用于末行汇总）。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct I18nStats {
-    /// `zh.toml` 的键数。
+    /// 核心 `zh.toml` 的键数。
     pub zh_keys: usize,
+    /// 全部预设词典（`presets/<name>/zh.toml`）的键数和。
+    pub preset_keys: usize,
     /// 模板引用到的不同键数。
     pub used_keys: usize,
     /// warn 条数（白名单已经把"未引用"吸收掉，正常应为 0）。
@@ -132,11 +122,81 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
         ));
     }
 
+    // 预设词典：static/sep-i18n/presets/<preset>/{zh,en}.toml。
+    let mut preset_names: BTreeSet<String> = BTreeSet::new();
+    let presets_dir = dict_dir.join("presets");
+    if presets_dir.is_dir() {
+        for entry in walkdir::WalkDir::new(&presets_dir).sort_by_file_name() {
+            let entry =
+                entry.map_err(|error| Error::Other(format!("遍历 presets 失败：{error}")))?;
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            let rel = relative_posix(&presets_dir, &entry.into_path());
+            if let Some((name, _)) = rel.split_once('/') {
+                preset_names.insert(name.to_string());
+            }
+        }
+    }
+    let mut presets: Vec<(String, BTreeSet<String>, BTreeSet<String>)> = Vec::new();
+    for preset in &preset_names {
+        let zh_rel = format!("presets/{preset}/zh.toml");
+        let en_rel = format!("presets/{preset}/en.toml");
+        let (pzh, mut pfzh) =
+            parse_dict_path(&presets_dir.join(preset).join("zh.toml"), "zh", &zh_rel)?;
+        findings.append(&mut pfzh);
+        let (pen, mut pfen) =
+            parse_dict_path(&presets_dir.join(preset).join("en.toml"), "en", &en_rel)?;
+        findings.append(&mut pfen);
+        for key in pzh.difference(&pen) {
+            findings.push(Finding::error(
+                format!("i18n/preset-zh-only:{preset}:{key}"),
+                format!("{zh_rel} 有键 {key}，en.toml 缺失"),
+            ));
+        }
+        for key in pen.difference(&pzh) {
+            findings.push(Finding::error(
+                format!("i18n/preset-en-only:{preset}:{key}"),
+                format!("{en_rel} 有键 {key}，zh.toml 缺失"),
+            ));
+        }
+        presets.push((preset.clone(), pzh, pen));
+    }
+
     // 模板静态引用：按文件路径排序，文件内按键排序去重。
+    // 预设模板（templates/presets/<preset>/...）可引用核心或该预设的键；
+    // 核心模板只认核心词典。
     let used = collect_refs(root)?;
     for (file, key) in &used {
-        for (name, keys) in [("zh", &zh_keys), ("en", &en_keys)] {
-            if !keys.contains(key) {
+        let preset_for_file = file
+            .strip_prefix("templates/presets/")
+            .and_then(|rest| rest.split_once('/'))
+            .map(|(preset, _)| preset.to_string());
+        for (name, core) in [("zh", &zh_keys), ("en", &en_keys)] {
+            let in_core = core.contains(key);
+            let in_preset = if let Some(preset) = &preset_for_file {
+                presets
+                    .iter()
+                    .find(|(p, _, _)| p == preset)
+                    .is_some_and(|(_, pzh, pen)| {
+                        if name == "zh" {
+                            pzh.contains(key)
+                        } else {
+                            pen.contains(key)
+                        }
+                    })
+            } else {
+                false
+            };
+            if in_core || in_preset {
+                continue;
+            }
+            if let Some(preset) = &preset_for_file {
+                findings.push(Finding::error(
+                    format!("i18n/missing-ref:{name}:{preset}:{key}"),
+                    format!("{file}: 引用 i18n.{key}, 核心 {name}.toml 与预设 {preset} 均缺失"),
+                ));
+            } else {
                 findings.push(Finding::error(
                     format!("i18n/missing-ref:{name}:{key}"),
                     format!("{file}: 引用 i18n.{key}, {name}.toml 缺失"),
@@ -147,14 +207,21 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
 
     let used_keys: BTreeSet<String> = used.iter().map(|(_, key)| key.clone()).collect();
 
-    // 站点配置层交叉校验：`[extra.sep.i18n.<lang>]` 的键必须是主题词典已知键。
+    // 站点配置层交叉校验：`[extra.sep.i18n.<lang>]` 的键必须是主题词典已知键
+    // （核心或任一预设）。
+    let mut known_keys: BTreeSet<String> = zh_keys.clone();
+    for (_, pzh, _) in &presets {
+        for key in pzh {
+            known_keys.insert(key.clone());
+        }
+    }
     let zola_toml = root.join("zola.toml");
     if zola_toml.is_file() {
         let text = std::fs::read(&zola_toml)
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
             .map_err(|error| Error::io(&zola_toml, error))?;
         for key in config_i18n_keys(&text) {
-            if !zh_keys.contains(&key) {
+            if !known_keys.contains(&key) {
                 findings.push(Finding::error(
                     format!("i18n/config-key:{key}"),
                     format!("zola.toml [extra.sep.i18n.*] 的键 {key} 不在主题词典中"),
@@ -163,8 +230,9 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
         }
     }
 
-    // 未被引用的键：白名单内静默，白名单外升为 error。
+    // 未被引用的键：核心与各预设分别检查；核心白名单内静默，其余升为 error。
     let mut warns = 0usize;
+    let mut preset_key_count = 0usize;
     for key in zh_keys.difference(&used_keys) {
         if UNREFERENCED_ALLOW.contains(&key.as_str()) {
             continue;
@@ -177,15 +245,47 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
             ),
         ));
     }
+    for (preset, pzh, _) in &presets {
+        preset_key_count += pzh.len();
+        for key in pzh.difference(&used_keys) {
+            warns += 1;
+            findings.push(Finding::error(
+                format!("i18n/unreferenced-preset:{preset}:{key}"),
+                format!("预设 {preset} 的键 {key} 未被模板直接引用"),
+            ));
+        }
+    }
 
     Ok(I18nReport {
         stats: I18nStats {
             zh_keys: zh_keys.len(),
+            preset_keys: preset_key_count,
             used_keys: used_keys.len(),
             warns,
         },
         findings,
     })
+}
+
+/// 解析一个显式展示路径的词典文件（预设词典用）。
+fn parse_dict_path(
+    path: &Path,
+    name: &str,
+    display_rel: &str,
+) -> Result<(BTreeSet<String>, Vec<Finding>), Error> {
+    let mut findings = Vec::new();
+    if !path.is_file() {
+        findings.push(Finding::error(
+            format!("i18n/missing-dict:{display_rel}"),
+            format!("缺少 static/sep-i18n/{display_rel}"),
+        ));
+        return Ok((BTreeSet::new(), findings));
+    }
+    let bytes = std::fs::read(path).map_err(|error| Error::io(path, error))?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let (keys, mut value_findings) = parse_dict(&text, name);
+    findings.append(&mut value_findings);
+    Ok((keys, findings))
 }
 
 /// 解析单个词典文件；缺失即一条 error（对齐旧脚本），不中止。

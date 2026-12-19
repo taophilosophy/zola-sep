@@ -44,7 +44,7 @@ desc = "站内链接检查（外链交给 links/周任务）"
 # ── 文本门禁（全部三腿等价） ─────────────────────────────────────────────────────
 [[gate]]
 id = "check-site"
-run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "check-site", "sep-site.toml"]
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "check-site", "site.toml"]
 legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"

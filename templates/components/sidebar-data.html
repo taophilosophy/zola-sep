@@ -46,7 +46,8 @@
     {# 允许清单与控制字符拒绝同 nav_href：防止 "java\tscript:" 这类
        URL 解析期剥除控制字符后的走私。 #}
     {%- set has_scheme = candidate is matching(pat="(?i)^[a-z][a-z0-9+.-]*:") -%}
-    {%- set safe_scheme = candidate is matching(pat="(?i)^(https?|mailto|tel):") -%}
+    {%- set allowed_schemes = config.extra.sep.allowed_schemes | default(value="https?,mailto,tel") | replace(from=",", to="|") -%}
+    {%- set safe_scheme = candidate is matching(pat="(?i)^(" ~ allowed_schemes ~ "):") -%}
     {%- if candidate and not (candidate is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}
       {{- candidate -}}
     {%- endif -%}
@@ -78,7 +79,9 @@
   {%- set collapsed = show_children and default_collapsed and not has_active and not expand_all -%}
   {%- set href %}{{<sep.sidebar_href node={group} />}}{% endset -%}
   {%- set href = href | trim -%}
-  {%- if title == "" -%}{%- set title = group.key | default(value="") -%}{%- endif -%}
+  {%- if title == "" -%}
+    {%- if group.key is defined -%}{%- set title = i18n[group.key] | default(value=group.key) -%}{%- endif -%}
+  {%- endif -%}
   {%- set dom_key = group.key | default(value=title) | replace(from=" ", to="-") | replace(from="/", to="-") -%}
   {%- set dom_id = "sep-nav-d-" ~ (uid_prefix | default(value="")) ~ dom_key ~ "-" ~ level -%}
   <li class="sep-nav-group level-{{ level }}{% if show_children %} collapsible{% endif %}{% if collapsed %} collapsed{% endif %}{% if has_active %} has-active{% endif %}{% if is_current %} is-active{% endif %}"{% if group.key is defined %} data-key="{{ group.key }}"{% endif %}>

@@ -40,6 +40,9 @@
 {%- set site_title_default %}{{<sep.default key="site_title" />}}{% endset -%}
 {%- set catalog_switch_default %}{{<sep.default key="catalog_switch" />}}{% endset -%}
 {%- set html_lang = lang | default(value=config.default_language) -%}
+{# 预设：页面模板按同一规则计算一次；这里在 base 顶层也捕获，供预设词典层使用。 #}
+{%- set preset_default %}{{<sep.default key="preset" />}}{% endset -%}
+{%- set preset = sep_cfg.preset | default(value=preset_default) -%}
 {# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。
    math / lightbox / copy_code 走 components/setting.html 的同一套顺序。 #}
 {%- set fm_parent = {} -%}
@@ -126,36 +129,53 @@
 {%- set integrity_on = sep_cfg.integrity | default(value=(integrity_default | trim == "true")) -%}
 {# 界面文案：主题词典放 static/sep-i18n/（Zola 的 load_data 会按
    “站点根 → 站点 static → 主题 static”的顺序解析），站点差量放站点根 i18n/。
-   两条路径分开取，因此站点文件只写差量也能与主题默认值合并。
-   合并顺序（低→高）：主题 en → 主题默认语言 → 主题当前语言 →
-   站点 en → 站点默认语言 → 站点当前语言。
+   合并顺序（低→高）：主题核心 en → 核心默认语言 → 核心当前语言 →
+   主题预设（preset）同名三层 → 站点 en → 站点默认语言 → 站点当前语言。
    load_data 缺文件返回 none，必须 is map 判断（default 只处理 undefined）；
    循环内合并必须 set_global。 #}
-{%- set i18n_layers = [
+{%- set i18n = {} -%}
+{%- set i18n_theme_layers = [
   load_data(path="sep-i18n/en.toml", required=false),
   load_data(path="sep-i18n/" ~ config.default_language ~ ".toml", required=false),
-  load_data(path="sep-i18n/" ~ html_lang ~ ".toml", required=false),
+  load_data(path="sep-i18n/" ~ html_lang ~ ".toml", required=false)
+] -%}
+{%- for layer in i18n_theme_layers -%}
+  {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
+{%- endfor -%}
+{%- if preset != "" -%}
+{%- set i18n_preset_theme_layers = [
+  load_data(path="sep-i18n/presets/" ~ preset ~ "/en.toml", required=false),
+  load_data(path="sep-i18n/presets/" ~ preset ~ "/" ~ config.default_language ~ ".toml", required=false),
+  load_data(path="sep-i18n/presets/" ~ preset ~ "/" ~ html_lang ~ ".toml", required=false)
+] -%}
+{%- for layer in i18n_preset_theme_layers -%}
+  {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- set i18n_site_layers = [
   load_data(path="i18n/en.toml", required=false),
   load_data(path="i18n/" ~ config.default_language ~ ".toml", required=false),
   load_data(path="i18n/" ~ html_lang ~ ".toml", required=false)
 ] -%}
-{%- set i18n = {} -%}
-{%- for layer in i18n_layers -%}
+{%- for layer in i18n_site_layers -%}
   {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
 {%- endfor -%}
 {# 站点配置层：[extra.sep.i18n.<lang>] 是最高优先层，用户不必新建 i18n/ 文件
-   也能在 zola.toml 里改文案；键必须是主题词典已知键（check-i18n 脚本校验）。
-   anchor-link.html 的上下文没有 config，只能读到词典层，配置层不覆盖那里。 #}
+   也能在 zola.toml 里改文案；键必须是主题词典已知键（sepctl i18n 校验）。 #}
 {%- set cfg_i18n = sep_cfg.i18n | default(value={}) -%}
 {%- if cfg_i18n is map and cfg_i18n[html_lang] is defined and cfg_i18n[html_lang] is map -%}
   {%- set i18n = {...i18n, ...cfg_i18n[html_lang]} -%}
 {%- endif -%}
-{# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 sep-site.toml 提供，
-   用 Zola 官方 load_data 读取（按文件修改时间缓存），主题不写死站点数据。
+{# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 site.toml 提供
+   （2.x 规范名；1.x 兼容名 sep-site.toml 作回退），用 Zola 官方 load_data 读取
+   （按文件修改时间缓存），主题不写死站点数据。
    本地化字段写成 { zh = "...", en = "..." }；缺当前语言时回退默认语言，
    再缺数据时品牌取 config.title、页脚取 config.description，主题仍可单独使用。 #}
-{%- set site = load_data(path="sep-site.toml", required=false) -%}
+{%- set site = load_data(path="site.toml", required=false) -%}
+{%- if not (site is map) -%}{%- set site = load_data(path="sep-site.toml", required=false) -%}{%- endif -%}
 {%- if not (site is map) -%}{%- set site = {} -%}{%- endif -%}
+{%- set site_lang_labels = site.language_labels | default(value={}) -%}
+{%- if not (site_lang_labels is map) -%}{%- set site_lang_labels = {} -%}{%- endif -%}
 {%- set site_brand = "" -%}
 {%- if site.brand is defined -%}
   {%- set site_brand = site.brand | get(key=html_lang, default="") -%}

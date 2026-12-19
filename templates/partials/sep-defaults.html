@@ -37,6 +37,10 @@
 {%- elif key == "pagefind" -%}false
 {%- elif key == "catalog_switch" -%}true
 {%- elif key == "footer_meta" -%}true
+{%- elif key == "allowed_schemes" -%}https?,mailto,tel
+{%- elif key == "search_result_limit" -%}20
+{%- elif key == "search_max_pages" -%}10
+{%- elif key == "csp_extra" -%}
 {%- elif key == "csp" -%}false
 {%- else -%}__UNKNOWN_KEY__
 {%- endif -%}

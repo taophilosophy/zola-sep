@@ -29,8 +29,19 @@ pub const TOP_KEYS: &[&str] = &[
     "brand",
     "tagline",
     "description",
+    "language_labels",
+    "build",
     "nav",
     "analytics",
+];
+
+/// `[build]` 表（站点构建器读取，主题忽略）的允许键。
+pub const BUILD_KEYS: &[&str] = &[
+    "summary_title",
+    "home_fallback_title",
+    "supplement_suffix",
+    "reference_note_marker",
+    "date_formats",
 ];
 
 /// 导航项允许键（对齐 `NAV_KEYS`）。
@@ -102,7 +113,7 @@ pub fn check_file(arg: &Path) -> Result<SiteReport, Error> {
 
 /// 校验一段 TOML 文本（夹具 F7/F13 直接喂字符串，不起子进程）。
 pub fn parse_and_validate(text: &str) -> Result<SiteReport, Error> {
-    let data: Value = toml::from_str(text).map_err(|error| Error::parse("sep-site.toml", error))?;
+    let data: Value = toml::from_str(text).map_err(|error| Error::parse("site.toml", error))?;
     Ok(validate(&data))
 }
 
@@ -156,6 +167,14 @@ pub fn validate(data: &Value) -> SiteReport {
 
     if let Some(value) = table.get("nav") {
         check_nav(value, "nav", &mut findings);
+    }
+
+    if let Some(value) = table.get("language_labels") {
+        check_localized(value, "language_labels", &mut findings);
+    }
+
+    if let Some(value) = table.get("build") {
+        check_build(value, &mut findings);
     }
 
     if let Some(value) = table.get("analytics") {
@@ -418,6 +437,44 @@ fn check_nav(items: &Value, path: &str, findings: &mut Vec<Finding>) {
                     }
                 }
             }
+        }
+    }
+}
+
+/// 校验 `[build]` 表（站点构建器显示文案；主题不消费）。
+fn check_build(value: &Value, findings: &mut Vec<Finding>) {
+    let Some(table) = value.as_table() else {
+        findings.push(Finding::error(
+            "site/build-not-table",
+            "build 必须是表".to_string(),
+        ));
+        return;
+    };
+    let mut unknown: Vec<&String> = table
+        .keys()
+        .filter(|key| !BUILD_KEYS.contains(&key.as_str()))
+        .collect();
+    unknown.sort();
+    if !unknown.is_empty() {
+        findings.push(Finding::error(
+            "site/build-unknown-key",
+            format!("build 有未知键：{}", join_keys(&unknown)),
+        ));
+    }
+    for key in ["summary_title", "home_fallback_title", "supplement_suffix"] {
+        if let Some(field) = table.get(key) {
+            check_localized(field, &format!("build.{key}"), findings);
+        }
+    }
+    if let Some(formats) = table.get("date_formats") {
+        check_localized(formats, "build.date_formats", findings);
+    }
+    if let Some(marker) = table.get("reference_note_marker") {
+        if marker.as_str().is_none_or(str::is_empty) {
+            findings.push(Finding::error(
+                "site/build-marker",
+                "build.reference_note_marker 必须是非空字符串".to_string(),
+            ));
         }
     }
 }

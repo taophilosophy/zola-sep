@@ -5,7 +5,9 @@ const body = document.querySelector('.sep-entry-body');
 if (body) {
   // References 列表的「返回原文」：锚点由 Zola 渲染脚注时生成，Markdown 源码里
   // 写死会被链接检查器判缺失；这里按 data-key 解析到首次引用（fr-<key>-1）。
+  const backLabel = document.body.dataset.footnoteBack || '';
   Array.from(body.querySelectorAll('.sep-bib-backref[data-key]')).forEach((a) => {
+    if (backLabel) a.setAttribute('aria-label', backLabel);
     const id = 'fr-' + a.dataset.key + '-1';
     if (document.getElementById(id)) {
       a.setAttribute('href', '#' + id);

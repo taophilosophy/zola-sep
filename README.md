@@ -9,7 +9,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 > 非官方主题，与斯坦福大学或《斯坦福哲学百科全书》（SEP）无隶属关系。本仓库不包含 SEP 正文、译文或图片；
 > 演示内容均为自写占位文本。
 
-**1.0.0 起契约冻结**：模板层、`sep-site.toml`、i18n 与 front matter 开关按本文件执行；
+**1.0.0 起契约冻结**：模板层、`site.toml`（1.x 兼容名 `sep-site.toml` 仍回退读取）、i18n 与 front matter 开关按本文件执行；
 破坏性改动走主版本号与 `MIGRATION-*.md`。
 
 ## 功能
@@ -18,7 +18,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | ---- | ---- |
 | 三栏布局 | 固定侧栏（≥60rem）＋正文＋右栏大纲（≥80rem）；正文列 `min(68rem, 100%)`，版心 90/110/130rem 三档，侧栏 17/18rem、≥90rem 为 `clamp(18rem, 15vw, 22rem)` |
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
-| 站点身份 | 根目录 `sep-site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；文件缺失时退 `config.title` / `config.description` |
+| 站点身份 | 根目录 `site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；文件缺失时退 `config.title` / `config.description` |
 | 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
@@ -27,7 +27,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
 | 功能开关 | `math` / `lightbox` / `copy_code` 支持页面 → 父分区 → 站点三级覆盖；`pagefind` / `integrity` 为站点级 |
 | 404 与首页标题 | 404 输出 `noindex, follow`；首页渲染视觉隐藏的 h1，保证每页恰好一个一级标题 |
-| 顶部导航分组 | `[[nav]]`（`sep-site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
+| 顶部导航分组 | `[[nav]]`（`site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
 | 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观（注意/提示/重要/警告/谨慎） |
@@ -38,7 +38,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
 | 无障碍 | 跳过链接、导航屏 `role="dialog"`＋焦点陷阱、TOC `aria-current`、搜索 `aria-live`、宽表格 `tabindex` 可键盘横向滚动、`prefers-reduced-motion`、`forced-colors` 边框 |
-| 结构化数据 | 词条页输出 schema.org `ScholarlyArticle` 的 JSON-LD（headline/author/inLanguage/datePublished/dateModified/description），`<` 转义为 `\u003c` |
+| 结构化数据 |  preset `sep-cn` 开启时词条页输出 schema.org `ScholarlyArticle` 的 JSON-LD（headline/author/inLanguage/datePublished/dateModified/description），`<` 转义为 `\u003c` |
 | 内置资源 | MathJax **4.1.3** `tex-svg.js`＋SRE（语音/盲文）＋自托管 `@mathjax/mathjax-newcm-font@4.1.3` 字形分片（`static/mathjax/fonts/`，`loader.paths.fonts` 指本地，零 CDN）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
@@ -47,7 +47,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 ```text
 zola-sep/
 ├─ theme.toml                  # 主题元数据与 [extra.sep] 默认值
-├─ sep-site.toml               # 演示站身份（品牌、导航、仓库、编辑入口）
+├─ site.toml                   # 演示站身份（品牌、导航、仓库、编辑入口、语言名）
 ├─ templates/
 │  ├─ base.html                # 有导航骨架；布局开关计算与扩展 block
 │  ├─ base-bare.html           # 无导航骨架（404 等独立页）
@@ -64,14 +64,18 @@ zola-sep/
 │  └─ partials/                # head/head-assets/scripts/header/local-nav/sidebar/toc/
 │                              # entry-meta/doc-footer/footer/search
 ├─ static/
-│  ├─ sep-i18n/{zh,en}.toml    # 主题默认词典（站点根 i18n/ 可只写差量覆盖）
+│  ├─ sep-i18n/{zh,en}.toml    # 主题核心词典（站点根 i18n/ 可只写差量覆盖）
+│  ├─ sep-i18n/presets/<preset>/{zh,en}.toml  # 预设词典层（仅启用 presets 时加载）
 │  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
 │  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot,copy-code,zoom}.js
 │  ├─ js/medium-zoom.min.js    # 图片缩放（medium-zoom 1.1.2，MIT）
 │  ├─ fonts/                   # 霞鹜文楷 GB／等宽 GB、Source Sans Pro 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
-├─ scripts/                    # check-i18n.sh、check-site.py、snapshot.py、fixture-build.sh
-├─ tools/audit/                # Rust 产物审计器（外联/SRI/alt/h1/id/锚点）
+├─ contracts/hooks.md          # 主题内容钩子契约（构建器输出的类/属性）
+├─ tools/Cargo.toml            # Rust 工具链 workspace（sepctl）
+├─ tools/sepctl/               # check-site/i18n/theme-contract/fixtures/snapshot/
+│                              # audot/metrics/budgets/browser 等子命令
+├─ tests/                      # 浏览器 allowlist、夹具与 vendor axe
 ├─ content/                    # 演示站内容（安装主题时不复制）
 └─ zola.toml                   # 演示站引擎配置
 ```
@@ -107,11 +111,12 @@ sidebar_source = ""
 csp = false
 ```
 
-站点根目录另放 `sep-site.toml`（与 `zola.toml` 同级，见下节）。主题用 Zola 官方
-`load_data(path="sep-site.toml", required=false)` 读取，文件缺失时退到 `config.title`。
+站点根目录另放 `site.toml`（与 `zola.toml` 同级，见下节）。主题用 Zola 官方
+`load_data(path="site.toml", required=false)` 读取；缺失时回退 1.x 兼容名
+`sep-site.toml`，再缺失时退到 `config.title`。
 
 主题使用不需要 Node、npm 或 Bun：CSS 与 JS 都是原生静态文件，没有打包步骤，站点只需要
-Zola 0.23.6。主题仓自带的校验脚本用 bash 编写，只在维护主题或站点 CI 时运行。
+Zola 0.23.6。主题的校验与浏览器测试都在 `tools/sepctl`（Rust），只在维护主题或站点 CI 时运行。
 
 搜索框在构建后读取 Pagefind 索引。在 `zola build` 之后运行 Pagefind 二进制即可：
 
@@ -167,7 +172,7 @@ Pagefind 升级时碎掉，而碎掉的守卫比没有守卫更糟（会训练�
 （下载 → sha256 校验 → 解压 → 安装 → 断言版本与钉值一致）；版本与钉值只写在两份
 workflow 的 `env:` 里，由 `sepctl vendor-pins --check` 守着不许漂移。
 
-## 站点身份（sep-site.toml）
+## 站点身份（site.toml）
 
 品牌、导航、仓库、编辑入口与分享图属于站点身份，不写进主题，也不写进 Zola 引擎配置。
 文件按键分组：单值键在前，本地化表其次，导航数组最后；未写的可选键取主题内置缺省。
@@ -209,23 +214,29 @@ labels = { zh = "分类目录" }
 | ---- | ---- |
 | `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language`，再缺回退 `config` |
 | `github` / `license` / `logo` / `logo_dark` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `logo_dark` 同时存在时按明暗主题切换；`logo`／`og_image` 是 `static/` 内路径或绝对 URL；`license` 显示在页脚 |
+| `language_labels` | 可选表：语言码 → 该语言自称（如 `zh = "简体中文"`）；缺省回退 i18n 的 `lang_<code>`，再缺回退语言码本身 |
 | `[[nav]]` | `labels`（本地化表）、`key`（翻译键兜底）或 `text`；`path`（`@/` 页）或 `url`；`langs` 限定语言；`items` 下拉分组（可嵌套、可给子项 `target` / `active_match`） |
+| `[build]` | 站点构建器显示文案（`summary_title`、`home_fallback_title`、`supplement_suffix`、`date_formats`、`reference_note_marker`）；主题不消费，供站点构建器 `--site` 读取 |
 
 `[[nav]]` 每项至少要有 `path` 或 `url`；找不到页面且没有回退时该项不渲染。
 
 ## i18n 契约
 
-主题默认词典在 `static/sep-i18n/zh.toml`、`static/sep-i18n/en.toml`。站点在根目录
-`i18n/<lang>.toml` **只写需要改的键**即可，不用整份复制。
+主题默认词典在 `static/sep-i18n/zh.toml`、`static/sep-i18n/en.toml`。预设专属文案放
+`static/sep-i18n/presets/<preset>/{zh,en}.toml`，只在 `[extra.sep].preset` 非空时加载。
+站点在根目录 `i18n/<lang>.toml` **只写需要改的键**即可，不用整份复制。
 
 合并顺序（低 → 高）：
 
-1. `static/sep-i18n/en.toml`（主题兜底）
-2. `static/sep-i18n/<default_language>.toml`（主题默认语言）
-3. `static/sep-i18n/<lang>.toml`（主题当前语言）
-4. `i18n/en.toml`（站点兜底）
-5. `i18n/<default_language>.toml`（站点默认语言）
-6. `i18n/<lang>.toml`（站点当前语言）
+1. `static/sep-i18n/en.toml`（主题核心兜底）
+2. `static/sep-i18n/<default_language>.toml`（主题核心默认语言）
+3. `static/sep-i18n/<lang>.toml`（主题核心当前语言）
+4. `static/sep-i18n/presets/<preset>/en.toml`（预设兜底，`preset` 非空时）
+5. `static/sep-i18n/presets/<preset>/<default_language>.toml`
+6. `static/sep-i18n/presets/<preset>/<lang>.toml`
+7. `i18n/en.toml`（站点兜底）
+8. `i18n/<default_language>.toml`（站点默认语言）
+9. `i18n/<lang>.toml`（站点当前语言）
 
 `load_data` 会按“站点根 → 站点 static → 主题 static”的顺序找文件，所以主题词典与站点差量
 用不同路径分开取；站点把主题装到任何目录名都不影响。`anchor-link.html` 的上下文没有 `config`，
@@ -255,16 +266,20 @@ labels = { zh = "分类目录" }
 | `[extra.sep].site_title` | 布尔 | `true` | `false` 只显示 logo，不显示品牌文字 |
 | `[extra.sep].edit_link` | 布尔 | `true` | 编辑此页链接；逐页 `[extra].edit_link = false` 关闭 |
 | `[extra.sep].last_updated` | 布尔 | `true` | 更新时间；逐页 `[extra].last_updated = false` 关闭 |
-| `[extra.sep].og_image` | 字符串 | `""` | 页面级分享图缺省值；优先页面 `[extra].image`，其次 `sep-site.toml` 的 `og_image` |
+| `[extra.sep].og_image` | 字符串 | `""` | 页面级分享图缺省值；优先页面 `[extra].image`，其次 `site.toml` 的 `og_image` |
 | `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；留空回退同语言首页 |
 | `[extra.sep].csp` | 布尔 | `false` | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
-| `[extra.sep].math` | 布尔 | `true` | 数学：`math.js` 检测到 `.sep-math` 或 `$...$` 后才加载 MathJax；页面/分区可覆盖 |
+| `[extra.sep].allowed_schemes` | 字符串 | `"https?,mailto,tel"` | 导航/TOC 链接允许的 scheme 正则片段（逗号分隔） |
+| `[extra.sep].search_result_limit` | 整数 | `20` | 搜索页最多展示的结果数 |
+| `[extra.sep].search_max_pages` | 整数 | `10` | 单次查询最多向 Pagefind 取多少页数据 |
+| `[extra.sep].csp_extra` | 字符串 | `""` | 追加到 meta CSP content 末尾的指令（可信站点配置） |
+| `[extra.sep].math` | 布尔 | `false` | 数学：`math.js` 检测到 `.sep-math` 或 `$...$` 后才加载 MathJax；页面/分区可覆盖 |
 | `[extra.sep].lightbox` | 布尔 | `true` | 图片缩放（medium-zoom）；链接图片与 `data-no-zoom` 不接管；页面/分区可覆盖 |
 | `[extra.sep].copy_code` | 布尔 | `true` | 代码块复制按钮；页面/分区可覆盖 |
 | `[extra.sep].integrity` | 布尔 | `true` | 本地 CSS/JS 的 SRI（sha384）；CDN 或反代改写资源时设为 `false` |
-| `[extra.sep].pagefind` | 布尔 | `true` | 未生成 Pagefind 索引的站点设为 `false`，不渲染搜索框与搜索脚本 |
-| `[extra.sep].outline_level` | 布尔/整数/数组/字符串 | — | `outline` 的 2.0 规范名；1.x 同时接受，同名时 `outline` 优先 |
-| `[extra.sep].i18n.<lang>` | 表 | — | 词典之上的最高优先文案层；键必须是词典已知键（`check-i18n.sh` 校验） |
+| `[extra.sep].pagefind` | 布尔 | `false` | 未生成 Pagefind 索引的站点设为 `false`，不渲染搜索框与搜索脚本 |
+| `[extra.sep].outline_level` | 布尔/整数/数组/字符串 | — | `outline` 的 1.x 兼容别名；同名时 `outline` 优先 |
+| `[extra.sep].i18n.<lang>` | 表 | — | 词典之上的最高优先文案层；键必须是词典已知键（`sepctl i18n` 校验） |
 | `[languages.<code>].title/description` | 字符串 | — | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
 | `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
 
@@ -286,7 +301,7 @@ labels = { zh = "分类目录" }
 - 界面文案用 `static/sep-i18n/*.toml` 词典而不是 `[extra.i18n.<lang>]`：词典支持主题与站点的
   六层差量合并，且 `anchor-link.html` 的上下文没有 `config`，只有 `load_data` 能读到默认词典；
   上游的 `[extra.i18n.*]` 依赖 `config`，标题锚点文案只能写死。
-- 站点身份仍放独立的 `sep-site.toml`：身份属于站点数据而非引擎配置，文件缺失时主题可回退
+- 站点身份仍放独立的 `site.toml`：身份属于站点数据而非引擎配置，文件缺失时主题可回退
   `config.title` / `config.description` 独立使用。
 - 已引入上游的 `math` / `lightbox` / `copy_code` / `integrity` / `pagefind` 开关，语义按本地实现：
   数学仍由 `math.js` 运行期检测后按需加载，`math` 只控制是否允许加载；`pagefind` 控制搜索
@@ -319,7 +334,7 @@ labels = { zh = "分类目录" }
 
 ## 分析（Google Analytics 4）
 
-默认关闭，未配置时不向 Google 发任何请求。在站点根 `sep-site.toml` 增加：
+默认关闭，未配置时不向 Google 发任何请求。在站点根 `site.toml` 增加：
 
 ```toml
 [analytics]
@@ -329,7 +344,7 @@ respect_dnt = true          # 可选：尊重 Do Not Track / Global Privacy Cont
 send_page_view = true       # 可选：false 关闭自动 page_view
 ```
 
-也兼容 Zola 生态常见的 `zola.toml` `[extra.analytics]`（`service` / `id`）；`sep-site.toml` 优先。
+也兼容 Zola 生态常见的 `zola.toml` `[extra.analytics]`（`service` / `id`）；`site.toml` 优先。
 主题输出 `meta[name="sep-analytics"]` 与自托管 `static/js/analytics.js`，**不输出内联脚本**；
 `analytics.js` 读取该 meta 后加载官方 gtag.js（`preconnect` + `async` + `gtag("config", id)`）。
 ID 格式不合法时整段不输出，未配置时不向 Google 发任何请求。
@@ -385,6 +400,8 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 
 ## 覆盖与扩展
 
+内容构建器与主题之间的 DOM 钩子（数学公式隔离、文献标记、`data-pagefind-body`、TOC 分组 key 本地化）见 [contracts/hooks.md](contracts/hooks.md)。
+
 Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。
 优先用 `base.html` 提供的 block，而不是复制整份骨架：
 
@@ -421,8 +438,11 @@ zola build                       # 演示站
 zola check --skip-external-links # 站内链接
 
 S='cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --'
-$S check-site sep-site.toml      # sep-site.toml 身份契约
-$S i18n                          # 词典键集与模板引用
+$S check-site site.toml          # site.toml 身份契约（缺省回退 sep-site.toml）
+$S i18n                          # 核心+预设词典键集与模板引用
+$S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
+$S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言
+$S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查
 $S snapshot                      # 结构片段快照（--update 重写）
 $S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏等 17 个用例
 $S jsonld                        # JSON-LD 转义
@@ -439,6 +459,8 @@ $S gates --leg linux --run --except browser   # 一次跑完整条文本门禁�
 ```sh
 cargo install pagefind --features extended --locked   # 必须是 extended：标准版没有中日韩分词
 $S browser --target local --build --fail-on serious
+# 站点可覆盖 axe / allowlist / 产物目录：
+$S browser --target local --public themes/zola-sep/public --axe themes/zola-sep/tests/vendor/axe-core/axe.min.js --allowlist themes/zola-sep/tests/browser/allowlist.toml
 $S browser --fixture-dir tests/browser/fixtures       # 负向夹具：应 exit 1
 $S browser-merge reports/browser-mobile.json reports/browser-desktop.json --out reports/browser-merged
 ```
@@ -450,8 +472,7 @@ $S browser-merge reports/browser-mobile.json reports/browser-desktop.json --out 
 
 主题与部署链只依赖 `cargo` / `zola` / `pagefind` / `git`。唯一的例外是 GitHub 官方 action
 内部使用的 Node 运行时——它属于 CI 平台实现，不进入主题产物，也不需要站点安装任何 JS 工具链。
-早先壳仓的 Bun/Playwright 质量工作流已由本仓的 Rust 套件取代；迁移方案见
-`docs/2026-12-12-audit/PLAN-debun-taophilosophy.md`。
+壳仓的浏览器 QA 也使用本仓的 Rust 套件（`sepctl browser`），不再安装 Bun / Playwright。
 
 不需要数学公式的下游站点可裁剪随主题分发的 17 MB MathJax：
 
@@ -466,17 +487,17 @@ $S prune --target public --mathjax --yes    # 真删（目标必须是构建产�
 
 ## 信任边界（安全）
 
-主题的安全模型假设：**模板、`sep-site.toml`、`zola.toml`、内容 front matter 与 `i18n/` 由站点维护者控制**；
+主题的安全模型假设：**模板、`site.toml`、`zola.toml`、内容 front matter 与 `i18n/` 由站点维护者控制**；
 只有“内容正文”可能来自更宽的作者群。据此划界：
 
 | 输入 | 承载 | 处理 |
 | ---- | ---- | ---- |
 | 页面/分区正文 | `page.content`、`section.content` | `| safe` 直出（Zola 先解析 CommonMark，原始 HTML 本就允许）；不可信正文等于允许任意 HTML，需在内容流程侧约束作者 |
 | `pubinfo`、`figure` 块 body | front matter / 组件 body | `| safe`（已在模板注释标明）；同上 |
-| 站点身份 URL | `sep-site.toml` 的 `github`/`edit_base`/`logo`/`og_image`/`nav.url` | 模板直出 `href`/`src`；`check-site.py` 限定 http/https/mailto/tel 或相对路径 |
-| i18n 文案 | `static/sep-i18n/*.toml`、站点 `i18n/*.toml` | Tera 自动转义；`head.html` 注入 CSS 变量前由 `check-i18n.sh` 禁止引号/反斜杠/换行 |
+| 站点身份 URL | `site.toml` 的 `github`/`edit_base`/`logo`/`og_image`/`nav.url` | 模板直出 `href`/`src`；`sepctl check-site` 限定 http/https/mailto/tel 或相对路径 |
+| i18n 文案 | `static/sep-i18n/*.toml`、`static/sep-i18n/presets/**`、站点 `i18n/*.toml` | Tera 自动转义；`head.html` 注入 CSS 变量前由 `sepctl i18n` 禁止引号/反斜杠/换行 |
 | 语言码 | `zola.toml` `[languages.*]` | 参与 `load_data("i18n/" ~ lang ~ ".toml")` 路径拼接；Zola 校验语言码，站点不应写入 `../` |
-| 第三方产物 | `static/mathjax/**`、`static/js/littlefoot.js`、`static/js/medium-zoom.min.js`、`static/fonts/**` | 由 `THIRD-PARTY.lock` + `verify-third-party-lock.py` 钉版；升级时同步更新锁 |
+| 第三方产物 | `static/mathjax/**`、`static/js/littlefoot.js`、`static/js/medium-zoom.min.js`、`static/fonts/**` | 由 `THIRD-PARTY.lock` + `sepctl lock` 钉版；升级时同步更新锁 |
 
 `CSP` 不能替代输出编码：它拦的是“已注入脚本的执行”，不阻止 HTML 注入本身；上表的 `| safe` 边界仍需内容侧自律。
 

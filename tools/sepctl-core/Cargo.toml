@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+percent-encoding = "2"
 regex = "1.13.2"
 scraper = "0.29.0"
 serde = { version = "1.0.230", features = ["derive"] }

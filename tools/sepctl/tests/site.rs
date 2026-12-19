@@ -64,14 +64,14 @@ fn run(file: &Path) -> (i32, String, String) {
 fn accepts_repository_site_file() {
     // 集成测试的 cwd 是 package 目录（tools/sepctl），仓库根要往上两级；
     // `check_file` 会拒绝任何含 `..` 的路径（对齐旧脚本），所以先规范化。
-    let file = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sep-site.toml"))
-        .expect("sep-site.toml 必须存在");
+    let file = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site.toml"))
+        .expect("site.toml 必须存在");
     let (code, stdout, stderr) = run(&file);
     assert_eq!(code, 0, "stderr={stderr}");
     assert!(
         stdout
             .trim_end()
-            .ends_with("sep-site.toml 校验通过：3 个顶层导航项"),
+            .ends_with("site.toml 校验通过：3 个顶层导航项"),
         "{stdout}"
     );
 }
