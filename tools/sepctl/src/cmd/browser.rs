@@ -313,6 +313,24 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
                         load.nojs.len(),
                         load.layout.len()
                     );
+                    for failure in &load.verdict.network_failures {
+                        println!(
+                            "    - 网络（{}）：{} {}",
+                            failure.rule, failure.error_text, failure.url
+                        );
+                    }
+                    for entry in &load.verdict.log_errors {
+                        println!(
+                            "    - 日志（{}）：{} {}",
+                            entry.level, entry.text, entry.url
+                        );
+                    }
+                    for entry in &load.verdict.console_errors {
+                        println!(
+                            "    - console（{}）：{} {}",
+                            entry.kind, entry.text, entry.url
+                        );
+                    }
                 }
             }
             if !report.perf.is_empty() {

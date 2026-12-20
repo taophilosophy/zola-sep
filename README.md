@@ -98,6 +98,12 @@ insert_anchor_links = "right"
 external_links_class = "external-link"   # 外链图标
 github_alerts = true                     # 提示块
 
+# 语法高亮：Zola 在产物根生成 giallo-light.css / giallo-dark.css；主题 head 引用它们。
+[markdown.highlighting]
+style = "class"
+light_theme = "github-light-high-contrast"
+dark_theme = "github-dark"
+
 # 主题行为：下面是全部选项的写法；未写的键取 theme.toml 的默认值。
 [extra.sep]
 outline = [2, 3]        # false、数字、[min, max] 或 "deep"
