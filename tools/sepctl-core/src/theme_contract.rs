@@ -16,7 +16,7 @@
 //!      再在其中找 `sep_cfg.<key>` / `config.extra.sep.<key>`。这样
 //!      `{% include "sep_cfg.xxx" %}` 这类字面量不会被当成读取。
 //!
-//! ## 八条规则
+//! ## 规则（E01–E15）
 //!
 //! | 码 | 判据 |
 //! | --- | --- |
@@ -28,6 +28,13 @@
 //! | E06 | `[extra.sep]` 出现 schema 白名单外的键（防 `pagefnd` 这类拼错） |
 //! | E07 | README 配置表的键集 ≠ `[extra.sep]` 键集（`outline_level` 作为别名豁免） |
 //! | E08 | 出现动态键 `sep_cfg[expr]` / `config.extra.sep[expr]`，无法静态校验 |
+//! | E09 | README 配置表的默认值列与 `theme.toml` 不一致 |
+//! | E10 | 演示 `zola.toml` 的 `[extra.sep]` 出现 schema 白名单外的键 |
+//! | E11 | 演示 `zola.toml` 的 `[extra.sep]` 没列出全部选项 |
+//! | E12 | `allowed_schemes` 的 token 不在允许集（`http`／`https`／`https?`／`mailto`／`tel`） |
+//! | E13 | `csp_extra` 含双引号、反斜杠或控制字符 |
+//! | E14 | `sidebar_source` 不是安全相对路径（拒 `..`、反斜杠、空白、控制字符） |
+//! | E15 | `preset` 名不在 `[A-Za-z0-9_-]` 或缺少 `static/sep-i18n/presets/<preset>/{zh,en}.toml` |
 
 use crate::format::Finding;
 use crate::Error;
@@ -260,6 +267,151 @@ impl Paths {
 /// 校验仓库根下的主题契约。
 pub fn check(root: &Path) -> Result<Report, Error> {
     check_paths(&Paths::under(root))
+}
+
+/// `allowed_schemes` 的 token 允许集（逗号分隔，正则片段写法）。
+///
+/// 模板把逗号换成 `|` 后拼进 `^(...):`：token 不在表内会静默放宽链接 scheme 白名单
+/// （`javascript:` 也能过），甚至让正则非法（合法但会构建失败）。
+const ALLOWED_SCHEME_TOKENS: &[&str] = &["http", "https", "https?", "mailto", "tel"];
+
+/// 返回 `allowed_schemes` 文本里不在允许集内的 token。
+fn bad_scheme_tokens(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for token in text.split(',') {
+        let token = token.trim();
+        if token.is_empty() || !ALLOWED_SCHEME_TOKENS.contains(&token.to_ascii_lowercase().as_str()) {
+            out.push(token.to_string());
+        }
+    }
+    out
+}
+
+/// `csp_extra` 是否会破坏 meta 属性或 CSP：双引号、反斜杠、控制字符一律拒。
+fn csp_extra_is_safe(text: &str) -> bool {
+    !text.chars().any(|c| c == '"' || c == '\\' || c.is_control())
+}
+
+/// `sidebar_source` 只允许安全相对路径（`[A-Za-z0-9_-]` 与 `/`）：拒 `..`、反斜杠、空白、控制符。
+fn sidebar_source_is_safe(text: &str) -> bool {
+    if text.chars().any(|c| c.is_control() || c.is_whitespace()) || text.contains('\\') {
+        return false;
+    }
+    for part in text.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return false;
+        }
+        if part
+            .chars()
+            .any(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// `preset` 名白名单（字符级）。
+fn preset_name_is_safe(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+}
+
+/// 校验 `[extra.sep]` 的安全相关选项值（E12–E15）。`theme.toml` 与演示 `zola.toml` 共用。
+fn check_option_values(sep: &toml::Table, label: &str, root: &Path, report: &mut Report) {
+    if let Some(value) = sep.get("allowed_schemes") {
+        if let Some(text) = value.as_str() {
+            if text.trim().is_empty() {
+                report.findings.push(Finding::error(
+                    format!("theme-contract/E12:allowed_schemes:{label}"),
+                    format!("E12 {label} 的 allowed_schemes 不能为空"),
+                ));
+            } else {
+                for token in bad_scheme_tokens(text) {
+                    report.findings.push(Finding::error(
+                        format!("theme-contract/E12:allowed_schemes:{label}"),
+                        format!(
+                            "E12 {label} 的 allowed_schemes 含不允许的 token {token:?}（允许集：{}）",
+                            ALLOWED_SCHEME_TOKENS.join(", ")
+                        ),
+                    ));
+                }
+            }
+        } else {
+            report.findings.push(Finding::error(
+                format!("theme-contract/E12:allowed_schemes:{label}"),
+                format!("E12 {label} 的 allowed_schemes 必须是字符串"),
+            ));
+        }
+    }
+    if let Some(value) = sep.get("csp_extra") {
+        if let Some(text) = value.as_str() {
+            if !csp_extra_is_safe(text) {
+                report.findings.push(Finding::error(
+                    format!("theme-contract/E13:csp_extra:{label}"),
+                    format!("E13 {label} 的 csp_extra 不得含双引号、反斜杠或控制字符"),
+                ));
+            }
+        } else {
+            report.findings.push(Finding::error(
+                format!("theme-contract/E13:csp_extra:{label}"),
+                format!("E13 {label} 的 csp_extra 必须是字符串"),
+            ));
+        }
+    }
+    if let Some(value) = sep.get("sidebar_source") {
+        if let Some(text) = value.as_str() {
+            if !text.is_empty() && !sidebar_source_is_safe(text) {
+                report.findings.push(Finding::error(
+                    format!("theme-contract/E14:sidebar_source:{label}"),
+                    format!(
+                        "E14 {label} 的 sidebar_source 只允许 [A-Za-z0-9_-] 的相对路径（拒 ..、反斜杠、空白与控制字符）"
+                    ),
+                ));
+            }
+        } else {
+            report.findings.push(Finding::error(
+                format!("theme-contract/E14:sidebar_source:{label}"),
+                format!("E14 {label} 的 sidebar_source 必须是字符串"),
+            ));
+        }
+    }
+    if let Some(value) = sep.get("preset") {
+        if let Some(text) = value.as_str() {
+            let preset = text.trim();
+            if !preset.is_empty() {
+                if !preset_name_is_safe(preset) {
+                    report.findings.push(Finding::error(
+                        format!("theme-contract/E15:preset:{label}"),
+                        format!("E15 {label} 的 preset 名 {preset:?} 只允许 [A-Za-z0-9_-]"),
+                    ));
+                } else {
+                    for lang in ["zh", "en"] {
+                        let p = root
+                            .join("static")
+                            .join("sep-i18n")
+                            .join("presets")
+                            .join(preset)
+                            .join(format!("{lang}.toml"));
+                        if !p.is_file() {
+                            report.findings.push(Finding::error(
+                                format!("theme-contract/E15:preset:{label}"),
+                                format!(
+                                    "E15 {label} 的 preset={preset} 缺少词典 static/sep-i18n/presets/{preset}/{lang}.toml"
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
+        } else {
+            report.findings.push(Finding::error(
+                format!("theme-contract/E15:preset:{label}"),
+                format!("E15 {label} 的 preset 必须是字符串"),
+            ));
+        }
+    }
 }
 
 /// 按显式路径校验主题契约。
@@ -527,8 +679,14 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
                     ));
                 }
             }
+            let demo_root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
+            check_option_values(demo_sep, "zola.toml", &demo_root, &mut report);
         }
     }
+
+    // ── E12–E15 theme.toml 的安全相关选项值 ────────────────────────────────
+    let root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
+    check_option_values(&sep, "theme.toml", &root, &mut report);
 
     Ok(report)
 }
@@ -1001,5 +1159,29 @@ mod tests {
             Literal::from_toml(&toml::Value::Boolean(false)),
             Literal::Bool(false)
         );
+    }
+
+    #[test]
+    fn option_value_validators() {
+        assert!(bad_scheme_tokens("https?,mailto,tel").is_empty());
+        assert!(bad_scheme_tokens("http, https , mailto").is_empty());
+        assert_eq!(
+            bad_scheme_tokens("https?,javascript"),
+            vec!["javascript".to_string()]
+        );
+        assert_eq!(bad_scheme_tokens("").len(), 1);
+        assert!(csp_extra_is_safe(""));
+        assert!(csp_extra_is_safe("img-src 'self'"));
+        assert!(!csp_extra_is_safe("a\"b"));
+        assert!(!csp_extra_is_safe("a\\b"));
+        assert!(!csp_extra_is_safe("a\nb"));
+        assert!(sidebar_source_is_safe("nav"));
+        assert!(sidebar_source_is_safe("sidebar/v2"));
+        assert!(!sidebar_source_is_safe("../etc"));
+        assert!(!sidebar_source_is_safe("a\\b"));
+        assert!(!sidebar_source_is_safe("a b"));
+        assert!(preset_name_is_safe("sep-cn"));
+        assert!(!preset_name_is_safe("sep/cn"));
+        assert!(!preset_name_is_safe("sep cn"));
     }
 }

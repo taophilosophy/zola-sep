@@ -14,13 +14,16 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   upstream:
     name: 最新 Zola 兼容性
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # 本作业安装并运行不钉版的上游 Zola：只持 contents: read；开 issue 的
+    # issues: write 另放 upstream-alert 作业（不运行上游二进制）。
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,14 +43,25 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          zola build && zola check --skip-external-links
-          echo "status=$?" >> "$GITHUB_OUTPUT"
+          status=0
+          zola build && zola check --skip-external-links || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
+  upstream-alert:
+    name: 上游兼容失败开 issue
+    needs: upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    if: ${{ always() && needs.upstream.result == 'failure' }}
+    steps:
       - name: 失败则开 issue
-        if: failure() && steps.check.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.upstream.outputs.version }}
         shell: bash
         run: |
           gh issue create \
@@ -59,6 +73,9 @@ jobs:
     name: 线上站点存活与关键资源
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: 演示站与主阅读站冒烟
         id: smoke

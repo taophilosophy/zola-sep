@@ -261,7 +261,7 @@ labels = { zh = "分类目录" }
 
 | 键 | 类型 | 默认值 | 说明 |
 | ---- | ---- | ------ | ---- |
-| `[extra.sep].preset` | 字符串 | `""` | `""` 纯通用文档主题；`"sep-cn"` 启用 SEP 词条语义（作者/版次/JSON-LD） |
+| `[extra.sep].preset` | 字符串 | `""` | `""` 纯通用文档主题；`"sep-cn"` 启用 SEP 词条语义（作者/版次/JSON-LD）；非空时须有 `static/sep-i18n/presets/<preset>/{zh,en}.toml`（E15） |
 | `[extra.sep].nav_mode` | 字符串 | `"auto"` | 侧栏数据源：`auto`（有目录数据用数据，否则 section 树）／`data`／`section` |
 | `[extra.sep].toc_per_doc` | 布尔 | `true` | 优先按顶层目录读 `toc.doc.<doc_key>[.<lang>].json`；`false` 只用全站文件 |
 | `[extra.sep].breadcrumbs` | 布尔 | `true` | 面包屑（由 `page.ancestors` 生成）；逐页 `[extra].breadcrumbs = false` 关闭 |
@@ -274,12 +274,12 @@ labels = { zh = "分类目录" }
 | `[extra.sep].edit_link` | 布尔 | `true` | 编辑此页链接；逐页 `[extra].edit_link = false` 关闭 |
 | `[extra.sep].last_updated` | 布尔 | `true` | 更新时间；逐页 `[extra].last_updated = false` 关闭 |
 | `[extra.sep].og_image` | 字符串 | `""` | 页面级分享图缺省值；优先页面 `[extra].image`，其次 `site.toml` 的 `og_image` |
-| `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；留空回退同语言首页 |
+| `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；留空回退同语言首页；只允许 `[A-Za-z0-9_-]` 相对路径（E14） |
 | `[extra.sep].csp` | 布尔 | `false` | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
-| `[extra.sep].allowed_schemes` | 字符串 | `"https?,mailto,tel"` | 导航/TOC 链接允许的 scheme 正则片段（逗号分隔） |
+| `[extra.sep].allowed_schemes` | 字符串 | `"https?,mailto,tel"` | 导航/TOC 链接允许的 scheme 正则片段（逗号分隔）；token 只允许 `http`／`https`／`https?`／`mailto`／`tel`（`theme-contract` E12 校验） |
 | `[extra.sep].search_result_limit` | 整数 | `20` | 搜索页最多展示的结果数 |
 | `[extra.sep].search_max_pages` | 整数 | `10` | 单次查询最多向 Pagefind 取多少页数据 |
-| `[extra.sep].csp_extra` | 字符串 | `""` | 追加到 meta CSP content 末尾的指令（可信站点配置） |
+| `[extra.sep].csp_extra` | 字符串 | `""` | 追加到 meta CSP content 末尾的指令（可信站点配置）；不得含双引号、反斜杠或控制字符（E13） |
 | `[extra.sep].math` | 布尔 | `false` | 数学：`math.js` 检测到 `.sep-math` 或 `$...$` 后才加载 MathJax；页面/分区可覆盖 |
 | `[extra.sep].lightbox` | 布尔 | `true` | 图片缩放（medium-zoom）；链接图片与 `data-no-zoom` 不接管；页面/分区可覆盖 |
 | `[extra.sep].copy_code` | 布尔 | `true` | 代码块复制按钮；页面/分区可覆盖 |

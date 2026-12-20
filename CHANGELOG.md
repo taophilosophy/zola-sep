@@ -34,6 +34,15 @@
 - `--no-js` 静态可读性断言校准：面包屑只要求正文页（分区页按设计没有）、TOC 只在正文有
   带 `id` 的 2–6 级标题时要求、侧栏链接下限降至 1 个；CI 的 mobile 分片增跑一张视口的
   `--no-js` 断言（此前无门禁在跑，全量 372 格会误红 144 格）。
+- `theme-contract` 新增 E12–E15：`allowed_schemes` token 白名单、`csp_extra` 字符拒、
+  `sidebar_source` 路径格式、`preset` 名与预词典存在性（`theme.toml` 与演示 `zola.toml` 同验）。
+- `compat.yml` 权限收窄：顶层只 `contents: read`；`issues: write` 仅授 `upstream-alert`／
+  `live-sites` 两个不跑上游二进制的作业；上游构建失败时 `check` 步真正以非零退出（旧写法
+  `echo status` 让步骤恒成功，开 issue 的 `failure()` 条件永不成立）。
+- 新增 `.github/workflows/pins.yml`（每周一 04:43 UTC ＋ 手动）：核验 action 钉版（40 位小写
+  hex）与注释所标上游 tag 的对应（注解标签解包到 commit；`# stable` 只输出 note）。
+- 三处漂移钉版按核验结果归位：`actions/upload-pages-artifact` → `184611a…`（v5 当前提交）、
+  `actions/download-artifact` → `018cc2c…`（v6.0.0 tag）、`dtolnay/rust-toolchain` → `e3de266…`（stable 当前）。
 
 ## [2.0.1] - 2026-12-14
 
