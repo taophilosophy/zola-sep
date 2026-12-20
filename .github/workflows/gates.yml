@@ -201,6 +201,16 @@ jobs:
             --viewport ${{ matrix.viewports }} \
             --out reports/browser-${{ matrix.shard }}.json
 
+      - name: 禁用 JS 静态可读性（no-js 断言）
+        # 只在 mobile 分片带它：no-js 断言读的是 DOM.getOuterHTML，HTML 与视口/主题无关，
+        # 一张视口即可覆盖全部页；两张分片都跑只会把浏览器作业时长翻倍。
+        if: matrix.shard == 'mobile'
+        run: |
+          cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --features browser -- \
+            browser --target local --build --no-js --fail-on serious \
+            --viewport 1280x900 --theme light \
+            --out reports/browser-nojs.json
+
       - name: 上传分片报告
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

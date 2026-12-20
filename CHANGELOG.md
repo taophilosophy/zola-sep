@@ -31,6 +31,9 @@
   （`math`/`pagefind` 为 `false`）与过时脚本引用修正。
 - `config.extra.sep` 缺表时读 `allowed_schemes`／`integrity` 报错：`head-assets`、
   `components/util`、`components/sidebar-data` 先以空表兜底。
+- `--no-js` 静态可读性断言校准：面包屑只要求正文页（分区页按设计没有）、TOC 只在正文有
+  带 `id` 的 2–6 级标题时要求、侧栏链接下限降至 1 个；CI 的 mobile 分片增跑一张视口的
+  `--no-js` 断言（此前无门禁在跑，全量 372 格会误红 144 格）。
 
 ## [2.0.1] - 2026-12-14
 

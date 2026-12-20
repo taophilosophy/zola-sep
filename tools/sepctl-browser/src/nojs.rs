@@ -28,8 +28,9 @@ pub struct NoJsFailure {
 /// （404 走 base-bare，本函数对它只判 main 存在）。
 const MIN_MAIN_TEXT: usize = 40;
 
-/// 侧栏链接数的下限。三个是"至少看得出这是一份目录"的保守值。
-const MIN_SIDEBAR_LINKS: usize = 3;
+/// 侧栏链接数的下限：有侧栏就必须至少有一个可点链接。小卷目录只有两个条目是正常的
+/// （如只有 ref-one / ref-two 两页的演示卷），不能拿"三个"去误杀。
+const MIN_SIDEBAR_LINKS: usize = 1;
 
 /// 跑六条断言。
 #[must_use]
@@ -51,6 +52,16 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     let has_aside = body_classes
         .split_whitespace()
         .any(|name| name == "has-aside");
+    // 带显式 id 的 2–6 级标题是"该有页内大纲"的判据（与模板的 has_outline 同源：只有
+    // 正文标题进 Zola 的 toc_source；section.html 自生成的 h2（条目/子卷）没有 id，不产生 TOC）。
+    let has_outline_heads = document
+        .select(&sel("h2[id], h3[id], h4[id], h5[id], h6[id]"))
+        .next()
+        .is_some();
+    // 正文页 = page.html 的 article.sep-entry；分区页（section.html）带 sep-section 类，
+    // 按设计不引入面包屑。
+    let is_page = document.select(&sel("article.sep-entry")).next().is_some()
+        && document.select(&sel("article.sep-section")).next().is_none();
 
     // ① 正文段落文本非空：main 里至少一个 <p> 有实质文字，且整体文本够长。
     let main_text: String = document
@@ -134,8 +145,8 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
         }
     }
 
-    // ⑤ 本页 TOC 静态可读：该有右栏的页面，TOC 里必须有锚点。
-    if has_aside {
+    // ⑤ 本页 TOC 静态可读：该有右栏且正文有带 id 标题（2–6 级）的页面，TOC 里必须有锚点。
+    if has_aside && has_outline_heads {
         let anchors = document.select(&sel(".sep-toc a")).count();
         if anchors == 0 {
             failures.push(NoJsFailure {
@@ -145,8 +156,8 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
         }
     }
 
-    // ⑥ 面包屑：正文页必须有（首页与 404 按设计没有）。
-    if !is_home && !is_404 && document.select(&sel(".sep-breadcrumbs")).next().is_none() {
+    // ⑥ 面包屑：正文页必须有（分区页、首页与 404 按设计没有）。
+    if is_page && document.select(&sel(".sep-breadcrumbs")).next().is_none() {
         failures.push(NoJsFailure {
             rule: "nojs/breadcrumbs".to_string(),
             detail: "正文页缺少面包屑".to_string(),
@@ -181,13 +192,16 @@ mod tests {
 <nav class="sep-breadcrumbs" aria-label="面包屑"><ol><li>首页</li></ol></nav>
 <aside class="sep-sidebar"><a href="/a">a</a><a href="/b">b</a><a href="/c">c</a></aside>
 <main>
+  <article class="sep-entry">
   <h1>标题</h1>
-  <p>这是一段足够长的正文段落，用来证明静态可读性。</p>
-  <p>第二段也足够长，确保总长度高于阈值。</p>
+  <h2 id="sec">小节</h2>
+  <p>This is a sufficiently long paragraph that proves static readability without scripts.</p>
+  <p>The second paragraph is also long enough to keep the total text length above the threshold.</p>
   <pre><code>let x = 1;</code></pre>
-  <p>正文里有脚注引用<sup><a href="#fn1">1</a></sup>。</p>
+  <p>A footnote reference appears here<sup><a href="#fn1">1</a></sup>.</p>
+  </article>
 </main>
-<aside class="sep-toc"><ul><li><a href="#a">A</a></li></ul></aside>
+<aside class="sep-toc"><ul><li><a href="#sec">小节</a></li></ul></aside>
 <section class="sep-footnotes"><ol><li id="fn1">脚注内容</li></ol></section>
 </body></html>"##;
 
@@ -267,6 +281,35 @@ mod tests {
             assertions(not_found).is_empty(),
             "{:?}",
             assertions(not_found)
+        );
+    }
+
+    #[test]
+    fn section_without_breadcrumbs_or_toc_passes() {
+        // 分区页（article.sep-entry.sep-section）按设计没有面包屑；它的 h2 是模板自生成的
+        // 分组标题（无 id），不产生 TOC。三条旧规则曾在这种页上误报。
+        let section = r##"<html><body class="sep-body has-sidebar has-aside">
+<aside class="sep-sidebar"><a href="/a">a</a><a href="/b">b</a></aside>
+<main><article class="sep-entry sep-section">
+<h1>分区</h1>
+<h2>条目</h2>
+<p>This is the section card list text, long enough to satisfy the static readability thresholds.</p>
+</article></main>
+</body></html>"##;
+        let out = assertions(section);
+        assert!(out.is_empty(), "{out:?}");
+    }
+
+    #[test]
+    fn page_with_outline_heads_without_toc_is_caught() {
+        let html = GOOD.replace(
+            r##"<aside class="sep-toc"><ul><li><a href="#sec">小节</a></li></ul></aside>"##,
+            "",
+        );
+        let out = assertions(&html);
+        assert!(
+            out.iter().any(|failure| failure.rule == "nojs/toc"),
+            "{out:?}"
         );
     }
 }

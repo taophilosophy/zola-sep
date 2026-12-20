@@ -467,6 +467,7 @@ $S gates --leg linux --run --except browser   # 一次跑完整条文本门禁�
 ```sh
 cargo install pagefind --features extended --locked   # 必须是 extended：标准版没有中日韩分词
 $S browser --target local --build --fail-on serious
+$S browser --target local --build --no-js --fail-on serious   # 禁用 JS：静态可读性断言（正文/目录/脚注/代码块）
 # 站点可覆盖 axe / allowlist / 产物目录：
 $S browser --target local --public themes/zola-sep/public --axe themes/zola-sep/tests/vendor/axe-core/axe.min.js --allowlist themes/zola-sep/tests/browser/allowlist.toml
 $S browser --fixture-dir tests/browser/fixtures       # 负向夹具：应 exit 1
