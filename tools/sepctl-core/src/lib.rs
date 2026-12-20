@@ -23,6 +23,7 @@ pub mod mime;
 pub mod report_merge;
 pub mod site;
 pub mod sitecheck;
+pub mod sitemetrics;
 pub mod snapshot;
 pub mod theme_contract;
 pub mod vendor_pins;

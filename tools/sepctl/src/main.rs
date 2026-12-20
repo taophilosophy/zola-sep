@@ -95,6 +95,19 @@ enum Command {
         ignore: std::path::PathBuf,
     },
 
+    /// 站点内容级体积指标（HTML p95、MathJax/SRE gzip；阈值读 --budgets）。
+    SiteMetrics {
+        /// 产物目录；默认 public。
+        #[arg(long, default_value = "public")]
+        public: std::path::PathBuf,
+        /// 主题目录（读 static 资源与 theme.toml）；默认 themes/zola-sep。
+        #[arg(long, default_value = "themes/zola-sep")]
+        theme: std::path::PathBuf,
+        /// 预算表；默认 tests/site-budgets.toml。
+        #[arg(long, default_value = "tests/site-budgets.toml")]
+        budgets: std::path::PathBuf,
+    },
+
     /// 比对/重写结构快照（原 scripts/snapshot.py）。
     Snapshot {
         /// 用当前 public/ 重写快照。
@@ -402,6 +415,11 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         Command::EagerFirstImage { dir } => cmd::sitecheck::run_eager(&dir, format),
         Command::Smoke { dir, cases } => cmd::sitecheck::run_smoke(&dir, &cases, format),
         Command::Linkcheck { dir, ignore } => cmd::sitecheck::run_linkcheck(&dir, &ignore, format),
+        Command::SiteMetrics {
+            public,
+            theme,
+            budgets,
+        } => cmd::sitemetrics::run(&public, &theme, &budgets, format),
         Command::Snapshot { update, public } => cmd::snapshot::run(update, public, format),
         Command::I18n { root } => cmd::i18n::run(root, format),
         Command::Lock {

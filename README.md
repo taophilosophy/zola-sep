@@ -449,6 +449,7 @@ $S i18n                          # 核心+预设词典键集与模板引用
 $S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
 $S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言
 $S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查
+$S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml  # 站点内容级体积指标
 $S snapshot                      # 结构片段快照（--update 重写）
 $S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏等 17 个用例
 $S jsonld                        # JSON-LD 转义
