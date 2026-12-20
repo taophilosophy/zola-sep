@@ -9,9 +9,10 @@
 - `site.toml` 首选名落地（1.x `sep-site.toml` 兼容回退）；`language_labels` 与构建器
   `[build]` 表进入站点身份契约（`sepctl check-site` 支持自动探测、双文件告警）。
 - TOC 分组空 `title` + `key` 按 `i18n[key]` 本地化（`extra_entries`）。
-- `sepctl` 新增 `eager-first-image`、`smoke`、`linkcheck`；`browser` 新增 `--public`、
-  `--axe`、`--allowlist`；`theme-contract` 新增 E09（README 默认值列）、E10/E11（演示
-  zola.toml 死键/漏项）。
+- `sepctl` 新增 `eager-first-image`、`smoke`、`linkcheck`、`site-metrics`；`browser` 新增
+  `--public`、`--axe`、`--allowlist`（失败摘要列出网络/日志/console 明细）；`theme-contract`
+  新增 E09（README 默认值列）、E10/E11（演示 zola.toml 死键/漏项）。
+- 安装文档补 `[markdown.highlighting]` 配置（缺它不会生成 `giallo-*.css`）。
 - `[extra.sep]` 新选项：`allowed_schemes`、`search_result_limit`、`search_max_pages`、`csp_extra`。
 - 内容钩子契约 `contracts/hooks.md`。
 

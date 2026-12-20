@@ -74,7 +74,7 @@ zola-sep/
 ├─ contracts/hooks.md          # 主题内容钩子契约（构建器输出的类/属性）
 ├─ tools/Cargo.toml            # Rust 工具链 workspace（sepctl）
 ├─ tools/sepctl/               # check-site/i18n/theme-contract/fixtures/snapshot/
-│                              # audot/metrics/budgets/browser 等子命令
+│                              # audit/metrics/budgets/site-metrics/browser 等子命令
 ├─ tests/                      # 浏览器 allowlist、夹具与 vendor axe
 ├─ content/                    # 演示站内容（安装主题时不复制）
 └─ zola.toml                   # 演示站引擎配置
