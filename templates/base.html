@@ -196,6 +196,7 @@
 {%- if doc_description == "" and site_description != "" %}{% set doc_description = site_description %}{% endif -%}
 {%- set site_logo = site.logo | default(value="") -%}
 {%- set site_logo_dark = site.logo_dark | default(value="") -%}
+{%- set site_logo_alt = site.logo_alt | default(value="") -%}
 {%- set site_license = site.license | default(value="") -%}
 {%- set site_github = site.github | default(value="") -%}
 {%- set site_edit_base = site.edit_base | default(value="") -%}

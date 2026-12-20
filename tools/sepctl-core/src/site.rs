@@ -24,6 +24,7 @@ pub const TOP_KEYS: &[&str] = &[
     "license",
     "logo",
     "logo_dark",
+    "logo_alt",
     "og_image",
     "edit_base",
     "brand",
@@ -155,6 +156,15 @@ pub fn validate(data: &Value) -> SiteReport {
             findings.push(Finding::error(
                 "site/bad-license",
                 "license 必须是非空字符串".to_string(),
+            ));
+        }
+    }
+
+    if let Some(value) = table.get("logo_alt") {
+        if value.as_str().is_none_or(str::is_empty) {
+            findings.push(Finding::error(
+                "site/bad-logo-alt",
+                "logo_alt 必须是非空字符串".to_string(),
             ));
         }
     }

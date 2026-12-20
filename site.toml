@@ -21,6 +21,7 @@ github = "https://github.com/taophilosophy/zola-sep"
 license = "BSD-2-Clause"
 logo = "logo.svg"                  # 主题演示用的自有标记（static/logo.svg）
 # logo_dark = "logo-dark.svg"      # 可选：与 logo 同时存在时按明暗主题切换
+# logo_alt = "SEP CN 主题"          # 可选：logo 图的 alt 文本（缺省为空）
 # og_image = "og-cover.png"        # 可选：站点级分享图，页面 [extra].image 优先
 edit_base = "https://github.com/taophilosophy/zola-sep/edit/main/"
 

@@ -15,6 +15,7 @@
 - 安装文档补 `[markdown.highlighting]` 配置（缺它不会生成 `giallo-*.css`）。
 - `[extra.sep]` 新选项：`allowed_schemes`、`search_result_limit`、`search_max_pages`、`csp_extra`。
 - 内容钩子契约 `contracts/hooks.md`。
+- `site.toml` 可选键 `logo_alt`：品牌 logo 图的 alt 文本（缺省为空；顶栏 logo img 使用）。
 
 ### 变更
 
@@ -28,6 +29,8 @@
 
 - `theme.toml`/演示 `zola.toml` 删除死键 `toc_file`，补齐全部选项；README 默认值
   （`math`/`pagefind` 为 `false`）与过时脚本引用修正。
+- `config.extra.sep` 缺表时读 `allowed_schemes`／`integrity` 报错：`head-assets`、
+  `components/util`、`components/sidebar-data` 先以空表兜底。
 
 ## [2.0.1] - 2026-12-14
 

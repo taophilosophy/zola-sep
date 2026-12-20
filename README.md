@@ -189,6 +189,7 @@ github = "https://github.com/taophilosophy/SEP-CN"
 license = "CC BY-NC-SA 4.0"
 logo = "logo.svg"
 logo_dark = "logo-dark.svg"
+logo_alt = "斯坦福哲学百科全书"
 og_image = "og-cover.png"
 edit_base = "https://github.com/taophilosophy/SEP-CN/edit/main/"
 
@@ -219,7 +220,7 @@ labels = { zh = "分类目录" }
 | 键 | 说明 |
 | ---- | ---- |
 | `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language`，再缺回退 `config` |
-| `github` / `license` / `logo` / `logo_dark` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `logo_dark` 同时存在时按明暗主题切换；`logo`／`og_image` 是 `static/` 内路径或绝对 URL；`license` 显示在页脚 |
+| `github` / `license` / `logo` / `logo_dark` / `logo_alt` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `logo_dark` 同时存在时按明暗主题切换；`logo`／`og_image` 是 `static/` 内路径或绝对 URL；`logo_alt` 是 logo 图的 alt 文本（缺省为空）；`license` 显示在页脚 |
 | `language_labels` | 可选表：语言码 → 该语言自称（如 `zh = "简体中文"`）；缺省回退 i18n 的 `lang_<code>`，再缺回退语言码本身 |
 | `[[nav]]` | `labels`（本地化表）、`key`（翻译键兜底）或 `text`；`path`（`@/` 页）或 `url`；`langs` 限定语言；`items` 下拉分组（可嵌套、可给子项 `target` / `active_match`） |
 | `[build]` | 站点构建器显示文案（`summary_title`、`home_fallback_title`、`supplement_suffix`、`date_formats`、`reference_note_marker`）；主题不消费，供站点构建器 `--site` 读取 |

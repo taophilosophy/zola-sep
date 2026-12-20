@@ -39,7 +39,8 @@
   {%- if item.url is defined -%}
     {%- set url = item.url | trim -%}
     {%- set has_scheme = url is matching(pat="(?i)^[a-z][a-z0-9+.-]*:") -%}
-    {%- set allowed_schemes = config.extra.sep.allowed_schemes | default(value="https?,mailto,tel") | replace(from=",", to="|") -%}
+    {%- set sep_cfg = config.extra.sep | default(value={}) -%}
+    {%- set allowed_schemes = sep_cfg.allowed_schemes | default(value="https?,mailto,tel") | replace(from=",", to="|") -%}
     {%- set safe_scheme = url is matching(pat="(?i)^(" ~ allowed_schemes ~ "):") -%}
     {%- if url and not (url is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}{{- url -}}{%- endif -%}
   {%- elif item.path is defined -%}
