@@ -437,7 +437,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn eagar_fixes_first_body_image_only() {
+    fn eager_fixes_first_body_image_only() {
         let html = "<img loading=\"lazy\" src=\"top\"><div data-pagefind-body><img loading=\"lazy\" src=\"a\"><img loading=\"lazy\" src=\"b\"></div>";
         let fixed = fix_page(html);
         assert!(fixed.contains("<img loading=\"eager\" src=\"a\">"));

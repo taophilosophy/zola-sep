@@ -68,7 +68,7 @@ enum Command {
         file: std::path::PathBuf,
     },
 
-    /// 每页正文第一张图 loading=lazy → eagar（主题钩子 data-pagefind-body）。
+    /// 每页正文第一张图 loading=lazy → eager（主题钩子 data-pagefind-body）。
     EagerFirstImage {
         /// 产物目录；默认 public。
         #[arg(default_value = "public")]
