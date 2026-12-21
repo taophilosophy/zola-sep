@@ -18,8 +18,7 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+# pages: write 与 id-token: write 只在 deploy 作业级授予（SonarCloud S8233：写权限不挂工作流级）。
 
 concurrency:
   group: pages
