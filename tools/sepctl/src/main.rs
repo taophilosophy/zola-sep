@@ -417,6 +417,12 @@ enum Command {
         #[arg(long)]
         citation: Option<std::path::PathBuf>,
     },
+
+    /// 站点一站式命令（init / build；GitBook、SEP-CN 或普通 Zola 站点）。
+    Site {
+        #[command(subcommand)]
+        command: cmd::sitecmd::SiteCommand,
+    },
 }
 
 fn main() -> std::process::ExitCode {
@@ -429,6 +435,7 @@ fn main() -> std::process::ExitCode {
 /// 子命令分发。
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
+        Command::Site { command } => cmd::sitecmd::run(command, format),
         Command::CheckSite { file } => cmd::site::run(&file, format),
         Command::EagerFirstImage { dir } => cmd::sitecheck::run_eager(&dir, format),
         Command::Smoke { dir, cases } => cmd::sitecheck::run_smoke(&dir, &cases, format),

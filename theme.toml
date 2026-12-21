@@ -106,3 +106,7 @@ csp = false
 #   toc = "本页目录"
 # 键必须是 static/sep-i18n/*.toml 的已知键（`sepctl i18n` 校验）。
 [extra.sep.i18n]
+
+# 站点身份声明（空表仅为键集闭合）：站点在 zola.toml 的 [extra.sep.site] 下写
+# brand/nav/github/... 与 [build]；旧 site.toml/sep-site.toml 仍自动兼容。
+[extra.sep.site]

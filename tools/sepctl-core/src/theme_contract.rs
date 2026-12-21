@@ -75,6 +75,7 @@ pub const SCHEMA_KEYS: &[&str] = &[
     "csp_extra",
     "csp",
     "i18n",
+    "site",
 ];
 
 /// E01 的豁免：模板读了、但 `theme.toml` 故意不设默认的键。
@@ -88,7 +89,7 @@ pub const READ_ALLOW: &[&str] = &["outline_level"];
 /// * `i18n` 是**表**不是标量，模板侧默认是 `{}`，与"字面量"不可比；
 /// * `outline` / `outline_level` 是数组/别名，文本无法回转数组，仍在 base.html
 ///   以字面量 `[2, 3]` 提供（单点但不在 sep-defaults.html 里）。
-pub const DEFAULTS_KEY_ALLOW: &[&str] = &["i18n", "outline", "outline_level"];
+pub const DEFAULTS_KEY_ALLOW: &[&str] = &["i18n", "site", "outline", "outline_level"];
 
 /// E07 的豁免：README 里允许出现、但不属于 `[extra.sep]` 的条目。
 pub const README_ALLOW: &[&str] = &["outline_level"];
@@ -280,7 +281,8 @@ fn bad_scheme_tokens(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for token in text.split(',') {
         let token = token.trim();
-        if token.is_empty() || !ALLOWED_SCHEME_TOKENS.contains(&token.to_ascii_lowercase().as_str()) {
+        if token.is_empty() || !ALLOWED_SCHEME_TOKENS.contains(&token.to_ascii_lowercase().as_str())
+        {
             out.push(token.to_string());
         }
     }
@@ -289,7 +291,9 @@ fn bad_scheme_tokens(text: &str) -> Vec<String> {
 
 /// `csp_extra` 是否会破坏 meta 属性或 CSP：双引号、反斜杠、控制字符一律拒。
 fn csp_extra_is_safe(text: &str) -> bool {
-    !text.chars().any(|c| c == '"' || c == '\\' || c.is_control())
+    !text
+        .chars()
+        .any(|c| c == '"' || c == '\\' || c.is_control())
 }
 
 /// `sidebar_source` 只允许安全相对路径（`[A-Za-z0-9_-]` 与 `/`）：拒 `..`、反斜杠、空白、控制符。
@@ -680,13 +684,13 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
                 }
             }
             let demo_root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
-            check_option_values(demo_sep, "zola.toml", &demo_root, &mut report);
+            check_option_values(demo_sep, "zola.toml", demo_root, &mut report);
         }
     }
 
     // ── E12–E15 theme.toml 的安全相关选项值 ────────────────────────────────
     let root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
-    check_option_values(&sep, "theme.toml", &root, &mut report);
+    check_option_values(&sep, "theme.toml", root, &mut report);
 
     Ok(report)
 }

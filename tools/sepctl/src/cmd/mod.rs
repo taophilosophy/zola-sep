@@ -19,6 +19,7 @@ pub mod prune;
 pub mod reuse;
 pub mod site;
 pub mod sitecheck;
+pub mod sitecmd;
 pub mod sitemetrics;
 pub mod snapshot;
 pub mod theme;

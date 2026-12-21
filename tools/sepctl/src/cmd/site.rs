@@ -15,16 +15,32 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 
 /// 执行 `sepctl check-site [FILE]`。
+///
+/// 新规范（2.2 起）：站点身份写在 `zola.toml` 的 `[extra.sep.site]`；
+/// 显式 `zola.toml`/`config.toml` 路径直接校验该表；未显式给路径且
+/// `site.toml` 缺失时回退 `zola.toml`（含 `[extra.sep.site]`）→ `sep-site.toml`。
+/// 新旧声明并存时告警（显式 `[extra.sep.site]` 优先，旧文件不再生效）。
 pub fn run(file: &Path, format: OutputFormat) -> u8 {
     let mut target: PathBuf = file.to_path_buf();
     let parent = file.parent().unwrap_or_else(|| Path::new("."));
     let site_file = parent.join("site.toml");
     let legacy_file = parent.join("sep-site.toml");
+    let zola_file = parent.join("zola.toml");
     if site_file.is_file() && legacy_file.is_file() {
         eprintln!("warn: site.toml 与 sep-site.toml 同时存在，按 site.toml 校验");
     }
-    if !target.is_file() && file.as_os_str() == "site.toml" && legacy_file.is_file() {
-        target = legacy_file;
+    let zola_has_site = std::fs::read_to_string(&zola_file)
+        .map(|text| site::zola_has_site(&text))
+        .unwrap_or(false);
+    if zola_has_site && (site_file.is_file() || legacy_file.is_file()) {
+        eprintln!("warn: [extra.sep.site] 与旧 site.toml/sep-site.toml 并存，按 [extra.sep.site] 校验（旧文件不再生效）");
+    }
+    if !target.is_file() && file.as_os_str() == "site.toml" {
+        if zola_has_site {
+            target = zola_file;
+        } else if legacy_file.is_file() {
+            target = legacy_file;
+        }
     }
     let report = match site::check_file(&target) {
         Ok(report) => report,

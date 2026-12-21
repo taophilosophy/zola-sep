@@ -108,8 +108,48 @@ pub fn check_file(arg: &Path) -> Result<SiteReport, Error> {
     }
     let text = std::fs::read_to_string(arg)
         .map_err(|error| Error::Other(format!("读取 {} 失败：{error}", arg.display())))?;
-    parse_and_validate(&text)
-        .map_err(|error| Error::Other(format!("读取 {} 失败：{error}", arg.display())))
+    let data: Value = toml::from_str(&text)
+        .map_err(|error| Error::Other(format!("读取 {} 失败：{error}", arg.display())))?;
+    if is_zola_config(&data) {
+        let site = data
+            .get("extra")
+            .and_then(|extra| extra.get("sep"))
+            .and_then(|sep| sep.get("site"));
+        let Some(site) = site else {
+            return Err(Error::Other(format!(
+                "{} 缺 [extra.sep.site] 表（站点身份迁移后的规范位置）",
+                arg.display()
+            )));
+        };
+        return Ok(validate(site));
+    }
+    Ok(validate(&data))
+}
+
+/// 是否是 Zola 站点主配置（而不是旧 site.toml 身份文件）。
+fn is_zola_config(data: &Value) -> bool {
+    let Some(table) = data.as_table() else {
+        return false;
+    };
+    table.contains_key("base_url")
+        || table.contains_key("theme")
+        || table.contains_key("extra")
+        || table.contains_key("markdown")
+}
+
+/// `zola.toml` 文本里是否声明了 `[extra.sep.site]`（供自动探测与兼容告警）。
+#[must_use]
+pub fn zola_has_site(text: &str) -> bool {
+    toml::from_str::<Value>(text)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("extra")
+                .and_then(|extra| extra.get("sep"))
+                .and_then(|sep| sep.get("site"))
+                .cloned()
+        })
+        .is_some()
 }
 
 /// 校验一段 TOML 文本（夹具 F7/F13 直接喂字符串，不起子进程）。

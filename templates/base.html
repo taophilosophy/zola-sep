@@ -166,13 +166,16 @@
 {%- if cfg_i18n is map and cfg_i18n[html_lang] is defined and cfg_i18n[html_lang] is map -%}
   {%- set i18n = {...i18n, ...cfg_i18n[html_lang]} -%}
 {%- endif -%}
-{# 站点身份（品牌、导航、仓库与编辑入口）由站点根目录的 site.toml 提供
-   （2.x 规范名；1.x 兼容名 sep-site.toml 作回退），用 Zola 官方 load_data 读取
-   （按文件修改时间缓存），主题不写死站点数据。
-   本地化字段写成 { zh = "...", en = "..." }；缺当前语言时回退默认语言，
-   再缺数据时品牌取 config.title、页脚取 config.description，主题仍可单独使用。 #}
-{%- set site = load_data(path="site.toml", required=false) -%}
-{%- if not (site is map) -%}{%- set site = load_data(path="sep-site.toml", required=false) -%}{%- endif -%}
+{# 站点身份（品牌、导航、仓库与编辑入口）优先取 `zola.toml` 的 `[extra.sep.site]`
+   （2.2 起统一配置）；仍自动兼容站点根的 site.toml（2.x）与 sep-site.toml（1.x）。
+   三者都没有时品牌取 config.title、页脚取 config.description，主题可零配置使用。 #}
+{%- set site = sep_cfg.site | default(value={}) -%}
+{%- if not (site is map) -%}{%- set site = {} -%}{%- endif -%}
+{%- if not site or site | length == 0 -%}
+  {%- set legacy_site = load_data(path="site.toml", required=false) -%}
+  {%- if not (legacy_site is map) -%}{%- set legacy_site = load_data(path="sep-site.toml", required=false) -%}{%- endif -%}
+  {%- if legacy_site is map -%}{%- set site = legacy_site -%}{%- endif -%}
+{%- endif -%}
 {%- if not (site is map) -%}{%- set site = {} -%}{%- endif -%}
 {%- set site_lang_labels = site.language_labels | default(value={}) -%}
 {%- if not (site_lang_labels is map) -%}{%- set site_lang_labels = {} -%}{%- endif -%}

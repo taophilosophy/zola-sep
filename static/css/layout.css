@@ -1081,6 +1081,7 @@ body.aside-left .sep-toc {
   margin: 0 0 0.45em;
   font-size: clamp(1.9rem, 1.55rem + 1.2vw, 2.55rem);
   line-height: 1.22;
+  overflow-wrap: anywhere;
 }
 
 .sep-entry-meta {

@@ -14,6 +14,24 @@
   加载后滚动整页），产出 `.cpuprofile.json`、`.folded`、单页/按视口聚合 SVG 与
   `flame-summary.json`；`--profile-only` 跳过矩阵只跑性能采样。性能视口口径改为
   390x844（4× 降速）与 1440x900。
+- **一站站点命令**：`sepctl site build` 自动识别 GitBook（`.gitbook.yaml`/`SUMMARY.md`）、
+  SEP-CN（`docs/zh`+`docs/en`）或普通 Zola 站点，依次完成暂存、`zola build`、Pagefind、
+  首图去 lazy 与可选 `--check`（链接/锚点 + `tests/deploy-smoke.toml`）；`sepctl site init`
+  生成最小 `zola.toml` 与精简 Pages 工作流。
+- **GitBook 构建器下沉主题**：原壳仓 4.6k 行 Rust 构建器迁入 `tools/sepctl-site`（库 +
+  兼容 `sep-site-builder` 二进制），新增通用 GitBook 暂存模块（`.gitbook.yaml` root/
+  readme/summary、README/index→section、相对 `.md` 与资源链接改写、YAML front matter
+  转换、SUMMARY→`toc.json`）。
+- **配置统一**：站点身份的规范位置改为 `zola.toml` 的 `[extra.sep.site]`（与 `[extra.sep]`
+  同文件），`check-site` 支持直接校验 `zola.toml` 并自动探测；旧 `site.toml`/`sep-site.toml`
+  继续兼容读取（优先级：`[extra.sep.site]` > `site.toml` > `sep-site.toml`）。构建器
+  `[build]` 同样支持 `[extra.sep.site.build]`。
+- 复合 action `.github/actions/site-build`：一个 `uses:` 完成 Zola/Rust/Pagefind（SHA/校验和）
+  安装与 `sepctl site build`，站点工作流只保留 checkout + 调用 + 上传/部署。
+- 文档重构：README 精简为快速开始/常用配置，完整参考移入 `docs/guide/`（`reference.md`
+  归档旧全文，新增 quickstart/configuration/standards）。
+- 修复：移动端长标题（如 `Conceptualism/Nonconceptualism`）无断点导致 75px 横向溢出，
+  `.sep-entry-title` 增加 `overflow-wrap: anywhere`。
 
 ### 修复
 

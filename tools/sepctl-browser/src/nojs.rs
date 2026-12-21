@@ -61,7 +61,10 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     // 正文页 = page.html 的 article.sep-entry；分区页（section.html）带 sep-section 类，
     // 按设计不引入面包屑。
     let is_page = document.select(&sel("article.sep-entry")).next().is_some()
-        && document.select(&sel("article.sep-section")).next().is_none();
+        && document
+            .select(&sel("article.sep-section"))
+            .next()
+            .is_none();
 
     // ① 正文段落文本非空：main 里至少一个 <p> 有实质文字，且整体文本够长。
     let main_text: String = document

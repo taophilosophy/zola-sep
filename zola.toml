@@ -90,3 +90,6 @@ allowed_schemes = "https?,mailto,tel"
 search_result_limit = 20
 search_max_pages = 10
 csp_extra = ""
+
+# 站点身份（演示站无 site.toml；保留空表以对齐 schema）
+[extra.sep.site]

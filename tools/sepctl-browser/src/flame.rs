@@ -788,7 +788,7 @@ pub fn write_bundle(dir: &Path, inputs: &[FlameInput]) -> Result<FlameSummary, S
             .filter(|run| &run.viewport == viewport)
             .map(|run| (run.route.clone(), run.viewport.clone(), run.busy_us))
             .collect();
-        top_pages.sort_by(|left, right| right.2.cmp(&left.2));
+        top_pages.sort_by_key(|run| std::cmp::Reverse(run.2));
         top_pages.truncate(15);
         by_viewport.push(ViewportSummary {
             viewport: viewport.clone(),
