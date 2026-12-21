@@ -16,6 +16,7 @@
 pub mod axe;
 pub mod collect;
 pub mod dom;
+pub mod flame;
 pub mod launch;
 pub mod layout;
 pub mod matrix;
@@ -80,13 +81,14 @@ impl From<&str> for RunError {
     }
 }
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use chromiumoxide::browser::{Browser, BrowserConfig};
+use chromiumoxide::cdp::browser_protocol::audits::{EnableParams as AuditsEnable, EventIssueAdded};
 use chromiumoxide::cdp::browser_protocol::dom::{GetDocumentParams, GetOuterHtmlParams};
 use chromiumoxide::cdp::browser_protocol::emulation::{
     MediaFeature, SetCpuThrottlingRateParams, SetDeviceMetricsOverrideParams,
@@ -102,15 +104,28 @@ use chromiumoxide::cdp::browser_protocol::page::{
     AddScriptToEvaluateOnNewDocumentParams, EnableParams as PageEnable,
     EventJavascriptDialogOpening,
 };
+use chromiumoxide::cdp::js_protocol::profiler::{
+    EnableParams as ProfilerEnable, SetSamplingIntervalParams, StartParams as ProfilerStart,
+    StopParams as ProfilerStop,
+};
 use chromiumoxide::cdp::js_protocol::runtime::{
     EnableParams as RuntimeEnable, EventConsoleApiCalled, EventExceptionThrown,
 };
 use futures_util::StreamExt;
 
+/// 线上目标输入（`--target online`）。
+#[derive(Debug, Clone)]
+pub struct OnlineTarget {
+    /// 规范化后的站点 base_url（以 `/` 结尾）。
+    pub base_url: String,
+    /// 页面清单（`matrix::parse_urls` 解析结果）。
+    pub pages: Vec<PageRoute>,
+}
+
 /// 一次运行的全部输入。
 #[derive(Debug, Clone)]
 pub struct BrowserOptions {
-    /// 服务根（产物目录）。
+    /// 服务根（产物目录；线上模式忽略）。
     pub root: std::path::PathBuf,
     /// 监听端口。
     pub port: u16,
@@ -138,6 +153,14 @@ pub struct BrowserOptions {
     pub perf_sample: usize,
     /// 主题走"跟随系统"通道：URL 不带 `?theme=`，由 `prefers-color-scheme` 决定。
     pub theme_follow: bool,
+    /// 线上目标；`Some` 时不起本地静态服务器，直接访问实际部署站点。
+    pub online: Option<OnlineTarget>,
+    /// 只跑性能采样阶段（跳过页面矩阵）。
+    pub profile_only: bool,
+    /// 火焰图输出目录；设置后为性能采样页采集 CDP CPU Profile。
+    pub flame_dir: Option<std::path::PathBuf>,
+    /// 跳过整页 HTML 外传与 DOM 审计（线上全量扫描省去大页面的抓取/解析成本）。
+    pub no_dom: bool,
 }
 
 /// 一次加载的结果。
@@ -175,12 +198,20 @@ pub struct LoadResult {
     pub theme_actual: Option<String>,
     /// 性能采样（仅 `task.perf` 的加载有值）。
     pub perf: Option<perf::PerfSample>,
+    /// 主文档 HTTP 状态码（`Network.responseReceived` 的 Document 响应）。
+    pub document_status: Option<u16>,
+    /// CDP CPU Profile 原始 JSON（仅 `--flame-dir` 下的性能采样加载有值）。
+    pub cpu_profile: Option<Value>,
+    /// 火焰图采集错误（仅 `--flame-dir` 时）。
+    pub flame_error: Option<String>,
 }
 
 /// 一次运行的报告。
 #[derive(Debug, Clone)]
 pub struct RunReport {
-    /// 服务器 base_url。
+    /// 运行模式（`local` / `online`）。
+    pub mode: String,
+    /// 目标 base_url。
     pub base_url: String,
     /// Chrome 版本。
     pub chrome_version: String,
@@ -196,6 +227,8 @@ pub struct RunReport {
     pub fail_on: String,
     /// axe 判定阈值。
     pub axe_threshold: axe::Threshold,
+    /// 火焰图汇总（`--flame-dir` 时）。
+    pub flame: Option<flame::FlameSummary>,
 }
 
 impl RunReport {
@@ -220,6 +253,21 @@ impl RunReport {
             || axe::exceeds(&load.axe, self.axe_threshold)
     }
 
+    /// 性能采样失败次数（导航失败、采样缺失或火焰图采集失败）。
+    #[must_use]
+    pub fn failed_perf(&self) -> usize {
+        self.perf
+            .iter()
+            .filter(|load| self.perf_failed(load))
+            .count()
+    }
+
+    /// 单次性能采样是否失败。
+    #[must_use]
+    pub fn perf_failed(&self, load: &LoadResult) -> bool {
+        load.navigation_error.is_some() || load.flame_error.is_some() || load.perf.is_none()
+    }
+
     /// 序列化为报告 JSON（ARCH §4.8 的字段子集）。
     #[must_use]
     pub fn to_json(&self) -> Value {
@@ -228,10 +276,37 @@ impl RunReport {
             .iter()
             .map(|load| load.verdict.console_errors.len())
             .sum();
+        let console_all_total: usize = self
+            .loads
+            .iter()
+            .map(|load| load.verdict.console_all.len())
+            .sum();
+        let console_warning_total: usize = self
+            .loads
+            .iter()
+            .flat_map(|load| load.verdict.console_all.iter())
+            .filter(|entry| entry.kind == "warning")
+            .count();
         let log_total: usize = self
             .loads
             .iter()
             .map(|load| load.verdict.log_errors.len())
+            .sum();
+        let log_all_total: usize = self
+            .loads
+            .iter()
+            .map(|load| load.verdict.log_all.len())
+            .sum();
+        let log_warning_total: usize = self
+            .loads
+            .iter()
+            .flat_map(|load| load.verdict.log_all.iter())
+            .filter(|entry| entry.level == "warning")
+            .count();
+        let issue_total: usize = self
+            .loads
+            .iter()
+            .map(|load| load.verdict.issues.len())
             .sum();
         let csp_total: usize = self
             .loads
@@ -246,6 +321,7 @@ impl RunReport {
         json!({
             "schema": "sepctl-browser-report/1",
             "environment": {
+                "mode": self.mode,
                 "chrome_version": self.chrome_version,
                 "chrome_path": self.chrome_path,
                 "base_url": self.base_url,
@@ -256,7 +332,12 @@ impl RunReport {
                 "loads": self.loads.len(),
                 "failed": self.failed_loads(),
                 "console": console_total,
+                "console_all": console_all_total,
+                "console_warnings": console_warning_total,
                 "log_errors": log_total,
+                "log_all": log_all_total,
+                "log_warnings": log_warning_total,
+                "issues": issue_total,
                 "csp_violations": csp_total,
                 "network_failed": network_total,
                 "dom_failed": self.loads.iter().map(|load| load.dom.len()).sum::<usize>(),
@@ -265,25 +346,35 @@ impl RunReport {
                 "theme_mismatch": self.loads.iter().filter(|load| theme_mismatch(load)).count(),
                 "perf_samples": self.perf.len(),
                 "perf_missing": self.perf.iter().filter(|load| load.perf.is_none()).count(),
+                "perf_failed": self.failed_perf(),
                 "axe_critical": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "critical").count(),
                 "axe_serious": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "serious").count(),
                 "axe_moderate": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "moderate").count(),
                 "axe_minor": self.loads.iter().flat_map(|load| load.axe.iter()).filter(|v| v.impact == "minor").count(),
+                "flame_runs": self.flame.as_ref().map_or(0, |summary| summary.runs.len()),
             },
             "pages": self.loads.iter().map(|load| json!({
                 "id": load.id,
                 "route": load.route,
                 "viewport": load.viewport,
                 "theme": load.theme,
+                "status": load.document_status,
                 "requests": load.requests,
                 "elapsed_ms": load.elapsed_ms,
                 "navigation_error": load.navigation_error,
                 "console": load.verdict.console_errors.iter().map(|entry| json!({
                     "type": entry.kind, "text": entry.text, "url": entry.url, "line": entry.line,
                 })).collect::<Vec<_>>(),
+                "console_all": load.verdict.console_all.iter().map(|entry| json!({
+                    "type": entry.kind, "text": entry.text, "url": entry.url, "line": entry.line,
+                })).collect::<Vec<_>>(),
                 "log_entries": load.verdict.log_errors.iter().chain(load.verdict.csp_violations.iter()).map(|entry| json!({
                     "source": entry.source, "level": entry.level, "text": entry.text, "url": entry.url,
                 })).collect::<Vec<_>>(),
+                "log_all": load.verdict.log_all.iter().map(|entry| json!({
+                    "source": entry.source, "level": entry.level, "text": entry.text, "url": entry.url,
+                })).collect::<Vec<_>>(),
+                "issues": load.verdict.issues,
                 "exceptions": load.verdict.exceptions,
                 "network": { "failed": load.verdict.network_failures.iter().map(|failure| json!({
                     "url": failure.url, "error": failure.error_text, "rule": failure.rule,
@@ -304,11 +395,14 @@ impl RunReport {
                 "route": load.route,
                 "viewport": load.viewport,
                 "theme": load.theme,
+                "status": load.document_status,
                 "elapsed_ms": load.elapsed_ms,
                 "navigation_error": load.navigation_error,
+                "flame_error": load.flame_error,
                 "theme_actual": load.theme_actual,
                 "perf": load.perf.as_ref().map(perf::to_json),
             })).collect::<Vec<_>>(),
+            "flame": self.flame.as_ref().map(flame::FlameSummary::to_json),
         })
     }
 }
@@ -331,30 +425,46 @@ pub fn theme_mismatch(load: &LoadResult) -> bool {
 /// 累加器，因此不需要共享可变状态）；性能采样阶段强制串行，避免互相争 CPU
 /// 把 LCP/TBT 测成噪声。
 pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
-    let pages = matrix::enumerate(&options.root);
-    if pages.is_empty() {
-        return Err(RunError::Fail(format!(
-            "{} 下没有任何 HTML 产物；先跑 zola build",
-            options.root.display()
-        )));
-    }
-    let tasks = matrix::expand(
-        &pages,
-        &options.viewports,
-        &options.themes,
-        options.only.as_deref(),
-    );
-    if tasks.is_empty() {
-        return Err(RunError::Fail(format!(
-            "--only {:?} 没有匹配任何页面",
-            options.only.clone().unwrap_or_default()
-        )));
-    }
-
-    let server =
-        server::StaticServer::start(&options.root, options.port).map_err(RunError::Internal)?;
-    let base_url = server.base_url();
-    let allowed_hosts = vec![server.address.to_string()];
+    let (pages, base_url, allowed_hosts, server) = if let Some(online) = &options.online {
+        if online.pages.is_empty() {
+            return Err(RunError::Fail(
+                "线上目标没有任何页面（检查 --urls-file）".to_string(),
+            ));
+        }
+        let base_url = matrix::normalize_base_url(&online.base_url)?;
+        let host = matrix::authority_of(&base_url)?;
+        (online.pages.clone(), base_url, vec![host], None)
+    } else {
+        let pages = matrix::enumerate(&options.root);
+        if pages.is_empty() {
+            return Err(RunError::Fail(format!(
+                "{} 下没有任何 HTML 产物；先跑 zola build",
+                options.root.display()
+            )));
+        }
+        let server =
+            server::StaticServer::start(&options.root, options.port).map_err(RunError::Internal)?;
+        let base_url = server.base_url();
+        let allowed_hosts = vec![server.address.to_string()];
+        (pages, base_url, allowed_hosts, Some(server))
+    };
+    let tasks = if options.profile_only {
+        Vec::new()
+    } else {
+        let tasks = matrix::expand(
+            &pages,
+            &options.viewports,
+            &options.themes,
+            options.only.as_deref(),
+        );
+        if tasks.is_empty() {
+            return Err(RunError::Fail(format!(
+                "--only {:?} 没有匹配任何页面",
+                options.only.clone().unwrap_or_default()
+            )));
+        }
+        tasks
+    };
 
     let profile = profile_dir().map_err(RunError::Internal)?;
     let args = launch::launch_args(&profile);
@@ -403,11 +513,30 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
 
     // 矩阵阶段：并发跑，结果按任务下标落槽，最后按 id 稳定排序。
     // 事件隔离靠"每次加载一个独立 Target + 独立累加器"，不共享可变状态。
+    // 线上模式按页面分组、组内串行：同一页面的多视口/多主题共享同 URL 的 HTTP 缓存
+    // （GitHub Pages 给 HTML 的 Cache-Control 是 max-age=600，组内第二个变体直接命中缓存），
+    // 在慢网络上能省掉一半以上的 HTML 传输；本地模式每任务独立成组，行为不变。
     let total = tasks.len();
+    let groups: Vec<Vec<usize>> = if options.online.is_some() {
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        let mut index = 0;
+        while index < tasks.len() {
+            let route = &tasks[index].page.route;
+            let mut group = Vec::new();
+            while index < tasks.len() && &tasks[index].page.route == route {
+                group.push(index);
+                index += 1;
+            }
+            groups.push(group);
+        }
+        groups
+    } else {
+        (0..tasks.len()).map(|index| vec![index]).collect()
+    };
     let slots: Arc<Mutex<Vec<Option<LoadResult>>>> =
         Arc::new(Mutex::new((0..total).map(|_| None).collect()));
     let cursor = Arc::new(AtomicUsize::new(0));
-    let concurrency = options.concurrency.max(1).min(total);
+    let concurrency = options.concurrency.max(1).min(groups.len());
     let mut workers = Vec::with_capacity(concurrency);
     for _ in 0..concurrency {
         let slots = Arc::clone(&slots);
@@ -418,15 +547,25 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         let base_url = &base_url;
         let allowed_hosts = &allowed_hosts;
         let tasks = &tasks;
+        let groups = &groups;
         workers.push(async move {
             loop {
-                let index = cursor.fetch_add(1, Ordering::SeqCst);
-                if index >= tasks.len() {
+                let group_index = cursor.fetch_add(1, Ordering::SeqCst);
+                if group_index >= groups.len() {
                     break;
                 }
-                let load = load_one(browser, base_url, allowed_hosts, &tasks[index], options).await;
-                if let Ok(mut guard) = slots.lock() {
-                    guard[index] = Some(load);
+                for task_index in &groups[group_index] {
+                    let load = load_one(
+                        browser,
+                        base_url,
+                        allowed_hosts,
+                        &tasks[*task_index],
+                        options,
+                    )
+                    .await;
+                    if let Ok(mut guard) = slots.lock() {
+                        guard[*task_index] = Some(load);
+                    }
                 }
             }
         });
@@ -451,19 +590,58 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         None => pages.clone(),
     };
     let perf_tasks = matrix::perf_tasks(&perf_pages, options.perf_sample);
+    if options.profile_only && perf_tasks.is_empty() {
+        return Err(RunError::Fail(format!(
+            "性能采样没有任何任务（--perf-sample {}，--only {:?}）",
+            options.perf_sample,
+            options.only.clone().unwrap_or_default()
+        )));
+    }
     let mut perf: Vec<LoadResult> = Vec::with_capacity(perf_tasks.len());
     for task in &perf_tasks {
         perf.push(load_one(&browser, &base_url, &allowed_hosts, task, options).await);
     }
     perf.sort_by(|left, right| left.id.cmp(&right.id));
 
+    let flame_summary = if let Some(dir) = &options.flame_dir {
+        let inputs: Vec<flame::FlameInput> = perf
+            .iter()
+            .filter_map(|load| {
+                load.cpu_profile.clone().map(|profile| flame::FlameInput {
+                    id: load.id.clone(),
+                    route: load.route.clone(),
+                    viewport: load.viewport.clone(),
+                    theme: load.theme.clone(),
+                    throttle: load
+                        .perf
+                        .as_ref()
+                        .map(|sample| sample.throttle.clone())
+                        .unwrap_or_default(),
+                    elapsed_ms: load.elapsed_ms,
+                    profile,
+                })
+            })
+            .collect();
+        Some(flame::write_bundle(dir, &inputs).map_err(RunError::Fail)?)
+    } else {
+        None
+    };
+
     let _ = browser.close().await;
     handler_task.abort();
-    let mime_fallbacks = server.mime_fallbacks();
+    let mime_fallbacks = server
+        .as_ref()
+        .map(server::StaticServer::mime_fallbacks)
+        .unwrap_or_default();
     drop(server);
     let _ = std::fs::remove_dir_all(&profile);
 
     Ok(RunReport {
+        mode: if options.online.is_some() {
+            "online".to_string()
+        } else {
+            "local".to_string()
+        },
         base_url,
         chrome_version: version,
         chrome_path: chrome.path.display().to_string(),
@@ -472,6 +650,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         perf,
         fail_on: options.fail_on.clone(),
         axe_threshold: options.axe_threshold,
+        flame: flame_summary,
     })
 }
 
@@ -498,6 +677,7 @@ async fn load_one(
     options: &BrowserOptions,
 ) -> LoadResult {
     let options_axe = options.axe_source.clone();
+    let flame_enabled = task.perf && options.flame_dir.is_some();
     let started = Instant::now();
     let mut result = LoadResult {
         id: task.id(),
@@ -516,6 +696,9 @@ async fn load_one(
         layout: Vec::new(),
         theme_actual: None,
         perf: None,
+        document_status: None,
+        cpu_profile: None,
+        flame_error: None,
     };
 
     let page = match browser.new_page("about:blank").await {
@@ -611,13 +794,22 @@ async fn load_one(
     let _ = page.execute(LogEnable::default()).await;
     let _ = page.execute(NetworkEnable::default()).await;
     let _ = page.execute(PageEnable::default()).await;
+    // DevTools Issues（Cookies、混合内容、弃用等）只在 Audits 域上报；
+    // 它们和控制台告警一起构成"收干净提示"的采集面。
+    let _ = page.execute(AuditsEnable::default()).await;
 
     let console: Arc<Mutex<Vec<ConsoleEntry>>> = Arc::new(Mutex::new(Vec::new()));
     let logs: Arc<Mutex<Vec<LogEntry>>> = Arc::new(Mutex::new(Vec::new()));
+    let issues: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let exceptions: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let dialogs: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let samples: Arc<Mutex<NetworkSamples>> = Arc::new(Mutex::new(NetworkSamples::default()));
+    let request_meta: Arc<Mutex<BTreeMap<String, (String, String)>>> =
+        Arc::new(Mutex::new(BTreeMap::new()));
+    let in_flight: Arc<Mutex<BTreeSet<String>>> = Arc::new(Mutex::new(BTreeSet::new()));
+    let document_status: Arc<Mutex<Option<u16>>> = Arc::new(Mutex::new(None));
     let outstanding = Arc::new(AtomicI64::new(0));
+    let requests_seen = Arc::new(AtomicUsize::new(0));
     let mut joined = Vec::new();
 
     if let Ok(mut stream) = page.event_listener::<EventConsoleApiCalled>().await {
@@ -669,6 +861,28 @@ async fn load_one(
         }));
     }
 
+    if let Ok(mut stream) = page.event_listener::<EventIssueAdded>().await {
+        let sink = Arc::clone(&issues);
+        joined.push(tokio::spawn(async move {
+            while let Some(event) = stream.next().await {
+                let value = serde_json::to_value(&event.issue).unwrap_or(Value::Null);
+                // 本工具从 about:blank 用 location.href 跳转，Chrome 会把这次起始
+                // 导航记成 NavigationEntryMarkedSkippable；它是测量方式的产物，
+                // 不是站点问题，不计入 issues。
+                let setup_artifact = value["code"].as_str() == Some("GenericIssue")
+                    && value["details"]["genericIssueDetails"]["errorType"].as_str()
+                        == Some("NavigationEntryMarkedSkippable")
+                    && value["details"]["genericIssueDetails"]["request"]["url"].as_str()
+                        == Some("about:blank");
+                if !setup_artifact {
+                    if let Ok(mut guard) = sink.lock() {
+                        guard.push(value);
+                    }
+                }
+            }
+        }));
+    }
+
     if let Ok(mut stream) = page.event_listener::<EventExceptionThrown>().await {
         let sink = Arc::clone(&exceptions);
         joined.push(tokio::spawn(async move {
@@ -691,76 +905,148 @@ async fn load_one(
         }));
     }
 
-    if let Ok(mut stream) = page.event_listener::<EventRequestWillBeSent>().await {
-        let sink = Arc::clone(&samples);
-        let counter = Arc::clone(&outstanding);
-        joined.push(tokio::spawn(async move {
-            while let Some(event) = stream.next().await {
-                counter.fetch_add(1, Ordering::Relaxed);
-                if let Ok(mut guard) = sink.lock() {
-                    guard.requested.push(event.request.url.clone());
-                }
-            }
-        }));
-    }
-
-    if let Ok(mut stream) = page.event_listener::<EventResponseReceived>().await {
-        let sink = Arc::clone(&samples);
-        let counter = Arc::clone(&outstanding);
-        joined.push(tokio::spawn(async move {
-            while let Some(event) = stream.next().await {
-                let status = u32::try_from(event.response.status).unwrap_or(0);
-                let url = event.response.url.clone();
-                let mime_type = event.response.mime_type.clone();
-                let suspect = is_mime_suspect(&url, &mime_type);
-                if let Ok(mut guard) = sink.lock() {
-                    if status < 400 {
-                        guard.succeeded.insert(url.clone());
-                    } else {
-                        guard.bad_status.push((url.clone(), status));
+    // 网络事件必须在**同一个任务**里按序处理：在途计数、requestId→URL 映射
+    // 都依赖 RequestWillBeSent 先于 LoadingFailed/LoadingFinished。四个独立
+    // 订阅任务会被调度乱序，旧实现甚至用 blockedReason 冒充失败 URL、并对
+    // ResponseReceived 与 LoadingFinished 各减一次计数。
+    match (
+        page.event_listener::<EventRequestWillBeSent>().await,
+        page.event_listener::<EventResponseReceived>().await,
+        page.event_listener::<EventLoadingFailed>().await,
+        page.event_listener::<EventLoadingFinished>().await,
+    ) {
+        (
+            Ok(mut request_stream),
+            Ok(mut response_stream),
+            Ok(mut failed_stream),
+            Ok(mut finished_stream),
+        ) => {
+            let sink = Arc::clone(&samples);
+            let meta = Arc::clone(&request_meta);
+            let flight = Arc::clone(&in_flight);
+            let counter = Arc::clone(&outstanding);
+            let seen = Arc::clone(&requests_seen);
+            let doc_status = Arc::clone(&document_status);
+            joined.push(tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        event = request_stream.next() => {
+                            let Some(event) = event else { break };
+                            let key = format!("{:?}", event.request_id);
+                            let url = event.request.url.clone();
+                            let resource_type = format!("{:?}", event.r#type);
+                            if let Ok(mut guard) = meta.lock() {
+                                guard.insert(key.clone(), (url.clone(), resource_type));
+                            }
+                            let is_new_flight = flight
+                                .lock()
+                                .map(|mut guard| guard.insert(key))
+                                .unwrap_or(false);
+                            if is_new_flight {
+                                counter.fetch_add(1, Ordering::Relaxed);
+                            }
+                            seen.fetch_add(1, Ordering::Relaxed);
+                            if let Ok(mut guard) = sink.lock() {
+                                guard.requested.push(url);
+                            }
+                        }
+                        event = response_stream.next() => {
+                            let Some(event) = event else { break };
+                            let key = format!("{:?}", event.request_id);
+                            let status = u32::try_from(event.response.status).unwrap_or(0);
+                            let url = event.response.url.clone();
+                            let mime_type = event.response.mime_type.clone();
+                            let suspect = is_mime_suspect(&url, &mime_type);
+                            let is_document =
+                                format!("{:?}", event.r#type).eq_ignore_ascii_case("Document");
+                            if is_document {
+                                if let Ok(mut guard) = doc_status.lock() {
+                                    *guard = Some(u16::try_from(status).unwrap_or(u16::MAX));
+                                }
+                            }
+                            // **响应到达即视为本次请求的等待结束**：字体与 data: 资源
+                            // 在部分 Chrome 版本不回 `loadingFinished`（实测 4 个 pending：
+                            // 3 个 woff2 + 1 个 data:image/svg+xml），旧实现因此每次
+                            // 白等 10 s 的 L2 超时。`loadingFinished` 仍用于清理映射。
+                            let was_flight = flight
+                                .lock()
+                                .map(|mut guard| guard.remove(&key))
+                                .unwrap_or(false);
+                            if was_flight {
+                                counter.fetch_sub(1, Ordering::Relaxed);
+                            }
+                            if let Ok(mut guard) = sink.lock() {
+                                if status < 400 {
+                                    guard.succeeded.insert(url.clone());
+                                } else {
+                                    guard.bad_status.push((url.clone(), status));
+                                }
+                                if suspect {
+                                    guard.mime_suspect.push(url);
+                                }
+                            }
+                        }
+                        event = failed_stream.next() => {
+                            let Some(event) = event else { break };
+                            let key = format!("{:?}", event.request_id);
+                            let resource_type = format!("{:?}", event.r#type);
+                            let was_flight = flight
+                                .lock()
+                                .map(|mut guard| guard.remove(&key))
+                                .unwrap_or(false);
+                            if was_flight {
+                                counter.fetch_sub(1, Ordering::Relaxed);
+                            }
+                            let tracked = meta.lock().ok().and_then(|mut guard| guard.remove(&key));
+                            let (url, stored_type) = match tracked {
+                                Some((url, kind)) => (url, kind),
+                                None => (format!("(unknown request {key})"), resource_type),
+                            };
+                            let blocked = event
+                                .blocked_reason
+                                .as_ref()
+                                .map(|reason| format!("{reason:?}"))
+                                .unwrap_or_default();
+                            let failure = RawFailure {
+                                url,
+                                error_text: event.error_text.clone(),
+                                blocked_reason: blocked,
+                                resource_type: stored_type,
+                            };
+                            if let Ok(mut guard) = sink.lock() {
+                                guard.failures.push(failure);
+                            }
+                        }
+                        event = finished_stream.next() => {
+                            let Some(event) = event else { break };
+                            let key = format!("{:?}", event.request_id);
+                            let was_flight = flight
+                                .lock()
+                                .map(|mut guard| guard.remove(&key))
+                                .unwrap_or(false);
+                            if was_flight {
+                                counter.fetch_sub(1, Ordering::Relaxed);
+                            }
+                            if let Ok(mut guard) = meta.lock() {
+                                guard.remove(&key);
+                            }
+                        }
                     }
-                    if suspect {
-                        guard.mime_suspect.push(url);
-                    }
                 }
-                counter.fetch_sub(1, Ordering::Relaxed);
-            }
-        }));
+            }));
+        }
+        _ => {
+            // 四条网络事件流任意一条订阅失败时，不应静默冒充"没有网络失败"。
+            result.navigation_error = Some("无法订阅网络事件（CDP 会话异常）".to_string());
+        }
     }
 
-    if let Ok(mut stream) = page.event_listener::<EventLoadingFailed>().await {
-        let sink = Arc::clone(&samples);
-        let counter = Arc::clone(&outstanding);
-        joined.push(tokio::spawn(async move {
-            while let Some(event) = stream.next().await {
-                let blocked = event
-                    .blocked_reason
-                    .as_ref()
-                    .map(|reason| format!("{reason:?}"))
-                    .unwrap_or_default();
-                let failure = RawFailure {
-                    // `loadingFailed` 只带 requestId；URL 由 `requestWillBeSent` 侧维护，
-                    // 这里用 blockedReason 兜底，两遍规则只看 error_text 与 succeeded 集合。
-                    url: blocked.clone(),
-                    error_text: event.error_text.clone(),
-                    blocked_reason: blocked,
-                    resource_type: format!("{:?}", event.r#type),
-                };
-                if let Ok(mut guard) = sink.lock() {
-                    guard.failures.push(failure);
-                }
-                counter.fetch_sub(1, Ordering::Relaxed);
-            }
-        }));
-    }
-
-    if let Ok(mut stream) = page.event_listener::<EventLoadingFinished>().await {
-        let counter = Arc::clone(&outstanding);
-        joined.push(tokio::spawn(async move {
-            while stream.next().await.is_some() {
-                counter.fetch_sub(1, Ordering::Relaxed);
-            }
-        }));
+    if flame_enabled {
+        let _ = page.execute(ProfilerEnable::default()).await;
+        let _ = page.execute(SetSamplingIntervalParams::new(200_i64)).await;
+        if let Err(error) = page.execute(ProfilerStart::default()).await {
+            result.flame_error = Some(format!("Profiler.start 失败：{error}"));
+        }
     }
 
     let suffix = if options.theme_follow {
@@ -799,9 +1085,14 @@ async fn load_one(
         }
     };
     if navigated {
-        // L2 的前置条件：先等到**至少一个请求在途**（≤5 s），否则导航提交后
+        // L2 的前置条件：先等到**至少一个请求发出**（≤5 s），否则导航提交后
         // 请求尚未发出时会立刻观察到"空闲窗口"，L2 空转通过。
-        let _ = wait_first_request(&Arc::clone(&outstanding), 5_000).await;
+        let _ = wait_first_request(
+            &Arc::clone(&outstanding),
+            &Arc::clone(&requests_seen),
+            5_000,
+        )
+        .await;
         let _ = wait_network_idle(
             &Arc::clone(&outstanding),
             ready::L2_IDLE_MS,
@@ -849,6 +1140,35 @@ async fn load_one(
         }
     }
 
+    // 火焰图：在等待窗口后滚动整页（覆盖 toc/theme 滚动处理与懒加载），
+    // 再停止 Profiler 取回原始 Profile。滚动不计入 perf 指标（指标已采集完）。
+    if flame_enabled {
+        if result.navigation_error.is_none() {
+            let _ = page.evaluate(flame::scroll_script()).await;
+            tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+            match page.execute(ProfilerStop::default()).await {
+                Ok(response) => match serde_json::to_value(&response.result.profile) {
+                    Ok(profile) => result.cpu_profile = Some(profile),
+                    Err(error) => {
+                        if result.flame_error.is_none() {
+                            result.flame_error = Some(format!("Profile 序列化失败：{error}"));
+                        }
+                    }
+                },
+                Err(error) => {
+                    if result.flame_error.is_none() {
+                        result.flame_error = Some(format!("Profiler.stop 失败：{error}"));
+                    }
+                }
+            }
+        } else {
+            let _ = page.execute(ProfilerStop::default()).await;
+            if result.flame_error.is_none() {
+                result.flame_error = Some("页面未成功加载，无法采集 CPU Profile".to_string());
+            }
+        }
+    }
+
     // axe：导航与就绪判定都完成后跑（它要的是稳定后的 DOM）。
     if options_axe.is_some() && !options.no_js && !task.perf && result.navigation_error.is_none() {
         if let Ok(evaluation) = page.evaluate(axe::run_script()).await {
@@ -877,17 +1197,21 @@ async fn load_one(
 
     // 取导航后的 HTML：一律走 `DOM.getOuterHTML`（no-js 下 `evaluate` 已被禁掉，
     // 而 DOM 域不受脚本开关影响——这条也是 no-js 能成立的前提）。
-    if result.navigation_error.is_none() {
-        if let Some(html) = outer_html(&page).await {
-            let base = url::Url::parse(base_url)
-                .unwrap_or_else(|_| url::Url::parse("http://127.0.0.1/").expect("兜底 base"));
-            result.dom = dom::check_html(&task.page.artifact, &html, &base);
-            if options.no_js {
-                result.nojs = nojs::assertions(&html);
+    // `--no-dom` 跳过整页外传与 DOM 审计：MathJax 重页的渲染后 HTML 可达 5 MB，
+    // 单页传输＋审计在慢盘/慢网下耗时数十秒；线上全量扫描用开关关掉。
+    if result.navigation_error.is_none() && !options.no_dom {
+        match outer_html(&page).await {
+            Ok(html) => {
+                let base = url::Url::parse(base_url)
+                    .unwrap_or_else(|_| url::Url::parse("http://127.0.0.1/").expect("兜底 base"));
+                result.dom = dom::check_html(&task.page.artifact, &html, &base);
+                if options.no_js {
+                    result.nojs = nojs::assertions(&html);
+                }
             }
-        } else {
-            result.navigation_error =
-                Some("无法取得页面 HTML（DOM.getOuterHTML 失败）".to_string());
+            Err(error) => {
+                result.navigation_error = Some(format!("无法取得页面 HTML（{error}）"));
+            }
         }
     }
 
@@ -899,6 +1223,7 @@ async fn load_one(
     let _ = page.close().await;
 
     if let Ok(guard) = console.lock() {
+        result.verdict.console_all = guard.clone();
         result.verdict.console_errors = guard
             .iter()
             .filter(|entry| matches!(entry.kind.as_str(), "error" | "warning" | "assert"))
@@ -906,6 +1231,7 @@ async fn load_one(
             .collect();
     }
     if let Ok(guard) = logs.lock() {
+        result.verdict.log_all = guard.clone();
         for entry in guard.iter() {
             let is_csp =
                 entry.source == "security" && entry.text.contains("Content Security Policy");
@@ -917,6 +1243,9 @@ async fn load_one(
                 result.verdict.log_errors.push(entry.clone());
             }
         }
+    }
+    if let Ok(guard) = issues.lock() {
+        result.verdict.issues = guard.clone();
     }
     if let Ok(guard) = samples.lock() {
         result.requests = guard.requested.len();
@@ -931,6 +1260,9 @@ async fn load_one(
                 .collect();
         }
     }
+    if let Ok(guard) = document_status.lock() {
+        result.document_status = *guard;
+    }
     if let Ok(guard) = exceptions.lock() {
         result.verdict.exceptions = guard.clone();
     }
@@ -941,18 +1273,21 @@ async fn load_one(
     result
 }
 
-/// 轮询"在途请求数"，观察 500 ms 空闲窗口。
-/// 等到第一个在途请求出现（导航提交与首个请求发出之间有窗口）。
-async fn wait_first_request(counter: &Arc<AtomicI64>, timeout_ms: u64) -> bool {
+/// 轮询"是否已发出第一个请求"，兼容响应快到 evaluate 返回前就完成的情况。
+async fn wait_first_request(
+    counter: &Arc<AtomicI64>,
+    seen: &Arc<AtomicUsize>,
+    timeout_ms: u64,
+) -> bool {
     let started = Instant::now();
     loop {
-        if counter.load(Ordering::Relaxed) > 0 {
+        if counter.load(Ordering::Relaxed) > 0 || seen.load(Ordering::Relaxed) > 0 {
             return true;
         }
         if started.elapsed().as_millis() >= u128::from(timeout_ms) {
             return false;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
 }
 
@@ -1004,14 +1339,20 @@ pub fn failed_urls(report: &RunReport) -> BTreeSet<String> {
 }
 
 /// 用 DOM 域取整份 HTML（不依赖 `Runtime.evaluate`，因此 `--no-js` 下也能用）。
-async fn outer_html(page: &chromiumoxide::page::Page) -> Option<String> {
+async fn outer_html(page: &chromiumoxide::page::Page) -> Result<String, String> {
     let params = GetDocumentParams::builder().depth(-1).build();
-    let document = page.execute(params).await.ok()?;
+    let document = page
+        .execute(params)
+        .await
+        .map_err(|error| format!("DOM.getDocument 失败：{error}"))?;
     let params = GetOuterHtmlParams::builder()
         .node_id(document.result.root.node_id)
         .build();
-    let html = page.execute(params).await.ok()?;
-    Some(html.result.outer_html)
+    let html = page
+        .execute(params)
+        .await
+        .map_err(|error| format!("DOM.getOuterHTML 失败：{error}"))?;
+    Ok(html.result.outer_html)
 }
 
 #[cfg(test)]
@@ -1021,6 +1362,7 @@ mod tests {
     #[test]
     fn report_json_has_the_required_fields() {
         let report = RunReport {
+            mode: "local".to_string(),
             base_url: "http://127.0.0.1:8899/".to_string(),
             chrome_version: "HeadlessChrome/158".to_string(),
             chrome_path: "C:/chrome.exe".to_string(),
@@ -1042,22 +1384,32 @@ mod tests {
                 layout: Vec::new(),
                 theme_actual: None,
                 perf: None,
+                document_status: Some(200),
+                cpu_profile: None,
+                flame_error: None,
             }],
             fail_on: "serious".to_string(),
             axe_threshold: axe::Threshold::default(),
             perf: Vec::new(),
+            flame: None,
         };
         let json = report.to_json();
         assert_eq!(
             json["environment"]["chrome_version"],
             json!("HeadlessChrome/158")
         );
+        assert_eq!(json["environment"]["mode"], json!("local"));
         assert_eq!(json["summary"]["loads"], json!(1));
         assert_eq!(json["summary"]["failed"], json!(0));
         assert_eq!(json["server"]["mime_fallbacks"][0], json!("/weird"));
         assert!(json["pages"][0]["console"].is_array());
+        assert!(json["pages"][0]["console_all"].is_array());
         assert!(json["pages"][0]["log_entries"].is_array());
+        assert!(json["pages"][0]["log_all"].is_array());
+        assert!(json["pages"][0]["issues"].is_array());
         assert!(json["pages"][0]["network"]["failed"].is_array());
+        assert_eq!(json["pages"][0]["status"], json!(200));
+        assert!(json["flame"].is_null());
     }
 
     #[test]
@@ -1065,6 +1417,7 @@ mod tests {
         let mut verdict = Verdict::default();
         verdict.exceptions.push("boom".to_string());
         let report = RunReport {
+            mode: "local".to_string(),
             base_url: String::new(),
             chrome_version: String::new(),
             chrome_path: String::new(),
@@ -1086,10 +1439,14 @@ mod tests {
                 layout: Vec::new(),
                 theme_actual: None,
                 perf: None,
+                document_status: None,
+                cpu_profile: None,
+                flame_error: None,
             }],
             fail_on: "serious".to_string(),
             axe_threshold: axe::Threshold::default(),
             perf: Vec::new(),
+            flame: None,
         };
         assert_eq!(report.failed_loads(), 1);
         assert!(failed_urls(&report).is_empty());

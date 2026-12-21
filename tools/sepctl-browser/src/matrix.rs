@@ -8,6 +8,7 @@
 //!   `public/demo/entry/index.html` → `/demo/entry/`
 //!   `public/404.html`              → `/404.html`
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use walkdir::WalkDir;
 
@@ -260,14 +261,17 @@ pub fn device_profile(viewport: Viewport) -> (f64, bool) {
     }
 }
 
-/// 性能采样阶段的视口（ARCH §4.6：375 与 1280 各一档，共 10 条）。
+/// 性能采样阶段的视口（移动 390x844 与桌面 1440x900 各一档，共 10 条）。
+///
+/// 与 2026-12-10 线上火焰图报告口径一致（移动 390x844 4× 降速、桌面 1440x900），
+/// 而不是默认矩阵里的 375/1280——性能抽样要有代表性，不是把六档再跑一遍。
 pub const PERF_VIEWPORTS: &[Viewport] = &[
     Viewport {
-        width: 375,
-        height: 667,
+        width: 390,
+        height: 844,
     },
     Viewport {
-        width: 1280,
+        width: 1440,
         height: 900,
     },
 ];
@@ -325,6 +329,140 @@ pub fn matches_only(route: &str, filter: &str) -> bool {
         return route.starts_with(filter);
     }
     route.starts_with(&format!("{filter}/"))
+}
+
+/// 规范化线上目标 base_url：只接受 http/https，去掉查询与片段，确保路径以 `/` 结尾。
+///
+/// # Errors
+///
+/// 不是合法绝对 URL，或 scheme 不是 http/https 时返回错误。
+pub fn normalize_base_url(input: &str) -> Result<String, String> {
+    let mut parsed = url::Url::parse(input.trim())
+        .map_err(|error| format!("base_url 不是合法 URL：{input:?}（{error}）"))?;
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err(format!(
+            "base_url 只支持 http/https，收到 {:?}",
+            parsed.scheme()
+        ));
+    }
+    parsed.set_query(None);
+    parsed.set_fragment(None);
+    let path = parsed.path().to_string();
+    if !path.ends_with('/') {
+        parsed.set_path(&format!("{path}/"));
+    }
+    Ok(parsed.to_string())
+}
+
+/// 取 base_url 的 authority（`host[:port]`，不含默认端口），用于同源范围判定。
+///
+/// # Errors
+///
+/// URL 缺 host 时返回错误。
+pub fn authority_of(base_url: &str) -> Result<String, String> {
+    let parsed = url::Url::parse(base_url)
+        .map_err(|error| format!("base_url 非法：{base_url:?}（{error}）"))?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| format!("base_url 缺 host：{base_url:?}"))?;
+    Ok(match parsed.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_string(),
+    })
+}
+
+/// 解析线上页面清单：`sitemap.xml`（含 `<loc>`）或每行一个 URL/路径。
+///
+/// - 支持绝对 URL（必须与 base_url 同源，否则报错——跨站页面会让"全量测试"悄悄跑偏）；
+/// - 支持站内相对路径（`/a/x/` 或 `a/x/`）；
+/// - 去重并按 route 排序，保证 `--perf-sample` 均匀抽样的可复现；
+/// - 空清单、非法 URL、跨源均显式报错，不静默跳过。
+///
+/// # Errors
+///
+/// base_url 非法、清单为空、条目不是合法 URL 或跨源时返回错误。
+pub fn parse_urls(text: &str, base_url: &str) -> Result<Vec<PageRoute>, String> {
+    let base = url::Url::parse(base_url)
+        .map_err(|error| format!("base_url 不是合法 URL：{base_url:?}（{error}）"))?;
+    if base.scheme() != "http" && base.scheme() != "https" {
+        return Err(format!("base_url 只支持 http/https：{base_url:?}"));
+    }
+    let base_host = base
+        .host_str()
+        .ok_or_else(|| format!("base_url 缺 host：{base_url:?}"))?
+        .to_string();
+    let base_port = base.port_or_known_default();
+    let mut raw: Vec<String> = Vec::new();
+    if text.contains("<loc>") {
+        for segment in text.split("<loc>").skip(1) {
+            let Some(end) = segment.find("</loc>") else {
+                continue;
+            };
+            raw.push(xml_unescape(segment[..end].trim()));
+        }
+    } else {
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            raw.push(line.to_string());
+        }
+    }
+    if raw.is_empty() {
+        return Err("URL 清单为空（既不是 sitemap 也没有 URL 行）".to_string());
+    }
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut pages: Vec<PageRoute> = Vec::new();
+    for item in raw {
+        let route = if item.starts_with("http://") || item.starts_with("https://") {
+            let parsed = url::Url::parse(&item)
+                .map_err(|error| format!("清单里的 URL 非法：{item:?}（{error}）"))?;
+            let host = parsed.host_str().unwrap_or_default();
+            if host != base_host || parsed.port_or_known_default() != base_port {
+                return Err(format!(
+                    "清单里的 URL 与 base_url 不同源：{item:?}（base 为 {base_url:?}）"
+                ));
+            }
+            let path = parsed.path();
+            if path.is_empty() {
+                "/".to_string()
+            } else {
+                path.to_string()
+            }
+        } else if item.starts_with("//") {
+            return Err(format!(
+                "不支持协议相对 URL：{item:?}，请写成站内路径或完整 URL"
+            ));
+        } else if item.starts_with('/') {
+            item
+        } else {
+            format!("/{item}")
+        };
+        if route.contains('?') || route.contains('#') {
+            return Err(format!("站内路径不应带查询或片段：{route:?}"));
+        }
+        if seen.insert(route.clone()) {
+            pages.push(PageRoute {
+                artifact: route.trim_start_matches('/').to_string(),
+                route,
+            });
+        }
+    }
+    if pages.is_empty() {
+        return Err("URL 清单解析后没有任何页面".to_string());
+    }
+    pages.sort_by(|left, right| left.route.cmp(&right.route));
+    Ok(pages)
+}
+
+/// 最小 XML 实体反转义（sitemap 的 `<loc>` 只会出现这几类）。
+fn xml_unescape(text: &str) -> String {
+    text.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
 }
 
 #[cfg(test)]
@@ -429,10 +567,10 @@ mod tests {
         assert_eq!(tasks.len(), 10);
         assert!(tasks.iter().all(|task| task.perf));
         assert!(tasks.iter().any(|task| task.page.route == "/"));
-        // 视口就是 ARCH 的两档，主题固定浅色。
+        // 视口就是两档性能口径，主题固定浅色。
         let viewports: Vec<String> = tasks.iter().map(|task| task.viewport.to_string()).collect();
-        assert!(viewports.contains(&"375x667".to_string()));
-        assert!(viewports.contains(&"1280x900".to_string()));
+        assert!(viewports.contains(&"390x844".to_string()));
+        assert!(viewports.contains(&"1440x900".to_string()));
         assert!(tasks.iter().all(|task| task.theme == Theme::Light));
         assert!(perf_tasks(&pages, 0).is_empty());
     }
@@ -465,6 +603,54 @@ mod tests {
         assert_eq!(profile(768), (2.0, true));
         assert_eq!(profile(1280), (1.0, false));
         assert_eq!(profile(1920), (1.0, false));
+    }
+
+    #[test]
+    fn parse_sitemap_xml_extracts_and_dedupes_routes() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://example.org/a/abduction/</loc></url>
+<url><loc> https://example.org/ </loc></url>
+<url><loc>https://example.org/a/abduction/</loc></url>
+<url><loc>https://example.org/a/b/?x=1&amp;y=2</loc></url>
+</urlset>"#;
+        let pages = parse_urls(xml, "https://example.org/").expect("解析 sitemap");
+        let routes: Vec<&str> = pages.iter().map(|page| page.route.as_str()).collect();
+        assert_eq!(routes, vec!["/", "/a/abduction/", "/a/b/"]);
+        assert_eq!(pages[1].artifact, "a/abduction/");
+    }
+
+    #[test]
+    fn parse_url_lines_accepts_paths_and_rejects_cross_host() {
+        let text = "\n# comment\n/a/one/\nb/two\nhttps://example.org/en/c/\n";
+        let pages = parse_urls(text, "https://example.org/").expect("解析行");
+        let routes: Vec<&str> = pages.iter().map(|page| page.route.as_str()).collect();
+        assert_eq!(routes, vec!["/a/one/", "/b/two", "/en/c/"]);
+        let cross = parse_urls("https://other.example/x/", "https://example.org/");
+        assert!(cross.is_err(), "跨源 URL 必须报错");
+        let empty = parse_urls("  \n# only comments\n", "https://example.org/");
+        assert!(empty.is_err(), "空清单必须报错");
+    }
+
+    #[test]
+    fn normalize_base_url_adds_slash_and_drops_query() {
+        assert_eq!(
+            normalize_base_url("https://example.org").expect("补斜杠"),
+            "https://example.org/"
+        );
+        assert_eq!(
+            normalize_base_url("https://example.org/en?x=1#f").expect("去查询片段"),
+            "https://example.org/en/"
+        );
+        assert!(normalize_base_url("ftp://example.org/").is_err());
+        assert_eq!(
+            authority_of("https://example.org/").expect("authority"),
+            "example.org"
+        );
+        assert_eq!(
+            authority_of("http://127.0.0.1:8899/").expect("authority"),
+            "127.0.0.1:8899"
+        );
     }
 
     fn scratch(tag: &str) -> std::path::PathBuf {

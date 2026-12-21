@@ -472,10 +472,25 @@ $S browser --target local --build --no-js --fail-on serious   # 禁用 JS：静�
 $S browser --target local --public themes/zola-sep/public --axe themes/zola-sep/tests/vendor/axe-core/axe.min.js --allowlist themes/zola-sep/tests/browser/allowlist.toml
 $S browser --fixture-dir tests/browser/fixtures       # 负向夹具：应 exit 1
 $S browser-merge reports/browser-mobile.json reports/browser-desktop.json --out reports/browser-merged
+
+# 线上目标（实际部署站点）：--urls-file 接受 sitemap.xml 或每行一个 URL/路径
+$S browser --target online --base-url https://taophilosophy.github.io/ \
+  --urls-file sitemap.xml --viewport 1440x900 --viewport 390x844 \
+  --theme light --concurrency 8 --perf-sample 0 --no-axe --no-dom --out reports/online.json
+# 火焰图 / 性能专项：--profile-only 跳过矩阵，--flame-dir 写 cpuprofile/folded/SVG/summary
+$S browser --target online --base-url https://taophilosophy.github.io/ \
+  --urls-file flame-pages.txt --profile-only --perf-sample 40 \
+  --no-axe --flame-dir reports/flame --out reports/flame.json
 ```
 
 `browser --build` 自己重建产物、在**被测目录**里跑 Pagefind、再起静态服务；缺 pagefind 会直接失败。
 本机浏览测试需要 Chrome/Chromium（支持 `--chrome-path`），CI 用 runner 预装的 Chrome。
+线上模式不启动本地服务器，直接访问 `--base-url`；报告新增 `console_all`（全部 console API
+消息）、`log_all`（全部 `Log.entryAdded`，含 deprecation/violation）、`issues`（`Audits.issueAdded`）
+与主文档 `status`，`--no-axe` 与 `--no-dom` 可省去每页 axe 注入与整页 HTML 外传/DOM 审计，适合全站扫描。
+`--profile-only` 配合 `--flame-dir` 串行采样（390x844 移动 4× CPU 降速 + Slow 4G、1440x900 桌面），
+每页产出 `flame-<viewport>-<slug>.folded/.svg` 与按视口聚合的 `flame-<viewport>-all.*`，汇总在
+`flame-summary.json`（忙时口径排除 `(idle)`，`(program)` 保留为独立帧）。
 
 ## 零 Node 边界
 

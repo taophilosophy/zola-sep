@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### 新增
+
+- `sepctl browser` 线上目标：`--target online --base-url <URL> --urls-file <sitemap|urls>`
+  直接扫描实际部署站点（不启动本地服务器；sitemap XML 或每行一个 URL/路径，跨源即报错）。
+- `browser` 报告新增全量控制台采集：`console_all`（全部 console API 消息）、`log_all`
+  （全部 `Log.entryAdded`，含 deprecation/violation）、`issues`（`Audits.issueAdded`）与主文档
+  `status`；`--no-axe` 供全站扫描跳过 axe 注入，`--no-dom` 跳过整页 HTML 外传与 DOM 审计
+  （MathJax 重页可达 5 MB，审计单页耗时数十秒）。
+- `browser` 火焰图：`--flame-dir <DIR>` 为性能采样页采集 CDP CPU Profile（200 µs 采样、
+  加载后滚动整页），产出 `.cpuprofile.json`、`.folded`、单页/按视口聚合 SVG 与
+  `flame-summary.json`；`--profile-only` 跳过矩阵只跑性能采样。性能视口口径改为
+  390x844（4× 降速）与 1440x900。
+
+### 修复
+
+- `browser` 网络事件改为单任务顺序处理：补齐 `requestId → URL/资源类型` 映射（不再用
+  `blockedReason` 冒充失败 URL）、修复在途计数被 `ResponseReceived`/`LoadingFinished`
+  双递减；响应到达即结束该请求的等待（字体/data: 资源不回 `loadingFinished`，旧逻辑每页白等
+  10 s 的 L2 超时）。
+- L3 就绪脚本的末帧 `requestAnimationFrame` 增加 750 ms 兜底，Chrome 增加禁用后台节流／
+  渲染器降级参数：并行扫描时后台标签页 rAF 可能永不触发（实测单页卡 4 分钟）。
+- `Audits` 域的 `NavigationEntryMarkedSkippable`（本工具 about:blank 跳转产生的测量副产品）
+  不计入报告 issues。
+
 ## [2.1.0] - 2026-12-20
 
 ### 新增

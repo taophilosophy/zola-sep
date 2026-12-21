@@ -64,6 +64,18 @@ pub struct Args {
     pub axe: Option<PathBuf>,
     /// 浏览器 allowlist 路径；默认 tests/browser/allowlist.toml。
     pub allowlist: Option<PathBuf>,
+    /// 线上目标 base_url。
+    pub base_url: Option<String>,
+    /// 线上页面清单（sitemap XML 或每行一个 URL/路径）。
+    pub urls_file: Option<PathBuf>,
+    /// 只跑性能采样阶段。
+    pub profile_only: bool,
+    /// 火焰图输出目录。
+    pub flame_dir: Option<PathBuf>,
+    /// 不注入 axe-core。
+    pub no_axe: bool,
+    /// 跳过整页 HTML 外传与 DOM 审计。
+    pub no_dom: bool,
 }
 
 /// 执行 `sepctl browser`。
@@ -139,11 +151,80 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         },
     };
 
-    // ── 产物目录 ────────────────────────────────────────────────────────────
+    // ── 目标模式 ────────────────────────────────────────────────────────────
+    let target = args.target.as_deref().unwrap_or("local");
+    let online_mode = match target {
+        "local" => false,
+        "online" => true,
+        other => {
+            eprintln!("error: --target 只接受 local / online；收到 {other:?}");
+            return EXIT_USAGE;
+        }
+    };
+    if args.flame_dir.is_some() && args.perf_sample == Some(0) {
+        eprintln!("error: --flame-dir 需要 --perf-sample > 0");
+        return EXIT_USAGE;
+    }
+    if args.no_dom && args.no_js {
+        eprintln!("error: --no-dom 不能与 --no-js 同用（--no-js 的断言要读整页 HTML）");
+        return EXIT_USAGE;
+    }
+
+    // ── 产物目录 / 线上目标 ──────────────────────────────────────────────────
     // `--fixture-dir` 优先：失败注入自测（ARCH §4.9）服务的是一组**故意违规**的
     // 静态页，不经过 zola，也不该受 `--build` 影响。这条路径是"报告真的会红"的唯一证据。
     let mut built_dir: Option<tempfile::TempDir> = None;
-    let serve_root = if let Some(dir) = &args.fixture_dir {
+    let online = if online_mode {
+        if args.build {
+            eprintln!("error: --target online 不支持 --build（线上模式不重建本地产物）");
+            return EXIT_USAGE;
+        }
+        if args.fixture_dir.is_some() {
+            eprintln!("error: --target online 不支持 --fixture-dir");
+            return EXIT_USAGE;
+        }
+        if args.public.is_some() {
+            eprintln!("error: --target online 不接受 --public");
+            return EXIT_USAGE;
+        }
+        let Some(base_raw) = args.base_url.as_deref() else {
+            eprintln!("error: --target online 需要 --base-url <URL>");
+            return EXIT_USAGE;
+        };
+        let Some(urls_path) = args.urls_file.as_deref() else {
+            eprintln!("error: --target online 需要 --urls-file <sitemap|urls>");
+            return EXIT_USAGE;
+        };
+        let text = match std::fs::read_to_string(urls_path) {
+            Ok(text) => text,
+            Err(error) => {
+                eprintln!("error: 读不到 {}：{error}", urls_path.display());
+                return EXIT_USAGE;
+            }
+        };
+        let normalized = match matrix::normalize_base_url(base_raw) {
+            Ok(value) => value,
+            Err(message) => {
+                eprintln!("error: {message}");
+                return EXIT_USAGE;
+            }
+        };
+        match matrix::parse_urls(&text, &normalized) {
+            Ok(pages) => Some(sepctl_browser::OnlineTarget {
+                base_url: normalized,
+                pages,
+            }),
+            Err(message) => {
+                eprintln!("error: {message}");
+                return EXIT_USAGE;
+            }
+        }
+    } else {
+        None
+    };
+    let serve_root = if online.is_some() {
+        PathBuf::new()
+    } else if let Some(dir) = &args.fixture_dir {
         if !dir.is_dir() {
             eprintln!("error: --fixture-dir {} 不是目录", dir.display());
             return EXIT_USAGE;
@@ -188,11 +269,12 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         }
     };
     // `--no-js` 下 axe 无法运行（它自己是脚本），此时不注入、也不假装跑过。
+    // `--no-axe` 用于线上全量扫描：653 KB 注入会让每页首帧明显变慢。
     let axe_path = args
         .axe
         .clone()
         .unwrap_or_else(|| PathBuf::from("tests/vendor/axe-core/axe.min.js"));
-    let axe_source = if args.no_js {
+    let axe_source = if args.no_js || args.no_axe {
         None
     } else {
         match std::fs::read_to_string(&axe_path) {
@@ -249,9 +331,13 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         axe_threshold: sepctl_browser::axe::Threshold::from_fail_on(&fail_on),
         allow_rules,
         no_js: args.no_js,
-        concurrency: usize::from(args.concurrency).clamp(1, 8),
+        concurrency: usize::from(args.concurrency).clamp(1, 16),
         perf_sample: usize::from(args.perf_sample.unwrap_or(5)),
         theme_follow: args.theme_follow,
+        online,
+        profile_only: args.profile_only,
+        flame_dir: args.flame_dir.clone(),
+        no_dom: args.no_dom,
     };
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -291,11 +377,13 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     }
 
     let failed = report.failed_loads();
+    let failed_perf = report.failed_perf();
     match format {
         OutputFormat::Json => println!("{payload}"),
         OutputFormat::Human => {
             println!(
-                "浏览器测试：{} 次加载，{} 次失败；Chrome {}",
+                "浏览器测试（{}）：{} 次加载，{} 次失败；Chrome {}",
+                report.mode,
                 report.loads.len(),
                 failed,
                 report.chrome_version
@@ -339,14 +427,37 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
                     .iter()
                     .filter(|load| load.perf.is_none())
                     .count();
-                println!("  性能采样 {} 条（缺失 {missing} 条）", report.perf.len());
+                println!(
+                    "  性能采样 {} 条（缺失 {missing} 条，失败 {failed_perf} 条）",
+                    report.perf.len()
+                );
+                for load in &report.perf {
+                    if report.perf_failed(load) {
+                        println!(
+                            "    - 性能采样失败 {}：navigation={:?} flame={:?}",
+                            load.id, load.navigation_error, load.flame_error
+                        );
+                    }
+                }
+            }
+            if let Some(flame) = &report.flame {
+                println!(
+                    "  火焰图：{} 次采样，{} 个视口（目录见 --out 或汇总 JSON）",
+                    flame.runs.len(),
+                    flame.by_viewport.len()
+                );
             }
             if !report.mime_fallbacks.is_empty() {
                 println!("  MIME fallback：{}", report.mime_fallbacks.join(", "));
             }
         }
     }
-    if failed == 0 {
+    let effective_failed = if args.profile_only {
+        failed + failed_perf
+    } else {
+        failed
+    };
+    if effective_failed == 0 {
         EXIT_OK
     } else {
         EXIT_FAIL

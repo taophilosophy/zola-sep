@@ -286,7 +286,7 @@ enum Command {
 
     /// 浏览器子系统（P0-02/P0-03，需 --features browser）。
     Browser {
-        /// 目标：local / demo / reading。
+        /// 目标：local / online。
         #[arg(long)]
         target: Option<String>,
         /// 构建后测试。
@@ -343,6 +343,24 @@ enum Command {
         /// 浏览器 allowlist 路径；默认 tests/browser/allowlist.toml。
         #[arg(long)]
         allowlist: Option<std::path::PathBuf>,
+        /// 线上目标 base_url（--target online 时必填，如 https://taophilosophy.github.io/）。
+        #[arg(long = "base-url")]
+        base_url: Option<String>,
+        /// 线上页面清单文件（sitemap.xml 或每行一个 URL/路径；--target online 时必填）。
+        #[arg(long = "urls-file")]
+        urls_file: Option<std::path::PathBuf>,
+        /// 只跑性能采样阶段（跳过页面矩阵），用于火焰图/性能专项。
+        #[arg(long = "profile-only")]
+        profile_only: bool,
+        /// 火焰图输出目录（对性能采样页采集 CDP CPU Profile，写 folded/SVG/summary）。
+        #[arg(long = "flame-dir")]
+        flame_dir: Option<std::path::PathBuf>,
+        /// 不注入 axe-core（线上全量扫描时可关掉以省去每页 653 KB 注入）。
+        #[arg(long = "no-axe")]
+        no_axe: bool,
+        /// 跳过整页 HTML 的外传与 DOM 审计（线上全量扫描时省去大页面数十秒的抓取/解析）。
+        #[arg(long = "no-dom")]
+        no_dom: bool,
     },
 
     /// 门禁清单（tools/gates.toml）的查询与自检。
@@ -495,6 +513,12 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             public,
             axe,
             allowlist,
+            base_url,
+            urls_file,
+            profile_only,
+            flame_dir,
+            no_axe,
+            no_dom,
         } => cmd::browser::run(
             cmd::browser::Args {
                 target,
@@ -516,6 +540,12 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                 public,
                 axe,
                 allowlist,
+                base_url,
+                urls_file,
+                profile_only,
+                flame_dir,
+                no_axe,
+                no_dom,
             },
             format,
         ),

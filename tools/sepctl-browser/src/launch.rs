@@ -182,6 +182,11 @@ pub fn launch_args(user_data_dir: &Path) -> Vec<String> {
         "--mute-audio",
         "--disable-crash-reporter",
         "--disable-features=Translate,BackForwardCache,OptimizationHints",
+        // 并行开多个 target 时，后台标签页会被渲染器降级、rAF 被挂起；
+        // 观测器与 L3 就绪判定依赖 requestAnimationFrame，必须保持活跃。
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
     ]
     .iter()
     .map(|flag| (*flag).to_string())

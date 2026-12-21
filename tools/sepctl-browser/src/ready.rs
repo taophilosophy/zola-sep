@@ -64,8 +64,20 @@ pub fn wait_script() -> String {
     out.pagefind = "pending";
   }}
 
-  // 末帧：连续两次 rAF，保证布局稳定后再量 scrollWidth
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  // 末帧：连续两次 rAF，保证布局稳定后再量 scrollWidth。
+  // 后台标签页/被节流的 target 上 rAF 可能永不触发（并行扫描实测会卡到 4 分钟），
+  // 因此加 250 ms 兜底：可见页仍等两帧，隐藏页最多多等 0.25 s 继续量测。
+  await new Promise((resolve) => {{
+    let settled = false;
+    const finish = () => {{
+      if (!settled) {{
+        settled = true;
+        resolve();
+      }}
+    }};
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+    setTimeout(finish, 250);
+  }});
   // 横向溢出度量必须在末帧之后取：字体换行、MathJax 撑宽都会改变 scrollWidth，
   // 早取会量到中间态。html 与 body 都取，理由见 layout.rs 的注释。
   const doc = document.documentElement;

@@ -202,8 +202,14 @@ pub struct Verdict {
     pub csp_violations: Vec<LogEntry>,
     /// 失败的 console 记录。
     pub console_errors: Vec<ConsoleEntry>,
+    /// 全部 console API 消息（含 log/info/debug/warning/error，供告警审计）。
+    pub console_all: Vec<ConsoleEntry>,
     /// 失败的 log 记录（`level == error` 且非 CSP）。
     pub log_errors: Vec<LogEntry>,
+    /// 全部 `Log.entryAdded` 条目（含 verbose/info/warning/error 与全部 source，供告警审计）。
+    pub log_all: Vec<LogEntry>,
+    /// Chrome DevTools Issues（`Audits.issueAdded`）原样记录。
+    pub issues: Vec<serde_json::Value>,
     /// 异常。
     pub exceptions: Vec<String>,
     /// 网络失败（已过两遍规则）。
@@ -234,9 +240,16 @@ impl Verdict {
             "console": self.console_errors.iter().map(|entry| json!({
                 "type": entry.kind, "text": entry.text, "url": entry.url, "line": entry.line,
             })).collect::<Vec<_>>(),
+            "console_all": self.console_all.iter().map(|entry| json!({
+                "type": entry.kind, "text": entry.text, "url": entry.url, "line": entry.line,
+            })).collect::<Vec<_>>(),
             "log_errors": self.log_errors.iter().map(|entry| json!({
                 "source": entry.source, "level": entry.level, "text": entry.text, "url": entry.url,
             })).collect::<Vec<_>>(),
+            "log_all": self.log_all.iter().map(|entry| json!({
+                "source": entry.source, "level": entry.level, "text": entry.text, "url": entry.url,
+            })).collect::<Vec<_>>(),
+            "issues": self.issues,
             "exceptions": self.exceptions,
             "network": { "failed": self.network_failures.iter().map(|failure| json!({
                 "url": failure.url, "error": failure.error_text,
