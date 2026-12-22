@@ -37,8 +37,13 @@ if (body) {
     // attributeFilter 也是必需的：MathJax 会在节点插入**之后**的某个任务里
     // 重设 svg 的 role="img"，把降级的 presentation 盖回去；只看 childList
     // 就永远追不上这个后手（实测 math-fallback 每两轮漏 1 个 4.221ex 的 svg）。
-    // 命名过的 svg 会被 labelMathSvg 跳过，所以这不会造成回调风暴。
-    const mathObserver = new MutationObserver(() => labelMathSvg());
+    // 性能：不能每次回调都扫全页所有 mjx-container（大词条可达数百个、每个要读
+    // assistive MathML 文本）；记录变更涉及的容器，合并到一个微任务里只处理
+    // 尚未命名的容器（火焰图基线：labelMathSvg 在 5 个公式页 1.99 s / 降速 11 s）。
+    const mathObserver = new MutationObserver((records) => {
+      for (const record of records) queueMathContainers(record);
+      scheduleMathLabel();
+    });
     mathObserver.observe(document.documentElement, {
       childList: true,
       subtree: true,
@@ -70,8 +75,84 @@ if (body) {
 // 容器文本。全部拿不到时降级 role="presentation"，让语义留在 MathML 上，
 // 而不是留一个无名的 role="img"（那正是 axe 要抓的违规）。
 let labeling = false;
+const pendingMath = new Set();
+let mathFlushQueued = false;
 
-function labelMathSvg() {
+function queueNodeMath(node) {
+  if (!node || node.nodeType !== 1) return;
+  if (node.matches && node.matches('mjx-container')) pendingMath.add(node);
+  const owner = node.closest ? node.closest('mjx-container') : null;
+  if (owner) pendingMath.add(owner);
+  if (node.querySelectorAll) {
+    for (const container of node.querySelectorAll('mjx-container')) pendingMath.add(container);
+  }
+}
+
+function queueMathContainers(record) {
+  if (record.type === 'childList') {
+    for (const node of record.addedNodes) queueNodeMath(node);
+    queueNodeMath(record.target);
+  } else {
+    queueNodeMath(record.target);
+  }
+}
+
+function scheduleMathLabel() {
+  if (mathFlushQueued) return;
+  mathFlushQueued = true;
+  queueMicrotask(() => {
+    mathFlushQueued = false;
+    labelPendingMath();
+  });
+}
+
+// 已处理容器（首个 svg 有 aria-label 或所有 svg 都是 presentation）直接跳过，
+// 不再读取 assistive MathML 文本；MathJax 若把 role 重设回 img，上面的条件
+// 会重新成立并触发补标。
+function containerNeedsLabeling(container) {
+  const svgs = container.querySelectorAll('svg');
+  if (!svgs.length) return false;
+  for (const svg of svgs) {
+    if (svg.getAttribute('aria-label')) continue;
+    if (svg.getAttribute('role') === 'presentation') continue;
+    return true;
+  }
+  return false;
+}
+
+function labelContainer(container) {
+  if (!container.isConnected || !containerNeedsLabeling(container)) return;
+  // 一个容器可能有多个 svg：MathJax 会给根 svg 加 role="img"，伸展型
+  // 定界符等还会另生成带 role="img" 的 svg。只处理第一个会漏——实测
+  // /demo/math/ 残留一条 svg[width="3.372ex"]。
+  // 策略：第一个 svg 承担语义（用 MathML 的可访问名），其余一律降级为
+  // 装饰。给每个 svg 复制同一句话会让读屏重复朗读同一个公式。
+  const svgs = container.querySelectorAll('svg');
+  const assistive = container.querySelector('mjx-assistive-mml math');
+  let label = '';
+  if (assistive) {
+    label = (assistive.getAttribute('aria-label') || assistive.textContent || '').trim();
+  }
+  if (!label) {
+    label = (container.getAttribute('aria-label') || container.textContent || '').trim();
+  }
+  svgs.forEach((svg, index) => {
+    // aria-label 已就位 = 本函数处理过它；MathJax 之后重设 role 也不会
+    // 撤掉 aria-label，所以"已命名"是稳定状态，跳过即可。
+    if (svg.getAttribute('aria-label')) return;
+    // 先比再写：值相同就不碰属性，避免给观察器制造无意义的唤醒。
+    if (index === 0 && label) {
+      if (svg.getAttribute('aria-label') !== label) {
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', label);
+      }
+    } else if (svg.getAttribute('role') !== 'presentation') {
+      svg.setAttribute('role', 'presentation');
+    }
+  });
+}
+
+function labelPendingMath() {
   // 重入闸：本函数会改 role 与 aria-label，而观察器正盯着这两个属性。
   // 没有闸门时，找不到可访问名的分支持续 setAttribute 同一个值——按规范
   // 每次写属性都会排队一条 mutation record，于是回调再进来，形成无限微任务
@@ -79,38 +160,15 @@ function labelMathSvg() {
   if (labeling) return;
   labeling = true;
   try {
-    for (const container of document.querySelectorAll('mjx-container')) {
-      // 一个容器可能有多个 svg：MathJax 会给根 svg 加 role="img"，伸展型
-      // 定界符等还会另生成带 role="img" 的 svg。只处理第一个会漏——实测
-      // /demo/math/ 残留一条 svg[width="3.372ex"]。
-      // 策略：第一个 svg 承担语义（用 MathML 的可访问名），其余一律降级为
-      // 装饰。给每个 svg 复制同一句话会让读屏重复朗读同一个公式。
-      const svgs = container.querySelectorAll('svg');
-      if (!svgs.length) continue;
-      const assistive = container.querySelector('mjx-assistive-mml math');
-      let label = '';
-      if (assistive) {
-        label = (assistive.getAttribute('aria-label') || assistive.textContent || '').trim();
-      }
-      if (!label) {
-        label = (container.getAttribute('aria-label') || container.textContent || '').trim();
-      }
-      svgs.forEach((svg, index) => {
-        // aria-label 已就位 = 本函数处理过它；MathJax 之后重设 role 也不会
-        // 撤掉 aria-label，所以"已命名"是稳定状态，跳过即可。
-        if (svg.getAttribute('aria-label')) return;
-        // 先比再写：值相同就不碰属性，避免给观察器制造无意义的唤醒。
-        if (index === 0 && label) {
-          if (svg.getAttribute('aria-label') !== label) {
-            svg.setAttribute('role', 'img');
-            svg.setAttribute('aria-label', label);
-          }
-        } else if (svg.getAttribute('role') !== 'presentation') {
-          svg.setAttribute('role', 'presentation');
-        }
-      });
-    }
+    const batch = Array.from(pendingMath);
+    pendingMath.clear();
+    for (const container of batch) labelContainer(container);
   } finally {
     labeling = false;
   }
+}
+
+function labelMathSvg() {
+  for (const container of document.querySelectorAll('mjx-container')) pendingMath.add(container);
+  labelPendingMath();
 }

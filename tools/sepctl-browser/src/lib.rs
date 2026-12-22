@@ -481,6 +481,9 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     for attempt in 0..2 {
         let config = BrowserConfig::builder()
             .chrome_executable(&chrome.path)
+            // 显式指定独立 profile，避免 chromiumoxide 的默认共享
+            // chromiumoxide-runner 目录被尚未退出的前一个 Chrome 锁住（ProcessSingleton）。
+            .user_data_dir(&profile)
             .args(args.clone())
             // axe 注入（653 KB）会让首帧明显变慢；默认请求超时会把正常加载判成超时。
             // 性能采集还要额外等最长 5 s 的 CLS 稳定窗口，同样走这条超时。

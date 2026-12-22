@@ -32,6 +32,12 @@
   归档旧全文，新增 quickstart/configuration/standards）。
 - 修复：移动端长标题（如 `Conceptualism/Nonconceptualism`）无断点导致 75px 横向溢出，
   `.sep-entry-title` 增加 `overflow-wrap: anywhere`。
+- 性能：`labelMathSvg` 改为按 MutationObserver 变更容器增量入队（微任务合并、已命名容器
+  快速跳过），不再每次全页扫描并读取全部 assistive MathML 文本；`scrollActiveIntoView`
+  改为 rAF 合并调度并仅在滚动位置变化 ≥0.5 px 时写入。火焰图基线热点
+  （5 个公式页 1.99 s / 移动降速 11.0 s；滚动定位 1.07 s）由此收敛。
+- 浏览器工具：`BrowserConfig.user_data_dir` 显式指向本次临时 profile，消除连续分片间
+  共享默认目录造成的 `ProcessSingleton` 锁冲突。
 
 ### 修复
 

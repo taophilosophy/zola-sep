@@ -221,15 +221,34 @@ function markCurrent(host) {
   }
 }
 
-/* 条目页把当前行滚到侧栏中线附近；没有当前项（首页）不动。 */
+/* 条目页把当前行滚到侧栏中线附近；没有当前项（首页）不动。
+   用 rAF 合并并只做一次布局读取/写入：hydrate 与首屏调用可能紧邻，
+   同步量 rect + scrollHeight 会强制在刚注入新侧栏时同步布局（火焰图热点）。 */
+let scrollActiveQueued = false;
 function scrollActiveIntoView() {
   if (!sidebar) return;
   const active = sidebar.querySelector('.sep-nav-page.is-active > a, .sep-nav-group.is-active > .sep-nav-row');
   if (!active) return;
   const box = sidebar.getBoundingClientRect();
   const row = active.getBoundingClientRect();
-  const top = sidebar.scrollTop + (row.top - box.top) - Math.max(0, (sidebar.clientHeight - row.height) / 2);
-  sidebar.scrollTop = Math.max(0, Math.min(top, sidebar.scrollHeight - sidebar.clientHeight));
+  const max = Math.max(0, sidebar.scrollHeight - sidebar.clientHeight);
+  const top = Math.max(
+    0,
+    Math.min(
+      sidebar.scrollTop + (row.top - box.top) - Math.max(0, (sidebar.clientHeight - row.height) / 2),
+      max
+    )
+  );
+  if (Math.abs(sidebar.scrollTop - top) >= 0.5) sidebar.scrollTop = top;
+}
+
+function scheduleScrollActiveIntoView() {
+  if (scrollActiveQueued) return;
+  scrollActiveQueued = true;
+  requestAnimationFrame(() => {
+    scrollActiveQueued = false;
+    scrollActiveIntoView();
+  });
 }
 
 async function hydrateSidebar() {
@@ -246,7 +265,7 @@ async function hydrateSidebar() {
     host.replaceWith(document.adoptNode(fullNav));
     markCurrent(navHost);
     initGroups(navHost);
-    scrollActiveIntoView();
+    scheduleScrollActiveIntoView();
   } catch (e) {
     /* 取不到首页时保留服务端渲染的当前分支，交互不受影响 */
   }
@@ -255,6 +274,6 @@ async function hydrateSidebar() {
 if (navHost) {
   markCurrent(navHost);
   initGroups(navHost, sidebar?.dataset.expandAll === 'true');
-  scrollActiveIntoView();
+  scheduleScrollActiveIntoView();
   void hydrateSidebar();
 }
