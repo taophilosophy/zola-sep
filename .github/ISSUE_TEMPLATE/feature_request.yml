@@ -1,0 +1,22 @@
+name: 功能建议
+description: 提议新的主题能力、工具改进或文档补充
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 现在的限制是什么？影响哪些站点或场景？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 期望的配置项、行为或接口；如涉及兼容性请说明
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案

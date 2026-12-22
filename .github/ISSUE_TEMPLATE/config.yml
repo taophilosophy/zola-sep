@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题（私密报告）
+    url: https://github.com/taophilosophy/zola-sep/security/advisories/new
+    about: 请勿公开披露漏洞；按 SECURITY.md 走私密通道。
+  - name: 主题文档
+    url: https://taophilosophy.github.io/zola-sep/docs/
+    about: 快速开始、配置参考、部署与 GitBook 布局文档。
