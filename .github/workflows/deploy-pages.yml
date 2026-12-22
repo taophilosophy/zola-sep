@@ -101,6 +101,8 @@ jobs:
           case "${WINDOW_MIN}" in ''|*[!0-9]*) echo "error: poll-window 必须是非负整数（分钟）：${WINDOW_MIN}" >&2; exit 1 ;; esac
           case "${INTERVAL}" in ''|*[!0-9]*) echo "error: poll-interval 必须是正整数（秒）：${INTERVAL}" >&2; exit 1 ;; esac
           if [ "${INTERVAL}" -lt 1 ]; then echo "error: poll-interval 必须 ≥ 1 秒" >&2; exit 1; fi
+          if [ "${WINDOW_MIN}" -gt 720 ]; then echo "error: poll-window 不得超过 720 分钟（12 小时）" >&2; exit 1; fi
+          if [ "${INTERVAL}" -gt 3600 ]; then echo "error: poll-interval 不得超过 3600 秒" >&2; exit 1; fi
           deadline=$(( $(date +%s) + WINDOW_MIN * 60 ))
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -182,6 +184,12 @@ jobs:
           THEME_PATH: ${{ inputs.theme-path }}
         run: |
           set -euo pipefail
+          case "${THEME_PATH}" in
+            ''|/*|*..*|*\*)
+              echo "error: theme-path 必须是仓库内的相对路径（不能为空、绝对路径、含 .. 或反斜杠）：${THEME_PATH}" >&2
+              exit 1
+              ;;
+          esac
           if [ ! -f "${THEME_PATH}/tools/Cargo.toml" ]; then
             echo "error: 找不到主题 ${THEME_PATH}/tools/Cargo.toml" >&2
             echo "站点仓库需先加主题子模块并指定 main 分支：" >&2
@@ -216,7 +224,7 @@ jobs:
           echo "url=${url%/}/" >> "$GITHUB_OUTPUT"
 
       - name: 构建站点（注册复合 action）
-        uses: taophilosophy/zola-sep/.github/actions/site-build@v2
+        uses: taophilosophy/zola-sep/.github/actions/site-build@v2 # v2
         with:
           theme-path: ${{ inputs.theme-path }}
           args: ${{ inputs.args }}
