@@ -62,6 +62,11 @@
 
 ### 修复
 
+- `browser --target online` 在部署于子路径的站点（`base_url = https://host/<repo>/`）
+  上把 sitemap 绝对 URL 的路径原样当路由、再拼一次 `base_url`，实际请求
+  `/zola-sep/zola-sep/...` 导致全量扫描 444/444 假 404。`parse_urls` 现按 `base_url`
+  路径前缀剥离绝对 URL（越出前缀直接报错）；纯路径清单仍按相对 `base_url` 的路由处理。
+  新增 `parse_sitemap_strips_subpath_base_prefix` 单测。
 - **Project Pages 子路径下大量站内 404**：主题模板输出的 `page/section.permalink`
   是根相对路径（如 `/demo/entry/`），浏览器在 `/zola-sep/` 站点上会解析到域名根。
   新增 `sep.href` 组件按 `base_url` 把站内链接归一为绝对 URL，覆盖侧栏、面包屑、

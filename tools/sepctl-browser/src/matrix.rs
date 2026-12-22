@@ -414,8 +414,13 @@ pub fn parse_urls(text: &str, base_url: &str) -> Result<Vec<PageRoute>, String> 
     }
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut pages: Vec<PageRoute> = Vec::new();
+    // 站点部署在子路径（如 https://host/zola-sep/）时，sitemap 里的绝对 URL 都带该前缀；
+    // 而加载时会再拼 base_url，因此路由必须先剥掉 base 路径前缀，否则会变成
+    // /zola-sep/zola-sep/… 的 404（实测线上全量扫描 444/444 假失败）。
+    let base_path = base.path().trim_end_matches('/').to_string();
+    let base_prefix = format!("{base_path}/");
     for item in raw {
-        let route = if item.starts_with("http://") || item.starts_with("https://") {
+        let mut route = if item.starts_with("http://") || item.starts_with("https://") {
             let parsed = url::Url::parse(&item)
                 .map_err(|error| format!("清单里的 URL 非法：{item:?}（{error}）"))?;
             let host = parsed.host_str().unwrap_or_default();
@@ -425,10 +430,19 @@ pub fn parse_urls(text: &str, base_url: &str) -> Result<Vec<PageRoute>, String> 
                 ));
             }
             let path = parsed.path();
-            if path.is_empty() {
-                "/".to_string()
+            let path = if path.is_empty() { "/" } else { path };
+            if base_path.is_empty() || path == base_path {
+                if path == base_path && !base_path.is_empty() {
+                    "/".to_string()
+                } else {
+                    path.to_string()
+                }
+            } else if let Some(rest) = path.strip_prefix(&base_prefix) {
+                format!("/{rest}")
             } else {
-                path.to_string()
+                return Err(format!(
+                    "清单里的 URL 不在 base_url 路径前缀 {base_prefix} 下：{item:?}"
+                ));
             }
         } else if item.starts_with("//") {
             return Err(format!(
@@ -439,6 +453,10 @@ pub fn parse_urls(text: &str, base_url: &str) -> Result<Vec<PageRoute>, String> 
         } else {
             format!("/{item}")
         };
+        // 站内路径（非绝对 URL）本身就是相对 base_url 的路由；只有绝对 URL 才做前缀剥离。
+        if route.is_empty() {
+            route = "/".to_string();
+        }
         if route.contains('?') || route.contains('#') {
             return Err(format!("站内路径不应带查询或片段：{route:?}"));
         }
@@ -618,6 +636,28 @@ mod tests {
         let routes: Vec<&str> = pages.iter().map(|page| page.route.as_str()).collect();
         assert_eq!(routes, vec!["/", "/a/abduction/", "/a/b/"]);
         assert_eq!(pages[1].artifact, "a/abduction/");
+    }
+
+    #[test]
+    fn parse_sitemap_strips_subpath_base_prefix() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<urlset>
+<url><loc>https://example.org/zola-sep/</loc></url>
+<url><loc>https://example.org/zola-sep/a/</loc></url>
+</urlset>"#;
+        let pages = parse_urls(xml, "https://example.org/zola-sep/").expect("子路径 sitemap");
+        let routes: Vec<&str> = pages.iter().map(|page| page.route.as_str()).collect();
+        assert_eq!(routes, vec!["/", "/a/"]);
+        // 纯路径清单本来就相对 base_url，带不带前缀都以路由原样使用。
+        let lines = parse_urls("/a/\nb/\n", "https://example.org/zola-sep/").expect("路径行");
+        let routes: Vec<&str> = lines.iter().map(|page| page.route.as_str()).collect();
+        assert_eq!(routes, vec!["/a/", "/b/"]);
+        // 绝对 URL 落在 base_url 路径之外必须报错，而不是变成错误路由。
+        assert!(parse_urls(
+            "https://example.org/other/",
+            "https://example.org/zola-sep/"
+        )
+        .is_err());
     }
 
     #[test]
