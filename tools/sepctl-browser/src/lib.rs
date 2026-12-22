@@ -1088,30 +1088,35 @@ async fn load_one(
         }
     };
     if navigated {
-        // L2 的前置条件：先等到**至少一个请求发出**（≤5 s），否则导航提交后
-        // 请求尚未发出时会立刻观察到"空闲窗口"，L2 空转通过。
-        let _ = wait_first_request(
+        // L2 的前置条件：先等到**至少一个请求发出**（≤20 s）。冷启动并发的
+        // 多个 target（CI 上 6 个移动视口同时冷启）首请求可能晚于 5 s，旧逻辑
+        // 会在 about:blank 上继续 L3 与 DOM 审计，产出 h1/main 双失败假红。
+        let started_navigation = wait_first_request(
             &Arc::clone(&outstanding),
             &Arc::clone(&requests_seen),
-            5_000,
+            20_000,
         )
         .await;
-        let _ = wait_network_idle(
-            &Arc::clone(&outstanding),
-            ready::L2_IDLE_MS,
-            ready::L2_TIMEOUT_MS,
-        )
-        .await;
-        // no-js 模式下 `Runtime.evaluate` 会**永久挂起**（实测：脚本执行被禁后
-        // Chrome 不返回也不报错），所以 L3 的语义等待必须跳过：
-        // 静态 HTML 没有字体/MathJax/Pagefind 需要等。
-        if !options.no_js {
-            // L3 的返回值不只是"等到没等到"，它还带着末帧后的布局度量；
-            // 丢返回值等于把横向溢出的唯一证据扔掉（DoD #10）。
-            if let Ok(evaluation) = page.evaluate(ready::wait_script()).await {
-                if let Some(value) = evaluation.value() {
-                    if let Some(metrics) = layout::from_l3(value) {
-                        result.layout = layout::assertions(metrics);
+        if !started_navigation {
+            result.navigation_error = Some(format!("导航未发出任何请求（{url}）"));
+        } else {
+            let _ = wait_network_idle(
+                &Arc::clone(&outstanding),
+                ready::L2_IDLE_MS,
+                ready::L2_TIMEOUT_MS,
+            )
+            .await;
+            // no-js 模式下 `Runtime.evaluate` 会**永久挂起**（实测：脚本执行被禁后
+            // Chrome 不返回也不报错），所以 L3 的语义等待必须跳过：
+            // 静态 HTML 没有字体/MathJax/Pagefind 需要等。
+            if !options.no_js {
+                // L3 的返回值不只是"等到没等到"，它还带着末帧后的布局度量；
+                // 丢返回值等于把横向溢出的唯一证据扔掉（DoD #10）。
+                if let Ok(evaluation) = page.evaluate(ready::wait_script()).await {
+                    if let Some(value) = evaluation.value() {
+                        if let Some(metrics) = layout::from_l3(value) {
+                            result.layout = layout::assertions(metrics);
+                        }
                     }
                 }
             }
