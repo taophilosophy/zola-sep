@@ -66,6 +66,8 @@ function setSidebarOpen(open) {
   if (scrim) scrim.hidden = !open;
   if (open) {
     document.getElementById('sep-sidebar-nav')?.focus({ preventScroll: true });
+    // 抽屉里的侧栏在打开前不做布局测量；首次打开时再把当前项滚到视野内。
+    scheduleScrollActiveIntoView();
   } else if (sidebarTrigger) {
     sidebarTrigger.focus({ preventScroll: true });
     sidebarTrigger = null;
@@ -95,6 +97,7 @@ document.querySelectorAll('.sep-sidebar a').forEach((link) => {
 if (desktop.addEventListener) {
   desktop.addEventListener('change', (event) => {
     if (event.matches) setSidebarOpen(false);
+    scheduleScrollActiveIntoView();
   });
 }
 
@@ -227,6 +230,10 @@ function markCurrent(host) {
 let scrollActiveQueued = false;
 function scrollActiveIntoView() {
   if (!sidebar) return;
+  // 窄屏抽屉关闭时侧栏不在视口内（且整棵目录树可能包含数千项）：此时测量
+  // 会强制一次巨大的布局并阻塞首屏（火焰图：移动端单页 205 ms）。只在侧栏
+  // 可见（桌面常驻或抽屉已打开）时定位当前项。
+  if (!desktop.matches && !root.classList.contains('sep-nav-open')) return;
   const active = sidebar.querySelector('.sep-nav-page.is-active > a, .sep-nav-group.is-active > .sep-nav-row');
   if (!active) return;
   const box = sidebar.getBoundingClientRect();

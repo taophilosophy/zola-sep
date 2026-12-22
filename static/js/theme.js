@@ -69,24 +69,42 @@ function applyTopState(value) {
   for (const button of catalogButtons) button.classList.toggle('sep-at-top', value);
 }
 
-let ticking = false;
-function updateTopState() {
-  applyTopState(window.scrollY < 8);
-  ticking = false;
-}
-
 // theme-init.js 把首帧类设在 <html> 上；同一任务内转成局部类再移除，避免闪烁。
 applyTopState(root.classList.contains('sep-at-top'));
 root.classList.remove('sep-at-top');
 
-window.addEventListener('scroll', () => {
-  if (!ticking) {
-    ticking = true;
-    window.requestAnimationFrame(updateTopState);
-  }
-}, { passive: true });
-
-updateTopState();
+// 用顶部 8px 哨兵 + IntersectionObserver 代替逐帧 scroll 回调：滚动时不再有
+// 任何 JS 执行，只有穿过贴顶阈值时才切换一次类（火焰图：旧实现对每个滚动帧
+// 读 scrollY，移动端 4× 降速下每页 10–35 ms）。
+const topSentinel = document.createElement('div');
+topSentinel.className = 'sep-top-sentinel';
+topSentinel.setAttribute('aria-hidden', 'true');
+document.body.prepend(topSentinel);
+if (typeof IntersectionObserver === 'function') {
+  new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) applyTopState(entry.isIntersecting);
+    },
+    { threshold: 0 }
+  ).observe(topSentinel);
+} else {
+  let ticking = false;
+  const updateTopState = () => {
+    applyTopState(window.scrollY < 8);
+    ticking = false;
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateTopState);
+      }
+    },
+    { passive: true }
+  );
+  updateTopState();
+}
 
 // Zola 的 Markdown 表格直接输出 <table>，宽表会把整页撑出横向滚动。
 // 包一层可横向滚动的容器（保留 table 语义，不改 display），并让它可聚焦，

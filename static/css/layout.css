@@ -5,6 +5,18 @@
 
 /* ———————————————————————————————— 顶栏 ———————————————————————————————— */
 
+/* 顶部 8px 哨兵：IntersectionObserver 用它判断是否贴顶，避免逐帧 scroll 回调。
+   绝对定位在文档顶部，不参与布局，也不可交互。 */
+.sep-top-sentinel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 8px;
+  pointer-events: none;
+  opacity: 0;
+}
+
 .sep-header {
   position: sticky;
   top: 0;

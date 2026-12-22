@@ -20,22 +20,36 @@ function absoluteTop(element) {
   return element.getBoundingClientRect().top + window.scrollY;
 }
 
+// 标题位置只在布局变化时测量（resize、字体加载、图片/MathJax 排版）。滚动时
+// 复用缓存：旧实现每个滚动帧对全部标题读 getBoundingClientRect + getComputedStyle，
+// 火焰图显示长词条单页可达 30–40 ms（移动端 4× 降速更明显）。
+const markTargets = [];
+let documentHeight = 0;
+
 function headingMarks(targets) {
-  return targets
-    .map((target) => ({
-      id: target.id,
-      top: absoluteTop(target.heading),
-      margin: Number.parseFloat(getComputedStyle(target.heading).scrollMarginTop) || 0
-    }))
+  if (targets.__sepMarks) return targets.__sepMarks;
+  const marks = targets
+    .map((target) => {
+      const margin = Number.parseFloat(getComputedStyle(target.heading).scrollMarginTop) || 0;
+      return { id: target.id, top: absoluteTop(target.heading), margin };
+    })
     .filter((mark) => !Number.isNaN(mark.top))
     .sort((a, b) => a.top - b.top);
+  targets.__sepMarks = marks;
+  return marks;
+}
+
+function invalidateMarks() {
+  for (const targets of markTargets) targets.__sepMarks = undefined;
+  documentHeight = 0;
 }
 
 // 取滚动位置对应的最后一个标题 id；顶部返回 null。
 function markAt(marks) {
   const scrollY = window.scrollY;
   if (!marks.length || scrollY < 1) return null;
-  const atBottom = scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+  if (!documentHeight) documentHeight = document.documentElement.scrollHeight;
+  const atBottom = scrollY + window.innerHeight >= documentHeight - 1;
   if (atBottom) return marks[marks.length - 1].id;
   let chosen = null;
   for (const mark of marks) {
@@ -58,21 +72,24 @@ function createOutline(links) {
     document.querySelectorAll('.sep-entry-body h1[id], .sep-entry-body h2[id], .sep-entry-body h3[id], .sep-entry-body h4[id], .sep-entry-body h5[id], .sep-entry-body h6[id]')
   ).filter((heading) => byHash.has(heading.id));
   const targets = headings.map((heading) => ({ id: heading.id, heading }));
+  markTargets.push(targets);
   const asideVisible = window.matchMedia('(min-width: 80rem)');
   let activeHash = null;
+  let activeLinks = [];
 
   function activate(hash) {
     if (hash === activeHash) return;
     activeHash = hash;
-    const current = hash ? byHash.get(safeDecode(hash.slice(1))) || [] : [];
-    for (const link of links) {
+    for (const link of activeLinks) {
       link.classList.remove('is-active');
       link.removeAttribute('aria-current');
     }
+    const current = hash ? byHash.get(safeDecode(hash.slice(1))) || [] : [];
     for (const link of current) {
       link.classList.add('is-active');
       link.setAttribute('aria-current', 'location');
     }
+    activeLinks = current;
     const follow = current.find((link) => link.closest('.sep-toc'));
     if (follow && follow.offsetParent) follow.scrollIntoView({ block: 'nearest' });
   }
@@ -110,8 +127,10 @@ function createSidebar(links) {
     })
     .filter(Boolean);
   if (!targets.length) return null;
+  markTargets.push(targets);
   const desktop = window.matchMedia('(min-width: 60rem)');
   let activeId = null;
+  let activeLink = null;
 
   // 抽屉收起（<60rem）时侧栏在视口外：不跟随滚动，避免把页面横向拖走。
   function canFollow() {
@@ -121,15 +140,18 @@ function createSidebar(links) {
   function activate(id) {
     if (id === activeId) return;
     activeId = id;
-    for (const target of targets) {
-      const on = target.id === id;
-      target.link.classList.toggle('is-active', on);
-      if (on) target.link.setAttribute('aria-current', 'location');
-      else target.link.removeAttribute('aria-current');
+    if (activeLink) {
+      activeLink.classList.remove('is-active');
+      activeLink.removeAttribute('aria-current');
     }
     const follow = targets.find((target) => target.id === id);
-    if (follow && follow.link.offsetParent && canFollow()) {
-      follow.link.scrollIntoView({ block: 'nearest' });
+    activeLink = follow ? follow.link : null;
+    if (activeLink) {
+      activeLink.classList.add('is-active');
+      activeLink.setAttribute('aria-current', 'location');
+      if (activeLink.offsetParent && canFollow()) {
+        activeLink.scrollIntoView({ block: 'nearest' });
+      }
     }
   }
 
@@ -171,7 +193,19 @@ if (outline || sidebar) {
   }
 
   window.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', schedule);
+  window.addEventListener('resize', () => {
+    invalidateMarks();
+    schedule();
+  });
+  window.addEventListener('load', invalidateMarks);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(invalidateMarks).catch(() => {});
+  }
+  // 图片懒加载、MathJax 排版与字体替换都会改变标题位置：内容高度变化时只
+  // 失效缓存，下一次滚动帧再测量，不在 ResizeObserver 回调里同步读取布局。
+  if (typeof ResizeObserver === 'function' && document.body) {
+    new ResizeObserver(invalidateMarks).observe(document.body);
+  }
 
   outline?.update();
   sidebar?.update();

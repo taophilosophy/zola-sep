@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### 性能与安全加固（2026-12-23）
+
+- **滚动/首屏性能**（线上 taophilosophy.github.io 全量 4923 页浏览器扫描 + 16 份火焰图定位）：
+  - `theme.js` 贴顶态改用顶部 8px 哨兵 + `IntersectionObserver`，移除逐帧 scroll 回调与
+    `scrollY` 读取（旧实现移动端 4× 降速下每页 10–35 ms，个别桌面大页 114 ms）；
+  - `nav.js` 侧栏当前项定位只在侧栏可见（桌面或抽屉已打开）时执行，避免在窄屏对隐藏的
+    整棵目录树做布局测量（旧实现移动端单页 205 ms，/en/b/bayes-theorem/ 首屏长任务）；
+  - `toc.js` 标题位置缓存到布局变化（resize、字体、内容高度 ResizeObserver、load）时失效，
+    `activate` 只更新前后两个高亮项（旧实现每滚动帧对全部标题读
+    `getBoundingClientRect`/`getComputedStyle`，长词条 30–40 ms）。
+- **工作流安全**：`pins.yml` 明确同仓注册物例外（`deploy-pages.yml` 内
+  `taophilosophy/zola-sep/.github/actions/site-build@v2` 与调用工作流同标签同提交，仅核对标签
+  存在；跨仓引用仍强制 40 位 SHA）；`deploy-pages.yml` 为 `poll-window`（≤720 分钟）、
+  `poll-interval`（1–3600 秒）加边界并校验 `theme-path` 不含 `..`/绝对路径/反斜杠；
+  `release.yml` 继续维护移动标签 `@v2`。
+- **项目治理与文档**：新增 issue 模板（问题/功能/私密安全入口）与 PR 自检模板；新增
+  `docs/README.md` 说明 `docs/2026-12-12-audit` 与两份历史 SECURITY-AUDIT 为归档；
+  新增 `SECURITY-AUDIT-2026-12-23.md`。
+
 ### 新增
 
 - **标准部署注册物**：新增可复用工作流 `.github/workflows/deploy-pages.yml`
