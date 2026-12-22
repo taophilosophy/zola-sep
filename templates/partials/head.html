@@ -1,16 +1,12 @@
-{% set page_title = doc_title %}
-{% if config.title and doc_title != config.title %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
-{% include "partials/head-assets.html" %}
-<title>{{ page_title }}</title>
 {% if doc_description %}<meta name="description" content="{{ doc_description }}">{% endif %}
 <link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
 {% set trs = [] %}
 {% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
-{% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ t.permalink }}">
+{% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ <sep.href href={t.permalink} /> }}">
 {% endif %}{% endfor %}
 {% set_global x_default = current_url | default(value=config.base_url) %}
 {% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl == config.default_language %}{% set_global x_default = t.permalink %}{% endif %}{% endfor %}
-<link rel="alternate" hreflang="x-default" href="{{ x_default }}">
+<link rel="alternate" hreflang="x-default" href="{{ <sep.href href={x_default} /> }}">
 
 {# Open Graph 与 Twitter 卡片。说明：分享预览标签由本站自身实现。
    og:type 首页为 website，其余为 article；图片取本页 [extra].image，其次 site.toml 的 og_image，

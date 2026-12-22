@@ -637,7 +637,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         .map(server::StaticServer::mime_fallbacks)
         .unwrap_or_default();
     drop(server);
-    let _ = std::fs::remove_dir_all(&profile);
+    let _ = tokio::fs::remove_dir_all(&profile).await;
 
     Ok(RunReport {
         mode: if options.online.is_some() {

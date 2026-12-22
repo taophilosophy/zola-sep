@@ -20,11 +20,22 @@
 - 选项齐全的 `sepctl` 工具：`site build`（GitBook 暂存 + Zola + Pagefind）、
   `site init`、`browser`、`linkcheck`、`smoke`、`a11y`/axe、`i18n`、`theme-contract`
 
+## 站内文档
+
+- 快速开始：<https://taophilosophy.github.io/zola-sep/docs/quickstart/>
+- 配置参考：<https://taophilosophy.github.io/zola-sep/docs/configuration/>
+- 部署：<https://taophilosophy.github.io/zola-sep/docs/deployment/>
+- GitBook 布局：<https://taophilosophy.github.io/zola-sep/docs/gitbook/>
+- 参考手册：<https://taophilosophy.github.io/zola-sep/docs/reference/>
+- 标准基线：<https://taophilosophy.github.io/zola-sep/docs/standards/>
+
+文档源码在 [`content/docs/`](content/docs/)（随站点一起构建）。
+
 ## 三步部署 GitBook 结构项目
 
 ```sh
-# 1. 加主题子模块
-git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep
+# 1. 加主题子模块——必须指定 main 分支
+git submodule add -b main https://github.com/taophilosophy/zola-sep themes/zola-sep
 # 2. 生成最小配置与 GitHub Pages 工作流（已存在则不覆盖）
 cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl -- site init
 # 3. 本地构建或推送部署
@@ -32,8 +43,34 @@ cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl --
 git add . && git commit -m "docs: zola-sep site" && git push
 ```
 
-`site init` 生成的 `zola.toml` 只含 `base_url`、`title`、`theme = "zola-sep"` 与
-常用 Markdown 设置；GitHub Pages 的 Source 选择 **GitHub Actions** 即可。
+**子模块必须写 `branch = main`**：`git submodule add -b main` 会把 `branch = main` 写进
+`.gitmodules`；已有子模块用 `git submodule set-branch -b main themes/zola-sep` 补上。
+省略时子模块跟随远端默认 HEAD，更新后可能落在 detached HEAD，主题版本不可追溯，
+可复用工作流的子模块同步也会拒绝缺少 `branch = main` 的子模块。
+
+`site init` 生成 `zola.toml`（`base_url`、`title`、`theme = "zola-sep"` 与常用 Markdown
+设置）和薄调用工作流 `.github/workflows/pages.yml`：
+
+```yaml
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+    with:
+      theme-path: themes/zola-sep
+      args: --minify --check
+```
+
+`@v2` 是主题仓的移动主版本标签（指向最新 2.x 发布提交）。工作流内部检出站点仓库与
+子模块、解析 Pages 地址、调用注册的复合 action `taophilosophy/zola-sep/.github/actions/site-build@v2`
+（安装 Zola 0.23.6、Rust、Pagefind extended 并按 sha256 校验，再运行 `sepctl site build`），
+最后上传并部署 Pages。GitHub 仓库 **Settings → Pages → Source** 选 **GitHub Actions**。
+完整输入（`sync-submodules`、`poll-window`、`site-budgets` 等）与排障见
+[部署文档](content/docs/deployment.md)。
+
 `site build` 自动识别：
 
 - **GitBook 结构**（`.gitbook.yaml` / `SUMMARY.md` / `README.md`）：暂存为 Zola
@@ -42,16 +79,16 @@ git add . && git commit -m "docs: zola-sep site" && git push
 - **普通 Zola 站点**：直接 `zola build`。
 
 构建后自动运行 Pagefind（若已安装）、首图去 `loading=lazy`、`--check` 下运行
-站内链接/锚点检查与可选 `tests/deploy-smoke.toml`。
+站内链接/锚点检查（`base_url` 带子路径时强制校验前缀）与可选 `tests/deploy-smoke.toml`。
 
 ## 配置
 
 新站点只在 `zola.toml` 里配置：主题选项放 `[extra.sep]`，站点身份（品牌、导航、
-仓库、编辑入口、语言名等）放 `[extra.sep.site]`。主题仍自动兼容旧站点的根目录
-`site.toml`（2.x）与 `sep-site.toml`（1.x）；三者并存时 `[extra.sep.site]` 优先，
-`sepctl check-site` 会告警。完整字段表与示例见
-[docs/guide/configuration.md](docs/guide/configuration.md) 与
-[docs/guide/reference.md](docs/guide/reference.md)。
+仓库、编辑入口、语言名等）放 `[extra.sep.site]`（本仓库演示站即如此书写，见
+[`zola.toml`](zola.toml)）。主题仍自动兼容旧站点的根目录 `site.toml`（2.x）与
+`sep-site.toml`（1.x）；新旧并存时 `[extra.sep.site]` 优先，`sepctl check-site` 会告警。
+完整字段表与示例见 [`content/docs/configuration.md`](content/docs/configuration.md) 与
+[`content/docs/reference.md`](content/docs/reference.md)。
 
 ```toml
 base_url = "https://example.com/"
@@ -106,14 +143,14 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].outline_level` | 布尔/整数/数组/字符串 | — | `outline` 的 1.x 兼容别名 |
 | `[extra.sep].i18n.<lang>` | 表 | — | 按语言覆盖界面文案（键须在词典中） |
 
-## 文档
+## 文档与契约
 
-- [快速开始与 GitBook 布局](docs/guide/quickstart.md)
-- [配置参考](docs/guide/configuration.md)
-- [完整参考手册（旧 README 归档）](docs/guide/reference.md)
+- [快速开始](content/docs/quickstart.md)、[配置参考](content/docs/configuration.md)、
+  [部署](content/docs/deployment.md)、[GitBook 布局](content/docs/gitbook.md)、
+  [参考手册](content/docs/reference.md)
 - [迁移与兼容](MIGRATION-3.0.md)、[兼容矩阵](COMPATIBILITY.md)
 - 契约：[内容钩子](contracts/hooks.md)、[主题选项与默认值](theme.toml)
-- 安全：[SECURITY.md](SECURITY.md)、[COMPLIANCE / 标准基线](docs/guide/standards.md)
+- 安全：[SECURITY.md](SECURITY.md)、[标准基线](content/docs/standards.md)
 
 ## 开发与校验
 

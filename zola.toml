@@ -91,5 +91,61 @@ search_result_limit = 20
 search_max_pages = 10
 csp_extra = ""
 
-# 站点身份（演示站无 site.toml；保留空表以对齐 schema）
+# 站点身份（[extra.sep.site]：2.2 起与 [extra.sep] 同文件，新站点照此书写） -------------
+# 字符串字段可写单值或 { zh = "…", en = "…" } 本地化表；缺当前语言回退默认语言。
 [extra.sep.site]
+github = "https://github.com/taophilosophy/zola-sep"
+license = "BSD-2-Clause"
+logo = "logo.svg"                  # static/logo.svg；暗色按明暗主题切换可用 logo_dark
+edit_base = "https://github.com/taophilosophy/zola-sep/edit/main/"
+
+# 品牌与文案（本地化表）
+[extra.sep.site.brand]
+zh = "SEP CN 主题"
+en = "SEP CN Theme"
+
+[extra.sep.site.tagline]
+zh = "Zola 版 SEP 阅读站主题"
+en = "A Zola theme for the SEP-CN reading site"
+
+[extra.sep.site.description]
+zh = "结构对齐 SEP-CN 阅读站：顶部导航、左栏目录、右页内 TOC；配色与阅读功能按 SEP 实现。"
+en = "A Zola theme for the SEP-CN reading site: top navigation, left catalog, in-page TOC and SEP palette."
+
+# 语言显示名（键为 [languages.*] 的语言码；缺省回退词典再回退语言码）
+[extra.sep.site.language_labels]
+zh = "简体中文"
+en = "English"
+
+# 顶部导航：每项至少写 path（@/ 内容页）或 url（外链/站内路径）；labels 为本地化表，
+# 也可用 text（单值）或 key（主题词典键）兜底；items 生成下拉分组。
+[[extra.sep.site.nav]]
+key = "nav_home"
+path = "@/_index.md"
+labels = { zh = "首页", en = "Home" }
+
+[[extra.sep.site.nav]]
+key = "nav_docs"
+path = "@/docs/_index.md"
+labels = { zh = "文档", en = "Docs" }
+
+[[extra.sep.site.nav]]
+key = "nav_demo"
+path = "@/demo/_index.md"
+labels = { zh = "演示", en = "Demo" }
+
+[[extra.sep.site.nav]]
+key = "nav_library"
+labels = { zh = "资料", en = "Library" }
+items = [
+  { key = "nav_catalog", path = "@/demo/volume/_index.md", labels = { zh = "子卷目录", en = "Volume catalog" } },
+  { key = "nav_zola", url = "https://www.getzola.org", target = "_blank", labels = { zh = "Zola 官网", en = "Zola" } },
+]
+
+# 统计（默认关闭；启用后浏览器会向 googletagmanager.com 发请求） --------------------
+# 只接受 GA4 的 G- 前缀 ID；ID 不合法时整段不输出；respect_dnt = true 时先检查 DNT / GPC。
+# [extra.sep.site.analytics]
+# service = "google"
+# id = "G-XXXXXXXXXX"
+# respect_dnt = true
+# send_page_view = true

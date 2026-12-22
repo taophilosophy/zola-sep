@@ -20,6 +20,25 @@
   {%- endif -%}
 {%- endcomponent %}
 
+{# 站内链接 → 带 base_url 的绝对 URL（外链、锚点、数据 scheme 原样）。
+   Zola 的 page/section.permalink 是根相对路径（如 /demo/entry/）；站点部署在
+   Project Pages 子路径（base_url = https://host/zola-sep/）时，根相对链接会被
+   浏览器解析到域名根而 404。所有模板输出的站内 permalink 经本组件归一。 #}
+{% component sep.href(href: string, @config: map) -%}
+  {%- set raw = href | trim -%}
+  {%- set base = config.base_url | default(value="") | trim_end(pat="/") -%}
+  {%- if raw == "" -%}
+  {%- elif base == "" -%}
+    {{- raw -}}
+  {%- elif raw is starting_with(pat="#") -%}{{ raw }}
+  {%- elif raw is starting_with(pat="//") -%}{{ raw }}
+  {%- elif raw is starting_with(pat="http://") or raw is starting_with(pat="https://") -%}{{ raw }}
+  {%- elif raw is matching(pat="(?i)^[a-z][a-z0-9+.-]*:") -%}{{ raw }}
+  {%- elif raw is starting_with(pat="/") -%}{{- base -}}{{- raw -}}
+  {%- else -%}{{- base -}}/{{- raw -}}
+  {%- endif -%}
+{%- endcomponent %}
+
 {# 导航条目的标签：labels[当前语言] 优先（站点数据），其次 text，最后翻译键 key。 #}
 {% component sep.nav_label(item: map, @lang, @config, @i18n) -%}
   {%- set label = "" -%}
@@ -42,14 +61,14 @@
     {%- set sep_cfg = config.extra.sep | default(value={}) -%}
     {%- set allowed_schemes = sep_cfg.allowed_schemes | default(value="https?,mailto,tel") | replace(from=",", to="|") -%}
     {%- set safe_scheme = url is matching(pat="(?i)^(" ~ allowed_schemes ~ "):") -%}
-    {%- if url and not (url is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}{{- url -}}{%- endif -%}
+    {%- if url and not (url is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}{{- <sep.href href={url} /> -}}{%- endif -%}
   {%- elif item.path is defined -%}
     {%- set path = item.path | trim_start(pat="@/") -%}
     {%- set found = get_page(path=path, lang=lang, allow_missing=true) -%}
     {%- if not (found is map) -%}{% set found = get_section(path=path, lang=lang, allow_missing=true) %}{%- endif -%}
     {%- if not (found is map) -%}{% set found = get_page(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
     {%- if not (found is map) -%}{% set found = get_section(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
-    {%- if found is map -%}{{ found.permalink }}{%- endif -%}
+    {%- if found is map -%}{{ <sep.href href={found.permalink} /> }}{%- endif -%}
   {%- endif -%}
 {%- endcomponent %}
 

@@ -19,7 +19,7 @@
         {% set child = get_section(path=sub, lang=lang, allow_missing=true) %}
         {% if not (child is map) %}{% set child = get_section(path=sub, lang=config.default_language) %}{% endif %}
         <li class="sep-card">
-          <a href="{{ child.permalink }}">{{ child.title }}</a>
+          <a href="{{ <sep.href href={child.permalink} /> }}">{{ child.title }}</a>
           {% if child.description %}<p>{{ child.description }}</p>{% endif %}
         </li>
       {% endfor %}
@@ -34,7 +34,7 @@
       {% for p in section.pages %}
         {% if not p.extra?.hidden %}
         <li class="sep-card">
-          <a href="{{ p.permalink }}">{{ p.title }}</a>
+          <a href="{{ <sep.href href={p.permalink} /> }}">{{ p.title }}</a>
           {% if p.description %}<p>{{ p.description }}</p>{% endif %}
         </li>
         {% endif %}

@@ -1,4 +1,13 @@
-# zola-sep：通用 Zola 文档主题（含 SEP-CN 预设）
++++
+title = "参考手册"
+description = "zola-sep 旧版 README 归档：功能、目录结构、i18n、侧栏数据、组件、安全边界与开发命令。"
+weight = 5
++++
+
+> 本文是 2.x 旧版 README 的完整归档，保留全部细节；站点身份的新规范写法是
+> `zola.toml` 的 `[extra.sep.site]`（见[配置参考](@/docs/configuration.md)），旧的根目录
+> `site.toml`（1.x 兼容名 `sep-site.toml`）仍被自动读取。快速上手与部署请看
+> [快速开始](@/docs/quickstart.md)与[部署](@/docs/deployment.md)。
 
 在线演示：<https://taophilosophy.github.io/zola-sep/>（`/generic/` 零数据、`/manual/` 手写目录、`/demo/` SEP 预设）。
 
@@ -18,7 +27,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | ---- | ---- |
 | 三栏布局 | 固定侧栏（≥60rem）＋正文＋右栏大纲（≥80rem）；正文列 `min(68rem, 100%)`，版心 90/110/130rem 三档，侧栏 17/18rem、≥90rem 为 `clamp(18rem, 15vw, 22rem)` |
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
-| 站点身份 | 根目录 `site.toml`（`load_data`）提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；文件缺失时退 `config.title` / `config.description` |
+| 站点身份 | 推荐写在 `zola.toml` 的 `[extra.sep.site]`；兼容根目录 `site.toml`/`sep-site.toml`。提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；缺失时退 `config.title` / `config.description` |
 | 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
@@ -27,7 +36,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
 | 功能开关 | `math` / `lightbox` / `copy_code` 支持页面 → 父分区 → 站点三级覆盖；`pagefind` / `integrity` 为站点级 |
 | 404 与首页标题 | 404 输出 `noindex, follow`；首页渲染视觉隐藏的 h1，保证每页恰好一个一级标题 |
-| 顶部导航分组 | `[[nav]]`（`site.toml`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
+| 顶部导航分组 | `[[extra.sep.site.nav]]`（或旧 `site.toml` 的 `[[nav]]`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
 | 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观（注意/提示/重要/警告/谨慎） |
@@ -47,7 +56,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 ```text
 zola-sep/
 ├─ theme.toml                  # 主题元数据与 [extra.sep] 默认值
-├─ site.toml                   # 演示站身份（品牌、导航、仓库、编辑入口、语言名）
+├─ zola.toml                   # 引擎配置 + [extra.sep] 主题选项 + [extra.sep.site] 站点身份
 ├─ templates/
 │  ├─ base.html                # 有导航骨架；布局开关计算与扩展 block
 │  ├─ base-bare.html           # 无导航骨架（404 等独立页）
@@ -117,9 +126,9 @@ sidebar_source = ""
 csp = false
 ```
 
-站点根目录另放 `site.toml`（与 `zola.toml` 同级，见下节）。主题用 Zola 官方
-`load_data(path="site.toml", required=false)` 读取；缺失时回退 1.x 兼容名
-`sep-site.toml`，再缺失时退到 `config.title`。
+站点身份（品牌、导航、仓库、编辑入口、分享图）写在 `zola.toml` 的 `[extra.sep.site]`；
+旧的根目录 `site.toml`（2.x）与 `sep-site.toml`（1.x）仍由 `load_data` 回退读取；
+三者都没有时退到 `config.title` / `config.description`。
 
 主题使用不需要 Node、npm 或 Bun：CSS 与 JS 都是原生静态文件，没有打包步骤，站点只需要
 Zola 0.23.6。主题的校验与浏览器测试都在 `tools/sepctl`（Rust），只在维护主题或站点 CI 时运行。
@@ -178,9 +187,10 @@ Pagefind 升级时碎掉，而碎掉的守卫比没有守卫更糟（会训练�
 （下载 → sha256 校验 → 解压 → 安装 → 断言版本与钉值一致）；版本与钉值只写在两份
 workflow 的 `env:` 里，由 `sepctl vendor-pins --check` 守着不许漂移。
 
-## 站点身份（site.toml）
+## 站点身份（[extra.sep.site]，兼容 site.toml）
 
-品牌、导航、仓库、编辑入口与分享图属于站点身份，不写进主题，也不写进 Zola 引擎配置。
+品牌、导航、仓库、编辑入口与分享图属于站点身份，不写进主题。规范位置是 `zola.toml`
+的 `[extra.sep.site]` 表；旧站点可继续把同名键放在根目录 `site.toml`。
 文件按键分组：单值键在前，本地化表其次，导航数组最后；未写的可选键取主题内置缺省。
 本地化字段写成表，导航标签写 `labels`：
 
@@ -309,8 +319,8 @@ labels = { zh = "分类目录" }
 - 界面文案用 `static/sep-i18n/*.toml` 词典而不是 `[extra.i18n.<lang>]`：词典支持主题与站点的
   六层差量合并，且 `anchor-link.html` 的上下文没有 `config`，只有 `load_data` 能读到默认词典；
   上游的 `[extra.i18n.*]` 依赖 `config`，标题锚点文案只能写死。
-- 站点身份仍放独立的 `site.toml`：身份属于站点数据而非引擎配置，文件缺失时主题可回退
-  `config.title` / `config.description` 独立使用。
+- 站点身份 2.2 起推荐并入 `zola.toml` 的 `[extra.sep.site]`（一份配置即可部署）；旧的独立
+  `site.toml`/`sep-site.toml` 继续兼容读取，文件缺失时主题可回退 `config.title` / `config.description`。
 - 已引入上游的 `math` / `lightbox` / `copy_code` / `integrity` / `pagefind` 开关，语义按本地实现：
   数学仍由 `math.js` 运行期检测后按需加载，`math` 只控制是否允许加载；`pagefind` 控制搜索
   界面与脚本是否渲染；`integrity` 只覆盖静态资源（动态加载的 MathJax 无法带 SRI）。
@@ -342,10 +352,10 @@ labels = { zh = "分类目录" }
 
 ## 分析（Google Analytics 4）
 
-默认关闭，未配置时不向 Google 发任何请求。在站点根 `site.toml` 增加：
+默认关闭，未配置时不向 Google 发任何请求。在 `zola.toml` 的 `[extra.sep.site]`（或旧 `site.toml`）增加：
 
 ```toml
-[analytics]
+[extra.sep.site.analytics]
 service = "google"          # 省略时按 google 处理
 id = "G-XXXXXXXXXX"         # 只接受 GA4 的 G- 前缀格式
 respect_dnt = true          # 可选：尊重 Do Not Track / Global Privacy Control
@@ -394,11 +404,11 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 - 组件（内容启用 Tera 模板时可用；`skip_content_templating` 的正文不可用）：
 
 ```markdown
-行内徽标：{{<badge text="新" type="tip" />}}（type：note/tip/important/warning/caution/danger/info）
+行内徽标：{% raw %}{{<badge text="新" type="tip" />}}{% endraw %}（type：note/tip/important/warning/caution/danger/info）
 
-{{<figure src="assets/pic.png" alt="说明" caption="图注写入 figcaption" />}}
+{% raw %}{{<figure src="assets/pic.png" alt="说明" caption="图注写入 figcaption" />}}{% endraw %}
 
-{{<image src="assets/light.png" alt="说明" dark="assets/dark.png" light="assets/light.png" />}}
+{% raw %}{{<image src="assets/light.png" alt="说明" dark="assets/dark.png" light="assets/light.png" />}}{% endraw %}
 ```
 
 - 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
@@ -408,7 +418,7 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 
 ## 覆盖与扩展
 
-内容构建器与主题之间的 DOM 钩子（数学公式隔离、文献标记、`data-pagefind-body`、TOC 分组 key 本地化）见 [contracts/hooks.md](contracts/hooks.md)。
+内容构建器与主题之间的 DOM 钩子（数学公式隔离、文献标记、`data-pagefind-body`、TOC 分组 key 本地化）见 [contracts/hooks.md](https://github.com/taophilosophy/zola-sep/blob/main/contracts/hooks.md)。
 
 Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。
 优先用 `base.html` 提供的 block，而不是复制整份骨架：
@@ -422,7 +432,7 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 | `toc` | 右栏大纲 |
 | `scripts` | 全站脚本之后 |
 
-子模板覆盖时可用 `{{ super() }}` 保留父内容。改样式优先在站点加 `static/css/site.css`
+子模板覆盖时可用 `{% raw %}{{ super() }}{% endraw %}` 保留父内容。改样式优先在站点加 `static/css/site.css`
 并在覆盖后的 `templates/partials/head.html` 里引入，不要直接改主题子模块。
 
 ## 已知取舍
@@ -446,7 +456,7 @@ zola build                       # 演示站
 zola check --skip-external-links # 站内链接
 
 S='cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --'
-$S check-site site.toml          # site.toml 身份契约（缺省回退 sep-site.toml）
+$S check-site zola.toml          # 站点身份契约（[extra.sep.site] 优先，回退 site.toml/sep-site.toml）
 $S i18n                          # 核心+预设词典键集与模板引用
 $S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
 $S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言

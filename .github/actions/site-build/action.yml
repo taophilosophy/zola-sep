@@ -10,6 +10,10 @@ inputs:
     description: 传给 `sepctl site build` 的附加参数（如 --minify --check）
     required: false
     default: --check
+  base-url:
+    description: 可选：覆盖站点 base_url（GitHub Actions 传 configure-pages 解析出的部署地址）
+    required: false
+    default: ""
   zola-version:
     description: Zola 版本（与 theme.toml min_version 对齐）
     required: false
@@ -36,6 +40,12 @@ runs:
       with:
         toolchain: stable
 
+    - name: 缓存 Rust 产物
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: ${{ inputs.theme-path }}/tools -> target
+        shared-key: site-build
+
     - name: 安装 Pagefind（extended + 校验和）
       shell: bash
       env:
@@ -55,7 +65,13 @@ runs:
       env:
         THEME_PATH: ${{ inputs.theme-path }}
         SITE_ARGS: ${{ inputs.args }}
+        SITE_BASE_URL: ${{ inputs.base-url }}
       run: |
         set -euo pipefail
-        # shellcheck disable=SC2086
-        cargo run --locked --release --manifest-path "${THEME_PATH}/tools/Cargo.toml" -p sepctl -- site build ${SITE_ARGS}
+        args=(site build)
+        # shellcheck disable=SC2206
+        args+=(${SITE_ARGS})
+        if [ -n "${SITE_BASE_URL}" ]; then
+          args+=(--base-url "${SITE_BASE_URL}")
+        fi
+        cargo run --locked --release --manifest-path "${THEME_PATH}/tools/Cargo.toml" -p sepctl -- "${args[@]}"

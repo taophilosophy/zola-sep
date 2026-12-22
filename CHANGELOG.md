@@ -4,6 +4,23 @@
 
 ### 新增
 
+- **标准部署注册物**：新增可复用工作流 `.github/workflows/deploy-pages.yml`
+  （`workflow_call`：子模块指针同步/按 `branch = main` 校验、`configure-pages` 解析
+  `base_url`、调用注册复合 action `site-build`（传 `--base-url`）、可选 `site-budgets`
+  与 `tests/deploy-gates.sh`、上传并部署 Pages）与 `release.yml`（发布 Release 并维护
+  移动主版本标签 `@v2`）。`site-build` 复合 action 增加 `base-url` 输入与 Rust 缓存。
+  `sepctl site init` 改为生成薄调用工作流（顶层带 `pages: write` / `id-token: write`），
+  并在输出中要求用 `git submodule add -b main` 添加主题子模块。
+- **站内文档**：`docs/guide/*.md` 迁入 `content/docs/` 随站点构建（新增部署、GitBook 布局
+  文档；站内链接使用 `@/docs/*.md`，Tera 字面量用 `{% raw %}` 转义），顶部导航新增“文档”；
+  README 同步改为站内文档地址并明确 `-b main` 与 `branch = main` 的理由。
+- **演示站身份归一**：根目录 `site.toml` 并入 `zola.toml` 的 `[extra.sep.site]`
+  （与文档宣称的规范写法一致），旧 `site.toml`/`sep-site.toml` 兼容层保持不变。
+- `sepctl site build` 新增 `--base-url <URL>`（同时用于 `zola build` 与 `--check` 的
+  站内链接前缀校验）；新增 `tests/deploy-smoke.toml` 12 条烟雾断言，替代 `pages.yml`
+  里手写的 bash 断言块；`pages.yml` 统一走 `site-build` 复合 action 与
+  `site build --check`，部署步骤加 `NODE_OPTIONS=--disable-warning=DEP0040` 消除
+  deploy-pages 的 punycode 弃用提示。
 - `sepctl browser` 线上目标：`--target online --base-url <URL> --urls-file <sitemap|urls>`
   直接扫描实际部署站点（不启动本地服务器；sitemap XML 或每行一个 URL/路径，跨源即报错）。
 - `browser` 报告新增全量控制台采集：`console_all`（全部 console API 消息）、`log_all`
@@ -45,6 +62,13 @@
 
 ### 修复
 
+- **Project Pages 子路径下大量站内 404**：主题模板输出的 `page/section.permalink`
+  是根相对路径（如 `/demo/entry/`），浏览器在 `/zola-sep/` 站点上会解析到域名根。
+  新增 `sep.href` 组件按 `base_url` 把站内链接归一为绝对 URL，覆盖侧栏、面包屑、
+  翻页器、语言切换、分区卡片、预设词条来源等全部输出点；`linkcheck_with_base`
+  对「带子路径的 base_url」强制校验链接前缀，并纳入 `site build --check`。
+- 侧栏数据与顶部导航的“外链”判定改看原始配置值（`href`/`url` 是否 http(s)/`//`），
+  不再把归一后的站内绝对 URL 误判为外链（避免 `sep-external` 与新窗口打开）。
 - `browser` 网络事件改为单任务顺序处理：补齐 `requestId → URL/资源类型` 映射（不再用
   `blockedReason` 冒充失败 URL）、修复在途计数被 `ResponseReceived`/`LoadingFinished`
   双递减；响应到达即结束该请求的等待（字体/data: 资源不回 `loadingFinished`，旧逻辑每页白等

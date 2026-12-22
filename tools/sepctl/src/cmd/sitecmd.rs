@@ -36,6 +36,10 @@ pub enum SiteCommand {
         /// 传给 `zola build` 的 `--minify`。
         #[arg(long)]
         minify: bool,
+        /// 覆盖 `base_url`（如 GitHub Actions 由 configure-pages 解析的部署地址）；
+        /// 同时用于传给 `zola build` 与 `--check` 的站内链接前缀校验。
+        #[arg(long = "base-url")]
+        base_url: Option<String>,
         /// 跳过 Pagefind 索引。
         #[arg(long = "skip-pagefind")]
         skip_pagefind: bool,
@@ -64,6 +68,7 @@ pub fn run(command: SiteCommand, _format: OutputFormat) -> u8 {
             static_out,
             site,
             minify,
+            base_url,
             skip_pagefind,
             check,
         } => build(
@@ -73,6 +78,7 @@ pub fn run(command: SiteCommand, _format: OutputFormat) -> u8 {
             &static_out,
             site.as_deref(),
             minify,
+            base_url.as_deref(),
             skip_pagefind,
             check,
         ),
@@ -88,6 +94,7 @@ fn build(
     static_out: &Path,
     site: Option<&Path>,
     minify: bool,
+    base_url: Option<&str>,
     skip_pagefind: bool,
     check: bool,
 ) -> u8 {
@@ -176,6 +183,9 @@ fn build(
     if minify {
         zola.arg("--minify");
     }
+    if let Some(url) = base_url {
+        zola.args(["--base-url", url]);
+    }
     match zola.status() {
         Ok(status) if status.success() => {}
         Ok(status) => {
@@ -209,7 +219,7 @@ fn build(
         return EXIT_FAIL;
     }
     if check {
-        if let Err(code) = run_checks(&root, &public) {
+        if let Err(code) = run_checks(&root, &public, base_url) {
             return code;
         }
     }
@@ -217,9 +227,14 @@ fn build(
     EXIT_OK
 }
 
-fn run_checks(root: &Path, public: &Path) -> Result<(), u8> {
+fn run_checks(root: &Path, public: &Path, base_override: Option<&str>) -> Result<(), u8> {
     let ignore = root.join("tools").join("linkcheck-ignore.txt");
-    match sepctl_core::sitecheck::linkcheck(public, &ignore) {
+    // 显式 `--base-url`（部署工作流传入的 configure-pages 地址）优先，
+    // 否则读站点配置里的 base_url。
+    let base_url = base_override
+        .map(str::to_string)
+        .or_else(|| site_base_url(root));
+    match sepctl_core::sitecheck::linkcheck_with_base(public, &ignore, base_url.as_deref()) {
         Ok(report) => {
             println!(
                 "linkcheck: pages={} links={} broken={} ignored={}",
@@ -262,6 +277,33 @@ fn run_checks(root: &Path, public: &Path) -> Result<(), u8> {
     Ok(())
 }
 
+/// 从站点配置里读 `base_url`（zola.toml 优先，其次旧 site.toml/sep-site.toml）。
+/// 只读顶层 `base_url = "..."`，给 linkcheck 提供子路径前缀。
+fn site_base_url(root: &Path) -> Option<String> {
+    for name in ["zola.toml", "site.toml", "sep-site.toml"] {
+        let path = root.join(name);
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        for line in text.lines() {
+            let line = line.trim();
+            if let Some(after) = line.strip_prefix("base_url") {
+                let after = after.trim();
+                if let Some(value) = after.strip_prefix('=') {
+                    let value = value.trim().trim_start_matches('"').trim_end_matches('"');
+                    if !value.is_empty() {
+                        return Some(value.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 const INIT_ZOLA: &str = r#"base_url = "https://example.com/"
 title = "My Docs"
 theme = "zola-sep"
@@ -273,18 +315,36 @@ generate_robots_txt = true
 bottom_footnotes = true
 lazy_async_image = true
 insert_anchor_links = "right"
+external_links_class = "external-link"
+github_alerts = true
 
 [markdown.highlighting]
 style = "class"
 light_theme = "github-light-high-contrast"
 dark_theme = "github-dark"
 
-# 主题选项：[extra.sep] 可覆盖全部行为开关（见主题 docs/guide/configuration.md）。
+# 主题选项：[extra.sep] 可覆盖全部行为开关（见主题 content/docs/configuration.md）。
 [extra.sep]
 # pagefind = true   # 安装 Pagefind 后开启搜索
+
+# 站点身份：品牌、导航、仓库、编辑入口、分享图（[extra.sep.site]）。
+# [extra.sep.site]
+# github = "https://github.com/you/repo"
+# logo = "logo.svg"
+# [extra.sep.site.brand]
+# zh = "我的文档"
+# [[extra.sep.site.nav]]
+# key = "nav_home"
+# path = "@/_index.md"
+# labels = { zh = "首页", en = "Home" }
 "#;
 
 const INIT_WORKFLOW: &str = r#"name: Deploy site
+
+# 薄调用工作流：部署逻辑全部在主题仓注册的可复用工作流里
+# （checkout 子模块 → 解析 Pages 地址 → 注册复合 action site-build → 上传并部署）。
+# 调用方顶层 permissions 是被调工作流权限的上限：pages: write 与 id-token: write 必需；
+# 启用 sync-submodules 时还需要 contents: write。
 
 on:
   push:
@@ -301,32 +361,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: ./themes/zola-sep/.github/actions/site-build
-        with:
-          args: --minify --check
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
-        with:
-          path: public
-
   deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    permissions:
-      pages: write
-      id-token: write
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+    with:
+      theme-path: themes/zola-sep
+      args: --minify --check
 "#;
 
 fn init(root: &Path, force: bool) -> u8 {
@@ -350,7 +389,10 @@ fn init(root: &Path, force: bool) -> u8 {
         }
         println!("wrote: {}", path.display());
     }
-    println!("下一步：git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep");
+    println!(
+        "下一步：git submodule add -b main https://github.com/taophilosophy/zola-sep themes/zola-sep"
+    );
+    println!("（-b main 会把 branch = main 写进 .gitmodules；不要省略）");
     println!("然后：git add . && git commit && git push（GitHub Pages Source 选 GitHub Actions）");
     EXIT_OK
 }

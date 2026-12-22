@@ -1,0 +1,273 @@
+name: Deploy a zola-sep site to GitHub Pages
+
+# 注册的可复用工作流（workflow_call）：站点仓库只留一个薄调用作业：
+#
+#   permissions:
+#     contents: read
+#     pages: write
+#     id-token: write
+#   jobs:
+#     deploy:
+#       uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+#       with:
+#         theme-path: themes/zola-sep
+#         args: --minify --check
+#
+# 调用方顶层 permissions 是被调工作流权限的上限：pages: write 与 id-token: write 必需；
+# 启用 sync-submodules 时再加 contents: write。
+#
+# 站点仓库需要：
+#   * 主题子模块：git submodule add -b main https://github.com/taophilosophy/zola-sep themes/zola-sep
+#     （.gitmodules 必须有 branch = main）；
+#   * GitHub 仓库 Settings → Pages → Source 设为 GitHub Actions。
+
+on:
+  workflow_call:
+    inputs:
+      theme-path:
+        description: 主题在站点仓库内的路径（主题子模块目录）
+        type: string
+        required: false
+        default: themes/zola-sep
+      args:
+        description: 传给 sepctl site build 的参数（如 --minify --check）
+        type: string
+        required: false
+        default: --minify --check
+      sync-submodules:
+        description: 构建前同步分支为 main 的子模块指针（变化才提交并推送）
+        type: boolean
+        required: false
+        default: false
+      poll-window:
+        description: 同步作业的轮询窗口（分钟）；0 只检查一次
+        type: string
+        required: false
+        default: "0"
+      poll-interval:
+        description: 轮询窗口内的检查间隔（秒）
+        type: string
+        required: false
+        default: "300"
+      site-budgets:
+        description: 可选站点体积预算文件（如 tests/site-budgets.toml）；构建后运行 sepctl site-metrics
+        type: string
+        required: false
+        default: ""
+    outputs:
+      page_url:
+        description: 部署成功后的站点地址
+        value: ${{ jobs.deploy.outputs.page_url }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+# Pagefind 版本与钉值只写在 env（与 pages.yml、gates.yml 同一组常量，
+# `sepctl vendor-pins --check` 会断言取值完全一致），调用注册 action 时经 with 传入。
+env:
+  ZOLA_VERSION: "0.23.6"
+  PAGEFIND_VERSION: "1.6.0"
+  PAGEFIND_SHA256: "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
+
+jobs:
+  sync:
+    name: 同步子模块指针
+    if: ${{ inputs.sync-submodules }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: write
+    steps:
+      - name: 检出站点仓库
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 比对并推进子模块指针
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOW_MIN: ${{ inputs.poll-window }}
+          INTERVAL: ${{ inputs.poll-interval }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          case "${WINDOW_MIN}" in ''|*[!0-9]*) echo "error: poll-window 必须是非负整数（分钟）：${WINDOW_MIN}" >&2; exit 1 ;; esac
+          case "${INTERVAL}" in ''|*[!0-9]*) echo "error: poll-interval 必须是正整数（秒）：${INTERVAL}" >&2; exit 1 ;; esac
+          if [ "${INTERVAL}" -lt 1 ]; then echo "error: poll-interval 必须 ≥ 1 秒" >&2; exit 1; fi
+          deadline=$(( $(date +%s) + WINDOW_MIN * 60 ))
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          submodules="$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' || true)"
+          if [ -z "${submodules}" ]; then
+            echo "没有子模块（.gitmodules 不存在或为空），跳过同步"
+            exit 0
+          fi
+          while :; do
+            git fetch -q "${remote}" "${BRANCH}"
+            git reset -q --hard FETCH_HEAD
+            changed=0
+            while read -r key _value; do
+              name="${key#submodule.}"
+              name="${name%.path}"
+              path="$(git config -f .gitmodules --get "submodule.${name}.path")"
+              url="$(git config -f .gitmodules --get "submodule.${name}.url")"
+              branch="$(git config -f .gitmodules --get "submodule.${name}.branch" || true)"
+              if [ "${branch}" != "main" ]; then
+                echo "error: 子模块 ${path} 在 .gitmodules 里缺少 branch = main（当前 '${branch}'）" >&2
+                echo "请执行：git submodule set-branch -b main -- ${path} 并提交 .gitmodules" >&2
+                exit 1
+              fi
+              case "${url}" in
+                https://*) ;;
+                *)
+                  echo "error: 子模块 ${path} 的 url 必须是绝对 https 地址（当前 ${url}）" >&2
+                  exit 1
+                  ;;
+              esac
+              remote_sha="$(git ls-remote "${url}" "refs/heads/${branch}" | awk 'NR==1 {print $1}')"
+              if [ -z "${remote_sha}" ]; then
+                echo "error: 无法读取子模块 ${path} 的远端 ${branch} 分支（${url}）" >&2
+                exit 1
+              fi
+              current_sha="$(git ls-tree HEAD "${path}" | awk '{print $3}')"
+              if [ "${remote_sha}" != "${current_sha}" ]; then
+                echo "sync: ${path} ${current_sha} -> ${remote_sha}"
+                git update-index --cacheinfo "160000,${remote_sha},${path}"
+                changed=1
+              fi
+            done <<< "${submodules}"
+            if [ "${changed}" -eq 1 ]; then
+              git commit -q -m "chore: 同步子模块指针 [skip ci]"
+              git push -q "${remote}" "HEAD:refs/heads/${BRANCH}"
+              echo "已推送子模块指针提交 $(git rev-parse --short HEAD)（[skip ci]）"
+              break
+            fi
+            if [ "$(date +%s)" -ge "${deadline}" ]; then
+              echo "子模块指针无变化（窗口 ${WINDOW_MIN} 分钟）"
+              break
+            fi
+            sleep "${INTERVAL}"
+          done
+
+  build:
+    name: 构建并上传 Pages 产物
+    needs: [sync]
+    if: ${{ !cancelled() && (needs.sync.result == 'success' || needs.sync.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: 检出站点仓库与子模块
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # 同步作业可能刚推送了新的指针提交；此时取默认分支最新提交再构建。
+          ref: ${{ inputs.sync-submodules && github.event.repository.default_branch || github.sha }}
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 校验主题子模块
+        shell: bash
+        env:
+          THEME_PATH: ${{ inputs.theme-path }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "${THEME_PATH}/tools/Cargo.toml" ]; then
+            echo "error: 找不到主题 ${THEME_PATH}/tools/Cargo.toml" >&2
+            echo "站点仓库需先加主题子模块并指定 main 分支：" >&2
+            echo "  git submodule add -b main https://github.com/taophilosophy/zola-sep ${THEME_PATH}" >&2
+            echo "若主题在别的目录，请把工作流输入 theme-path 设为实际路径。" >&2
+            exit 1
+          fi
+          if [ -f .gitmodules ]; then
+            key="$(git config -f .gitmodules --get-regexp '\.path$' | awk -v p="${THEME_PATH}" '$2 == p {print $1}' | head -n1)"
+            if [ -n "${key}" ]; then
+              branch="$(git config -f .gitmodules --get "${key%.path}.branch" || true)"
+              if [ "${branch}" != "main" ]; then
+                echo "error: 主题子模块 ${THEME_PATH} 在 .gitmodules 里缺少 branch = main（当前 '${branch}'）" >&2
+                echo "请执行：git submodule set-branch -b main -- ${THEME_PATH}" >&2
+                exit 1
+              fi
+            fi
+          fi
+
+      - name: 配置 Pages
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: 解析 base URL
+        id: base
+        shell: bash
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          url="${BASE_URL/#http:\/\//https:\/\/}"
+          echo "url=${url%/}/" >> "$GITHUB_OUTPUT"
+
+      - name: 构建站点（注册复合 action）
+        uses: taophilosophy/zola-sep/.github/actions/site-build@v2
+        with:
+          theme-path: ${{ inputs.theme-path }}
+          args: ${{ inputs.args }}
+          base-url: ${{ steps.base.outputs.url }}
+          zola-version: ${{ env.ZOLA_VERSION }}
+          pagefind-version: ${{ env.PAGEFIND_VERSION }}
+          pagefind-sha256: ${{ env.PAGEFIND_SHA256 }}
+
+      - name: 站点预算（可选）
+        if: ${{ inputs.site-budgets != '' }}
+        shell: bash
+        env:
+          THEME_PATH: ${{ inputs.theme-path }}
+          SITE_BUDGETS: ${{ inputs.site-budgets }}
+        run: |
+          set -euo pipefail
+          cargo run --locked --release --manifest-path "${THEME_PATH}/tools/Cargo.toml" -p sepctl -- \
+            site-metrics --public public --theme "${THEME_PATH}" --budgets "${SITE_BUDGETS}"
+
+      - name: 站点专属部署门禁（可选 tests/deploy-gates.sh）
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f tests/deploy-gates.sh ]; then
+            bash tests/deploy-gates.sh
+          else
+            echo "未发现 tests/deploy-gates.sh，跳过"
+          fi
+
+      - name: 上传 Pages 产物
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: public
+
+  deploy:
+    name: 部署到 GitHub Pages
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        env:
+          # deploy-pages v5 打包的 artifact 客户端仍依赖已被弃用的 punycode。
+          NODE_OPTIONS: --disable-warning=DEP0040

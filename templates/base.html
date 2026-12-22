@@ -235,6 +235,13 @@
 <head>
   {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
+  {# 标题与 head-assets 直接在 base 内展开（head.html 只含其余 head 标签）：
+     SonarCloud 的 HTML 分析器不解析 include，标题留在 include 里会把 base.html
+     误报为 PageWithoutTitleCheck；展开顺序与原 head.html 首四行逐字节一致。 #}
+  {% set page_title = doc_title %}
+  {% if config.title and doc_title != config.title %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
+  {% include "partials/head-assets.html" %}
+  <title>{{ page_title }}</title>
   {% include "partials/head.html" %}
   {% block head_extra %}{% endblock head_extra %}
   {# 分析脚本放在 head_extra 之后：第三方脚本受前置 CSP 约束。 #}

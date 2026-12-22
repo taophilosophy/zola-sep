@@ -21,7 +21,7 @@
     {% if page.translations is defined %}
       {% for t in page.translations %}{% if t.lang != config.default_language %}{% set_global source_href = t.permalink %}{% set_global source_external = false %}{% endif %}{% endfor %}
     {% endif %}
-    <p class="sep-entry-source">{{ i18n.version_translated }} <a href="{{ source_href }}"{% if source_external %} target="_blank" rel="noopener"{% endif %}>{{ i18n.version_original }}</a>{% if v.edition %}{% if v.edition is ending_with(pat="版") %}{{ i18n.edition_format_short | replace(from="$EDITION", to=v.edition) }}{% else %}{{ i18n.edition_format | replace(from="$EDITION", to=v.edition) }}{% endif %}{% endif %}</p>
+    <p class="sep-entry-source">{{ i18n.version_translated }} <a href="{{ <sep.href href={source_href} /> }}"{% if source_external %} target="_blank" rel="noopener"{% endif %}>{{ i18n.version_original }}</a>{% if v.edition %}{% if v.edition is ending_with(pat="版") %}{{ i18n.edition_format_short | replace(from="$EDITION", to=v.edition) }}{% else %}{{ i18n.edition_format | replace(from="$EDITION", to=v.edition) }}{% endif %}{% endif %}</p>
     {% endif %}
     {% if v.first_published %}<p class="sep-entry-pubinfo">{{ i18n.first_published }} {{ v.first_published }}</p>{% endif %}
     {% if v.substantive_revision %}<p class="sep-entry-pubinfo">{{ i18n.substantive_revision }} {{ v.substantive_revision }}</p>{% endif %}

@@ -1,10 +1,26 @@
-# 配置参考
++++
+title = "配置参考"
+description = "zola.toml 的站点身份、主题选项、base_url 与搜索配置。"
+weight = 2
++++
 
 原则：**新站点只用一份 `zola.toml`**。
 
 - `[extra.sep]`：主题行为选项（全部默认值来自 `theme.toml`，站点只写需要覆盖的键）。
 - `[extra.sep.site]`：站点身份（品牌、导航、仓库、编辑入口、分享图、语言显示名、
   构建器显示文案），键集与原 `site.toml` 相同。
+
+## base_url 与子路径部署
+
+`base_url` 是站点最终地址，也是主题输出站内链接的基址：
+
+- 根域名或用户站点：`https://taophilosophy.github.io/`；
+- Project Pages 子路径：`https://taophilosophy.github.io/zola-sep/`（仓库名即子路径）；
+- 自定义域名按实际根地址写，**末尾保留斜杠**。
+
+主题的页/分区 `permalink` 是根相对路径（如 `/demo/entry/`），模板统一经 `sep.href`
+拼上 `base_url` 输出绝对 URL；因此 `base_url` 必须包含部署子路径。`sepctl site build --check`
+在 `base_url` 带子路径时会拒绝缺少该前缀的根相对站内链接（否则浏览器会解析到域名根 404）。
 
 ## 兼容层（旧站点无需修改）
 
@@ -17,10 +33,19 @@
 
 新旧并存时 `sepctl check-site` 告警，实际以 `[extra.sep.site]` 为准。
 `[build]` 表（构建器显示文案）同样可写在 `[extra.sep.site.build]` 或旧 `site.toml`。
+新站点不要再创建 `site.toml`；把身份直接写进 `zola.toml`（本仓库演示站即是范例）。
 
 ## 站点身份示例
 
 ```toml
+base_url = "https://taophilosophy.github.io/zola-sep/"
+title = "My Docs"
+theme = "zola-sep"
+
+[extra.sep]
+pagefind = true          # 安装 Pagefind 后开启搜索
+math = true              # 含 .sep-math 或 $...$ 时按需加载 MathJax
+
 [extra.sep.site]
 github = "https://github.com/you/repo"
 license = "CC BY-SA 4.0"
@@ -46,19 +71,16 @@ en = "Description for meta"
 zh = "简体中文"
 en = "English"
 
-# 构建器显示文案（可选）
-[extra.sep.site.build]
-summary_title = { zh = "目录", en = "Catalog" }
-home_fallback_title = { zh = "首页", en = "Home" }
-supplement_suffix = { zh = "（补充材料）", en = " (Supplement)" }
-date_formats = { zh = "{year}年{month}月{day}日", en = "{year}-{month}-{day}" }
-reference_note_marker = "参考文献已转为脚注引用"
-
-# 顶部导航；<48rem 自动进导航屏
+# 顶部导航；<48rem 自动进导航屏；items 生成下拉分组
 [[extra.sep.site.nav]]
 key = "nav_home"
 path = "@/_index.md"                 # 站内页/分区
 labels = { zh = "首页", en = "Home" }
+
+[[extra.sep.site.nav]]
+key = "nav_docs"
+path = "@/docs/_index.md"
+labels = { zh = "文档", en = "Docs" }
 
 [[extra.sep.site.nav]]
 key = "nav_repo"
@@ -69,19 +91,22 @@ labels = { zh = "仓库", en = "Repo" }
 
 ## 主题行为选项
 
-全部键与默认值见 [README.md](../../README.md#extrasep-选项默认值以-themetoml-为准)；
+全部键与默认值见[主题 README 的选项表](https://github.com/taophilosophy/zola-sep#extrasep-选项默认值以-themetoml-为准)；
 逐页/逐分区覆盖用页面 front matter `[extra]`（如 `sidebar = false`、`outline = [2, 4]`、
 `math = false`、`edit_link = false`），优先级：页面 → 父分区 → `[extra.sep]` → 内置默认。
 
 完整旧版说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界等）保留在
-[reference.md](reference.md)。
+[参考手册](@/docs/reference.md)。
 
 ## 搜索与 Pagefind
 
 - `pagefind = true` 时主题渲染搜索按钮；构建后必须对 `public/` 运行 Pagefind extended：
-  `cargo install pagefind --features extended --locked`（或下载官方
-  `pagefind_extended-*` 资产并校验 sha256）。
-- `sepctl site build` 在 `pagefind` 在 PATH 时自动生成索引；未安装时跳过并告警。
+  推荐 `cargo install pagefind --features extended --locked`，或下载官方
+  `pagefind_extended-*` 资产并按仓库钉值校验 sha256。
+- `sepctl site build` 在 `pagefind` 位于 PATH 时自动生成索引；未安装时跳过并告警。
+- 中文、日文、泰文必须用 extended 构建：标准版不切分无空格文本，搜索会静默缺词。
+- `pagefind --version` 只打印 `pagefind x.y.z`，**不暴露构建风味**；是否 extended
+  以安装的资产名（`pagefind_extended-*`）与钉值校验为准。
 
 ## 主题预设
 

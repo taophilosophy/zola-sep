@@ -17,7 +17,8 @@
       {%- if href -%}
         {%- set label = <sep.nav_label item={item} /> -%}
         {%- if label -%}
-        {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+        {%- set raw_url = item.url | default(value="") | trim -%}
+        {%- set external = item.path is not defined and (raw_url is starting_with(pat="http://") or raw_url is starting_with(pat="https://") or raw_url is starting_with(pat="//")) -%}
         {%- set rel = <sep.rel_path href={href} /> -%}
         {%- set cls = "is-active" if rel == here else "" -%}
         {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
@@ -60,7 +61,8 @@
       {%- else -%}
         {%- set href = <sep.nav_href item={item} /> -%}
         {%- if href -%}
-          {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+          {%- set raw_url = item.url | default(value="") | trim -%}
+        {%- set external = item.path is not defined and (raw_url is starting_with(pat="http://") or raw_url is starting_with(pat="https://") or raw_url is starting_with(pat="//")) -%}
           {%- set rel = <sep.rel_path href={href} /> -%}
           {%- set cls = "is-active" if rel == here else "" -%}
           {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}
@@ -99,7 +101,8 @@
       {%- else -%}
         {%- set href = <sep.nav_href item={item} /> -%}
         {%- if href -%}
-          {%- set external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+          {%- set raw_url = item.url | default(value="") | trim -%}
+        {%- set external = item.path is not defined and (raw_url is starting_with(pat="http://") or raw_url is starting_with(pat="https://") or raw_url is starting_with(pat="//")) -%}
           {%- set rel = <sep.rel_path href={href} /> -%}
           {%- set cls = "is-active" if rel == here else "" -%}
           {%- if external -%}{%- set cls = (cls ~ " sep-external") | trim -%}{%- endif -%}

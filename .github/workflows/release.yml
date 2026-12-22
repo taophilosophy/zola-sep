@@ -1,0 +1,92 @@
+name: Release
+
+# 发布主题版本并维护移动主版本标签 `v2`：
+#   * 推送 `v*` 标签（如 v2.2.0）或 workflow_dispatch 传入版本号触发；
+#   * 校验注册物（可复用工作流 + 复合 action）在位；
+#   * 创建/更新 GitHub Release，并把 `v2` 指到本次发布提交——
+#     站点仓库以 `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2`
+#     引用，升级到新的 2.x 版本无需改工作流。
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号，如 2.2.0（对应标签 v2.2.0）"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: 创建 Release 并推进主版本标签
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 校验注册物与版本号
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          for required in \
+            .github/workflows/deploy-pages.yml \
+            .github/actions/site-build/action.yml \
+            .github/actions/install-pagefind/action.yml
+          do
+            if [ ! -f "${required}" ]; then
+              echo "error: 缺少注册物 ${required}" >&2
+              exit 1
+            fi
+          done
+          if [ -n "${VERSION_INPUT}" ]; then
+            tag="v${VERSION_INPUT#v}"
+            if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              git tag "${tag}"
+              remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+              git push "${remote}" "${tag}"
+            fi
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          case "${tag}" in
+            v[0-9]*) ;;
+            *) echo "error: 标签必须是 v<major>.<minor>.<patch> 形式：${tag}" >&2; exit 1 ;;
+          esac
+          version="${tag#v}"
+          major="v${version%%.*}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "major=${major}" >> "$GITHUB_OUTPUT"
+
+      - name: 推进主版本标签并发布 Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          MAJOR: ${{ steps.meta.outputs.major }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git tag -f "${MAJOR}" "${TAG}^{commit}"
+          git push -f "${remote}" "refs/tags/${MAJOR}"
+          echo "主版本标签 ${MAJOR} -> $(git rev-parse --short "${TAG}^{commit}")"
+          gh release view "${TAG}" >/dev/null 2>&1 \
+            || gh release create "${TAG}" --title "${TAG}" --generate-notes

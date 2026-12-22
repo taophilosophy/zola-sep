@@ -50,7 +50,7 @@
     {%- set allowed_schemes = sep_cfg.allowed_schemes | default(value="https?,mailto,tel") | replace(from=",", to="|") -%}
     {%- set safe_scheme = candidate is matching(pat="(?i)^(" ~ allowed_schemes ~ "):") -%}
     {%- if candidate and not (candidate is matching(pat="[[:cntrl:]]")) and (not has_scheme or safe_scheme) -%}
-      {{- candidate -}}
+      {{- <sep.href href={candidate} /> -}}
     {%- endif -%}
   {%- elif node.path is defined -%}
     {%- set path = node.path | trim_start(pat="@/") -%}
@@ -58,7 +58,7 @@
     {%- if not (found is map) -%}{% set found = get_section(path=path, lang=lang, allow_missing=true) %}{%- endif -%}
     {%- if not (found is map) -%}{% set found = get_page(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
     {%- if not (found is map) -%}{% set found = get_section(path=path, lang=config.default_language, allow_missing=true) %}{%- endif -%}
-    {%- if found is map -%}{{ found.permalink }}{%- endif -%}
+    {%- if found is map -%}{{ <sep.href href={found.permalink} /> }}{%- endif -%}
   {%- endif -%}
 {%- endcomponent %}
 
@@ -118,7 +118,8 @@
         {%- set item_key = item.key | default(value="") -%}
         {%- if item_key == "" and item.path is defined -%}{%- set item_key = item.path | trim_start(pat="@/") | replace(from=".md", to="") -%}{%- endif -%}
         {%- set is_current = item_key != "" and item_key == current -%}
-        {%- set is_external = item.path is not defined and (href is starting_with(pat="http") or href is starting_with(pat="//")) -%}
+        {%- set raw_href = item.href | default(value="") | trim -%}
+        {%- set is_external = item.path is not defined and (raw_href is starting_with(pat="http://") or raw_href is starting_with(pat="https://") or raw_href is starting_with(pat="//")) -%}
         <li class="sep-nav-page{% if is_current %} is-active{% endif %}{% if is_external %} sep-external{% endif %}"><a href="{{ href }}"{% if is_current %} aria-current="page"{% endif %}{% if is_external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ title }}</a></li>
       {%- endif -%}
     {%- endif -%}

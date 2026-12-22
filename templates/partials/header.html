@@ -63,7 +63,7 @@
           {% set_global target = "" %}
           {% for t in trs %}{% if t.lang == config.default_language or t.lang == "" %}{% set_global target = t.permalink %}{% endif %}{% endfor %}
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=config.default_language) %}{% set_global target = home.permalink %}{% endif %}
-          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ default_lang_label }}</a></li>
+          <li><a class="sep-lang-option" href="{{ <sep.href href={target} /> }}" hreflang="{{ config.default_language }}" lang="{{ config.default_language }}">{{ default_lang_label }}</a></li>
           {% endif %}
           {% for code, cfg in config.languages %}
           {% if code != lang and code != config.default_language %}
@@ -72,7 +72,7 @@
           {% if target == "" %}{% set home = get_section(path="_index.md", lang=code) %}{% set_global target = home.permalink %}{% endif %}
           {%- set code_label = site_lang_labels | get(key=code, default="") -%}
           {%- if code_label == "" -%}{%- set code_label = i18n["lang_" ~ code] | default(value=code) -%}{%- endif -%}
-          <li><a class="sep-lang-option" href="{{ target }}" hreflang="{{ code }}" lang="{{ code }}">{{ code_label }}</a></li>
+          <li><a class="sep-lang-option" href="{{ <sep.href href={target} /> }}" hreflang="{{ code }}" lang="{{ code }}">{{ code_label }}</a></li>
           {% endif %}
           {% endfor %}
         </ul>

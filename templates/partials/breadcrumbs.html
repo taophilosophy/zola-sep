@@ -16,7 +16,7 @@
     {%- set ancestor_path = ancestor | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
     {%- set ancestor_section = get_section(path=ancestor_path, lang=html_lang, allow_missing=true) -%}
     {%- if ancestor_section is map %}
-    <li class="sep-breadcrumbs-item"><a class="sep-breadcrumbs-link" href="{{ ancestor_section.permalink }}">{{ ancestor_section.title }}</a></li>
+    <li class="sep-breadcrumbs-item"><a class="sep-breadcrumbs-link" href="{{ <sep.href href={ancestor_section.permalink} /> }}">{{ ancestor_section.title }}</a></li>
     {%- endif -%}
     {%- endfor %}
     <li class="sep-breadcrumbs-item sep-breadcrumbs-current" aria-current="page">{{ page.title }}</li>

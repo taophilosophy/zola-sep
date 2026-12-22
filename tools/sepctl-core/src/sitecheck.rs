@@ -166,6 +166,18 @@ pub struct LinkcheckReport {
 }
 
 pub fn linkcheck(root: &Path, ignore_path: &Path) -> Result<LinkcheckReport, String> {
+    linkcheck_with_base(root, ignore_path, None)
+}
+
+/// 带可选 `base_url` 的 linkcheck：站点部署在子路径时，站内根相对链接与同源绝对
+/// 链接必须带 base 路径前缀（否则浏览器会解析到域名根而 404），校验前把前缀剥掉
+/// 再映射到 `public/` 文件系统。
+pub fn linkcheck_with_base(
+    root: &Path,
+    ignore_path: &Path,
+    base_url: Option<&str>,
+) -> Result<LinkcheckReport, String> {
+    let (base_host, base_path) = base_parts(base_url);
     let mut ignored: HashSet<(String, String)> = HashSet::new();
     if ignore_path.is_file() {
         let text = fs::read_to_string(ignore_path)
@@ -210,14 +222,49 @@ pub fn linkcheck(root: &Path, ignore_path: &Path) -> Result<LinkcheckReport, Str
                 }
                 continue;
             }
-            if starts_with_skip_scheme(&raw) || raw.starts_with('?') {
+            if raw.starts_with('?') {
                 continue;
             }
             if raw.contains('{') || raw.contains('}') {
                 continue;
             }
+            let lower = raw.to_ascii_lowercase();
+            let target_raw = if lower.starts_with("http://") || lower.starts_with("https://") {
+                let Ok(url) = Url::parse(&raw) else {
+                    continue;
+                };
+                if base_host.is_empty() || url.host_str().unwrap_or_default() != base_host {
+                    continue;
+                }
+                let path = percent_decode(url.path());
+                let normalized = match normalize_internal_path(&path, &base_path) {
+                    Ok(value) => value,
+                    Err(reason) => {
+                        checked += 1;
+                        broken.push((page_url.clone(), raw, reason));
+                        continue;
+                    }
+                };
+                let fragment = url.fragment().unwrap_or("");
+                if fragment.is_empty() {
+                    normalized
+                } else {
+                    format!("{normalized}#{fragment}")
+                }
+            } else if starts_with_skip_scheme(&raw) {
+                continue;
+            } else {
+                match normalize_internal_path(&raw, &base_path) {
+                    Ok(value) => value,
+                    Err(reason) => {
+                        checked += 1;
+                        broken.push((page_url.clone(), raw, reason));
+                        continue;
+                    }
+                }
+            };
             checked += 1;
-            let (candidates, fragment) = resolve(root, &page_url, &raw);
+            let (candidates, fragment) = resolve(root, &page_url, &target_raw);
             let target = candidates.into_iter().find(|c| c.is_file());
             let Some(target) = target else {
                 broken.push((page_url.clone(), raw, "目标不存在"));
@@ -252,6 +299,59 @@ pub fn linkcheck(root: &Path, ignore_path: &Path) -> Result<LinkcheckReport, Str
         ignored: skipped,
         broken,
     })
+}
+
+fn base_parts(base_url: Option<&str>) -> (String, String) {
+    let Some(raw) = base_url else {
+        return ("".to_string(), "".to_string());
+    };
+    let Ok(url) = Url::parse(raw) else {
+        return ("".to_string(), "".to_string());
+    };
+    (
+        url.host_str().unwrap_or_default().to_string(),
+        url.path().trim_end_matches('/').to_string(),
+    )
+}
+
+fn has_base_prefix(path: &str, base_path: &str) -> bool {
+    if base_path.is_empty() {
+        return true;
+    }
+    let prefix = format!("{base_path}/");
+    path == base_path || path.starts_with(&prefix)
+}
+
+fn normalize_internal_path(raw: &str, base_path: &str) -> Result<String, &'static str> {
+    if base_path.is_empty() {
+        return Ok(raw.to_string());
+    }
+    let mut cut = raw.len();
+    if let Some(pos) = raw.find('?') {
+        cut = cut.min(pos);
+    }
+    if let Some(pos) = raw.find('#') {
+        cut = cut.min(pos);
+    }
+    let path = &raw[..cut];
+    let suffix = &raw[cut..];
+    if !has_base_prefix(path, base_path) {
+        return Err("缺少 base 路径前缀");
+    }
+    let stripped = if path == base_path {
+        "/".to_string()
+    } else if let Some(rest) = path.strip_prefix(base_path) {
+        if rest.is_empty() {
+            "/".to_string()
+        } else if rest.starts_with('/') {
+            rest.to_string()
+        } else {
+            format!("/{rest}")
+        }
+    } else {
+        "/".to_string()
+    };
+    Ok(format!("{stripped}{suffix}"))
 }
 
 fn url_of(root: &Path, path: &Path) -> Result<String, String> {

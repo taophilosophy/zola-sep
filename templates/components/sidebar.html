@@ -30,7 +30,7 @@
       {%- set dom_id = "sep-nav-" ~ (there | trim_start(pat="/") | replace(from="/", to="-")) -%}
       <li class="sep-nav-group level-{{ level }}{% if show %} collapsible{% endif %}{% if collapsed %} collapsed{% endif %}{% if is_ancestor or is_current %} has-active{% endif %}{% if is_current %} is-active{% endif %}" data-key="{{ there }}">
         <div class="sep-nav-row">
-          <a class="sep-nav-group-link{% if is_current %} is-active{% endif %}" href="{{ child.permalink }}"{% if is_current %} aria-current="page"{% endif %}>{{ child.title }}</a>
+          <a class="sep-nav-group-link{% if is_current %} is-active{% endif %}" href="{{ <sep.href href={child.permalink} /> }}"{% if is_current %} aria-current="page"{% endif %}>{{ child.title }}</a>
           {%- if show %}<button class="sep-nav-caret" type="button" aria-controls="{{ dom_id }}" aria-expanded="{% if collapsed %}false{% else %}true{% endif %}" aria-label="{{ i18n.collapse_section }}" data-nav-caret><svg class="sep-nav-caret-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% endif -%}
         </div>
         {%- if show %}
@@ -44,7 +44,7 @@
   {%- for p in s.pages -%}
     {%- if not p.extra?.hidden -%}
       {%- set there = "/" ~ (p.path | trim_start(pat="/") | trim_end(pat="/")) -%}
-      <li class="sep-nav-page{% if here == there %} is-active{% endif %}"><a href="{{ p.permalink }}"{% if here == there %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+      <li class="sep-nav-page{% if here == there %} is-active{% endif %}"><a href="{{ <sep.href href={p.permalink} /> }}"{% if here == there %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
     {%- endif -%}
   {%- endfor -%}
 {% endcomponent %}

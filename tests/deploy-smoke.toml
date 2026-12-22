@@ -1,0 +1,80 @@
+# tests/deploy-smoke.toml —— `sepctl site build --check` 的部署烟雾断言。
+# 每条 [[case]] 定位 public/ 下的一个页面（path 相对站点根，目录形式等价于 index.html），
+# contains 是必须出现的标记，absent 是不得出现的标记。断言失败即构建失败，不进 Pages 产物。
+
+[[case]]
+path = ""
+contains = [
+  "SEP CN 主题",
+  "dir=\"ltr\"",
+  "Content-Security-Policy",
+  "theme-init.js",
+  "giallo-light.css",
+  "sep-footer-license",
+  "href=\"https://taophilosophy.github.io/zola-sep/docs/\"",
+]
+absent = ["googletagmanager", "<script>"]
+
+[[case]]
+path = "demo/"
+contains = [
+  "sep-nav-group",
+  "href=\"https://taophilosophy.github.io/zola-sep/generic/\"",
+]
+
+[[case]]
+path = "demo/entry/"
+contains = [
+  "本页目录",
+  "sep-local-nav",
+  "sep-breadcrumbs",
+  "og:title",
+  "x-default",
+  "aria-live=\"polite\"",
+  "application/ld+json",
+  "\"@type\":\"ScholarlyArticle\"",
+]
+
+[[case]]
+path = "demo/components/"
+contains = ["markdown-alert-note", "sep-badge"]
+
+[[case]]
+path = "demo/math/"
+contains = ["sep-math"]
+
+[[case]]
+path = "generic/intro/"
+contains = ["sep-nav-page"]
+
+[[case]]
+path = "manual/chapter-one/"
+contains = ["data-catalog-panel=\"catalog\"", "data-catalog-switch"]
+
+[[case]]
+path = "docs/"
+contains = [
+  "快速开始",
+  "配置参考",
+  "部署",
+  "GitBook 布局",
+  "参考手册",
+  "标准基线",
+  "href=\"https://taophilosophy.github.io/zola-sep/docs/quickstart/\"",
+]
+
+[[case]]
+path = "docs/quickstart/"
+contains = ["必须指定 main 分支", "薄调用", "GitBook"]
+
+[[case]]
+path = "docs/deployment/"
+contains = ["注册物", "子模块必须指定 main 分支", "同步子模块指针"]
+
+[[case]]
+path = "docs/reference/"
+contains = ["站点身份", "ScholarlyArticle"]
+
+[[case]]
+path = "404.html"
+contains = ["noindex", "SEP CN 主题"]

@@ -1,15 +1,11 @@
 name: Pages
 
-# 主题演示站部署（GitHub Pages）。
+# 主题演示站与站内文档的 GitHub Pages 部署（本仓库自身即标准 Zola 站点）。
 #
-# 零 Node/Bun：只依赖 Zola 0.23.6、Rust stable 与 Pagefind 独立二进制
-# （specs/079 contracts/no-node.md）。三套演示同站发布：
-#   /            SEP 预设（presets/sep-cn，含作者/版次/JSON-LD）
-#   /generic/    零数据通用文档（section 树 + weight）
-#   /manual/     手写 toc.json（跨目录、外链、折叠）
-#   /demo/       主题功能演示
-#
-# Pagefind 用官方 release 的 pagefind_extended，先校验 .sha256 再解压。
+# 构建统一走注册的复合 action `./.github/actions/site-build`（安装 Zola、Rust、
+# Pagefind extended + sha256 校验，再运行 `sepctl site build`）；`--check` 完成
+# 站内链接/锚点检查、base_url 子路径前缀校验与 tests/deploy-smoke.toml 烟雾断言。
+# 部署权限按作业级授予（SonarCloud S8233）。
 
 on:
   push:
@@ -18,49 +14,31 @@ on:
 
 permissions:
   contents: read
-# pages: write 与 id-token: write 只在 deploy 作业级授予（SonarCloud S8233：写权限不挂工作流级）。
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 env:
-  ZOLA_VERSION: "0.23.6"
   PAGEFIND_VERSION: "1.6.0"
-  # 钉值来源：GitHub API release asset digest，并于 2026-12-09 下载 7,463,612 字节
-  # 资产独立复算，与官方 .sha256 一致。升级 PAGEFIND_VERSION 时必须同步换钉值。
-  # `sepctl vendor-pins --check` 会断言本文件与 gates.yml 的这两项取值完全一致。
+  # 钉值来源：GitHub API release asset digest，与官方 .sha256 一致。
+  # `sepctl vendor-pins --check` 断言本文件与 gates.yml、deploy-pages.yml 取值一致。
   PAGEFIND_SHA256: "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07"
 
 jobs:
   build:
+    name: 构建演示站
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
+      pages: read
     steps:
       - name: 检出代码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
-      - name: 安装 Zola
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
-        with:
-          tool: zola@0.23.6
-
-      - name: 安装 Rust
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-
-      # 下载、sha256 校验、解压、装成 pagefind、并断言 `pagefind --version` 含 extended，
-      # 全部收进仓库内的 composite action；版本与钉值只从上面的 env 传入（单一真源）。
-      - name: 安装 Pagefind（extended，独立二进制 + 仓库内钉值 SHA-256）
-        uses: ./.github/actions/install-pagefind
-        with:
-          version: ${{ env.PAGEFIND_VERSION }}
-          sha256: ${{ env.PAGEFIND_SHA256 }}
+          fetch-depth: 0
 
       - name: 配置 Pages
         id: pages
@@ -68,68 +46,22 @@ jobs:
 
       - name: 解析 base URL
         id: base
+        shell: bash
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           # GitHub Pages 把自定义域名报告为 http://，站点实际由 https 提供。
-          echo "url=${BASE_URL/http:\/\//https:\/\/}" >> "$GITHUB_OUTPUT"
+          url="${BASE_URL/#http:\/\//https:\/\/}"
+          echo "url=${url%/}/" >> "$GITHUB_OUTPUT"
 
-      - name: 构建（Zola）
-        env:
-          BASE_URL: ${{ steps.base.outputs.url }}
-        run: zola build --base-url "$BASE_URL"
-
-      - name: 站内链接检查
-        run: zola check --skip-external-links
-
-      # 部署前门禁一律走 sepctl（Rust），不再调用 python3 / bash scripts。
-      # 与 ci.yml 共用同一份 tools/gates.toml，避免"PR 绿、部署红"的分叉。
-      #
-      # 必须排除 build：`build` gate 就是 `zola build`，而 Zola 会清空输出目录，
-      # 把 base_url 换回仓库默认值、并顺手删掉已经生成的 pagefind 索引。
-      # 首次首跑就栽在这里：索引被删 → `test -d public/pagefind` 失败。
-      # 浏览器矩阵与安装侧构建在 ci.yml 里跑过，部署腿不重复。
-      - name: 部署前门禁
-        shell: bash
-        run: |
-          cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- \
-            gates --leg linux --run --except browser,build,fixtures,install-check
-
-      # 索引必须在所有会重建产物的步骤之后生成：它索引的是 public/ 的快照，
-      # 任何一次 zola build 都会让它失效（文件被删）或过期（内容已换）。
-      - name: 生成搜索索引
-        run: pagefind --site public
-
-      - name: 演示断言
-        run: |
-          set -euo pipefail
-          # 每条断言都带一句人读的失败原因：裸 `test`/`grep -q` 失败时 GitHub 只给
-          # "exit code 1"，一句输出都没有——首跑就是这么红的，只能靠猜。
-          need() {
-            local why="$1"; shift
-            if ! "$@"; then echo "FAIL: $why"; exit 1; fi
-          }
-          contains() {
-            local why="$1" pattern="$2" file="$3"
-            if ! grep -Eq "$pattern" "$file"; then
-              echo "FAIL: $why（$file 里找不到 /$pattern/）"
-              exit 1
-            fi
-          }
-          need "缺少首页" test -f public/index.html
-          need "缺少通用模式页" test -f public/generic/intro/index.html
-          need "缺少手写模式页" test -f public/manual/chapter-one/index.html
-          need "缺少 SEP 词条页" test -f public/demo/entry/index.html
-          need "缺少搜索索引目录" test -d public/pagefind
-          need "缺少 pagefind.js" test -f public/pagefind/pagefind.js
-          # 首页无侧栏（用计数判断，避免 `! grep` 与 set -e 的交互歧义）
-          need "首页不该有侧栏标记" test "$(grep -c 'has-sidebar' public/index.html || true)" = "0"
-          contains "通用模式零数据也应出侧栏" 'sep-nav-page' public/generic/intro/index.html
-          contains "手写模式缺目录面板" 'data-catalog-panel="catalog"' public/manual/chapter-one/index.html
-          contains "手写模式缺面板切换" 'data-catalog-switch' public/manual/chapter-one/index.html
-          contains "SEP 预设缺 JSON-LD" 'ScholarlyArticle' public/demo/entry/index.html
-          # base_url 带子路径时前缀会变，只断言"指向 generic 且文案正确"。
-          contains "根条目未平铺" 'href="[^"]*generic/">通用模式' public/demo/index.html
+      - name: 构建站点
+        uses: ./.github/actions/site-build
+        with:
+          theme-path: .
+          args: --check
+          base-url: ${{ steps.base.outputs.url }}
+          pagefind-version: ${{ env.PAGEFIND_VERSION }}
+          pagefind-sha256: ${{ env.PAGEFIND_SHA256 }}
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
@@ -137,8 +69,10 @@ jobs:
           path: public
 
   deploy:
+    name: 部署到 GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -149,3 +83,6 @@ jobs:
       - name: 部署到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        env:
+          # deploy-pages v5 打包的 artifact 客户端仍依赖已被弃用的 punycode。
+          NODE_OPTIONS: --disable-warning=DEP0040
