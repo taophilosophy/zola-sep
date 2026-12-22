@@ -1,8 +1,8 @@
 # 主题与阅读站安全、质量与性能复核（2026-12-23）
 
 - 审计对象：
-  - 主题 `taophilosophy/zola-sep`：`52cefd4` + 本轮工作树改动；
-  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`d7b9c1f`（`main`）+ 本轮工作树改动；
+  - 主题 `taophilosophy/zola-sep`：`52cefd4` → 本轮修复 `ffb34e4`（已打标签 `v2.2.1` 并推进 `@v2`）；
+  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `c1ba161`；
   - 实际部署站点：`https://taophilosophy.github.io/`（4923 个页面）。
 - 方式：人工读码（模板/JS/工作流/构建器）、仓库自带门禁全量执行、线上全量浏览器扫描与 CPU 火焰图采样。
 - 结论：未发现新的可直接远程利用的高危漏洞；修复 1 项治理级策略不一致、3 项输入/门禁缺口与 3 项性能热点；其余为已接受残余风险与后续建议。

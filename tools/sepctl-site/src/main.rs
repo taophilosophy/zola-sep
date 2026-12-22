@@ -1494,6 +1494,41 @@ fn bibliography_def(line: &str) -> Option<(String, String)> {
     Some((key.to_string(), text.to_string()))
 }
 
+/// 任意脚注定义行 `[^key]: …`（含 `note-*` 与文献键）的键。
+fn footnote_def_key(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    let rest = trimmed.strip_prefix("[^")?;
+    let end = rest.find("]:")?;
+    let key = rest[..end].trim();
+    if key.is_empty() {
+        None
+    } else {
+        Some(key)
+    }
+}
+
+/// 收集一行文本里引用的脚注键（`[^key]`），按定义表过滤并去重入队。
+fn collect_footnote_refs(
+    line: &str,
+    defs: &HashSet<String>,
+    reachable: &mut HashSet<String>,
+    queue: &mut Vec<String>,
+) {
+    let mut rest = line;
+    while let Some(pos) = rest.find("[^") {
+        rest = &rest[pos + 2..];
+        if let Some(end) = rest.find(']') {
+            let key = &rest[..end];
+            if defs.contains(key) && reachable.insert(key.to_string()) {
+                queue.push(key.to_string());
+            }
+            rest = &rest[end + 1..];
+        } else {
+            break;
+        }
+    }
+}
+
 /// 删掉正文里的文献标记 `[^key]`；`[^note-*]` 与代码块保持原样。
 fn strip_bib_markers(line: &str, keys: &HashSet<String>) -> String {
     if !line.contains("[^") {
@@ -1567,6 +1602,33 @@ fn transform_references(body: &str, lang: &str, build: &BuildConfig) -> String {
         kept.push(line.to_string());
     }
     let keys: HashSet<String> = biblio.iter().map(|(k, _)| k.clone()).collect();
+    // Zola 会为“只出现在未被引用的脚注定义里”的引用生成指向不存在 id 的回链：
+    // 未引用的 `[^note-rs-5]` 里的 `[^rosenthal-1975]` 会产出
+    // `#fr-rosenthal-1975-1`，而该定义本身不渲染。未引用的定义本来就不会出现在
+    // 渲染结果里，这里按引用可达性裁剪掉，避免产物留下死锚点。
+    let defs: HashSet<String> = kept
+        .iter()
+        .filter_map(|line| footnote_def_key(line).map(str::to_string))
+        .collect();
+    let mut reachable: HashSet<String> = HashSet::new();
+    let mut queue: Vec<String> = Vec::new();
+    for line in &kept {
+        if footnote_def_key(line).is_none() {
+            collect_footnote_refs(line, &defs, &mut reachable, &mut queue);
+        }
+    }
+    while let Some(key) = queue.pop() {
+        if let Some(line) = kept
+            .iter()
+            .find(|line| footnote_def_key(line) == Some(key.as_str()))
+        {
+            collect_footnote_refs(line, &defs, &mut reachable, &mut queue);
+        }
+    }
+    kept.retain(|line| match footnote_def_key(line) {
+        Some(key) => reachable.contains(key),
+        None => true,
+    });
     // 英文列表回链只给正文真正引用过的条目，避免 `#fr-<key>-1` 死锚点。
     let mut cited: HashSet<String> = HashSet::new();
     if keep_markers {
@@ -2057,6 +2119,18 @@ mod entry_meta_tests {
         assert!(out.contains("正文（科索 1992） 与注。[^note-1]"));
         assert!(!out.contains("[^kosso-1992]"));
         assert!(out.contains("[^note-1]: 真正的注。"));
+    }
+
+    #[test]
+    fn drops_unreferenced_footnotes_that_hold_bibliography_citations() {
+        let body = "Intro.[^note-1]\n\n## References（引用注释）\n\n[^note-1]: Real note.\n\n[^note-2]: Unreferenced note cites (Author 2000)[^author-2000].\n\n[^author-2000]: Author, 2000.\n";
+        let out = transform_references(body, "en", &build_with_marker());
+        assert!(out.contains("[^note-1]: Real note."));
+        assert!(!out.contains("[^note-2]:"));
+        // 只被未引用脚注引用的文献定义也被裁掉，Zola 不再生成悬空回链。
+        assert!(!out.contains("[^author-2000]:"));
+        // 参考文献列表仍然保留该条目。
+        assert!(out.contains("- Author, 2000."));
     }
 
     #[test]
