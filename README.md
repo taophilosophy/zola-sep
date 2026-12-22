@@ -112,7 +112,7 @@ labels = { zh = "首页", en = "Home" }
 - [配置参考](docs/guide/configuration.md)
 - [完整参考手册（旧 README 归档）](docs/guide/reference.md)
 - [迁移与兼容](MIGRATION-3.0.md)、[兼容矩阵](COMPATIBILITY.md)
-- 契约：[内容钩子](contracts/hooks.md)、[TOC v1](../../specs/079-theme-generalization/contracts/toc.md)
+- 契约：[内容钩子](contracts/hooks.md)、[主题选项与默认值](theme.toml)
 - 安全：[SECURITY.md](SECURITY.md)、[COMPLIANCE / 标准基线](docs/guide/standards.md)
 
 ## 开发与校验
