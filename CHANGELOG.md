@@ -38,6 +38,10 @@
   （5 个公式页 1.99 s / 移动降速 11.0 s；滚动定位 1.07 s）由此收敛。
 - 浏览器工具：`BrowserConfig.user_data_dir` 显式指向本次临时 profile，消除连续分片间
   共享默认目录造成的 `ProcessSingleton` 锁冲突。
+- 浏览器工具：首请求等待 20 s 并把超时显式记为导航失败（修冷启动并发 6 个 target 时
+  在 about:blank 上误做 L3/DOM 审计产生 h1/main 双失败假红）；`math.js` 暴露
+  `__sepMathReady`（startup＋typesetPromise＋labelMathSvg 完成），就绪脚本等待它，
+  消除“MathJax 未排版完就量布局”的瞬态溢出（如表格内 display 公式）。
 
 ### 修复
 

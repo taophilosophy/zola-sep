@@ -41,10 +41,15 @@ pub fn wait_script() -> String {
   }}
   out.fonts = document.fonts ? document.fonts.status : "unsupported";
 
-  // MathJax：仅当页面真的有公式时才等它，17 MB 是超时误判的主要来源
-  if (document.querySelector(".sep-math") && window.MathJax) {{
+  // MathJax：仅当页面真的有公式时才等它，17 MB 是超时误判的主要来源。
+  // 主题 math.js 的 startup.typeset=false 会把 typesetPromise 推迟到启动后单独调用，
+  // 只等 startup.promise 会在排版完成前测布局（表格单元格公式会让 scrollWidth 瞬态变大）；
+  // 优先等主题暴露的 __sepMathReady（启动+排版+标签全部完成）。
+  const mathReady = window.__sepMathReady
+    || (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise);
+  if (document.querySelector(".sep-math") && mathReady) {{
     const started = await withTimeout(
-      Promise.resolve(window.MathJax.startup && window.MathJax.startup.promise).then(() => true),
+      Promise.resolve(mathReady).then(() => true),
       {l3}, "mathjax"
     );
     out.mathjax = started && started.ok === false ? started.reason : "ready";

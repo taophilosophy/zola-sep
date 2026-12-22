@@ -54,15 +54,23 @@ if (body) {
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
+    let resolveMathReady;
+    window.__sepMathReady = new Promise((resolve) => {
+      resolveMathReady = resolve;
+    });
     script.addEventListener('load', () => {
       const startup = window.MathJax && window.MathJax.startup;
       if (startup && startup.promise) {
         startup.promise
           .then(() => window.MathJax.typesetPromise())
           .then(labelMathSvg)
-          .catch(() => {});
+          .catch(() => {})
+          .then(() => resolveMathReady());
+      } else {
+        resolveMathReady();
       }
     });
+    script.addEventListener('error', () => resolveMathReady());
     document.head.append(script);
   }
 }
