@@ -223,6 +223,10 @@ pub struct RunReport {
     pub chrome_path: String,
     /// 命中兜底 MIME 的路径。
     pub mime_fallbacks: Vec<String>,
+    /// 静态服务器收到的请求（按去查询串的路径计数；线上模式为空）。
+    pub server_received: BTreeMap<String, usize>,
+    /// 静态服务器 `respond` 写响应失败次数。
+    pub server_respond_errors: usize,
     /// 逐次加载结果（矩阵阶段，已按 id 稳定排序）。
     pub loads: Vec<LoadResult>,
     /// 性能采样结果（串行阶段，已按 id 稳定排序）。
@@ -331,7 +335,11 @@ impl RunReport {
                 "base_url": self.base_url,
                 "fail_on": self.fail_on,
             },
-            "server": { "mime_fallbacks": self.mime_fallbacks },
+            "server": {
+                "mime_fallbacks": self.mime_fallbacks,
+                "respond_errors": self.server_respond_errors,
+                "received": self.server_received,
+            },
             "summary": {
                 "loads": self.loads.len(),
                 "failed": self.failed_loads(),
@@ -642,6 +650,13 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         .as_ref()
         .map(server::StaticServer::mime_fallbacks)
         .unwrap_or_default();
+    let server_received = server
+        .as_ref()
+        .map(server::StaticServer::received)
+        .unwrap_or_default();
+    let server_respond_errors = server
+        .as_ref()
+        .map_or(0, server::StaticServer::respond_errors);
     drop(server);
     let _ = tokio::fs::remove_dir_all(&profile).await;
 
@@ -655,6 +670,8 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         chrome_version: version,
         chrome_path: chrome.path.display().to_string(),
         mime_fallbacks,
+        server_received,
+        server_respond_errors,
         loads,
         perf,
         fail_on: options.fail_on.clone(),
@@ -916,33 +933,53 @@ async fn load_one(
         }));
     }
 
-    // 网络事件必须在**同一个任务**里按序处理：在途计数、requestId→URL 映射
-    // 都依赖 RequestWillBeSent 先于 LoadingFailed/LoadingFinished。四个独立
-    // 订阅任务会被调度乱序，旧实现甚至用 blockedReason 冒充失败 URL、并对
-    // ResponseReceived 与 LoadingFinished 各减一次计数。
+    // 网络事件必须在**同一个任务**里按到达顺序处理：在途计数、requestId→URL 映射
+    // 都依赖 RequestWillBeSent 先于 LoadingFailed/LoadingFinished。四个独立订阅任务
+    // 会被调度乱序；即便放在同一个任务里，`select!` 在多个事件类型同时就绪时仍会
+    // 随机挑分支（旧实现实测导致 responseReceived 先于 requestWillBeSent 被处理，
+    // 留下永不回收的在途条目、白等 10 s L2 超时）。改用一个合并流：按嵌套顺序
+    // request → response → failed → finished 轮询，且各通道内部保序，CDP 的到达
+    // 顺序因此被完整保留。
+    enum NetEvent {
+        Request(Arc<EventRequestWillBeSent>),
+        Response(Arc<EventResponseReceived>),
+        Failed(Arc<EventLoadingFailed>),
+        Finished(Arc<EventLoadingFinished>),
+    }
     match (
         page.event_listener::<EventRequestWillBeSent>().await,
         page.event_listener::<EventResponseReceived>().await,
         page.event_listener::<EventLoadingFailed>().await,
         page.event_listener::<EventLoadingFinished>().await,
     ) {
-        (
-            Ok(mut request_stream),
-            Ok(mut response_stream),
-            Ok(mut failed_stream),
-            Ok(mut finished_stream),
-        ) => {
+        (Ok(request_stream), Ok(response_stream), Ok(failed_stream), Ok(finished_stream)) => {
             let sink = Arc::clone(&samples);
             let meta = Arc::clone(&request_meta);
             let flight = Arc::clone(&in_flight);
             let counter = Arc::clone(&outstanding);
             let seen = Arc::clone(&requests_seen);
             let doc_status = Arc::clone(&document_status);
+            use futures_util::stream::PollNext;
+            fn prefer_left(_: &mut ()) -> PollNext {
+                PollNext::Left
+            }
+            let mut merged = futures_util::stream::select_with_strategy(
+                request_stream.map(NetEvent::Request),
+                futures_util::stream::select_with_strategy(
+                    response_stream.map(NetEvent::Response),
+                    futures_util::stream::select_with_strategy(
+                        failed_stream.map(NetEvent::Failed),
+                        finished_stream.map(NetEvent::Finished),
+                        prefer_left,
+                    ),
+                    prefer_left,
+                ),
+                prefer_left,
+            );
             joined.push(tokio::spawn(async move {
-                loop {
-                    tokio::select! {
-                        event = request_stream.next() => {
-                            let Some(event) = event else { break };
+                while let Some(event) = merged.next().await {
+                    match event {
+                        NetEvent::Request(event) => {
                             let key = format!("{:?}", event.request_id);
                             let url = event.request.url.clone();
                             let resource_type = format!("{:?}", event.r#type);
@@ -961,8 +998,7 @@ async fn load_one(
                                 guard.requested.push(url);
                             }
                         }
-                        event = response_stream.next() => {
-                            let Some(event) = event else { break };
+                        NetEvent::Response(event) => {
                             let key = format!("{:?}", event.request_id);
                             let status = u32::try_from(event.response.status).unwrap_or(0);
                             let url = event.response.url.clone();
@@ -997,8 +1033,7 @@ async fn load_one(
                                 }
                             }
                         }
-                        event = failed_stream.next() => {
-                            let Some(event) = event else { break };
+                        NetEvent::Failed(event) => {
                             let key = format!("{:?}", event.request_id);
                             let resource_type = format!("{:?}", event.r#type);
                             let was_flight = flight
@@ -1028,8 +1063,7 @@ async fn load_one(
                                 guard.failures.push(failure);
                             }
                         }
-                        event = finished_stream.next() => {
-                            let Some(event) = event else { break };
+                        NetEvent::Finished(event) => {
                             let key = format!("{:?}", event.request_id);
                             let was_flight = flight
                                 .lock()
@@ -1401,6 +1435,8 @@ mod tests {
             chrome_version: "HeadlessChrome/158".to_string(),
             chrome_path: "C:/chrome.exe".to_string(),
             mime_fallbacks: vec!["/weird".to_string()],
+            server_received: BTreeMap::new(),
+            server_respond_errors: 0,
             loads: vec![LoadResult {
                 id: "/ 375x667 light".to_string(),
                 route: "/".to_string(),
@@ -1458,6 +1494,8 @@ mod tests {
             chrome_version: String::new(),
             chrome_path: String::new(),
             mime_fallbacks: Vec::new(),
+            server_received: BTreeMap::new(),
+            server_respond_errors: 0,
             loads: vec![LoadResult {
                 id: "x".to_string(),
                 route: "/".to_string(),

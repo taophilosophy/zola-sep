@@ -38,6 +38,10 @@ pub struct ServerState {
     pub mime_fallbacks: Mutex<Vec<String>>,
     /// 请求计数。
     pub requests: AtomicUsize,
+    /// 收到的请求（按去查询串的路径计数，供报告诊断请求是否到达服务器）。
+    pub received: Mutex<std::collections::BTreeMap<String, usize>>,
+    /// `respond` 写响应失败次数。
+    pub respond_errors: AtomicUsize,
     /// 停机标志。
     pub stop: AtomicBool,
 }
@@ -47,6 +51,8 @@ impl Default for ServerState {
         Self {
             mime_fallbacks: Mutex::new(Vec::new()),
             requests: AtomicUsize::new(0),
+            received: Mutex::new(std::collections::BTreeMap::new()),
+            respond_errors: AtomicUsize::new(0),
             stop: AtomicBool::new(false),
         }
     }
@@ -85,11 +91,8 @@ impl StaticServer {
         let mut workers = Vec::new();
         // tiny_http 内部按连接派发接收任务，但 `request.respond` 的响应写入发生在调用
         // `recv_timeout` 的线程里——单 worker 时任何一次对端暂不读取的写入都会让整个
-        // 服务器队头阻塞。2026-12-23 CI 桌面分片首轮六目标同时加载 `/` 时，
-        // 六个请求都停在 7 个（正文解析等 `<script>` 前的样式）且同步超时；同提交重跑
-        // 通过。给接收循环 8 个 worker，每次写阻塞最多占住一个，其余请求照常服务。
-        // 并发浏览器任务的连接数（默认并发 6 页 × 每页 ≤6 连接）远小于 8 worker 的
-        // 服务能力；空闲 worker 在 100 ms 轮询里只做一次原子读。
+        // 服务器队头阻塞。给接收循环 8 个 worker 作为并发加固（默认并发 6 页 × 每页
+        // ≤6 连接）；空闲 worker 在 100 ms 轮询里只做一次原子读。
         for _ in 0..8 {
             let server = Arc::clone(&server);
             let state = Arc::clone(&state);
@@ -128,6 +131,22 @@ impl StaticServer {
             .lock()
             .map(|guard| guard.clone())
             .unwrap_or_default()
+    }
+
+    /// 按去查询串路径统计的已收请求数。
+    #[must_use]
+    pub fn received(&self) -> std::collections::BTreeMap<String, usize> {
+        self.state
+            .received
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or_default()
+    }
+
+    /// `respond` 写响应失败次数。
+    #[must_use]
+    pub fn respond_errors(&self) -> usize {
+        self.state.respond_errors.load(Ordering::Relaxed)
     }
 }
 
@@ -187,11 +206,15 @@ pub fn resolve(root: &Path, raw_path: &str) -> Result<PathBuf, u16> {
 /// 处理一个请求。
 fn handle(root: &Path, state: &Arc<ServerState>, request: Request) {
     state.requests.fetch_add(1, Ordering::Relaxed);
+    let url = request.url().to_string();
+    let path_key = url.split(['?', '#']).next().unwrap_or("/").to_string();
+    if let Ok(mut guard) = state.received.lock() {
+        *guard.entry(path_key).or_insert(0) += 1;
+    }
     if request.method() != &Method::Get && request.method() != &Method::Head {
         let _ = request.respond(Response::empty(StatusCode(405)));
         return;
     }
-    let url = request.url().to_string();
     let target = match resolve(root, &url) {
         Ok(target) => target,
         Err(status) => {
@@ -256,7 +279,9 @@ fn handle(root: &Path, state: &Arc<ServerState>, request: Request) {
             )
         }
     };
-    let _ = request.respond(response);
+    if request.respond(response).is_err() {
+        state.respond_errors.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 /// 构造响应头。

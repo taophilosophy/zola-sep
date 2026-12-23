@@ -51,8 +51,14 @@
   `sync-submodules` 为真时在步骤内以只读 `github.token` fetch 并对齐默认分支最新提交
   （子模块沿用同一令牌，仅步骤内生效不落盘）；发布文档同步。
 - **浏览器静态服务器并发加固**：`sepctl-browser` 的 `tiny_http` 服务循环由 1 个 worker
-  改为 8 个（`respond` 的响应写入在接收线程执行，单 worker 时对端暂不读取会队头阻塞；
-  2026-12-23 CI 桌面分片首轮六目标加载 `/` 全部停在 7 个请求并超时，同提交重跑通过）。
+  改为 8 个（`respond` 的响应写入在接收线程执行；多 worker 避免单个慢客户端写阻塞其余请求）。
+- **浏览器网络事件保序与现场诊断**：四路 CDP 网络事件从 `tokio::select!`（多流同时就绪时
+  随机挑分支，responseReceived 可能先于 requestWillBeSent 被处理，在途计数永不归零、每页
+  白等 10 s L2 超时）改为偏左合并流（request → response → failed → finished 顺序轮询）；
+  报告新增 `ready_state`、`pending`（在途未响应 URL）与 `server.received`／`respond_errors`
+  诊断。已用现场数据定位 2026-12-23 CI 桌面分片偶发失败：六个 `/` 目标首屏一致停在
+  `readyState=loading`，唯一在途请求为 `js/theme-init.js?h=…`（该证据已记录，待结合
+  `server.received` 计数继续闭环）。
 - **项目治理与文档**：新增 issue 模板（问题/功能/私密安全入口）与 PR 自检模板；新增
   `docs/README.md` 说明 `docs/2026-12-12-audit` 与两份历史 SECURITY-AUDIT 为归档；
   新增 `SECURITY-AUDIT-2026-12-23.md`。
