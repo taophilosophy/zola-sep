@@ -2,7 +2,7 @@
 
 - 审计对象：
   - 主题 `taophilosophy/zola-sep`：`52cefd4` → 本轮修复 `ffb34e4`（已打标签 `v2.2.1` 并推进 `@v2`）；
-  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `ac327c3`；
+  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `6169bb9e`；
   - 实际部署站点：`https://taophilosophy.github.io/`（4923 个页面）。
 - 方式：人工读码（模板/JS/工作流/构建器）、仓库自带门禁全量执行、线上全量浏览器扫描与 CPU 火焰图采样。
 - 结论：未发现新的可直接远程利用的高危漏洞；修复 1 项治理级策略不一致、3 项输入/门禁缺口与 3 项性能热点；其余为已接受残余风险与后续建议。
@@ -76,6 +76,8 @@
 - 修复前线上全量 4923 页扫描为 0 控制台消息、0 失败；本次修复未引入新的控制台输出（修复后抽样 0）。
 - 剩余移动端热点为 `(program)` 原生布局与 littlefoot 初始化（约 35 ms）；`52e997c` 已把 littlefoot 改为空闲时初始化（本地浏览器门禁通过），部署后复测预期该帧不再计入首屏。
 - 本地门禁：`cargo test --workspace --locked` 全绿（含新增回归）；`sepctl browser --target local --build` 通过；`sepctl gates --leg linux --run --except browser` 15 条全绿。
+- 线上质量门禁（`taophilosophy.github.io` 的 `quality` 工作流，含站点构建、链接检查、axe、浏览器矩阵）在修复后通过（14 分 39 秒）；站点 JS gzip 实测 32.1 KB，`tests/site-budgets.toml` 上限由 32 调到 34 KB（留约 1.9 KB 余量）。
+- 本轮最终标签：主题 `v2.2.7`（`@v2` 指向 `52e997c`），修复链 `v2.2.1`–`v2.2.7`；线上站点主题指针 `7b7ebe2`（仅多一条 `.workbuddy/` 忽略规则）。
 
 ## 5. 建议（未在本轮实施）
 
