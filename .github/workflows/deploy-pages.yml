@@ -83,9 +83,10 @@ jobs:
       contents: write
     steps:
       - name: 检出站点仓库
+        # 不写 ref：默认检出触发本次运行的 github.sha（可信提交）；默认分支最新提交
+        # 由下一步在脚本里显式 fetch/reset（权限与 ref 都由 BRANCH 校验约束）。
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -170,13 +171,30 @@ jobs:
       pages: read
     steps:
       - name: 检出站点仓库与子模块
+        # 不写 ref（默认 github.sha）；sync-submodules 为真时由下一步对齐到默认分支最新提交。
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # 同步作业可能刚推送了新的指针提交；此时取默认分支最新提交再构建。
-          ref: ${{ inputs.sync-submodules && github.event.repository.default_branch || github.sha }}
           submodules: recursive
           fetch-depth: 0
           persist-credentials: false
+
+      - name: 对齐默认分支最新提交（同步作业可能刚推送子模块指针）
+        if: ${{ inputs.sync-submodules }}
+        shell: bash
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q "${remote}" "refs/heads/${BRANCH}"
+          git checkout -q --detach FETCH_HEAD
+          # 子模块沿用同一只读令牌（仅本步骤生效，不写入 git config）。
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="url.https://x-access-token:${GH_TOKEN}@github.com/.insteadOf"
+          export GIT_CONFIG_VALUE_0="https://github.com/"
+          git submodule sync --recursive
+          git submodule update --init --recursive
 
       - name: 校验主题子模块
         shell: bash
@@ -224,7 +242,9 @@ jobs:
           echo "url=${url%/}/" >> "$GITHUB_OUTPUT"
 
       - name: 构建站点（注册复合 action）
-        uses: taophilosophy/zola-sep/.github/actions/site-build@v2 # v2
+        # 同仓自引用（$/ 语法）：解析到本工作流所在仓库的运行提交，天然钉死、
+        # 也无需把标签（v2）换成会随发版漂移的 SHA。
+        uses: $/.github/actions/site-build
         with:
           theme-path: ${{ inputs.theme-path }}
           args: ${{ inputs.args }}

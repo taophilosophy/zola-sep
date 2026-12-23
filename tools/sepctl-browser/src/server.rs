@@ -83,8 +83,14 @@ impl StaticServer {
         let root = root.to_path_buf();
         let server = Arc::new(server);
         let mut workers = Vec::new();
-        // tiny_http 是阻塞模型：一个线程收，四个线程没有意义（它内部已串行 accept）。
-        for _ in 0..1 {
+        // tiny_http 内部按连接派发接收任务，但 `request.respond` 的响应写入发生在调用
+        // `recv_timeout` 的线程里——单 worker 时任何一次对端暂不读取的写入都会让整个
+        // 服务器队头阻塞。2026-12-23 CI 桌面分片首轮六目标同时加载 `/` 时，
+        // 六个请求都停在 7 个（正文解析等 `<script>` 前的样式）且同步超时；同提交重跑
+        // 通过。给接收循环 8 个 worker，每次写阻塞最多占住一个，其余请求照常服务。
+        // 并发浏览器任务的连接数（默认并发 6 页 × 每页 ≤6 连接）远小于 8 worker 的
+        // 服务能力；空闲 worker 在 100 ms 轮询里只做一次原子读。
+        for _ in 0..8 {
             let server = Arc::clone(&server);
             let state = Arc::clone(&state);
             let root = root.clone();

@@ -95,7 +95,8 @@ git submodule add -b main https://github.com/taophilosophy/zola-sep themes/zola-
    地址时直接失败并提示修复命令。
 2. `build`：检出站点仓库与递归子模块 → 校验主题子模块及 `branch = main` →
    `configure-pages` 并解析 `base_url`（`http://` 归一为 `https://`，末尾补 `/`）→
-   调用注册 action `site-build@v2`（传入 `--base-url`）→ 可选预算 →
+   调用同仓自引用复合 action `$/.github/actions/site-build`（`$/` 解析到主题仓运行提交；传入
+   `--base-url`）→ 可选预算 →
    可选站点门禁 → 上传 Pages 产物。
 3. `deploy`：`actions/deploy-pages` 发布到 `github-pages` 环境。
 

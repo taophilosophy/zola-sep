@@ -44,7 +44,15 @@
   `taophilosophy/zola-sep/.github/actions/site-build@v2` 与调用工作流同标签同提交，仅核对标签
   存在；跨仓引用仍强制 40 位 SHA）；`deploy-pages.yml` 为 `poll-window`（≤720 分钟）、
   `poll-interval`（1–3600 秒）加边界并校验 `theme-path` 不含 `..`/绝对路径/反斜杠；
-  `release.yml` 继续维护移动标签 `@v2`。
+  `release.yml` 继续维护移动标签 `@v2`。**2026-12-23 CodeQL 清零**：`deploy-pages.yml`
+  内自引用复合 action 改用 GitHub 同仓自引用语法 `$/.github/actions/site-build`（解析到
+  运行提交，天然钉版，消除 `actions/unpinned-tag`）；`sync`/`build` 的 checkout 不再传
+  `ref:`（消除两处 `actions/untrusted-checkout/medium`），默认检出 `github.sha`，
+  `sync-submodules` 为真时在步骤内以只读 `github.token` fetch 并对齐默认分支最新提交
+  （子模块沿用同一令牌，仅步骤内生效不落盘）；发布文档同步。
+- **浏览器静态服务器并发加固**：`sepctl-browser` 的 `tiny_http` 服务循环由 1 个 worker
+  改为 8 个（`respond` 的响应写入在接收线程执行，单 worker 时对端暂不读取会队头阻塞；
+  2026-12-23 CI 桌面分片首轮六目标加载 `/` 全部停在 7 个请求并超时，同提交重跑通过）。
 - **项目治理与文档**：新增 issue 模板（问题/功能/私密安全入口）与 PR 自检模板；新增
   `docs/README.md` 说明 `docs/2026-12-12-audit` 与两份历史 SECURITY-AUDIT 为归档；
   新增 `SECURITY-AUDIT-2026-12-23.md`。

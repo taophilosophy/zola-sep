@@ -65,7 +65,7 @@ jobs:
 ```
 
 `@v2` 是主题仓的移动主版本标签（指向最新 2.x 发布提交）。工作流内部检出站点仓库与
-子模块、解析 Pages 地址、调用注册的复合 action `taophilosophy/zola-sep/.github/actions/site-build@v2`
+子模块、解析 Pages 地址、调用同仓自引用复合 action `$/.github/actions/site-build`
 （安装 Zola 0.23.6、Rust、Pagefind extended 并按 sha256 校验，再运行 `sepctl site build`），
 最后上传并部署 Pages。GitHub 仓库 **Settings → Pages → Source** 选 **GitHub Actions**。
 完整输入（`sync-submodules`、`poll-window`、`site-budgets` 等）与排障见
