@@ -1,11 +1,11 @@
 # 主题与阅读站安全、质量与性能复核（2026-12-23）
 
 - 审计对象：
-  - 主题 `taophilosophy/zola-sep`：`52cefd4` → 本轮修复 `ffb34e4`（已打标签 `v2.2.1` 并推进 `@v2`）；
-  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `6169bb9e`；
+  - 主题 `taophilosophy/zola-sep`：`52cefd4` → 本轮修复 `ffb34e4`，最终 `82adacf`（修复链标签 `v2.2.1`–`v2.2.7`，`@v2` 指向 `52e997c`）；
+  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮最终 `e055287`（含预算调整 `6169bb9`、文档补遗 `cbf3f25`/`b8de8b0`）；
   - 实际部署站点：`https://taophilosophy.github.io/`（4923 个页面）。
 - 方式：人工读码（模板/JS/工作流/构建器）、仓库自带门禁全量执行、线上全量浏览器扫描与 CPU 火焰图采样。
-- 结论：未发现新的可直接远程利用的高危漏洞；修复 1 项治理级策略不一致、3 项输入/门禁缺口与 3 项性能热点；其余为已接受残余风险与后续建议。
+- 结论：未发现新的可直接远程利用的高危漏洞；修复 1 项治理级策略不一致、3 项输入/门禁缺口、1 项构建阻断（SEC-23-08）与 3 项性能热点；其余为已接受残余风险与后续建议。
 
 ## 1. 执行过的验证
 
@@ -77,11 +77,11 @@
 - 剩余移动端热点为 `(program)` 原生布局与 littlefoot 初始化（约 35 ms）；`52e997c` 已把 littlefoot 改为空闲时初始化。最终部署后复测：`/en/a/aesthetics-19th-romantic/` 移动 TBT 78→19 ms（长任务 2→1），`/en/b/bayes-theorem/` 移动 TBT 178→166 ms（仍 3 个长任务，主要来自浏览器原生布局）。
 - 本地门禁：`cargo test --workspace --locked` 全绿（含新增回归）；`sepctl browser --target local --build` 通过；`sepctl gates --leg linux --run --except browser` 15 条全绿。
 - 线上质量门禁（`taophilosophy.github.io` 的 `quality` 工作流，含站点构建、链接检查、axe、浏览器矩阵）在修复后通过（14 分 39 秒）；站点 JS gzip 实测 32.1 KB，`tests/site-budgets.toml` 上限由 32 调到 34 KB（留约 1.9 KB 余量）。
-- 本轮最终标签：主题 `v2.2.7`（`@v2` 指向 `52e997c`），修复链 `v2.2.1`–`v2.2.7`；线上站点主题指针 `7b7ebe2`（仅多一条 `.workbuddy/` 忽略规则）。
+- 本轮最终标签：主题 `v2.2.7`（`@v2` 指向 `52e997c`），修复链 `v2.2.1`–`v2.2.7`；线上站点主题指针 `82adacf`（`52e997c` 之后仅多 `.workbuddy/` 忽略规则与审计文档更新）。
 
 ## 5. 建议（未在本轮实施）
 
-1. **脚注按需初始化**：littlefoot 在首次点击/聚焦脚注引用时再加载初始化，可再省移动端约 30–40 ms。
+1. **脚注初始化时机（部分已实施）**：`52e997c` 已把 littlefoot 改为 `requestIdleCallback` 空闲初始化并在悬停/聚焦/触摸时提前加载；可继续评估更早触发（如 `pointerdown` 预取脚本）以进一步压首屏任务。
 2. **MathJax 延迟排版**：首屏外的公式在 `requestIdleCallback` 分批排版，降低重公式页移动端 TBT。
 3. **CSS 清理**：`:is(html.sep-at-top, .sep-at-top)` 双来源规则可收敛为仅局部类（首帧由 `theme-init.js` 处理），减少样式失效面。
 4. **移除 1.x/2.x 兼容层**：`site.toml`/`sep-site.toml` 读取与旧迁移文档已无下游使用者，可在下一主版本删除（本轮按“可回溯”原则保留）。
