@@ -13,7 +13,7 @@
 ```sh
 zola build
 zola check --skip-external-links
-cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- check-site site.toml
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- check-site zola.toml
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- i18n
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- fixtures
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- jsonld
