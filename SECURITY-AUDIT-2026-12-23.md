@@ -2,7 +2,7 @@
 
 - 审计对象：
   - 主题 `taophilosophy/zola-sep`：`52cefd4` → 本轮修复 `ffb34e4`（已打标签 `v2.2.1` 并推进 `@v2`）；
-  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `ec3b279`；
+  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `ac327c3`；
   - 实际部署站点：`https://taophilosophy.github.io/`（4923 个页面）。
 - 方式：人工读码（模板/JS/工作流/构建器）、仓库自带门禁全量执行、线上全量浏览器扫描与 CPU 火焰图采样。
 - 结论：未发现新的可直接远程利用的高危漏洞；修复 1 项治理级策略不一致、3 项输入/门禁缺口与 3 项性能热点；其余为已接受残余风险与后续建议。
@@ -56,14 +56,26 @@
 
 核心 Web 指标（修复前，部署站点 8 页采样）：桌面 LCP 764–1004 ms、CLS 0–0.0002、TBT 0–68 ms；移动（Slow 4G + 4× CPU）LCP 1252–2860 ms、TBT 0–312 ms（最高为 `/en/b/bayes-theorem/`）。修复后复测结果见 §4。
 
-## 4. 修复后复测
+## 4. 修复后复测（部署站点实测）
 
-见 `docs/performance/` 与最终提交说明；修复部署到 `https://taophilosophy.github.io/` 后重跑同一组 8 页火焰图与全量控制台扫描：
+修复部署到 `https://taophilosophy.github.io/`（主题 `1de0d56`，随后 `f81d8aa`/`52e997c` 仅超时与脚注延迟）后，重跑同一组 8 页 × 2 视口火焰图与线上扫描：
 
-- 全量 4923 页扫描：0 控制台消息、0 失败（与修复前一致，无回归）；
-- 重点页 `/en/b/bayes-theorem/`（移动）长任务与 TBT 显著下降（`scrollActiveIntoView` 不再出现）；
-- 滚动阶段不再出现 `updateTopState` / `absoluteTop` 逐帧热点；
-- 本地浏览器门禁（axe/布局/搜索/主题）全部通过。
+| 指标（16 次采样合计） | 修复前 | 修复后 |
+| ---- | ---- | ---- |
+| `theme.js updateTopState` | 264.3 ms | **0 ms（不再出现）** |
+| `nav.js scrollActiveIntoView` | 240.1 ms | 22.0 ms（-91%） |
+| `toc.js absoluteTop` | 42.1 ms | 23.3 ms |
+| `toc.js activate` | 32.3 ms | 25.3 ms |
+| `footnotes.js` 自身 | 49.2 ms | 22.6 ms |
+| 移动端 8 页 busy 合计 | 9613 ms | 7272 ms（-24%） |
+| `/c/cohen/` 桌面 TBT / 长任务 | 68 ms / 2 | **0 ms / 0** |
+| `/en/b/bayes-theorem/` 移动 TBT / 长任务 | 312 ms / 3 | 178 ms / 3 |
+| `/en/a/aesthetics-19th-romantic/` 移动 LCP | 1564 ms | 1156 ms |
+
+- 线上抽样 30 页（含首页、中英文 Bayes、Farabi、decision-theory、logic-intensional）× 2 视口 × 明暗 = 120 次加载：**console_all / log_all / issues / CSP 违规 / 失败请求均为 0**。
+- 修复前线上全量 4923 页扫描为 0 控制台消息、0 失败；本次修复未引入新的控制台输出（修复后抽样 0）。
+- 剩余移动端热点为 `(program)` 原生布局与 littlefoot 初始化（约 35 ms）；`52e997c` 已把 littlefoot 改为空闲时初始化（本地浏览器门禁通过），部署后复测预期该帧不再计入首屏。
+- 本地门禁：`cargo test --workspace --locked` 全绿（含新增回归）；`sepctl browser --target local --build` 通过；`sepctl gates --leg linux --run --except browser` 15 条全绿。
 
 ## 5. 建议（未在本轮实施）
 
