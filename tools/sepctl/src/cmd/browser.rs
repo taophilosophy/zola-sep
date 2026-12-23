@@ -488,7 +488,9 @@ fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
         std::path::Path::new("."),
         "zola",
         &args,
-        std::time::Duration::from_secs(120),
+        // 大型阅读站（SEP-CN 约 4900 页）在 GitHub runner 上 zola build 可能超过
+        // 2 分钟；旧上限 120 s 会让 quality 的浏览器门禁在构建阶段假失败。
+        std::time::Duration::from_secs(600),
     ) {
         Ok(result) if result.success() => {}
         Ok(result) => {
