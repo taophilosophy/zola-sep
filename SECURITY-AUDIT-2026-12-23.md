@@ -73,7 +73,7 @@
 | `/en/a/aesthetics-19th-romantic/` 移动 LCP | 1564 ms | 1156 ms |
 
 - 线上抽样 30 页（含首页、中英文 Bayes、Farabi、decision-theory、logic-intensional）× 2 视口 × 明暗 = 120 次加载：**console_all / log_all / issues / CSP 违规 / 失败请求均为 0**。
-- 修复前线上全量 4923 页扫描为 0 控制台消息、0 失败；本次修复未引入新的控制台输出（修复后抽样 0）。
+- 修复前线上全量 4923 页扫描为 0 控制台消息、0 失败；**修复部署后再次全量扫描 4923 页：4923 次加载、0 失败，console_all / log_all / issues / CSP 违规 / 异常 / 网络失败全部为 0**。
 - 剩余移动端热点为 `(program)` 原生布局与 littlefoot 初始化（约 35 ms）；`52e997c` 已把 littlefoot 改为空闲时初始化。最终部署后复测：`/en/a/aesthetics-19th-romantic/` 移动 TBT 78→19 ms（长任务 2→1），`/en/b/bayes-theorem/` 移动 TBT 178→166 ms（仍 3 个长任务，主要来自浏览器原生布局）。
 - 本地门禁：`cargo test --workspace --locked` 全绿（含新增回归）；`sepctl browser --target local --build` 通过；`sepctl gates --leg linux --run --except browser` 15 条全绿。
 - 线上质量门禁（`taophilosophy.github.io` 的 `quality` 工作流，含站点构建、链接检查、axe、浏览器矩阵）在修复后通过（14 分 39 秒）；站点 JS gzip 实测 32.1 KB，`tests/site-budgets.toml` 上限由 32 调到 34 KB（留约 1.9 KB 余量）。
