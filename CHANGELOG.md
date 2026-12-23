@@ -4,7 +4,33 @@
 
 ### 性能与安全加固（2026-12-23）
 
-- **脚注气泡延迟初始化**：littlefoot 脚本加载与初始化延后到 `requestIdleCallback`（2 秒兜底），读者在脚注引用上悬停/聚焦/触摸时立即提前加载；移动端 4× 降速下省去约 30–40 ms 首屏脚本成本（剩余最大 JS 热点）。
+- **脚注气泡延迟初始化**：littlefoot 脚本加载延后到 `requestIdleCallback`（2 秒兜底）且
+  只预加载、不初始化；读者首次在脚注引用上悬停/聚焦/触摸时才初始化。初始化会为全部
+  引用建按钮并改写 DOM，49 条脚注的页面在移动端 4× 降速下实测原本触发 100 ms+ 长任务；
+  `/en/b/bayes-theorem/` 复测 littlefoot 初始化前按钮数为 0，触发意图后 39 个按钮一次建齐；
+  移动端首击脚注由 `touchstart` 接管并直接激活对应气泡（不先跳文末、不空点），桌面悬停后
+  点击仍出气泡，气泡行为不变。
+- **内容级分段渲染**：`.sep-entry-body` 的直接子块加 `content-visibility: auto` +
+  `contain-intrinsic-size: auto 15rem`，屏外段落/表格/脚注跳过布局与绘制，滚近再补算；
+  标题块（39–70 px 而估计值 15rem 会塌陷跳动）保持 `content-visibility: visible`，
+  打印样式强制全部展开。`/en/b/bayes-theorem/` 移动端 4× 降速 + Slow 4G 复测：
+  `LayoutDuration` 0.73–0.89 s → 0.15–0.25 s，TBT 64–345 ms → 0 ms，长任务 0–2 → 0
+  （5 次采样）；桌面与移动端目录/脚注/文末锚点均按预期落位。
+- **收起态侧栏不参与布局**：窄屏 `.sep-sidebar` 收起时 `content-visibility: hidden`
+  （打开抽屉恢复 `visible`，桌面断点恒可见），不再为屏外整棵目录树（数百节点）付布局
+  成本；移动端 4× 降速实测该项原占首屏布局约 0.3 s。
+- **目录高亮随分段展开刷新**：`toc.js` 的 `ResizeObserver` 回调改为失效缓存后立即在下一帧
+  重测并刷新高亮，避免 `content-visibility` 分块展开改变标题位置后高亮停留在上一节。
+- **构建层修复（en 正文裸 `~` 实体化）**：`sepctl-site` 把正文中未转义的 `~`
+  写成 `&#126;`（跳过 URL、已转义和 HTML 标签属性，数学区仍由 `wrap_math` 处理）。
+  SEP 原文的 `~` 是否定符号，成对出现会被 pulldown-cmark 当 GFM 删除线，吐出交叉嵌套的
+  `<sub><del>…`；`zola --minify` 进一步产出未闭合 `<del>`，浏览器把后续整篇正文与表格吞进
+  前一个列表项。`/en/b/bayes-theorem/` 修复后 DOM 最大深度 34 → 8，首个列表项子树
+  2475 → 44 节点，25 张表回到正常宽度（最大 2118 px 而非 10268 px），闭合标签全部配平
+  （`<del>` 12/2 → 0/0，`<ul>` 23/22 → 23/23，`<blockquote>` 31/27 → 31/31，
+  `<table>` 25/22 → 25/25）。全量暂存扫描 267 个 en 页面、1187 个裸 `~`，修复后正文层
+  裸 `~` 清零；余 7 个均位于 URL/链接目标内，不参与 Markdown 定界。全量复建 4864 页，
+  linkcheck 覆盖 7395 页 / 1,503,830 条链接、broken=0（本地 `site build --check`）。
 
 - **滚动/首屏性能**（线上 taophilosophy.github.io 全量 4923 页浏览器扫描 + 16 份火焰图定位）：
   - `theme.js` 贴顶态改用顶部 8px 哨兵 + `IntersectionObserver`，移除逐帧 scroll 回调与

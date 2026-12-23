@@ -55,6 +55,11 @@
     line-height: 1.55;
   }
 
+  /* 打印必须一次排出全部正文，不能沿用屏上的按视口跳过布局。 */
+  .sep-entry-body > * {
+    content-visibility: visible !important;
+  }
+
   .sep-entry-body h2,
   .sep-entry-body h3 {
     break-after: avoid;

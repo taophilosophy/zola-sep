@@ -789,12 +789,16 @@ body.layout-page .sep-entry {
   opacity: 0;
   transform: translateX(-100%);
   transition: opacity 0.25s, transform 0.25s ease, visibility 0.25s;
+  /* 收起态不参与布局：整棵目录树（数百节点）在屏外仍会被布局，移动端
+     4× 降速实测占首屏布局约 0.3 s；打开抽屉时恢复可见并即时排版。 */
+  content-visibility: hidden;
 }
 
 html.sep-nav-open .sep-sidebar {
   visibility: visible;
   opacity: 1;
   transform: translateX(0);
+  content-visibility: visible;
 }
 
 html.sep-nav-open {
@@ -847,6 +851,7 @@ html.sep-nav-open .sep-local-nav {
     opacity: 1;
     transform: none;
     transition: none;
+    content-visibility: visible;
   }
 
   body.has-sidebar .sep-sidebar::-webkit-scrollbar {
@@ -1136,6 +1141,22 @@ body.aside-left .sep-toc {
 .sep-entry-body {
   font-size: 1.02rem;
   line-height: 1.82;
+}
+
+/* 内容级分段渲染：长词条在窄屏上可达 4 万像素高，整页一次布局/绘制
+   是首屏最大原生开销（bayes-theorem 移动端 4× 降速实测布局 ~0.9 s）。
+   让每个直接子块按视口邻近程度跳过屏外布局与绘制，浏览器滚近时再补算；
+   `auto` 会记住已渲染块的真实高度，首屏只影响滚动条比例的粗略估计。
+   锚点跳转由浏览器对目标块强制展开，实测目录/脚注锚点仍精确落位。 */
+.sep-entry-body > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 15rem;
+}
+
+/* 标题块本身很矮（39–70 px），套用 15rem 估计会在滚近时由 240 px 塌回真实
+   高度，造成可见跳动；标题又不是布局热点，始终排版即可。 */
+.sep-entry-body > :is(h1, h2, h3, h4, h5, h6) {
+  content-visibility: visible;
 }
 
 .sep-entry-body > :first-child {

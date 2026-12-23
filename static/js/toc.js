@@ -197,15 +197,21 @@ if (outline || sidebar) {
     invalidateMarks();
     schedule();
   });
-  window.addEventListener('load', invalidateMarks);
+  const refresh = () => {
+    invalidateMarks();
+    schedule();
+  };
+  window.addEventListener('load', refresh);
   if (document.fonts) {
     const ready = document.fonts.ready;
-    if (typeof ready?.then === 'function') ready.then(invalidateMarks).catch(() => {});
+    if (typeof ready?.then === 'function') ready.then(refresh).catch(() => {});
   }
-  // 图片懒加载、MathJax 排版与字体替换都会改变标题位置：内容高度变化时只
-  // 失效缓存，下一次滚动帧再测量，不在 ResizeObserver 回调里同步读取布局。
+  // 图片懒加载、MathJax 排版、字体替换以及内容级分段渲染（content-visibility）
+  // 展开屏外块都会改变标题位置：高度变化时只失效缓存，下一帧再测量并刷新高亮。
+  // 分段渲染下滚动到目标章节时目标块才补算真实高度，只失效不刷新会让高亮
+  // 停留在上一节，直到下一次滚动。
   if (typeof ResizeObserver === 'function' && document.body) {
-    new ResizeObserver(invalidateMarks).observe(document.body);
+    new ResizeObserver(refresh).observe(document.body);
   }
 
   outline?.update();

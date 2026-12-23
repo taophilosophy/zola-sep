@@ -84,37 +84,99 @@ if (body) {
 
       // littlefoot 地址由模板写入 meta（带 cachebust 指纹），避免主题更新后命中旧缓存。
       // 气泡脚本与初始化约 30–40 ms（移动端 4× 降速实测），首屏并不需要：延后到
-      // 浏览器空闲时再加载；读者在脚注引用上悬停/聚焦/触摸时立即提前加载。
-      let littlefootStarted = false;
-      const startLittlefoot = () => {
-        if (littlefootStarted) return;
-        littlefootStarted = true;
+      // 浏览器空闲时只预加载脚本（不初始化）；读者第一次在脚注引用上悬停/聚焦/
+      // 触摸时才初始化。初始化会为全部引用建按钮并改写 DOM，49 条脚注的页面在
+      // 移动端 4× 降速下实测触发 100 ms+ 长任务；若脚本已在空闲时载入，首次意图
+      // 同步初始化即可赶上随后的 click/touchend，气泡功能不受影响。
+      let littlefootLoading = false;
+      let littlefootLoaded = false;
+      let littlefootInitialized = false;
+      let littlefootWanted = false;
+      let littlefootApi = null;
+      let pendingFootnote = null;
+      const runLittlefoot = () => {
+        if (littlefootInitialized || !littlefootLoaded) return;
+        if (!littlefootWanted) return;
+        const lf = window.littlefoot;
+        const init = lf && (lf.littlefoot || lf.default || lf);
+        if (typeof init === 'function') {
+          littlefootInitialized = true;
+          littlefootApi = init({ activateOnHover: false, dismissOnUnhover: false });
+          // 触摸首击：初始化会替换掉原来的 <a>，浏览器随后的 click 目标已失效；
+          // 这里在 preventDefault 之后直接激活用户点的那条脚注，保住「首击出气泡」。
+          if (pendingFootnote && littlefootApi && typeof littlefootApi.activate === 'function') {
+            littlefootApi.activate(pendingFootnote);
+          }
+          pendingFootnote = null;
+        }
+      };
+      const loadLittlefoot = () => {
+        if (littlefootLoading) return;
+        littlefootLoading = true;
         const lfMeta = document.querySelector('meta[name="sep-littlefoot"]');
         const baseMeta = document.querySelector('meta[name="sep-base"]');
         const base = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
         const script = document.createElement('script');
         script.src = lfMeta && lfMeta.content ? lfMeta.content : new URL('js/littlefoot.js', base).href;
         script.addEventListener('load', () => {
-          const lf = window.littlefoot;
-          const init = lf && (lf.littlefoot || lf.default || lf);
-          if (typeof init === 'function') {
-            init({ activateOnHover: false, dismissOnUnhover: false });
-          }
+          littlefootLoaded = true;
+          runLittlefoot();
         });
         document.head.append(script);
       };
+      const startLittlefoot = (footnoteId) => {
+        littlefootWanted = true;
+        if (footnoteId) pendingFootnote = footnoteId;
+        if (littlefootLoaded) {
+          runLittlefoot();
+          if (
+            littlefootInitialized &&
+            pendingFootnote &&
+            littlefootApi &&
+            typeof littlefootApi.activate === 'function'
+          ) {
+            littlefootApi.activate(pendingFootnote);
+            pendingFootnote = null;
+          }
+        } else {
+          loadLittlefoot();
+        }
+      };
+      const footnoteIdOf = (link) => {
+        const match = /^#fn:(\d+)$/.exec(link.getAttribute('href') || '');
+        return match ? match[1] : null;
+      };
       const onFootnoteIntent = (event) => {
+        // 触摸会在 touchstart 前补发 pointerover；若在这里先初始化，首击就被吞掉。
+        if (event.pointerType && event.pointerType !== 'mouse') return;
         if (event.target instanceof Element && event.target.closest('sup.footnote-reference')) {
-          startLittlefoot();
+          startLittlefoot(null);
+        }
+      };
+      // 触摸首击：脚本已就绪时同步初始化并接管这一击；未就绪则放行原锚点跳转，
+      // 不让等待脚本的网络延迟变成「点了没反应」。
+      const onFootnoteTouchStart = (event) => {
+        const link =
+          event.target instanceof Element
+            ? event.target.closest('sup.footnote-reference a[href^="#fn:"]')
+            : null;
+        if (!link) return;
+        if (littlefootLoaded) {
+          // 脚本已就绪：接管这一击，初始化后直接激活对应脚注。
+          event.preventDefault();
+          startLittlefoot(footnoteIdOf(link));
+        } else {
+          // 脚本未就绪：放行原锚点，先让读者读到文末脚注；不在加载完成后补弹气泡。
+          startLittlefoot(null);
         }
       };
       document.addEventListener('pointerover', onFootnoteIntent, { passive: true });
       document.addEventListener('focusin', onFootnoteIntent);
-      document.addEventListener('touchstart', onFootnoteIntent, { passive: true });
+      document.addEventListener('touchstart', onFootnoteTouchStart, { passive: false });
       if (typeof window.requestIdleCallback === 'function') {
-        window.requestIdleCallback(startLittlefoot, { timeout: 3000 });
+        window.requestIdleCallback(loadLittlefoot, { timeout: 3000 });
       } else {
-        window.setTimeout(startLittlefoot, 2000);
+        window.setTimeout(loadLittlefoot, 2000);
       }
     }
   }

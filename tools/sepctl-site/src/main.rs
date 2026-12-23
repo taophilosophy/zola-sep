@@ -1705,6 +1705,74 @@ fn transform_references(body: &str, lang: &str, build: &BuildConfig) -> String {
 }
 
 #[cfg(test)]
+mod tilde_escape_tests {
+    use super::{escape_prose_tildes, transform_segment, Counts};
+    use std::borrow::Cow;
+    use std::path::Path;
+
+    fn counts() -> Counts {
+        Counts {
+            md_links: 0,
+            rewritten: 0,
+            unresolved: 0,
+            sup: 0,
+            sub: 0,
+            ids: 0,
+        }
+    }
+
+    #[test]
+    fn escapes_bare_tilde_but_keeps_urls_tags_and_escapes() {
+        assert_eq!(escape_prose_tildes("P(~E)"), "P(&#126;E)");
+        assert_eq!(
+            escape_prose_tildes("P<sub>~</sub>**"),
+            "P<sub>&#126;</sub>**"
+        );
+        assert_eq!(
+            escape_prose_tildes("[d](http://www.pitt.edu/~jdnorton/x)"),
+            "[d](http://www.pitt.edu/~jdnorton/x)"
+        );
+        assert_eq!(
+            escape_prose_tildes("<a href=\"http://x/~u\">~x</a>"),
+            "<a href=\"http://x/~u\">&#126;x</a>"
+        );
+        assert_eq!(escape_prose_tildes("\\~p"), "\\~p");
+        assert_eq!(
+            escape_prose_tildes("x < 5 and y ~ z"),
+            "x < 5 and y &#126; z"
+        );
+        assert!(matches!(escape_prose_tildes("no tilde"), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn transform_escapes_prose_but_keeps_link_targets() {
+        let mut c = counts();
+        let src = "**P**(~*E*)**P<sub>~</sub>** and [d](http://x/~u)";
+        let out = transform_segment(src, "en/b/bayes-theorem.md", Path::new("repo"), &mut c);
+        assert_eq!(
+            out,
+            "**P**(&#126;*E*)**P<sub>&#126;</sub>** and [d](http://x/~u)"
+        );
+        assert_eq!(c.rewritten, 0);
+    }
+
+    #[test]
+    fn table_row_less_than_does_not_swallow_tilde() {
+        let mut c = counts();
+        // 表格行里的 “<” 不是 HTML 标签；旧实现把它当标签开头，行内后续 `~` 全部漏转义。
+        let src = "> | 1 < ***LR***(*H*, *H*\\*; *E*) < ***LR***(~*H*, ~*H*\\*; *E*) |";
+        let out = transform_segment(
+            src,
+            "en/b/bayes-theorem.supplement.md",
+            Path::new("repo"),
+            &mut c,
+        );
+        assert!(out.contains("(&#126;*H*"), "{out}");
+        assert!(!out.contains('~'), "{out}");
+    }
+}
+
+#[cfg(test)]
 mod link_fallback_tests {
     use super::{unwrap_dead_html_links, Counts};
     use std::path::Path;
@@ -2966,6 +3034,68 @@ enum MathMode {
     Bracket,
 }
 
+/// 把正文里的裸 `~` 写成数字实体，避免 pulldown-cmark 的 GFM 删除线扩展把它们
+/// 当成 `<del>` 定界符。SEP 原文的 `~` 是否定符号（`P(~E)`、`~*H*`），且常与
+/// 原生 `<sub>~</sub>` 混写；`~` 成对出现时 pulldown 会吐出交叉嵌套的
+/// `<sub><del>…`，再经 `zola --minify` 后变成未闭合的 `<del>`，浏览器解析时把
+/// 后续整篇正文（含块级元素与表格）吞进前一个列表项，DOM 深度冲到 30+ 层、
+/// 布局对象翻倍（bayes-theorem 实测首屏布局 800 ms）。实体在浏览器里仍显示
+/// 为 `~`，但不参与 Markdown 定界；数学公式内由 `wrap_math` 另行实体化，
+/// 行内代码与 HTML 标签属性不在此函数处理范围内。
+fn escape_prose_tildes(chunk: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    if !chunk.contains('~') {
+        return Cow::Borrowed(chunk);
+    }
+    let mut out = String::with_capacity(chunk.len() + 16);
+    let mut in_tag = false;
+    let mut quote: Option<char> = None;
+    let mut prev = '\0';
+    let mut escaped = false;
+    let mut iter = chunk.chars().peekable();
+    while let Some(ch) = iter.next() {
+        if in_tag {
+            out.push(ch);
+            if let Some(q) = quote {
+                if ch == q {
+                    quote = None;
+                }
+            } else if ch == '"' || ch == '\'' {
+                quote = Some(ch);
+            } else if ch == '>' {
+                in_tag = false;
+            }
+            prev = ch;
+            continue;
+        }
+        match ch {
+            '<' if iter.peek().is_some_and(|next| {
+                next.is_ascii_alphabetic() || matches!(next, '/' | '!' | '?')
+            }) =>
+            {
+                in_tag = true;
+                out.push(ch);
+            }
+            '~' => {
+                // `\~` 是已转义的波浪线；紧跟 `/` 的多为 URL 路径（`/~user`）。
+                if escaped || prev == '/' {
+                    out.push(ch);
+                } else {
+                    out.push_str("&#126;");
+                }
+            }
+            _ => out.push(ch),
+        }
+        if ch == '\\' {
+            escaped = !escaped;
+        } else {
+            escaped = false;
+        }
+        prev = ch;
+    }
+    Cow::Owned(out)
+}
+
 fn transform_segment(seg: &str, full_rel: &str, repo: &Path, counts: &mut Counts) -> String {
     let mut out = String::with_capacity(seg.len() + 32);
     let mut i = 0;
@@ -3017,10 +3147,10 @@ fn transform_segment(seg: &str, full_rel: &str, repo: &Path, counts: &mut Counts
             }
         }
         let Some((abs, kind)) = best else {
-            out.push_str(&seg[i..]);
+            out.push_str(&escape_prose_tildes(&seg[i..]));
             break;
         };
-        out.push_str(&seg[i..abs]);
+        out.push_str(&escape_prose_tildes(&seg[i..abs]));
 
         if kind == 3 || kind == 4 || kind == 5 || kind == 6 {
             // 转义的 `\$`／`\(`／`\[` 不是公式起点。
@@ -3070,14 +3200,15 @@ fn transform_segment(seg: &str, full_rel: &str, repo: &Path, counts: &mut Counts
             }
             if let Some(end) = seg[abs + 2..].find('}') {
                 let inner = &seg[abs + 2..abs + 2 + end];
+                let inner = escape_prose_tildes(inner);
                 if kind == 0 {
                     out.push_str("<sup>");
-                    out.push_str(inner);
+                    out.push_str(&inner);
                     out.push_str("</sup>");
                     counts.sup += 1;
                 } else {
                     out.push_str("<sub>");
-                    out.push_str(inner);
+                    out.push_str(&inner);
                     out.push_str("</sub>");
                     counts.sub += 1;
                 }
