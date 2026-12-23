@@ -56,9 +56,11 @@
   随机挑分支，responseReceived 可能先于 requestWillBeSent 被处理，在途计数永不归零、每页
   白等 10 s L2 超时）改为偏左合并流（request → response → failed → finished 顺序轮询）；
   报告新增 `ready_state`、`pending`（在途未响应 URL）与 `server.received`／`respond_errors`
-  诊断。已用现场数据定位 2026-12-23 CI 桌面分片偶发失败：六个 `/` 目标首屏一致停在
-  `readyState=loading`，唯一在途请求为 `js/theme-init.js?h=…`（该证据已记录，待结合
-  `server.received` 计数继续闭环）。
+  诊断。已用现场数据定位 2026-12-23 CI 偶发失败：六个 `/` 目标首屏一致停在
+  `readyState=loading`，唯一在途请求为带 SRI 的同步脚本 `js/theme-init.js?h=…`（238 次预期
+  加载中服务器仅收到 234 次该请求，`respond_errors=0`），且只发生在并发矩阵首批冷启；
+  矩阵前新增一页串行预热（`8cd1339`）后连续 4 次独立 CI 运行全部通过。`ci.yml` 同时补
+  `workflow_dispatch` 触发便于手动复跑。
 - **项目治理与文档**：新增 issue 模板（问题/功能/私密安全入口）与 PR 自检模板；新增
   `docs/README.md` 说明 `docs/2026-12-12-audit` 与两份历史 SECURITY-AUDIT 为归档；
   新增 `SECURITY-AUDIT-2026-12-23.md`。
