@@ -81,6 +81,12 @@
 
 ### 修复
 
+- **脚注锚点死链（构建门禁）**：`wrap_math` 把 `\$`（字面美元）后的 `$$` 误判为 display math 开标记，
+  跨行吞掉后续正文与 `[^note-*]` 引用（`/en/d/decision-theory-descriptive/` 的 `*Figure 3*` 与 27 处脚注引用
+  被实体化，linkcheck 报 27 条 `#fr-*` 锚点缺失）；改为先按奇数反斜杠判定转义再识别公式定界符。
+  `transform_references` 另按引用可达性裁掉未被引用的脚注定义，避免 Zola 为其中的嵌套引用生成悬空回链
+  （196 → 0）。两处均补回归测试。
+
 - `browser --target online` 在部署于子路径的站点（`base_url = https://host/<repo>/`）
   上把 sitemap 绝对 URL 的路径原样当路由、再拼一次 `base_url`，实际请求
   `/zola-sep/zola-sep/...` 导致全量扫描 444/444 假 404。`parse_urls` 现按 `base_url`

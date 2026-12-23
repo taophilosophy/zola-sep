@@ -2122,6 +2122,20 @@ mod entry_meta_tests {
     }
 
     #[test]
+    fn escaped_dollar_before_math_does_not_open_display_math() {
+        // `\$$1$M` 是字面美元 + 行内公式；不能把 `\$$` 当成 `$$` 开标记跨行吞掉
+        // 后续正文（曾导致 `*Figure 3*` 与 `[^note-4]` 被转义成实体，脚注锚点丢失）。
+        let line = "cost \\$$1$M and $x_1$.[^note-4]\n";
+        let out = super::wrap_math(line);
+        assert!(out.contains("[^note-4]"), "{out}");
+        assert!(!out.contains("&#91;"), "{out}");
+        assert!(
+            out.contains("<span class=\"sep-math\">$x&#95;1$</span>"),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn drops_unreferenced_footnotes_that_hold_bibliography_citations() {
         let body = "Intro.[^note-1]\n\n## References（引用注释）\n\n[^note-1]: Real note.\n\n[^note-2]: Unreferenced note cites (Author 2000)[^author-2000].\n\n[^author-2000]: Author, 2000.\n";
         let out = transform_references(body, "en", &build_with_marker());
@@ -2738,7 +2752,7 @@ fn wrap_math(body: &str) -> String {
         let mut from = 0;
         while let Some(p) = hay[from..].find(close) {
             let abs = from + p;
-            if abs > 0 && hay.as_bytes()[abs - 1] == b'\\' {
+            if escaped_at(hay.as_bytes(), abs) {
                 from = abs + 1;
                 continue;
             }
@@ -2782,6 +2796,15 @@ fn wrap_math(body: &str) -> String {
                 at_line_start = false;
                 continue;
             }
+        }
+        // 被反斜杠转义的 `$` / `\(` / `\[` 不是公式起点（如 `\$$1$M` 里的 `\$`）；
+        // 旧实现把 `\$$` 误当成 `$$` 开标记，跨行吞掉后续正文与 `[^note]` 引用。
+        let first = rest.chars().next().unwrap();
+        if (first == '$' || first == '\\') && escaped_at(body.as_bytes(), i) {
+            out.push(first);
+            i += first.len_utf8();
+            at_line_start = false;
+            continue;
         }
         if let Some((open_len, close, display)) = math_open(rest) {
             if let Some(pos) = find_close(&rest[open_len..], close, display) {
