@@ -83,19 +83,39 @@ if (body) {
       body.append(container);
 
       // littlefoot 地址由模板写入 meta（带 cachebust 指纹），避免主题更新后命中旧缓存。
-      const lfMeta = document.querySelector('meta[name="sep-littlefoot"]');
-      const baseMeta = document.querySelector('meta[name="sep-base"]');
-      const base = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
-      const script = document.createElement('script');
-      script.src = lfMeta && lfMeta.content ? lfMeta.content : new URL('js/littlefoot.js', base).href;
-      script.addEventListener('load', () => {
-        const lf = window.littlefoot;
-        const init = lf && (lf.littlefoot || lf.default || lf);
-        if (typeof init === 'function') {
-          init({ activateOnHover: false, dismissOnUnhover: false });
+      // 气泡脚本与初始化约 30–40 ms（移动端 4× 降速实测），首屏并不需要：延后到
+      // 浏览器空闲时再加载；读者在脚注引用上悬停/聚焦/触摸时立即提前加载。
+      let littlefootStarted = false;
+      const startLittlefoot = () => {
+        if (littlefootStarted) return;
+        littlefootStarted = true;
+        const lfMeta = document.querySelector('meta[name="sep-littlefoot"]');
+        const baseMeta = document.querySelector('meta[name="sep-base"]');
+        const base = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
+        const script = document.createElement('script');
+        script.src = lfMeta && lfMeta.content ? lfMeta.content : new URL('js/littlefoot.js', base).href;
+        script.addEventListener('load', () => {
+          const lf = window.littlefoot;
+          const init = lf && (lf.littlefoot || lf.default || lf);
+          if (typeof init === 'function') {
+            init({ activateOnHover: false, dismissOnUnhover: false });
+          }
+        });
+        document.head.append(script);
+      };
+      const onFootnoteIntent = (event) => {
+        if (event.target instanceof Element && event.target.closest('sup.footnote-reference')) {
+          startLittlefoot();
         }
-      });
-      document.head.append(script);
+      };
+      document.addEventListener('pointerover', onFootnoteIntent, { passive: true });
+      document.addEventListener('focusin', onFootnoteIntent);
+      document.addEventListener('touchstart', onFootnoteIntent, { passive: true });
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(startLittlefoot, { timeout: 3000 });
+      } else {
+        window.setTimeout(startLittlefoot, 2000);
+      }
     }
   }
 }

@@ -4,6 +4,8 @@
 
 ### 性能与安全加固（2026-12-23）
 
+- **脚注气泡延迟初始化**：littlefoot 脚本加载与初始化延后到 `requestIdleCallback`（2 秒兜底），读者在脚注引用上悬停/聚焦/触摸时立即提前加载；移动端 4× 降速下省去约 30–40 ms 首屏脚本成本（剩余最大 JS 热点）。
+
 - **滚动/首屏性能**（线上 taophilosophy.github.io 全量 4923 页浏览器扫描 + 16 份火焰图定位）：
   - `theme.js` 贴顶态改用顶部 8px 哨兵 + `IntersectionObserver`，移除逐帧 scroll 回调与
     `scrollY` 读取（旧实现移动端 4× 降速下每页 10–35 ms，个别桌面大页 114 ms）；
