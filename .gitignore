@@ -17,3 +17,6 @@ tools/target/
 # 门禁与浏览器套件落盘的报告（CI 以 artifact 上传，不入库）
 reports/
 
+# 助手工作区记忆与本地会话状态（不属于项目源码）
+.workbuddy/
+
