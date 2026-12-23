@@ -196,6 +196,10 @@ pub struct LoadResult {
     pub layout: Vec<layout::LayoutFailure>,
     /// 页面实际的 `document.documentElement.dataset.theme`（JS 关掉时为 `None`）。
     pub theme_actual: Option<String>,
+    /// 就绪判定结束时 `document.readyState`（排查加载卡在何处）。
+    pub ready_state: Option<String>,
+    /// 结束审计时仍未见响应的同源请求 URL（排查 L2/L3 超时用；正常为空）。
+    pub pending: Vec<String>,
     /// 性能采样（仅 `task.perf` 的加载有值）。
     pub perf: Option<perf::PerfSample>,
     /// 主文档 HTTP 状态码（`Network.responseReceived` 的 Document 响应）。
@@ -388,6 +392,8 @@ impl RunReport {
                 "axe_ran": load.axe_ran,
                 "axe_allowed": load.axe_allowed,
                 "theme_actual": load.theme_actual,
+                "ready_state": load.ready_state,
+                "pending": load.pending,
                 "failed": self.load_failed(load),
             })).collect::<Vec<_>>(),
             "perf_pages": self.perf.iter().map(|load| json!({
@@ -698,6 +704,8 @@ async fn load_one(
         nojs: Vec::new(),
         layout: Vec::new(),
         theme_actual: None,
+        ready_state: None,
+        pending: Vec::new(),
         perf: None,
         document_status: None,
         cpu_profile: None,
@@ -1127,12 +1135,19 @@ async fn load_one(
     // 模板里的 "light"，但这里读到的会是 light——正是要抓的缺陷。
     if !options.no_js && result.navigation_error.is_none() {
         if let Ok(evaluation) = page
-            .evaluate("document.documentElement.dataset.theme || ''")
+            .evaluate(
+                "[document.documentElement.dataset.theme || '', document.readyState].join('|')",
+            )
             .await
         {
             if let Ok(actual) = evaluation.into_value::<String>() {
-                if !actual.is_empty() {
-                    result.theme_actual = Some(actual);
+                if let Some((theme, state)) = actual.split_once('|') {
+                    if !theme.is_empty() {
+                        result.theme_actual = Some(theme.to_string());
+                    }
+                    if !state.is_empty() {
+                        result.ready_state = Some(state.to_string());
+                    }
                 }
             }
         }
@@ -1221,6 +1236,17 @@ async fn load_one(
                 result.navigation_error = Some(format!("无法取得页面 HTML（{error}）"));
             }
         }
+    }
+
+    // 结束审计时仍未见响应的请求（排查 L2/L3 超时）：在途且未拿到响应头的 URL。
+    if let (Ok(flight), Ok(meta)) = (in_flight.lock(), request_meta.lock()) {
+        let mut pending: Vec<String> = flight
+            .iter()
+            .filter_map(|key| meta.get(key).map(|(url, _)| url.clone()))
+            .collect();
+        pending.sort();
+        pending.dedup();
+        result.pending = pending;
     }
 
     // 给事件任务一点时间把最后几条消息送进累加器。
@@ -1391,6 +1417,8 @@ mod tests {
                 nojs: Vec::new(),
                 layout: Vec::new(),
                 theme_actual: None,
+                ready_state: None,
+                pending: Vec::new(),
                 perf: None,
                 document_status: Some(200),
                 cpu_profile: None,
@@ -1446,6 +1474,8 @@ mod tests {
                 nojs: Vec::new(),
                 layout: Vec::new(),
                 theme_actual: None,
+                ready_state: None,
+                pending: Vec::new(),
                 perf: None,
                 document_status: None,
                 cpu_profile: None,
