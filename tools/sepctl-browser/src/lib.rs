@@ -528,6 +528,22 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         .map(|value| value.product)
         .unwrap_or_else(|_| "unknown".to_string());
 
+    // 冷启动预热：Chrome 刚启动时，并发矩阵的首批六个 Target 会同时冷启并请求同一
+    // 资源（首页首屏的同步脚本 `js/theme-init.js`，带 SRI）。CI 实测偶发六个页全部
+    // 停在 `readyState=loading`、唯一在途请求即该脚本（部分请求甚至未到达本地服务器）。
+    // 先串行打开一页完成一次完整加载并关闭，把浏览器/网络服务/渲染进程热起来，再进入
+    // 并发矩阵；预热失败不改变主流程（真实缺陷仍由矩阵断言暴露）。
+    if options.online.is_none() && !tasks.is_empty() {
+        let warm = tokio::time::timeout(
+            std::time::Duration::from_secs(15),
+            browser.new_page(base_url.clone()),
+        )
+        .await;
+        if let Ok(Ok(page)) = warm {
+            let _ = page.close().await;
+        }
+    }
+
     // 矩阵阶段：并发跑，结果按任务下标落槽，最后按 id 稳定排序。
     // 事件隔离靠"每次加载一个独立 Target + 独立累加器"，不共享可变状态。
     // 线上模式按页面分组、组内串行：同一页面的多视口/多主题共享同 URL 的 HTTP 缓存
