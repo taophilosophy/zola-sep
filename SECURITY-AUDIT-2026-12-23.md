@@ -2,7 +2,7 @@
 
 - 审计对象：
   - 主题 `taophilosophy/zola-sep`：`52cefd4` → 本轮修复 `ffb34e4`（已打标签 `v2.2.1` 并推进 `@v2`）；
-  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `c1ba161`；
+  - 阅读站壳仓 `taophilosophy/taophilosophy.github.io`：`4fd577a` → 本轮更新 `ec3b279`；
   - 实际部署站点：`https://taophilosophy.github.io/`（4923 个页面）。
 - 方式：人工读码（模板/JS/工作流/构建器）、仓库自带门禁全量执行、线上全量浏览器扫描与 CPU 火焰图采样。
 - 结论：未发现新的可直接远程利用的高危漏洞；修复 1 项治理级策略不一致、3 项输入/门禁缺口与 3 项性能热点；其余为已接受残余风险与后续建议。
@@ -30,6 +30,8 @@
 | SEC-23-05 | 低（治理） | 壳仓 `SECURITY.md` | 仍描述已不存在的 `builder/` 与 `site.toml` 为当前布局 | 已修复：改为 `themes/zola-sep`（`sepctl`）与 `zola.toml` 的 `[extra.sep.site]` |
 | SEC-23-06 | 低（治理） | 壳仓 `.github/` | 无 `dependabot.yml`，钉版 action 升级靠人工；无 issue/PR 模板 | 已修复：新增 dependabot（github-actions 周更分组）；主题仓新增 issue 模板与 PR 自检模板 |
 | SEC-23-07 | 信息（文档） | 主题 `docs/` | `docs/2026-12-12-audit/` 与根目录两份历史 SECURITY-AUDIT 无归档标识，易被当作现状 | 已修复：新增 `docs/README.md` 标注归档并指向当前 `content/docs/` |
+
+| SEC-23-08 | 中（构建阻断） | 主题 `tools/sepctl-site/src/main.rs`（`wrap_math`、`transform_references`） | 上游 SEP-CN 新内容触发两个构建缺陷：① `\$$1$M` 里转义的 `\$` 被误当成 `$$` 开标记，跨行吞掉 `*Figure 3*` 与 `[^note-4]` 等脚注引用，linkcheck 报 27 条 `#fr-*` 锚点缺失；② 未被引用的 `[^note-rs-5]` 定义内的 `[^rosenthal-1975]` 让 Zola 生成指向不存在 id 的回链，196 条死锚 | 已修复：公式定界符先按奇数反斜杠判定转义（`escaped_at`），闭合符同样按奇数反斜杠判定；`transform_references` 按引用可达性裁掉未引用脚注定义。两处补回归测试；最小复现构建中 `id="fr-sugden-2004-1"` 存在、`fr-` 锚点错误 0 条；线上部署构建恢复通过（见 §4） |
 
 ### 复核过、判定为无问题或已接受的项
 

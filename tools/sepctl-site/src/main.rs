@@ -1737,6 +1737,28 @@ mod link_fallback_tests {
     }
 
     #[test]
+    fn unresolved_relative_target_unwraps_to_label() {
+        let mut c = counts();
+        let out = super::transform_segment(
+            "[the *x*: *Fx*](*Gx*)",
+            "en/d/descriptions.md",
+            Path::new("repo"),
+            &mut c,
+        );
+        assert_eq!(out, "the *x*: *Fx*");
+        assert_eq!(c.unresolved, 1);
+    }
+
+    #[test]
+    fn absolute_and_external_targets_stay_untouched() {
+        let mut c = counts();
+        let src = "[a](https://example.com/x) [b](/abs/path) [c](#anchor)";
+        let out = super::transform_segment(src, "en/d/descriptions.md", Path::new("repo"), &mut c);
+        assert_eq!(out, src);
+        assert_eq!(c.unresolved, 0);
+    }
+
+    #[test]
     fn missing_md_link_keeps_escaped_label_brackets() {
         let mut c = counts();
         let out = super::transform_segment(
@@ -3067,9 +3089,17 @@ fn transform_segment(seg: &str, full_rel: &str, repo: &Path, counts: &mut Counts
                 i = abs + 2 + close + 1;
                 continue;
             }
-            if is_md {
+            // 外部 URL / 站内绝对路径 / 锚点原样保留；其余相对目标若本地不存在，
+            // 回退为纯文本（与缺失 .md 链接一致）。例如逻辑式 `[the x: Fx](*Gx*)`
+            // 里的 `*Gx*` 不是链接，保留会让 Markdown 生成指向 `.../*Gx*` 的死链。
+            let target_is_absolute = target.starts_with('/')
+                || target.starts_with('#')
+                || target.contains("://")
+                || target.starts_with("mailto:")
+                || target.starts_with("tel:")
+                || target.starts_with("data:");
+            if is_md || !target_is_absolute {
                 counts.unresolved += 1;
-                // 目标本地不存在：回退纯文本，去掉 `[label](missing.md)` 的链接外壳。
                 // 图片保留原样，拆掉 `![]()` 会把图片变成裸文字。
                 if let Some(open) = link_label_start(seg, abs) {
                     if !(open > 0 && seg.as_bytes()[open - 1] == b'!') {
