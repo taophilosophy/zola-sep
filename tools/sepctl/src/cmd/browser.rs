@@ -401,6 +401,16 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
                         load.nojs.len(),
                         load.layout.len()
                     );
+                    if let Some(state) = &load.ready_state {
+                        println!("    - readyState：{state}");
+                    }
+                    if !load.pending.is_empty() {
+                        println!(
+                            "    - 在途未响应请求（{}）：{}",
+                            load.pending.len(),
+                            load.pending.join(" , ")
+                        );
+                    }
                     for failure in &load.verdict.network_failures {
                         println!(
                             "    - 网络（{}）：{} {}",
@@ -639,6 +649,16 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             out.push_str(&format!("\n### `{}`\n", load.id));
             if let Some(error) = &load.navigation_error {
                 out.push_str(&format!("- 导航/axe 错误：{error}\n"));
+            }
+            if let Some(state) = &load.ready_state {
+                out.push_str(&format!("- readyState：{state}\n"));
+            }
+            if !load.pending.is_empty() {
+                out.push_str(&format!(
+                    "- 在途未响应请求（{}）：{}\n",
+                    load.pending.len(),
+                    load.pending.join(", ")
+                ));
             }
             for entry in &load.verdict.csp_violations {
                 out.push_str(&format!("- CSP：{}\n", entry.text));
