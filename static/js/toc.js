@@ -198,8 +198,9 @@ if (outline || sidebar) {
     schedule();
   });
   window.addEventListener('load', invalidateMarks);
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(invalidateMarks).catch(() => {});
+  if (document.fonts) {
+    const ready = document.fonts.ready;
+    if (typeof ready?.then === 'function') ready.then(invalidateMarks).catch(() => {});
   }
   // 图片懒加载、MathJax 排版与字体替换都会改变标题位置：内容高度变化时只
   // 失效缓存，下一次滚动帧再测量，不在 ResizeObserver 回调里同步读取布局。
