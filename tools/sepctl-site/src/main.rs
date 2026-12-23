@@ -1837,6 +1837,15 @@ mod math_mode_tests {
     }
 
     #[test]
+    fn math_with_abstraction_brackets_stays_math() {
+        let mut c = counts();
+        let src = r"$[\lambda x\,[\lambda y\,X](g)](f)$";
+        let out = transform_segment(src, "en/l/logic-intensional.md", Path::new("repo"), &mut c);
+        assert_eq!(out, src);
+        assert_eq!(c.md_links, 0);
+    }
+
+    #[test]
     fn escaped_dollar_is_not_math() {
         let mut c = counts();
         let out = transform_segment(r"价格 \$5 与 a^{2}", "", Path::new(""), &mut c);
@@ -3024,7 +3033,16 @@ fn transform_segment(seg: &str, full_rel: &str, repo: &Path, counts: &mut Counts
             // 图片 alt 里的货币符号（如 `$1M`）否则会把后续 `](…)` 一并吞进公式。
             if kind == 4 {
                 let after = &seg[abs + 1..];
-                let paired = after.find('$').is_some_and(|p| !after[..p].contains("]("));
+                // 图片 alt 里的货币符号（`$1M` 到下一个 `$` 之间跨过 `](`）不是公式；
+                // 但 SEP 逻辑词条里的 `$[\lambda x X](f)$` 也含 `](`，其中若有 TeX
+                // 标记（反斜杠、上下标、花括号、方括号）仍按公式处理。
+                let paired = after.find('$').is_some_and(|p| {
+                    let inner = &after[..p];
+                    !inner.contains("](")
+                        || inner
+                            .chars()
+                            .any(|c| matches!(c, '\\' | '^' | '_' | '{' | '}' | '[' | ']'))
+                });
                 if !paired {
                     out.push('$');
                     i = abs + 1;
