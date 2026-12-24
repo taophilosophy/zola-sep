@@ -95,9 +95,10 @@ pub struct Manifest {
 
 /// 当前预期的 gate 条数。
 ///
-/// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；16 是 T19 加的 `no-legacy-scripts`。
+/// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；16 是 T19 加的 `no-legacy-scripts`；
+/// 17 是加的 `clippy`（Rust lint 门禁，三腿同跑）。
 /// 增减门禁时这条常量与 `tools/gates.toml` 头部注释必须一起改，`gates --verify` 会守。
-pub const EXPECTED_GATE_COUNT: usize = 16;
+pub const EXPECTED_GATE_COUNT: usize = 17;
 
 /// 允许作为 `run[0]` 的可执行文件。
 ///
@@ -447,8 +448,8 @@ timeout_min = 1
                 .any(|m| m.contains("uses-python 的首个可执行文件 python3 不在允许集")),
             "{messages:?}"
         );
-        // 条数不等于 16 也必须报出来。
-        assert!(messages.iter().any(|m| m.contains("门禁条数为 2，应为 16")));
+        // 条数不等于 17 也必须报出来。
+        assert!(messages.iter().any(|m| m.contains("门禁条数为 2，应为 17")));
     }
 
     #[test]

@@ -8,8 +8,8 @@
 # 本文件与 `.github/workflows/*` 同属 PR 可控文件。PR 本来就能改 workflow，
 # 所以动态 matrix 不构成新的攻击面。真正有价值的自检只有两条，都由
 # `sepctl gates --verify` 执行：
-#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 16；已加
-#      `no-legacy-scripts` 后已是 16，常量与此处注释要一起改）；
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 17；16 是
+#      `no-legacy-scripts`，17 是 `clippy`，常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
 #      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本。
 #
@@ -119,6 +119,14 @@ legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"
 
+[[gate]]
+id = "clippy"
+run = ["cargo", "clippy", "--locked", "--manifest-path", "tools/Cargo.toml", "--all-targets", "--", "-D", "warnings", "-D", "unsafe_code"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 10
+needs_artifact = "none"
+desc = "Rust lint 门禁（clippy -D warnings -D unsafe_code）"
+
 # ── 第三方钉值守卫（三腿） ───────────────────────────────────────────────────────
 # 只扫 `.github/**` 的文本、几十毫秒，三腿都跑：换来 DoD #5「腿差异恰为 {browser}」
 # 这个**更强也更简单**的全局不变量。多一个登记在 EXPECTED_LEG_DIFF 里的差异，等于让
@@ -151,7 +159,8 @@ needs_artifact = "public"
 # timeout_min 必须按**最慢的腿**定，不能按本机 Linux 的经验值。每个 gate 是独立作业，
 # 各自 checkout + 冷编译一次 Rust；Windows runner 上单次冷编译约 70–90 秒，
 # 原来 1 分钟的上限让 9 条门禁在首跑里全部被判 "exceeded the maximum execution time"。
-# 现状：cargo 门禁 5 分钟、browser 15 分钟（分片后单片的实测上界约 7.5 分钟）。
+# 现状：cargo 门禁 5 分钟、clippy 10 分钟（--all-targets 需编译浏览器成员依赖）、
+# browser 15 分钟（分片后单片的实测上界约 7.5 分钟）。
 # 超时不是等待时间，抬高只是把"慢"和"坏"区分开。
 
 # ── 清理守卫 ──────────────────────────────────────────────────────────────────────

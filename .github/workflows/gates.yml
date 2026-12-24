@@ -116,6 +116,8 @@ jobs:
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
+          # clippy 门禁需要该组件；action 默认 minimal profile 不含 clippy。
+          components: clippy
 
       # 分键缓存：带 browser 与不带 browser 的产物若共用键会互相失效并反复冷编译（ARCH §5.4）。
       - name: 缓存 Rust 产物
