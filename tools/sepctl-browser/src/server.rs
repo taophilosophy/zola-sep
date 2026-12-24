@@ -4,16 +4,19 @@
 //! `std::thread` 就够，也不会和 chromiumoxide 的事件循环争同一个 tokio runtime 的 worker。
 //!
 //! 四条硬约束（缺一条就会制造假红或假绿）：
-//!   1. **禁止路径穿越**：`Path::components` 里出现 `..` 直接 400。
-//!      注意先解码再判断，否则 `%2e%2e%2f` 能绕过。
+//!   1. **禁止路径穿越**：percent-decode 后交给 `safe_relative_path`，只接受
+//!      `Component::Normal`（拒绝 `..`/`.`、盘符前缀、反斜杠、控制字符与冒号），
+//!      并确认 `root.join` 仍在根内；否则直接 400。先解码再判断，否则
+//!      `%2e%2e%2f`、`%5c`、`%3a` 能绕过。
 //!   2. `Range: bytes=a-b` 必须 206：字体/大文件在部分场景会被中断，制造假 `loadingFailed`。
 //!   3. 未知扩展名 → `application/octet-stream`，并把路径记进 `mime_fallbacks`。
 //!   4. 404 必须是**真 404 状态**（不返回 200 的页面）——我们要抓的正是"索引缺失导致的 404"。
 
 use sepctl_core::mime;
+use sepctl_core::sitecheck::safe_relative_path;
 use std::io::Cursor;
 use std::net::SocketAddr;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
@@ -188,19 +191,31 @@ pub fn resolve(root: &Path, raw_path: &str) -> Result<PathBuf, u16> {
     let path_only = raw_path.split(['?', '#']).next().unwrap_or("/");
     let decoded = percent_decode(path_only);
     let relative = decoded.trim_start_matches('/');
-    let candidate = Path::new(relative);
-    if candidate
-        .components()
-        .any(|component| matches!(component, Component::ParentDir | Component::RootDir))
-    {
+    let relative_path = safe_relative_path(relative, false).map_err(|_| 400u16)?;
+    let mut target = root.join(&relative_path);
+    // 只允许普通组件；helper 已保证，这里再断言拼接结果仍位于 root 内。
+    if !target.starts_with(root) {
         return Err(400);
     }
-    let mut target = root.join(candidate);
     // 目录路径（含空路径＝站点根）一律解析到它的 index.html。
     if relative.is_empty() || relative.ends_with('/') || target.is_dir() {
         target.push("index.html");
     }
     Ok(target)
+}
+
+/// 把候选文件解析为真实路径并确认仍在 `root` 内；不存在或越界返回 `None`。
+///
+/// `resolve` 的字面校验之外的第二道防线：符号链接或平台路径解析差异不能把
+/// `fs::read` 带出服务根目录。
+fn contained_existing_file(root: &Path, target: &Path) -> Option<PathBuf> {
+    let root = std::fs::canonicalize(root).ok()?;
+    let target = std::fs::canonicalize(target).ok()?;
+    if target.starts_with(&root) && target.is_file() {
+        Some(target)
+    } else {
+        None
+    }
 }
 
 /// 处理一个请求。
@@ -222,10 +237,10 @@ fn handle(root: &Path, state: &Arc<ServerState>, request: Request) {
             return;
         }
     };
-    if !target.is_file() {
+    let Some(target) = contained_existing_file(root, &target) else {
         let _ = request.respond(Response::empty(StatusCode(404)));
         return;
-    }
+    };
     let Ok(bytes) = std::fs::read(&target) else {
         let _ = request.respond(Response::empty(StatusCode(404)));
         return;
@@ -337,6 +352,33 @@ mod tests {
     }
 
     #[test]
+    fn windows_shaped_paths_are_rejected() {
+        let root = Path::new("/srv/public");
+        // `C:foo` 在 Windows 上是 `Component::Prefix`（驱动器相对路径）且没有
+        // RootDir；旧检查只拒绝 ParentDir/RootDir 会放行。其他 Windows 形态
+        // （反斜杠、编码斜杠、盘符、控制字符）也必须跨平台拒绝，不能只在
+        // Windows 主机才由 `Path::components()` 拦截。
+        for bad in [
+            "/C:foo",
+            "/C:/foo",
+            "/C%3afoo",
+            "/C:/Windows/win.ini",
+            r"C:\Windows\win.ini",
+            r"\Windows\win.ini",
+            r"\\server\share\x",
+            "/..%5c..%5coutside.html",
+            "/%5cWindows%5cwin.ini",
+            "/a%5c..%5c..%5coutside.txt",
+            "/a%00b.css",
+            "/a%0ab.css",
+            "/a%7fb.css",
+        ] {
+            assert_eq!(resolve(root, bad), Err(400), "{bad:?} 必须拒绝");
+        }
+        assert_eq!(resolve(root, r"/a\..\..\b"), Err(400));
+    }
+
+    #[test]
     fn directory_paths_map_to_index() {
         let root = Path::new("/srv/public");
         assert_eq!(
@@ -348,9 +390,35 @@ mod tests {
             Path::new("/srv/public/demo/index.html")
         );
         assert_eq!(
+            resolve(root, "/demo/?h=abc#frag").expect("ok"),
+            Path::new("/srv/public/demo/index.html")
+        );
+        assert_eq!(
             resolve(root, "/nope.js?h=abc").expect("ok"),
             Path::new("/srv/public/nope.js")
         );
+    }
+
+    #[test]
+    fn existing_directory_without_trailing_slash_maps_to_index() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|delta| delta.as_nanos())
+            .unwrap_or_default();
+        let dir = std::env::temp_dir().join(format!(
+            "sepctl-server-index-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(dir.join("demo")).expect("建目录");
+        assert_eq!(
+            resolve(&dir, "/demo").expect("目录路径"),
+            dir.join("demo").join("index.html")
+        );
+        assert_eq!(
+            resolve(&dir, "/demo/").expect("尾斜杠目录"),
+            dir.join("demo").join("index.html")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

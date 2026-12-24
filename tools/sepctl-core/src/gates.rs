@@ -4,10 +4,13 @@
 //! 复制 YAML 片段做不到"同一份"，只有让 CI 从 `sepctl gates --leg <leg> --format json`
 //! 取动态 matrix，才真的只有一份真源。
 //!
-//! 安全边界：`gates.toml` 与 workflow 同属 PR 可控文件，动态 matrix **不构成**新的
-//! 攻击面（PR 本来就能改 workflow）。所以这里不做签名/白名单校验那一套，
-//! 只做两条有实际价值的自检：`run[0]` 必须在允许集内（防有人偷偷塞 `python3`/`bash`），
-//! 以及每条必须有 `timeout_min`（防某条 gate 静默挂死一小时）。
+//! 安全边界：`gates.toml` 与 workflow 同属 PR 可控文件，但清单里的命令字符串
+//! 绝不进入 shell 文本：workflow 的 matrix 只带 `id` / `timeout_min`，执行固定调用
+//! `sepctl gates --run --leg <leg> --only <id>`，`leg` 与 `id` 经 step `env:` 传入，
+//! 由 Rust `Command` 参数数组直跑（SEC-084-02）。
+//! 清单层自检由 `--verify` 执行：条数等于 `EXPECTED_GATE_COUNT`、每条必须有
+//! `timeout_min`（防静默挂死一小时）、`run[0]` 在允许集内、任何位置无被禁可执行文件、
+//! gate id 仅 `[a-z0-9-]+`、`run` token 不含 shell 元字符。
 
 use crate::format::Finding;
 use crate::Error;
@@ -93,6 +96,34 @@ pub struct Manifest {
     pub gate: Vec<Gate>,
 }
 
+impl Gate {
+    /// 与命令执行安全相关的自检：id 形态 + `run` token 不得含 shell 元字符。
+    ///
+    /// `Manifest::verify` 与 `execute` 共用这一份判定，避免两处口径漂移。
+    #[must_use]
+    pub fn safety_violations(&self) -> Vec<Finding> {
+        let mut findings = Vec::new();
+        if !is_valid_gate_id(&self.id) {
+            findings.push(Finding::error(
+                format!("gates/invalid-id:{}", self.id),
+                format!("门禁 id {:?} 非法：只允许 {GATE_ID_PATTERN}", self.id),
+            ));
+        }
+        for (index, token) in self.run.iter().enumerate() {
+            if let Some(bad) = shell_metacharacter(token) {
+                findings.push(Finding::error(
+                    format!("gates/shell-meta:{}:{}", self.id, index),
+                    format!(
+                        "{} 的 run[{index}] 含 shell 元字符 {bad:?}（token：{token:?}）；gates.toml 的 run 由 Command 参数数组直跑，禁止可能被 shell 解释的字符",
+                        self.id
+                    ),
+                ));
+            }
+        }
+        findings
+    }
+}
+
 /// 当前预期的 gate 条数。
 ///
 /// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；16 是 T19 加的 `no-legacy-scripts`；
@@ -114,6 +145,38 @@ pub const ALLOWED_EXECUTABLES: &[&str] = &["cargo", "zola", "pagefind", "git", "
 pub const FORBIDDEN_EXECUTABLES: &[&str] = &[
     "python", "python3", "bash", "sh", "node", "nodejs", "bun", "npx", "npm", "yarn", "deno",
 ];
+
+/// gate id 允许的字符集（用于错误消息与实现口径）。
+pub const GATE_ID_PATTERN: &str = "[a-z0-9-]+";
+
+/// gate id 是否合法：非空且仅含小写 ASCII 字母、数字、连字符。
+///
+/// id 会出现在 matrix、作业名与 `--only` 参数里；收窄字符集避免异常 id
+/// 污染 workflow 表达式、日志或命令行。
+#[must_use]
+pub fn is_valid_gate_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+/// 返回 token 中第一个 shell 元字符/控制字符；全部安全时为 `None`。
+///
+/// 由 `Command` 参数数组执行时这些字符不会被 shell 解释，但 `gates.toml` 是
+/// PR 可控文件，且历史 workflow 曾把 `run` 数组拼接后插值进 shell（SEC-084-02）。
+/// 这里在清单层直接拒绝 ``; & | ` $ ( ) < > " '`` 与控制字符（含换行/回车/NUL），
+/// 防止任何调用方再把 token 交给 shell。
+#[must_use]
+pub fn shell_metacharacter(token: &str) -> Option<char> {
+    token.chars().find(|ch| {
+        ch.is_control()
+            || matches!(
+                ch,
+                ';' | '&' | '|' | '`' | '$' | '(' | ')' | '<' | '>' | '"' | '\''
+            )
+    })
+}
 
 /// 腿之间**允许**存在的差异集合（ARCH §5.1 约束 1）。
 ///
@@ -149,7 +212,7 @@ impl Manifest {
             .collect()
     }
 
-    /// 自检：条数、超时、可执行文件白名单、id 唯一、腿非空。
+    /// 自检：条数、超时、可执行文件白名单、id 合法且唯一、run 无 shell 元字符、腿非空。
     #[must_use]
     pub fn verify(&self) -> Vec<Finding> {
         let mut findings: Vec<Finding> = Vec::new();
@@ -162,6 +225,7 @@ impl Manifest {
 
         let mut seen: BTreeSet<&str> = BTreeSet::new();
         for gate in &self.gate {
+            findings.extend(gate.safety_violations());
             if !seen.insert(gate.id.as_str()) {
                 findings.push(Finding::error(
                     format!("gates/duplicate-id:{}", gate.id),
@@ -264,10 +328,49 @@ impl Manifest {
         findings
     }
 
-    /// `--leg <L> --format json` 的输出体：`[{"id","run","timeout_min"}]`。
+    /// `--run` 的门禁选择：先按 `only` 收敛到指定 id，再应用 `except`。
     ///
-    /// 刻意只带这三个键：`gates.yml` 把它们直接喂给 `fromJSON` 当 matrix，
-    /// 多余的键会让 matrix 展开多出无用列。
+    /// 语义：
+    ///   * `only = Some(id)` 必须命中该腿上的某条 gate；写错、不在该腿、id 非法都报错；
+    ///   * `only` 命中的 gate 又被 `except` 排除也报错（避免"指定了却静默跑 0 条"）；
+    ///   * 未给 `only` 时只应用 `except`。
+    pub fn select_for_run(
+        &self,
+        leg: Leg,
+        except: &[String],
+        only: Option<&str>,
+    ) -> Result<Vec<&Gate>, String> {
+        if let Some(id) = only {
+            if !is_valid_gate_id(id) {
+                return Err(format!(
+                    "--only {id:?} 不是合法 gate id（只允许 {GATE_ID_PATTERN}）"
+                ));
+            }
+        }
+        let mut selected: Vec<&Gate> = self.for_leg(leg);
+        if let Some(id) = only {
+            selected.retain(|gate| gate.id == id);
+            if selected.is_empty() {
+                return Err(format!(
+                    "--only {id:?} 不在腿 {} 上，或不存在",
+                    leg.as_str()
+                ));
+            }
+            selected.retain(|gate| !except.iter().any(|skip| skip == &gate.id));
+            if selected.is_empty() {
+                return Err(format!("--only {id:?} 被 --except 排除，没有可执行的门禁"));
+            }
+        } else {
+            selected.retain(|gate| !except.iter().any(|skip| skip == &gate.id));
+        }
+        Ok(selected)
+    }
+
+    /// `--leg <L> --format json` 的输出体：`[{"id","timeout_min"}]`。
+    ///
+    /// 刻意只带这两个键：`gates.yml` 把它们直接喂给 `fromJSON` 当 matrix。
+    /// `run` 命令数组不再进入 workflow 表达式上下文（SEC-084-02）——执行层只拿
+    /// `id` 调 `sepctl gates --run --only <id>`，由 Rust 以参数数组直跑。
     #[must_use]
     pub fn matrix_json(&self, leg: Leg) -> serde_json::Value {
         serde_json::Value::Array(
@@ -276,7 +379,6 @@ impl Manifest {
                 .map(|gate| {
                     serde_json::json!({
                         "id": gate.id,
-                        "run": gate.run,
                         "timeout_min": gate.timeout_min,
                     })
                 })
@@ -396,13 +498,54 @@ timeout_min = 8
     }
 
     #[test]
-    fn matrix_json_has_exactly_three_keys() {
+    fn matrix_json_has_exactly_needed_keys() {
         let manifest = parse(TWO);
         let value = manifest.matrix_json(Leg::Windows);
         let first = &value[0];
         assert_eq!(first["id"], serde_json::json!("build"));
         assert_eq!(first["timeout_min"], serde_json::json!(2));
-        assert_eq!(first.as_object().map_or(0, serde_json::Map::len), 3);
+        assert_eq!(first.as_object().map_or(0, serde_json::Map::len), 2);
+        assert!(
+            first.get("run").is_none(),
+            "matrix 不得携带 run 数组（SEC-084-02）"
+        );
+    }
+
+    #[test]
+    fn select_for_run_only_and_except_semantics() {
+        let manifest = parse(TWO);
+        let only = manifest
+            .select_for_run(Leg::Linux, &[], Some("browser"))
+            .expect("browser 在 linux 腿上必须命中");
+        assert_eq!(only.len(), 1);
+        assert_eq!(only[0].id, "browser");
+
+        let except = manifest
+            .select_for_run(Leg::Linux, &["browser".to_string()], None)
+            .expect("排除 browser 后应剩 build");
+        assert_eq!(
+            except
+                .iter()
+                .map(|gate| gate.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["build"]
+        );
+
+        assert!(
+            manifest
+                .select_for_run(Leg::Windows, &[], Some("browser"))
+                .is_err(),
+            "browser 不在 windows 腿上，必须报错而不是静默 0 条"
+        );
+        assert!(manifest
+            .select_for_run(Leg::Linux, &[], Some("missing"))
+            .is_err());
+        assert!(manifest
+            .select_for_run(Leg::Linux, &["build".to_string()], Some("build"))
+            .is_err());
+        assert!(manifest
+            .select_for_run(Leg::Linux, &[], Some("bad_id"))
+            .is_err());
     }
 
     #[test]
@@ -493,6 +636,184 @@ timeout_min = 1
         assert!(findings
             .iter()
             .any(|f| f.message.contains("dup 的 legs 为空")));
+    }
+
+    #[test]
+    fn verify_rejects_shell_metacharacters_in_run_tokens() {
+        let manifest = parse(
+            r#"
+[[gate]]
+id = "semi"
+run = ["zola", "build; id"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "andand"
+run = ["zola", "build && id"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "oror"
+run = ["zola", "build || id"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "pipe"
+run = ["zola", "build | id"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "backtick"
+run = ["zola", "`id`"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "subst"
+run = ["zola", "$(id)"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "redirect-out"
+run = ["zola", "build > out"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "redirect-in"
+run = ["zola", "build < in"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "newline"
+run = ["zola", "build\nid"]
+legs = ["linux"]
+timeout_min = 1
+"#,
+        );
+        let findings = manifest.verify();
+        let meta: Vec<&Finding> = findings
+            .iter()
+            .filter(|finding| finding.code.starts_with("gates/shell-meta"))
+            .collect();
+        assert_eq!(meta.len(), 9, "{findings:?}");
+        for id in [
+            "semi",
+            "andand",
+            "oror",
+            "pipe",
+            "backtick",
+            "subst",
+            "redirect-out",
+            "redirect-in",
+            "newline",
+        ] {
+            assert!(
+                meta.iter().any(|finding| finding
+                    .message
+                    .starts_with(&format!("{id} 的 run[1] 含 shell 元字符"))),
+                "缺少 {id} 的元字符告警：{meta:?}"
+            );
+        }
+        // 干净清单不应触发元字符告警。
+        assert!(parse(TWO)
+            .verify()
+            .iter()
+            .all(|finding| !finding.code.starts_with("gates/shell-meta")));
+    }
+
+    #[test]
+    fn verify_rejects_invalid_gate_ids() {
+        let manifest = parse(
+            r#"
+[[gate]]
+id = "Upper"
+run = ["zola", "build"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "bad_id"
+run = ["zola", "build"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = "bad id"
+run = ["zola", "build"]
+legs = ["linux"]
+timeout_min = 1
+
+[[gate]]
+id = ""
+run = ["zola", "build"]
+legs = ["linux"]
+timeout_min = 1
+"#,
+        );
+        let findings = manifest.verify();
+        let invalid: Vec<&Finding> = findings
+            .iter()
+            .filter(|finding| finding.code.starts_with("gates/invalid-id"))
+            .collect();
+        assert_eq!(invalid.len(), 4, "{findings:?}");
+        for finding in invalid {
+            assert!(
+                finding.message.contains("非法") && finding.message.contains(GATE_ID_PATTERN),
+                "{}",
+                finding.message
+            );
+        }
+    }
+
+    fn repo_root() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+    }
+
+    #[test]
+    fn repo_manifest_passes_verify() {
+        let manifest = Manifest::load(&repo_root().join("tools").join("gates.toml"))
+            .expect("本仓 tools/gates.toml 必须可读且可解析");
+        let findings = manifest.verify();
+        assert!(findings.is_empty(), "{findings:?}");
+        assert_eq!(manifest.gate.len(), EXPECTED_GATE_COUNT);
+    }
+
+    #[test]
+    fn gates_workflow_does_not_interpolate_run_array_into_shell() {
+        let workflow = std::fs::read_to_string(
+            repo_root()
+                .join(".github")
+                .join("workflows")
+                .join("gates.yml"),
+        )
+        .expect("读取 gates.yml");
+        assert!(
+            !workflow.contains("join(matrix.run"),
+            "gates.yml 不得把 matrix.run 拼进 shell（SEC-084-02）"
+        );
+        assert!(
+            !workflow.contains("matrix.run"),
+            "matrix 不应再携带 run 字段"
+        );
+        assert!(
+            !workflow.contains("run: ${{"),
+            "不得把 Actions 表达式直接内联到 run: 后面，改用 step env"
+        );
+        assert!(
+            workflow.contains("--run --leg \"$LEG\" --only \"$GATE_ID\""),
+            "执行门禁必须走固定命令 sepctl gates --run --leg \"$LEG\" --only \"$GATE_ID\""
+        );
+        assert!(workflow.contains("GATE_ID: ${{ matrix.id }}"));
+        assert!(workflow.contains("LEG: ${{ inputs.leg }}"));
     }
 
     #[test]

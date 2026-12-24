@@ -1,10 +1,12 @@
 # gates.yml —— 唯一门禁实现（`workflow_call` 可复用）。
 #
 # 三条腿跑的是同一份 `tools/gates.toml`：
-#   ① `plan` 作业用 `sepctl gates --leg <leg> --format json` 把清单取成 JSON；
-#   ② `gates` 作业用 `fromJSON(...)` 把它变成 job-level matrix，一个 gate 一个并行作业。
+#   ① `plan` 作业用 `sepctl gates --leg <leg> --format json` 把清单取成 JSON（只含 id / timeout_min）；
+#   ② `gates` 作业用 `fromJSON(...)` 把它变成 job-level matrix，一个 gate 一个并行作业；
+#   ③ 执行步骤固定调用 `sepctl gates --run --leg "$LEG" --only "$GATE_ID"`，leg/id 经 step env 传入，
+#      run 命令数组由 Rust 以参数数组直跑，绝不拼进 shell（SEC-084-02）。
 # 因此"某条腿漏跑一条门禁"在结构上不可能发生——差异只可能来自 gates.toml 里的 `legs`，
-# 而那由 `sepctl gates --diff-legs` 与 `--verify` 单独守着。
+# 而那由 `sepctl gates --diff-legs` 与 `--verify` 单独守着（plan 也会先跑 `--verify`）。
 #
 # 为什么 matrix 必须挂在 **job** 上而不是 step 上：GitHub Actions 的 `strategy.matrix`
 # 是作业级键，写在 step 上是无效 YAML（ARCH §5.2 的片段在这点上写错了，此处按规范落地）。
@@ -68,18 +70,23 @@ jobs:
       - name: 取门禁清单
         id: plan
         shell: bash
+        env:
+          LEG: ${{ inputs.leg }}
         run: |
           set -euo pipefail
           # SOURCE_DATE_EPOCH 必须在第一次 zola build 之前落进 $GITHUB_ENV（ARCH §5.6）。
           # 不用 `pushed_at`（随仓库变动、不随 commit 变动），也不写死常量（与 commit 脱钩）。
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          # 先自检清单（条数/超时/id/可执行文件/run 元字符），不过闸就不产出 matrix。
+          cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- \
+            gates --verify
           # browser 单独拆成两个视口分片作业（见本文件末尾的 browser / merge），
           # 全量 372 次加载在并发 6 下约 11 分钟，塞进单作业会撞 8 分钟上限。
           # 从 matrix 里排除它，其余门禁的并行结构不变。
           # 过滤由 sepctl 自己做（--except），不引 jq：Windows runner 不保证有 jq，
           # 缺一个外部命令会让整条腿的门禁全部失败，而且失败原因看上去像"门禁本身坏了"。
           json="$(cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- \
-            gates --leg ${{ inputs.leg }} --except browser --format json)"
+            gates --leg "$LEG" --except browser --format json)"
           echo "matrix={\"include\":$json}" >> "$GITHUB_OUTPUT"
 
   gates:
@@ -101,11 +108,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # Windows 上解压 zip 需要 unzip（runner 镜像不一定带）。
-      - name: Windows 预置 unzip
+      # Windows 上 zola 发布包是 zip：taiki-e/install-action 优先用 unzip，缺失时
+      # 回退到 runner 预装的 7z（pinned action v2.91.3 的 Windows 分支）。不再
+      # `choco install unzip`（未钉版本/校验和的供应链口子，见 SEC-084-03）；
+      # 这里只做前置检查，缺工具时给出明确失败原因，不临时安装任何包。
+      - name: 校验 Windows 解压工具
         if: runner.os == 'Windows'
         shell: pwsh
-        run: choco install unzip -y --no-progress
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue) -and -not (Get-Command 7z -ErrorAction SilentlyContinue)) {
+            throw "缺少 unzip 或 7z：taiki-e/install-action 无法解压 Windows zola 发布包（SEC-084-03）"
+          }
 
       - name: 安装 Zola
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
@@ -147,7 +160,14 @@ jobs:
 
       - name: 执行门禁
         shell: bash
-        run: ${{ join(matrix.run, ' ') }}
+        env:
+          LEG: ${{ inputs.leg }}
+          GATE_ID: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          # 固定命令 + 参数数组直跑；清单里的 run 命令从不由 shell 拼接（SEC-084-02）。
+          cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- \
+            gates --run --leg "$LEG" --only "$GATE_ID"
 
   # 浏览器全量矩阵按视口切成两片，各约 5–6 分钟。
   # 只有调用方显式 inputs.browser=true 且腿为 linux 时才跑；

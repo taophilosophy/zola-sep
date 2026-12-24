@@ -16,7 +16,7 @@ mod cmd;
 mod proc;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use sepctl_core::exit::{to_exit_code, EXIT_USAGE};
+use sepctl_core::exit::{to_exit_code, EXIT_INTERNAL, EXIT_USAGE};
 use sepctl_core::format::OutputFormat;
 
 /// 全局输出格式。
@@ -371,13 +371,16 @@ enum Command {
         /// 依次执行该腿的门禁（需要 --leg）。
         #[arg(long)]
         run: bool,
+        /// 只执行指定的 gate id（需要 --run；只能给一条）。
+        #[arg(long)]
+        only: Option<String>,
         /// 执行时跳过这些 gate（逗号分隔）；分片跑 browser 时用它排除整条。
         #[arg(long)]
         except: Option<String>,
         /// 输出各腿的差集。
         #[arg(long = "diff-legs")]
         diff_legs: bool,
-        /// 自检：条数 / timeout_min / 可执行文件白名单。
+        /// 自检：条数 / timeout_min / 可执行文件白名单 / id / run 元字符。
         #[arg(long)]
         verify: bool,
         /// 输出 Markdown 表格（追加到 $GITHUB_STEP_SUMMARY）。
@@ -425,11 +428,34 @@ enum Command {
     },
 }
 
+/// CLI 工作线程的栈上限。
+///
+/// Windows 主线程默认只有 1 MiB；clap derive 在调试构建下为 18 个子命令生成的
+/// 构建帧很大，增加一个参数就可能越过栈上限（实测 `sepctl --help` 栈溢出）。
+/// 在独立线程以 16 MiB 栈运行 CLI，跨平台行为与退出码保持不变。
+const CLI_STACK_SIZE: usize = 16 * 1024 * 1024;
+
 fn main() -> std::process::ExitCode {
+    match std::thread::Builder::new()
+        .name("sepctl-cli".to_string())
+        .stack_size(CLI_STACK_SIZE)
+        .spawn(run_cli)
+    {
+        Ok(worker) => match worker.join() {
+            Ok(code) => to_exit_code(code),
+            Err(_) => to_exit_code(EXIT_INTERNAL),
+        },
+        Err(error) => {
+            eprintln!("error: 无法启动 CLI 线程：{error}");
+            to_exit_code(EXIT_INTERNAL)
+        }
+    }
+}
+
+fn run_cli() -> u8 {
     let cli = Cli::parse();
     let format: OutputFormat = cli.format.into();
-    let code = dispatch(cli.command, format);
-    to_exit_code(code)
+    dispatch(cli.command, format)
 }
 
 /// 子命令分发。
@@ -460,6 +486,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         Command::Gates {
             leg,
             run,
+            only,
             except,
             diff_legs,
             verify,
@@ -483,8 +510,12 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                     eprintln!("error: 未知的腿 {leg_name}");
                     return sepctl_core::exit::EXIT_USAGE;
                 };
-                cmd::gates::execute(parsed, &skip, format)
+                cmd::gates::execute(parsed, &skip, only.as_deref(), format)
             } else {
+                if only.is_some() {
+                    eprintln!("error: --only 需要配合 --run 使用");
+                    return sepctl_core::exit::EXIT_USAGE;
+                }
                 cmd::gates::run(leg.as_deref(), &skip, diff_legs, verify, summary, format)
             }
         }

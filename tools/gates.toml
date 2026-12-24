@@ -1,17 +1,21 @@
 # tools/gates.toml —— 门禁清单**单一真源**。
 #
 # CI 不再手抄命令片段：`sepctl gates --leg <leg> --format json` 输出
-# `[{"id","run","timeout_min"}]`，`gates.yml` 直接把它喂给 `fromJSON` 生成 matrix。
+# `[{"id","timeout_min"}]`，`gates.yml` 直接把它喂给 `fromJSON` 生成 matrix。
 # 三条腿跑的是同一份数据，因此"某条腿漏跑一条门禁"这件事在结构上不可能发生。
+# 执行时 workflow 固定调用 `sepctl gates --run --leg "$LEG" --only "$GATE_ID"`
+# （leg/id 经 step env 传入），由 Rust 用 `Command` 参数数组直跑本文件的 `run`；
+# `run` 命令数组不进入 workflow 表达式，更不会拼进 shell（SEC-084-02）。
 #
-# 安全边界（不设签名、不设白名单校验的原因）：
-# 本文件与 `.github/workflows/*` 同属 PR 可控文件。PR 本来就能改 workflow，
-# 所以动态 matrix 不构成新的攻击面。真正有价值的自检只有两条，都由
-# `sepctl gates --verify` 执行：
+# 安全边界：本文件与 `.github/workflows/*` 同属 PR 可控文件。因此 matrix 只携带
+# 已校验的 `id` 与 `timeout_min`，执行命令固定、参数经 env 传入；真正把清单关进
+# 笼子的是 `sepctl gates --verify` 的自检（plan 作业与 `--run` 前都会执行）：
 #   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 17；16 是
 #      `no-legacy-scripts`，17 是 `clippy`，常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
-#      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本。
+#      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本；
+#   3. gate id 只允许 `[a-z0-9-]+`；`run` 的任何 token 都不得含 shell 元字符
+#      （分号、&、|、反引号、$、括号、<、>、引号及控制字符/换行）——防止任何调用方再把 run 交给 shell。
 #
 # legs 的取值只有 linux / windows / canary。**顺序即执行顺序**，第一条是 build，
 # 因为 `SOURCE_DATE_EPOCH` 由 gates.yml 的 plan 步骤在第一个 gate 之前写入 `$GITHUB_ENV`

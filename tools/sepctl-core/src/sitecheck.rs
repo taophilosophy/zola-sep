@@ -8,7 +8,7 @@
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use url::Url;
 
 // ---------------------------------------------------------------------------
@@ -195,6 +195,8 @@ pub fn linkcheck_with_base(
     let mut pages = Vec::new();
     collect_by_extension(root, "html", &mut pages)?;
     pages.sort();
+    let root_canon = fs::canonicalize(root)
+        .map_err(|e| format!("无法解析站点根目录 {}: {e}", root.display()))?;
 
     let mut id_cache: HashMap<PathBuf, HashSet<String>> = HashMap::new();
     let mut broken: Vec<(String, String, &'static str)> = Vec::new();
@@ -264,8 +266,18 @@ pub fn linkcheck_with_base(
                 }
             };
             checked += 1;
-            let (candidates, fragment) = resolve(root, &page_url, &target_raw);
-            let target = candidates.into_iter().find(|c| c.is_file());
+            let (candidates, fragment) = match resolve(root, &page_url, &target_raw) {
+                Ok(value) => value,
+                Err(reason) => {
+                    broken.push((page_url.clone(), raw, reason));
+                    continue;
+                }
+            };
+            // 实际读取前过 canonicalize 包含检查：不存在、越界或符号链接逃逸都按
+            // “目标不存在”处理，保持非存在候选的回退序列。
+            let target = candidates
+                .into_iter()
+                .find_map(|candidate| contained_existing_file(&root_canon, &candidate));
             let Some(target) = target else {
                 broken.push((page_url.clone(), raw, "目标不存在"));
                 continue;
@@ -490,46 +502,102 @@ fn decode_entity(entity: &str) -> Option<char> {
     Some(ch)
 }
 
-fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     percent_encoding::percent_decode_str(s)
         .decode_utf8_lossy()
         .into_owned()
 }
 
-fn resolve(root: &Path, page_url: &str, target: &str) -> (Vec<PathBuf>, String) {
+/// 校验并归一化已 percent-decode 的站内路径，返回只含普通组件的相对路径。
+///
+/// `allow_dot_segments` 为真时按 URL 路径语义折叠 `.` 与 `..`（`..` 越过站点根
+/// 即拒绝）；为假时直接拒绝 `.`/`..`（静态服务器只接受 `Component::Normal`）。
+///
+/// 反斜杠、控制字符与冒号在进入 `Path::components()` 前就拒绝：非 Windows 主机上
+/// 它们只是普通字符，但同一路径到 Windows 上会变成目录分隔符、盘符（`C:foo`）
+/// 或 ADS 形态；最后按组件复核，只允许 `Component::Normal`。空路径或仅分隔符
+/// 返回空路径，由调用方映射到站点根（如 `index.html`）。
+pub fn safe_relative_path(
+    decoded: &str,
+    allow_dot_segments: bool,
+) -> Result<PathBuf, &'static str> {
+    if decoded.chars().any(char::is_control) {
+        return Err("路径含控制字符");
+    }
+    if decoded.contains('\\') {
+        return Err("路径含反斜杠");
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    for segment in decoded.split('/') {
+        match segment {
+            "" => continue,
+            "." if allow_dot_segments => continue,
+            ".." if allow_dot_segments => {
+                if parts.pop().is_none() {
+                    return Err("路径越出站点根");
+                }
+            }
+            "." | ".." => return Err("路径含非法组件"),
+            other => {
+                if other.contains(':') {
+                    return Err("路径含 Windows 盘符/冒号");
+                }
+                parts.push(other);
+            }
+        }
+    }
+    let mut path = PathBuf::new();
+    for part in parts {
+        path.push(part);
+    }
+    if path.is_absolute()
+        || path
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_)))
+    {
+        return Err("路径含非法组件");
+    }
+    Ok(path)
+}
+
+/// 把候选路径规范化并确认真实路径仍在 `root_canon`（已 canonicalize）内且为文件。
+///
+/// 这是纯字面校验之外的第二道防线：阻断符号链接与平台路径解析差异把读取带出根
+/// 目录。不存在或越界返回 `None`，由调用方按“目标不存在”处理。
+pub(crate) fn contained_existing_file(root_canon: &Path, candidate: &Path) -> Option<PathBuf> {
+    let canon = fs::canonicalize(candidate).ok()?;
+    if canon.starts_with(root_canon) && canon.is_file() {
+        Some(canon)
+    } else {
+        None
+    }
+}
+
+fn resolve(
+    root: &Path,
+    page_url: &str,
+    target: &str,
+) -> Result<(Vec<PathBuf>, String), &'static str> {
     let base = Url::parse(&format!("http://sep.invalid{page_url}"))
         .unwrap_or_else(|_| Url::parse("http://sep.invalid/").expect("合法基址"));
     let joined = base.join(target).unwrap_or(base);
     let fragment = percent_decode(joined.fragment().unwrap_or(""));
     let full = percent_decode(joined.path());
-    let mut parts: Vec<&str> = Vec::new();
-    for seg in full.split('/') {
-        match seg {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            other => parts.push(other),
-        }
+    let relative = safe_relative_path(&full, true)?;
+    if relative.as_os_str().is_empty() {
+        return Ok((vec![root.join("index.html")], fragment));
     }
-    let clean = format!("/{}", parts.join("/"));
-    if clean.ends_with('/') {
-        return (
-            vec![root.join(clean.trim_start_matches('/')).join("index.html")],
-            fragment,
-        );
-    }
-    let base_path = root.join(clean.trim_start_matches('/'));
+    let base_path = root.join(&relative);
     if base_path.extension().is_some() {
-        return (vec![base_path], fragment);
+        return Ok((vec![base_path], fragment));
     }
-    (
+    Ok((
         vec![
-            root.join(clean.trim_start_matches('/')).join("index.html"),
+            root.join(&relative).join("index.html"),
             base_path.with_extension("html"),
         ],
         fragment,
-    )
+    ))
 }
 
 #[cfg(test)]
@@ -578,5 +646,125 @@ mod tests {
         assert_eq!(count, 1);
         assert!(errors.is_empty(), "{errors:?}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn safe_relative_path_validates_and_normalizes() {
+        assert_eq!(
+            safe_relative_path("/a/b.css", true).expect("正常路径"),
+            PathBuf::from("a").join("b.css")
+        );
+        assert_eq!(
+            safe_relative_path("/a/", true).expect("尾斜杠"),
+            PathBuf::from("a")
+        );
+        assert!(safe_relative_path("/", true)
+            .expect("站点根")
+            .as_os_str()
+            .is_empty());
+        assert_eq!(
+            safe_relative_path("/a/./../b", true).expect("点段归一"),
+            PathBuf::from("b")
+        );
+        assert!(safe_relative_path("/a/../b", false).is_err());
+        assert!(safe_relative_path("/a/./b", false).is_err());
+        assert!(safe_relative_path("/../b", true).is_err());
+        // 直接在 helper 上覆盖 Windows 形态：任何平台都必须拒绝，不能只在 Windows
+        // 编译时依赖 `Path::components()` 才会出现 `Component::Prefix`。
+        for bad in [
+            r"a\..\..\x",
+            r"\Windows\win.ini",
+            r"\\server\share\x",
+            "C:foo",
+            "C:/Windows/win.ini",
+            "a\u{0}b",
+            "a\nb",
+            "a\u{7f}b",
+        ] {
+            assert!(safe_relative_path(bad, true).is_err(), "{bad:?} 必须拒绝");
+        }
+        assert!(safe_relative_path(&percent_decode("%5c..%5c..%5cx"), true).is_err());
+        assert!(safe_relative_path(&percent_decode("%2e%2e%2fx"), true).is_err());
+    }
+
+    #[test]
+    fn resolve_rejects_windows_shaped_escapes_and_keeps_anchor_semantics() {
+        let root = Path::new("/srv/public");
+        for bad in [
+            "/..%5c..%5cWindows%5cwin.ini",
+            "/a%5c..%5c..%5coutside.html",
+            "/a%5c..%5c..%5coutside.html?q=1#secret",
+            "/%5cWindows%5cwin.ini",
+            "/C:foo",
+            "/C%3afoo",
+            "/C:/Windows/win.ini",
+            "/%2e%2e%2f..%2fetc%2fpasswd",
+            "/a%00b.html",
+            "/a%0ab.html",
+            "/a%7fb.html",
+        ] {
+            assert!(resolve(root, "/", bad).is_err(), "{bad:?} 必须被拒绝");
+        }
+        // 正常路径、候选顺序与查询/锚点（fragment）语义保持不变。
+        let (candidates, fragment) =
+            resolve(root, "/demo/", "other.html?q=1#sec").expect("相对链接");
+        assert_eq!(
+            candidates,
+            vec![PathBuf::from("/srv/public/demo/other.html")]
+        );
+        assert_eq!(fragment, "sec");
+        let (candidates, fragment) = resolve(root, "/", "/").expect("站点根");
+        assert_eq!(candidates, vec![PathBuf::from("/srv/public/index.html")]);
+        assert!(fragment.is_empty());
+        let (candidates, _) = resolve(root, "/a/", "/b/").expect("目录候选");
+        assert_eq!(
+            candidates,
+            vec![
+                PathBuf::from("/srv/public/b/index.html"),
+                PathBuf::from("/srv/public/b.html"),
+            ]
+        );
+        let (candidates, fragment) = resolve(root, "/a/", "b.html#%E4%B8%AD").expect("编码锚点");
+        assert_eq!(candidates, vec![PathBuf::from("/srv/public/a/b.html")]);
+        assert_eq!(fragment, "中");
+        let (candidates, _) = resolve(root, "/a/", "/b.css?h=abc").expect("带查询");
+        assert_eq!(candidates, vec![PathBuf::from("/srv/public/b.css")]);
+    }
+
+    /// Windows 上反斜杠是目录分隔符：未修复前 `a%5c..%5c..%5coutside.html` 会越出
+    /// `root` 并读取外部 HTML 收集锚点，从而不报断链。其他平台此用例不适用
+    /// （反斜杠只是普通字符），由上面的 helper 输入测试跨平台覆盖拒绝逻辑。
+    #[cfg(windows)]
+    #[test]
+    fn linkcheck_blocks_windows_backslash_escape_with_fragment() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|delta| delta.as_nanos())
+            .unwrap_or(0);
+        let base =
+            std::env::temp_dir().join(format!("sepctl-linkcheck-{}-{stamp}", std::process::id()));
+        let root = base.join("root");
+        fs::create_dir_all(&root).expect("建站点根");
+        fs::write(
+            root.join("index.html"),
+            "<a href=\"a%5c..%5c..%5coutside.html?q=1#secret\">x</a>",
+        )
+        .expect("写页面");
+        fs::write(
+            base.join("outside.html"),
+            "<div id=\"secret\">outside</div>",
+        )
+        .expect("写外部文件");
+        let report = linkcheck(&root, &base.join("ignore.txt")).expect("linkcheck");
+        assert_eq!(report.pages, 1);
+        assert!(
+            report
+                .broken
+                .iter()
+                .any(|(_, raw, _)| raw.contains("outside.html")),
+            "Windows 反斜杠逃逸必须被拦为断链：{:?}",
+            report.broken
+        );
+        let _ = fs::remove_dir_all(&base);
     }
 }

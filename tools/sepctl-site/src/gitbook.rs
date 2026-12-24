@@ -108,6 +108,75 @@ fn safe_relative(path: &Path) -> Option<PathBuf> {
     Some(out)
 }
 
+/// 单个路径组件的白名单：拒绝空组件、`.`／`..`、反斜杠、控制字符与非 UTF-8。
+fn safe_component(part: &std::ffi::OsStr) -> Option<&str> {
+    let text = part.to_str()?;
+    if text.is_empty()
+        || text == "."
+        || text == ".."
+        || text.contains('\\')
+        || text.chars().any(char::is_control)
+    {
+        return None;
+    }
+    Some(text)
+}
+
+/// 严格相对路径：只允许普通组件，拒绝绝对路径、`..`、反斜杠与控制字符。
+fn safe_staged_path(path: &Path) -> Result<PathBuf, String> {
+    if path.is_absolute() {
+        return Err(format!("路径必须为相对路径：{}", path.display()));
+    }
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => {
+                let text = safe_component(part)
+                    .ok_or_else(|| format!("路径含非法组件：{}", path.display()))?;
+                out.push(text);
+            }
+            _ => return Err(format!("路径含非法组件：{}", path.display())),
+        }
+    }
+    if out.as_os_str().is_empty() {
+        return Err("路径为空".to_string());
+    }
+    Ok(out)
+}
+
+/// `.gitbook.yaml` 中的相对路径：拒绝反斜杠、控制字符、绝对路径与 `..`。
+fn safe_config_rel(value: &str, label: &str, allow_empty: bool) -> Result<PathBuf, String> {
+    if value.contains('\\') || value.chars().any(char::is_control) {
+        return Err(format!(
+            ".gitbook.yaml {label} 含反斜杠或控制字符：{value:?}"
+        ));
+    }
+    let path = Path::new(value);
+    if path.is_absolute() {
+        return Err(format!(".gitbook.yaml {label} 不能是绝对路径：{value:?}"));
+    }
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => {
+                let text = safe_component(part)
+                    .ok_or_else(|| format!(".gitbook.yaml {label} 含非法组件：{value:?}"))?;
+                out.push(text);
+            }
+            Component::CurDir => {}
+            _ => return Err(format!(".gitbook.yaml {label} 含非法组件：{value:?}")),
+        }
+    }
+    if out.as_os_str().is_empty() && !allow_empty {
+        return Err(format!(".gitbook.yaml {label} 不能指向根目录：{value:?}"));
+    }
+    Ok(out)
+}
+
+fn slash_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
 fn walk_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut out = Vec::new();
     let mut stack = vec![root.to_path_buf()];
@@ -119,10 +188,18 @@ fn walk_files(root: &Path) -> Result<Vec<PathBuf>, String> {
         entries.sort_by_key(|entry| entry.file_name());
         for entry in entries {
             let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
+            let file_name = entry.file_name();
+            // 反斜杠在 Linux/macOS 上是普通文件名字符，但后续路径会按 `/` 解释；
+            // 与 sepctl-site 主构建器同口径，先于跳过规则拒绝异常名称。
+            let Some(name) = safe_component(&file_name) else {
+                return Err(format!(
+                    "{}: 文件名含反斜杠、控制字符或非法组件，拒绝处理（跨平台路径歧义）",
+                    path.display()
+                ));
+            };
             // 常见无关目录（含 themes 子模块与点目录）不参与暂存扫描；
             // 先按名字跳过，避免把主题子模块（可能是联接/符号链接）误当内容。
-            if SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.') {
+            if SKIP_DIRS.contains(&name) || name.starts_with('.') {
                 continue;
             }
             let meta = fs::symlink_metadata(&path)
@@ -314,9 +391,27 @@ fn ensure_parent(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn write_file(path: &Path, content: &[u8]) -> Result<(), String> {
-    ensure_parent(path)?;
-    fs::write(path, content).map_err(|error| format!("写 {} 失败：{error}", path.display()))
+fn join_under(root: &Path, rel: &Path) -> Result<PathBuf, String> {
+    let rel = safe_staged_path(rel)?;
+    let dest = root.join(&rel);
+    if !dest.starts_with(root) {
+        return Err(format!("输出路径越界：{}", dest.display()));
+    }
+    Ok(dest)
+}
+
+/// 写出前再做一次安全相对路径与根包含校验；root 为已 canonicalize 的输出根。
+fn write_under(root: &Path, rel: &Path, content: &[u8]) -> Result<(), String> {
+    let dest = join_under(root, rel)?;
+    ensure_parent(&dest)?;
+    if let Some(parent) = dest.parent() {
+        let parent_abs = fs::canonicalize(parent)
+            .map_err(|error| format!("解析输出目录 {} 失败：{error}", parent.display()))?;
+        if !parent_abs.starts_with(root) {
+            return Err(format!("输出路径越界：{}", dest.display()));
+        }
+    }
+    fs::write(&dest, content).map_err(|error| format!("写 {} 失败：{error}", dest.display()))
 }
 
 #[allow(dead_code)]
@@ -524,15 +619,51 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
         return Err(format!("源目录 {} 不是目录", source.display()));
     }
     let config = parse_book_config(&source)?;
-    let content_root = safe_relative(&config.root)
-        .map(|rel| source.join(rel))
+    let root_text = config
+        .root
+        .to_str()
         .ok_or_else(|| format!(".gitbook.yaml root 非法：{}", config.root.display()))?;
+    let root_rel = safe_config_rel(root_text, "root", true)?;
+    let content_root = source.join(&root_rel);
     if !content_root.is_dir() {
         return Err(format!(
             ".gitbook.yaml root 指向的目录不存在：{}",
             content_root.display()
         ));
     }
+    let content_root = fs::canonicalize(&content_root)
+        .map_err(|error| format!("解析内容根 {} 失败：{error}", content_root.display()))?;
+    if !content_root.starts_with(&source) {
+        return Err(format!(
+            ".gitbook.yaml root 越出源目录：{}",
+            content_root.display()
+        ));
+    }
+    let summary_rel = safe_config_rel(&config.summary, "summary", false)?;
+    let readme_rel = safe_config_rel(&config.readme, "readme", false)?;
+
+    let files = walk_files(&content_root)?;
+    let summary_display = slash_path(&summary_rel);
+    let readme_display = slash_path(&readme_rel);
+    let mut markdown_rels: Vec<String> = Vec::new();
+    let mut asset_rels: Vec<String> = Vec::new();
+    for file in &files {
+        let rel_path = file
+            .strip_prefix(&content_root)
+            .map_err(|error| format!("路径 {} 越界：{error}", file.display()))?;
+        let rel_path = safe_staged_path(rel_path)
+            .map_err(|error| format!("源路径 {} 非法：{error}", file.display()))?;
+        let rel = slash_path(&rel_path);
+        if rel == summary_display {
+            continue;
+        }
+        if rel.ends_with(".md") {
+            markdown_rels.push(rel);
+        } else {
+            asset_rels.push(rel);
+        }
+    }
+
     validate_outputs(&source, out, static_dir)?;
     let out_abs = absolute_lexical(out)?;
     let static_abs = absolute_lexical(static_dir)?;
@@ -548,40 +679,25 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
         .map_err(|error| format!("建 {} 失败：{error}", out_abs.display()))?;
     fs::create_dir_all(&static_abs)
         .map_err(|error| format!("建 {} 失败：{error}", static_abs.display()))?;
+    let out_root = fs::canonicalize(&out_abs)
+        .map_err(|error| format!("解析输出根 {} 失败：{error}", out_abs.display()))?;
+    let static_root = fs::canonicalize(&static_abs)
+        .map_err(|error| format!("解析输出根 {} 失败：{error}", static_abs.display()))?;
 
-    let files = walk_files(&content_root)?;
-    let summary_rel = safe_relative(Path::new(&config.summary)).unwrap_or_default();
-    let readme_rel = safe_relative(Path::new(&config.readme)).unwrap_or_default();
-    let mut markdown_rels: Vec<String> = Vec::new();
-    let mut asset_rels: Vec<String> = Vec::new();
-    for file in &files {
-        let rel = file
-            .strip_prefix(&content_root)
-            .map_err(|error| format!("路径 {} 越界：{error}", file.display()))?
-            .to_string_lossy()
-            .replace('\\', "/");
-        if rel == summary_rel.to_string_lossy().replace('\\', "/") {
-            continue;
-        }
-        if rel.ends_with(".md") {
-            markdown_rels.push(rel);
-        } else {
-            asset_rels.push(rel);
-        }
-    }
     let existing: BTreeSet<String> = asset_rels.iter().cloned().collect();
     let mut section_dirs: BTreeSet<String> = BTreeSet::new();
 
     for rel in &asset_rels {
-        let dest = static_abs.join(safe_relative(Path::new(rel)).ok_or("非法资源路径")?);
-        write_file(
-            &dest,
-            &fs::read(content_root.join(rel)).map_err(|e| e.to_string())?,
-        )?;
+        let rel_path = safe_staged_path(Path::new(rel))?;
+        let source_path = content_root.join(&rel_path);
+        let bytes = fs::read(&source_path)
+            .map_err(|error| format!("读 {} 失败：{error}", source_path.display()))?;
+        write_under(&static_root, &rel_path, &bytes)?;
     }
 
     for rel in &markdown_rels {
-        let raw = crate::read_text_checked(&content_root.join(rel), rel)?;
+        let rel_path = safe_staged_path(Path::new(rel))?;
+        let raw = crate::read_text_checked(&content_root.join(&rel_path), rel)?;
         let mut title = plain_title(
             Path::new(rel)
                 .file_stem()
@@ -601,7 +717,7 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
             body = rest;
         }
         if !has_front_matter {
-            let is_readme = rel.as_str() == readme_rel.to_string_lossy().replace('\\', "/");
+            let is_readme = rel.as_str() == readme_display;
             if let Some((h1, rest)) = first_h1(&body) {
                 title = h1;
                 body = rest;
@@ -620,26 +736,35 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
             body = rewrite_links(&body, rel, &existing);
         }
         let dest_rel = staged_rel(rel);
-        if dest_rel.ends_with("/_index.md") || dest_rel == "_index.md" {
-            let dir = dest_rel.rsplit_once('/').map(|(d, _)| d.to_string());
+        let dest_path = safe_staged_path(Path::new(&dest_rel))
+            .map_err(|error| format!("暂存路径非法（{rel} → {dest_rel}）：{error}"))?;
+        let dest_display = slash_path(&dest_path);
+        if dest_display.ends_with("/_index.md") || dest_display == "_index.md" {
+            let dir = dest_display.rsplit_once('/').map(|(d, _)| d.to_string());
             if let Some(dir) = dir {
                 section_dirs.insert(dir);
             }
         }
-        write_file(&out_abs.join(&dest_rel), body.as_bytes())?;
+        write_under(&out_root, &dest_path, body.as_bytes())?;
     }
 
     // 为有内容的目录补 section 索引（缺 README 的目录），并确保首页存在。
     for rel in &markdown_rels {
         let dest_rel = staged_rel(rel);
-        if let Some((dir, file)) = dest_rel.rsplit_once('/') {
+        let dest_path = safe_staged_path(Path::new(&dest_rel))
+            .map_err(|error| format!("暂存路径非法（{rel} → {dest_rel}）：{error}"))?;
+        let dest_display = slash_path(&dest_path);
+        if let Some((dir, file)) = dest_display.rsplit_once('/') {
             if !file.ends_with("_index.md") {
                 section_dirs.insert(dir.to_string());
             }
         }
     }
     for dir in &section_dirs {
-        let idx = out_abs.join(dir).join("_index.md");
+        let dir_path = safe_staged_path(Path::new(dir))
+            .map_err(|error| format!("section 目录非法（{dir}）：{error}"))?;
+        let idx_rel = dir_path.join("_index.md");
+        let idx = join_under(&out_root, &idx_rel)?;
         if !idx.is_file() {
             let name = dir.rsplit('/').next().unwrap_or(dir);
             let title = plain_title(name);
@@ -647,12 +772,17 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
                 "+++\ntitle = \"{}\"\ntemplate = \"section.html\"\nsort_by = \"weight\"\n+++\n",
                 toml_escape(&title)
             );
-            write_file(&idx, content.as_bytes())?;
+            write_under(&out_root, &idx_rel, content.as_bytes())?;
         }
     }
-    let home = out_abs.join("_index.md");
+    let home_rel = Path::new("_index.md");
+    let home = join_under(&out_root, home_rel)?;
     if !home.is_file() {
-        write_file(&home, b"+++\ntitle = \"Home\"\n+++\n\n# Home\n")?;
+        write_under(
+            &out_root,
+            home_rel,
+            b"+++\ntitle = \"Home\"\n+++\n\n# Home\n",
+        )?;
     }
 
     // TOC v1：SUMMARY.md → content/toc.json
@@ -670,7 +800,7 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
         });
         let text = serde_json::to_string_pretty(&toc)
             .map_err(|error| format!("序列化 toc.json 失败：{error}"))?;
-        write_file(&out_abs.join("toc.json"), text.as_bytes())?;
+        write_under(&out_root, Path::new("toc.json"), text.as_bytes())?;
     }
     println!(
         "pages={} assets={} root={}",
@@ -740,6 +870,75 @@ mod tests {
         assert_eq!(staged_rel("guide/README.md"), "guide/_index.md");
         assert_eq!(staged_rel("guide/start.md"), "guide/start.md");
         assert_eq!(staged_rel("README.md"), "_index.md");
+    }
+
+    #[test]
+    fn rejects_unsafe_staged_and_config_paths() {
+        for bad in [
+            "../escape.md",
+            "guide/../../escape.md",
+            "/absolute.md",
+            "a\\..\\escape.md",
+            "a/ctrl\u{0007}.md",
+            "",
+        ] {
+            assert!(
+                safe_staged_path(Path::new(bad)).is_err(),
+                "应拒绝非法暂存路径 {bad:?}"
+            );
+        }
+        assert_eq!(
+            safe_staged_path(Path::new("guide/start.md")).expect("合法路径"),
+            PathBuf::from("guide").join("start.md")
+        );
+        assert!(safe_config_rel(".", "root", true).is_ok());
+        assert!(safe_config_rel("./guide", "root", true).is_ok());
+        assert!(safe_config_rel("../root", "root", true).is_err());
+        assert!(safe_config_rel("/root", "root", true).is_err());
+        assert!(safe_config_rel("a\\b", "root", true).is_err());
+        assert!(safe_config_rel("", "readme", false).is_err());
+        assert!(safe_config_rel("../README.md", "readme", false).is_err());
+    }
+
+    #[test]
+    fn write_under_rejects_escape_paths() {
+        let root = fs::canonicalize(tmp("write-under")).expect("解析临时根");
+        let root_name = root
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let escape = format!("../{root_name}-escape.md");
+        let error = write_under(&root, Path::new(&escape), b"x").expect_err("越界写入必须失败");
+        assert!(
+            error.contains("非法组件") || error.contains("越界"),
+            "{error}"
+        );
+        assert!(!root
+            .parent()
+            .expect("父目录")
+            .join(format!("{root_name}-escape.md"))
+            .exists());
+        write_under(&root, Path::new("guide/page.md"), b"ok").expect("合法写入");
+        assert!(root.join("guide").join("page.md").is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_unsafe_gitbook_config_without_touching_output() {
+        let root = tmp("cfg");
+        fs::write(root.join("README.md"), "# Home\n").expect("写 README");
+        fs::write(
+            root.join(".gitbook.yaml"),
+            "structure:\n  readme: ../README.md\n",
+        )
+        .expect("写配置");
+        let out = root.join("out");
+        let st = root.join("static");
+        let error = stage_gitbook(&root, &out, &st).expect_err("越界 readme 必须被拒绝");
+        assert!(error.contains("readme"), "{error}");
+        assert!(!out.exists(), "校验失败不得清理或创建输出目录");
+        assert!(!st.exists());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

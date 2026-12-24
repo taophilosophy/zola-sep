@@ -433,6 +433,19 @@ fn safe_output_dir(dir: &str) -> Option<PathBuf> {
     }
 }
 
+/// zh 目录 README 的 alias 行：目录组件先过白名单，再用 `toml_string` 转义输出。
+fn zh_dir_alias_line(dir_rel: &str) -> Result<String, String> {
+    if dir_rel.is_empty()
+        || dir_rel.contains('\\')
+        || dir_rel.chars().any(char::is_control)
+        || safe_output_dir(dir_rel).is_none()
+    {
+        return Err(format!("不安全的目录路径，拒绝生成 alias: {dir_rel}"));
+    }
+    let alias = format!("/zh/{dir_rel}/");
+    Ok(format!("aliases = [{}]\n", toml_string(&alias)))
+}
+
 pub fn run(
     docs: &Path,
     out: &Path,
@@ -993,7 +1006,7 @@ fn walk_dir(
                 "template = \"section.html\"\nsort_by = \"{sort_by}\"\n"
             ));
             if lang == "zh" && !dir_rel.is_empty() {
-                s.push_str(&format!("aliases = [\"/zh/{dir_rel}/\"]\n"));
+                s.push_str(&zh_dir_alias_line(&dir_rel).map_err(|e| format!("{full_rel}: {e}"))?);
             }
         } else {
             s.push_str("template = \"page.html\"\n");
@@ -1005,7 +1018,8 @@ fn walk_dir(
                 let w = weight.unwrap_or(1_000_000);
                 s.push_str(&format!("weight = {w}\n"));
                 if let Some(p) = url_for(&format!("{lang}/{rel_str}")) {
-                    s.push_str(&format!("aliases = [\"/zh{}\"]\n", p));
+                    let alias = format!("/zh{p}");
+                    s.push_str(&format!("aliases = [{}]\n", toml_string(&alias)));
                 }
             }
         }
@@ -3567,6 +3581,23 @@ mod tests {
         let text = fs::read_to_string(out.join("aa/_index.md")).expect("读 section");
         assert!(text.contains(r#"title = "x\"\\\n""#), "{text}");
         let _ = fs::remove_dir_all(out.parent().unwrap());
+    }
+
+    #[test]
+    fn zh_dir_alias_is_toml_escaped() {
+        assert_eq!(
+            zh_dir_alias_line("aa/bb").expect("普通目录"),
+            "aliases = [\"/zh/aa/bb/\"]\n"
+        );
+        let line = zh_dir_alias_line("a\"b").expect("含引号目录应转义而非报错");
+        assert_eq!(line, "aliases = [\"/zh/a\\\"b/\"]\n");
+        let parsed: toml::Value = toml::from_str(&line).expect("alias 行必须是合法 TOML");
+        let aliases = parsed["aliases"].as_array().expect("aliases 数组");
+        assert_eq!(aliases.len(), 1);
+        assert_eq!(aliases[0].as_str(), Some("/zh/a\"b/"));
+        for bad in ["../escape", "a\\b", "a\u{0007}b", "/abs", ""] {
+            assert!(zh_dir_alias_line(bad).is_err(), "应拒绝目录 {bad:?}");
+        }
     }
 
     #[test]

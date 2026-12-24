@@ -10,12 +10,13 @@ use sepctl_core::gates::{Leg, Manifest};
 use serde_json::json;
 use std::path::Path;
 
-/// 依次执行某条腿上的门禁。
+/// 依次执行某条腿上的门禁；`only` 给定时只执行指定的那一条。
 ///
 /// 为什么由 Rust 执行而不是在 YAML 里逐条写：清单是 `gates.toml` 这个单一真源，
 /// 一旦 CI 里另抄一份，两条腿的覆盖面就会悄悄分叉——历史上 windows 腿只跑了
-/// 一半门禁，正是这么来的。这里只有"读清单、按序跑、汇总退出码"三件事。
-pub fn execute(leg: Leg, except: &[String], format: OutputFormat) -> u8 {
+/// 一半门禁，正是这么来的。命令由 `proc` 以 `Command` 参数数组直跑，不经过 shell；
+/// 清单先过 `verify()`，id/元字符不合法的清单直接拒绝执行（SEC-084-02）。
+pub fn execute(leg: Leg, except: &[String], only: Option<&str>, format: OutputFormat) -> u8 {
     let manifest = match Manifest::load(Path::new(MANIFEST)) {
         Ok(manifest) => manifest,
         Err(error) => {
@@ -23,14 +24,34 @@ pub fn execute(leg: Leg, except: &[String], format: OutputFormat) -> u8 {
             return error.exit_code();
         }
     };
-    let gates = manifest.for_leg(leg);
+    let findings = manifest.verify();
+    if !findings.is_empty() {
+        for finding in &findings {
+            eprintln!("error: {}", finding.message);
+        }
+        eprintln!(
+            "error: 门禁清单自检未通过（{} 项），拒绝执行",
+            findings.len()
+        );
+        return EXIT_USAGE;
+    }
+    let gates = match manifest.select_for_run(leg, except, only) {
+        Ok(gates) => gates,
+        Err(error) => {
+            eprintln!("error: {error}");
+            return EXIT_USAGE;
+        }
+    };
+    if only.is_none() {
+        for gate in manifest.for_leg(leg) {
+            if except.iter().any(|skip| skip == &gate.id) {
+                println!("- 跳过 {}（--except）", gate.id);
+            }
+        }
+    }
     let mut ran = 0usize;
     let mut failed: Vec<String> = Vec::new();
     for gate in gates {
-        if except.iter().any(|skip| skip == &gate.id) {
-            println!("- 跳过 {}（--except）", gate.id);
-            continue;
-        }
         if gate.run.is_empty() {
             eprintln!("error: {} 的 run 为空", gate.id);
             return EXIT_USAGE;
@@ -147,7 +168,7 @@ pub fn run(
     }
 }
 
-/// `--verify`：条数 / timeout_min / 可执行文件白名单 / id 唯一 / 腿非空。
+/// `--verify`：条数 / timeout_min / 可执行文件白名单 / id 合法且唯一 / run 无 shell 元字符 / 腿非空。
 fn verify_manifest(manifest: &Manifest, format: OutputFormat) -> u8 {
     let mut reporter = Reporter::new(format);
     reporter.extend(manifest.verify());

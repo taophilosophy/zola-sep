@@ -17,6 +17,7 @@
 //! 判定口径、错误消息、告警/错误的输出顺序全部保持原样。
 
 use crate::format::Finding;
+use crate::sitecheck::{contained_existing_file, percent_decode, safe_relative_path};
 use crate::Error;
 use scraper::{Html, Selector};
 use std::collections::BTreeSet;
@@ -255,6 +256,7 @@ fn check_asset_selector(
     let Ok(selector) = Selector::parse(selector_str) else {
         return;
     };
+    let root_canon = std::fs::canonicalize(&options.site_dir).ok();
     for element in document.select(&selector) {
         let Some(raw) = element.value().attr(attr) else {
             continue;
@@ -273,7 +275,7 @@ fn check_asset_selector(
                 }
             }
             Target::Local(path) => {
-                if !local_exists(options, &path) {
+                if !local_exists(options, root_canon.as_deref(), &path) {
                     findings.push(Finding::error(
                         "audit/missing-asset",
                         format!("{page}: 本地资源不存在：{raw}"),
@@ -289,6 +291,7 @@ fn audit_images(options: &AuditOptions, document: &Html, page: &str, findings: &
     let Ok(selector) = Selector::parse("img") else {
         return;
     };
+    let root_canon = std::fs::canonicalize(&options.site_dir).ok();
     for element in document.select(&selector) {
         if element.value().attr("alt").is_none() {
             findings.push(Finding::error(
@@ -315,7 +318,7 @@ fn audit_images(options: &AuditOptions, document: &Html, page: &str, findings: &
                 ));
             }
             Target::Local(path) => {
-                if !local_exists(options, &path) {
+                if !local_exists(options, root_canon.as_deref(), &path) {
                     findings.push(Finding::error(
                         "audit/missing-image",
                         format!("{page}: 图片不存在：{src}"),
@@ -391,21 +394,31 @@ fn classify(options: &AuditOptions, raw: &str) -> Target {
     Target::Local(path.to_string())
 }
 
-/// 本地资源是否真实存在。
-fn local_exists(options: &AuditOptions, path: &str) -> bool {
+/// 本地资源是否真实存在，且解析后的真实路径仍在 `site_dir` 内。
+///
+/// 先 percent-decode 再按与 linkcheck 相同的口径校验相对路径（拒反斜杠、控制
+/// 字符、盘符/冒号与非法组件，`..` 不得越出站点根），最后用 canonicalize 后的
+/// 真实路径做包含检查（防符号链接逃逸）；不存在或越界均按不存在处理。
+fn local_exists(options: &AuditOptions, root_canon: Option<&Path>, path: &str) -> bool {
     let base_path = options.base.path().trim_end_matches('/');
-    let path = if let Some(stripped) = path.strip_prefix(base_path) {
-        stripped
-    } else {
-        path
+    let path = path.strip_prefix(base_path).unwrap_or(path);
+    let decoded = percent_decode(path);
+    let Ok(relative) = safe_relative_path(&decoded, true) else {
+        return false;
     };
-    let path = path.trim_start_matches('/');
-    let mut target = options.site_dir.join(path);
+    let Some(root_canon) = root_canon else {
+        return false;
+    };
+    let mut target = options.site_dir.join(&relative);
     // 目录路径（含空路径，即站点根）都解析到它的 index.html。
-    if path.is_empty() || path.ends_with('/') || target.is_dir() {
+    if decoded.is_empty()
+        || decoded.ends_with('/')
+        || relative.as_os_str().is_empty()
+        || target.is_dir()
+    {
         target.push("index.html");
     }
-    target.is_file()
+    contained_existing_file(root_canon, &target).is_some()
 }
 
 /// 是否属 Zola/Pagefind 生成物（无法带 SRI 的白名单）。
@@ -628,5 +641,59 @@ mod tests {
         let mut findings = Vec::new();
         audit_headings(&document, "404.html", &mut findings);
         assert!(findings.is_empty());
+    }
+
+    #[test]
+    fn local_exists_blocks_paths_escaping_site_dir() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|delta| delta.as_nanos())
+            .unwrap_or(0);
+        let base =
+            std::env::temp_dir().join(format!("sepctl-audit-{}-{stamp}", std::process::id()));
+        let site = base.join("public");
+        std::fs::create_dir_all(site.join("css")).expect("建目录");
+        std::fs::create_dir_all(site.join("sub")).expect("建子目录");
+        std::fs::write(site.join("index.html"), "<h1>t</h1>").expect("写首页");
+        std::fs::write(site.join("sub/index.html"), "<h1>t</h1>").expect("写子页");
+        std::fs::write(site.join("css/tokens.css"), "body{}").expect("写样式");
+        std::fs::write(base.join("outside.png"), "x").expect("写站外文件");
+
+        let mut options = options(false);
+        options.site_dir = site.clone();
+        let root_canon = std::fs::canonicalize(&options.site_dir).expect("规范化站点根");
+        let local = |path: &str| local_exists(&options, Some(&root_canon), path);
+
+        assert!(local("/css/tokens.css"));
+        assert!(local("css/tokens.css"));
+        assert!(local("/"));
+        assert!(local("/sub"));
+        assert!(local("/sub/"));
+        // 任何形态的父目录/绝对路径/反斜杠/盘符/编码穿越都不得越出 site_dir；
+        // 前三条在修复前会经 `site_dir.join("..")` 命中 base/outside.png。
+        for bad in [
+            "/../outside.png",
+            "../outside.png",
+            "/css/../../outside.png",
+            "/..%5coutside.png",
+            "/a%5c..%5c..%5coutside.png",
+            r"/..\outside.png",
+            r"C:\Windows\win.ini",
+            "C:outside.png",
+            "/C:/Windows/win.ini",
+            "/%2e%2e/outside.png",
+            "/%00.png",
+        ] {
+            assert!(!local(bad), "{bad:?} 不得越出 site_dir");
+        }
+        let outside_abs = base.join("outside.png").to_string_lossy().into_owned();
+        assert!(
+            !local(&outside_abs),
+            "绝对路径 {outside_abs:?} 不得越出 site_dir"
+        );
+        // 经共享 helper 直接覆盖 Windows 盘符/反斜杠形态（不依赖宿主 Path 语义）。
+        assert!(safe_relative_path("C:foo", true).is_err());
+        assert!(safe_relative_path(r"a\..\..\x", true).is_err());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

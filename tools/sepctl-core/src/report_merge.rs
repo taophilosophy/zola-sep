@@ -94,10 +94,10 @@ impl Merged {
             failures
         ));
         for page in &pages {
-            let id = page["id"].as_str().unwrap_or("?");
+            let id = xml_escape(page["id"].as_str().unwrap_or("?"));
             let elapsed = page["elapsed_ms"].as_u64().unwrap_or(0) as f64 / 1000.0;
             if page["failed"] == json!(true) {
-                let message = format!(
+                let message = xml_escape(&format!(
                     "console={} log={} csp={} network={} dom={} nojs={} layout={} axe={}",
                     count(page, "console"),
                     count(page, "log_entries"),
@@ -108,7 +108,7 @@ impl Merged {
                     count(page, "layout"),
                     page["axe"]["critical"].as_u64().unwrap_or(0)
                         + page["axe"]["serious"].as_u64().unwrap_or(0)
-                );
+                ));
                 out.push_str(&format!(
                     "  <testcase name=\"{id}\" time=\"{elapsed:.3}\">\n    <failure message=\"{message}\">见合并报告 pages[]</failure>\n  </testcase>\n"
                 ));
@@ -121,6 +121,22 @@ impl Merged {
         out.push_str("</testsuite>\n");
         out
     }
+}
+
+/// XML 属性／文本转义（与单份报告 `browser::xml_escape` 同口径，并补 `'`）。
+fn xml_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 fn count(page: &Value, key: &str) -> usize {
@@ -441,5 +457,57 @@ mod tests {
         let summary = recompute_summary(&[failing], &[]);
         assert_eq!(summary["csp_violations"], json!(1));
         assert_eq!(summary["log_errors"], json!(1));
+    }
+
+    #[test]
+    fn xml_escape_escapes_markup_characters() {
+        assert_eq!(
+            xml_escape("a&b<c>d\"e'f"),
+            "a&amp;b&lt;c&gt;d&quot;e&apos;f"
+        );
+    }
+
+    #[test]
+    fn junit_xml_escapes_attributes_and_remains_parseable() {
+        let id = "/a&b<c>\"d'e@375";
+        let ok_id = "ok&<>\"'";
+        let merged = Merged {
+            report: report(vec![
+                page(id, "375x667", true),
+                page(ok_id, "1280x900", false),
+            ]),
+        };
+        let xml = merged.junit_xml();
+        assert!(
+            xml.contains("name=\"/a&amp;b&lt;c&gt;&quot;d&apos;e@375\""),
+            "{xml}"
+        );
+        assert!(
+            xml.contains("name=\"ok&amp;&lt;&gt;&quot;&apos;\""),
+            "{xml}"
+        );
+        assert!(!xml.contains("name=\"/a&b<c>"), "{xml}");
+        assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite "));
+        assert!(xml.ends_with("</testsuite>\n"));
+        assert_eq!(xml.matches("<testcase ").count(), 2);
+        assert_eq!(xml.matches("</testcase>").count(), 1);
+        // 用解析器确认转义后的属性能还原为原始 id，而不是截断或产生额外节点。
+        let document = scraper::Html::parse_document(&xml);
+        let case_selector = scraper::Selector::parse("testcase").expect("testcase selector");
+        let names: Vec<String> = document
+            .select(&case_selector)
+            .map(|node| node.value().attr("name").unwrap_or_default().to_string())
+            .collect();
+        assert_eq!(names, vec![id.to_string(), ok_id.to_string()]);
+        let failure_selector = scraper::Selector::parse("failure").expect("failure selector");
+        let message = document
+            .select(&failure_selector)
+            .next()
+            .and_then(|node| node.value().attr("message").map(str::to_string))
+            .expect("failure message");
+        assert_eq!(
+            message,
+            "console=0 log=0 csp=0 network=0 dom=0 nojs=0 layout=0 axe=0"
+        );
     }
 }
