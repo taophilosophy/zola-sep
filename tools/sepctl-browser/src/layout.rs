@@ -77,7 +77,7 @@ pub fn assertions(metrics: Metrics) -> Vec<LayoutFailure> {
 }
 
 /// 从 L3 脚本的返回值里取布局度量。字段缺失返回 `None`——那意味着
-/// 脚本没跑到量测（例如 `--no-js`），不能当成"没有溢出"。
+/// 脚本没跑到量测（例如 `--no-js`、文档未完成解析），不能当成"没有溢出"。
 #[must_use]
 pub fn from_l3(value: &serde_json::Value) -> Option<Metrics> {
     let layout = value.get("layout")?;
@@ -86,6 +86,29 @@ pub fn from_l3(value: &serde_json::Value) -> Option<Metrics> {
         html_scroll_width: layout.get("htmlScrollWidth")?.as_u64()?,
         body_scroll_width: layout.get("bodyScrollWidth")?.as_u64()?,
     })
+}
+
+/// L3 跳过布局量测的原因（`docComplete=false`）；量测正常时返回 `None`。
+///
+/// 2026-12-24 全量扫描实测：文档停在 `readyState=interactive` 时 `scrollWidth`
+/// 只是中间态，会把「尚未解析完」误判成「横向溢出」（`/en/s/science-big-data/`
+/// 报 71 px，三次 `readyState=complete` 定向复测均为 0）。这类负载必须显式登记
+/// 为「布局未判定」，既不算通过、也不算站点缺陷。
+#[must_use]
+pub fn skipped_reason(value: &serde_json::Value) -> Option<String> {
+    if value
+        .get("docComplete")
+        .and_then(serde_json::Value::as_bool)
+        == Some(false)
+    {
+        let reason = value
+            .get("reason")
+            .and_then(serde_json::Value::as_str)
+            .filter(|text| !text.is_empty())
+            .unwrap_or("readyState");
+        return Some(format!("layout/skipped: 文档未完成解析（{reason}）"));
+    }
+    None
 }
 
 #[cfg(test)]
@@ -161,5 +184,39 @@ mod tests {
                 body_scroll_width: 376,
             })
         );
+    }
+
+    #[test]
+    fn skips_layout_when_document_not_complete() {
+        // 2026-12-24 实测：readyState 停在 interactive 时量为中间态，会把
+        // 「尚未解析完」误判成「横向溢出」。这类负载必须登记为跳过。
+        let value = serde_json::json!({
+            "ok": false,
+            "docComplete": false,
+            "reason": "readyState",
+        });
+        let reason = skipped_reason(&value).expect("未完成解析必须返回跳过原因");
+        assert!(reason.contains("文档未完成解析"), "{reason}");
+        assert!(reason.contains("readyState"), "{reason}");
+        assert!(from_l3(&value).is_none(), "跳过时不得给出布局度量");
+    }
+
+    #[test]
+    fn complete_document_measures_normally() {
+        let value = serde_json::json!({
+            "ok": true,
+            "docComplete": true,
+            "layout": { "clientWidth": 390, "htmlScrollWidth": 390, "bodyScrollWidth": 390 }
+        });
+        assert!(skipped_reason(&value).is_none(), "完成解析不得判为跳过");
+        assert!(assertions(from_l3(&value).expect("应有度量")).is_empty());
+    }
+
+    #[test]
+    fn missing_doc_complete_flag_is_not_skipped() {
+        // 旧报告 / `--no-js` 等没有该标记的情形按原语义处理，不因缺字段静默跳过。
+        let value = serde_json::json!({ "ok": true, "layout": { "clientWidth": 390, "htmlScrollWidth": 400, "bodyScrollWidth": 400 } });
+        assert!(skipped_reason(&value).is_none());
+        assert_eq!(assertions(from_l3(&value).expect("应有度量")).len(), 2);
     }
 }

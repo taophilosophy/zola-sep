@@ -28,11 +28,25 @@ pub fn wait_script() -> String {
   const out = {{ ok: true, reason: "", fonts: "unknown", mathjax: "n/a", pagefind: "n/a", frames: 2 }};
 
   // readyState 必须 complete（L1 的补强：defer 脚本此时才跑完）
+  // 等不到时**必须记录**：此时量 scrollWidth 只是中间态，会把「文档还没解析完」
+  // 误判成「横向溢出」（2026-12-24 全量扫描实测：/en/s/science-big-data/ 在
+  // readyState=interactive 被量出 71 px 溢出，三次定向复测 readyState=complete
+  // 时均为 0）。故置 `docComplete=false`，由调用方跳过布局断言并登记跳过原因。
+  out.docComplete = true;
   if (document.readyState !== "complete") {{
-    await withTimeout(
+    const waited = await withTimeout(
       new Promise((resolve) => window.addEventListener("load", resolve, {{ once: true }})),
       {l3}, "readyState"
     );
+    if (waited && waited.ok === false) {{
+      out.docComplete = false;
+      out.reason = waited.reason;
+    }}
+  }}
+  if (!out.docComplete) {{
+    // 未完成解析：不量布局（中间态不可判），只回报就绪结论。
+    out.ok = false;
+    return out;
   }}
 
   // 字体：就绪或 500 ms 放过（font-display: optional 下可能永久 pending）
@@ -135,16 +149,24 @@ mod tests {
             ".sep-math",
             "requestAnimationFrame",
             "document.readyState",
+            "docComplete",
         ] {
             assert!(script.contains(needle), "等待脚本缺 {needle}");
         }
+        // 未完成解析必须提前返回、不量布局：早量 scrollWidth 会把中间态判成溢出。
+        let doccomplete = script.find("docComplete").expect("缺 docComplete");
+        let layout = script.find("htmlScrollWidth").expect("缺布局度量");
+        assert!(doccomplete < layout, "docComplete 判定必须在布局量测之前");
+        assert!(
+            script.contains("if (!out.docComplete)"),
+            "未完成解析必须走提前返回分支"
+        );
         assert!(
             script.contains(&format!("{L3_TIMEOUT_MS}")),
             "必须带 L3 超时"
         );
         // 布局度量必须在末帧之后：顺序反了会量到字体换行前的中间态。
         let frames = script.find("requestAnimationFrame").expect("缺 rAF");
-        let layout = script.find("htmlScrollWidth").expect("缺布局度量");
         assert!(frames < layout, "布局度量必须在两次 rAF 之后");
     }
 

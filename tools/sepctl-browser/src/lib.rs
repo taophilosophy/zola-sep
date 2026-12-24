@@ -194,6 +194,9 @@ pub struct LoadResult {
     pub nojs: Vec<nojs::NoJsFailure>,
     /// 横向溢出等布局失败项（来自 L3 的实测 scrollWidth）。
     pub layout: Vec<layout::LayoutFailure>,
+    /// 布局未判定的原因：文档未在 L3 窗口内到达 `readyState=complete` 时，
+    /// 量到的 `scrollWidth` 只是中间态，按「跳过」登记而不是判成站点缺陷。
+    pub layout_skipped: Option<String>,
     /// 页面实际的 `document.documentElement.dataset.theme`（JS 关掉时为 `None`）。
     pub theme_actual: Option<String>,
     /// 就绪判定结束时 `document.readyState`（排查加载卡在何处）。
@@ -355,6 +358,7 @@ impl RunReport {
                 "dom_failed": self.loads.iter().map(|load| load.dom.len()).sum::<usize>(),
                 "nojs_failed": self.loads.iter().map(|load| load.nojs.len()).sum::<usize>(),
                 "layout_failed": self.loads.iter().map(|load| load.layout.len()).sum::<usize>(),
+                "layout_skipped": self.loads.iter().filter(|load| load.layout_skipped.is_some()).count(),
                 "theme_mismatch": self.loads.iter().filter(|load| theme_mismatch(load)).count(),
                 "perf_samples": self.perf.len(),
                 "perf_missing": self.perf.iter().filter(|load| load.perf.is_none()).count(),
@@ -396,6 +400,7 @@ impl RunReport {
                     "rule": failure.rule, "detail": failure.detail,
                 })).collect::<Vec<_>>(),
                 "layout": load.layout.iter().map(layout::LayoutFailure::to_json).collect::<Vec<_>>(),
+                "layout_skipped": load.layout_skipped,
                 "axe": axe::to_json(&load.axe),
                 "axe_ran": load.axe_ran,
                 "axe_allowed": load.axe_allowed,
@@ -736,6 +741,7 @@ async fn load_one(
         axe_allowed: 0,
         nojs: Vec::new(),
         layout: Vec::new(),
+        layout_skipped: None,
         theme_actual: None,
         ready_state: None,
         pending: Vec::new(),
@@ -1172,7 +1178,11 @@ async fn load_one(
                 // 丢返回值等于把横向溢出的唯一证据扔掉（DoD #10）。
                 if let Ok(evaluation) = page.evaluate(ready::wait_script()).await {
                     if let Some(value) = evaluation.value() {
-                        if let Some(metrics) = layout::from_l3(value) {
+                        // 文档未完成解析时脚本不量布局（中间态不可判）；此时把跳过
+                        // 原因记入 layout_skipped，报告里可与「真的溢出」区分开。
+                        if let Some(reason) = layout::skipped_reason(value) {
+                            result.layout_skipped = Some(reason);
+                        } else if let Some(metrics) = layout::from_l3(value) {
                             result.layout = layout::assertions(metrics);
                         }
                     }
@@ -1468,6 +1478,7 @@ mod tests {
                 axe_allowed: 0,
                 nojs: Vec::new(),
                 layout: Vec::new(),
+                layout_skipped: None,
                 theme_actual: None,
                 ready_state: None,
                 pending: Vec::new(),
@@ -1527,6 +1538,7 @@ mod tests {
                 axe_allowed: 0,
                 nojs: Vec::new(),
                 layout: Vec::new(),
+                layout_skipped: None,
                 theme_actual: None,
                 ready_state: None,
                 pending: Vec::new(),
