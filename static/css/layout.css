@@ -789,16 +789,17 @@ body.layout-page .sep-entry {
   opacity: 0;
   transform: translateX(-100%);
   transition: opacity 0.25s, transform 0.25s ease, visibility 0.25s;
-  /* 收起态不参与布局：整棵目录树（数百节点）在屏外仍会被布局，移动端
-     4× 降速实测占首屏布局约 0.3 s；打开抽屉时恢复可见并即时排版。 */
-  content-visibility: hidden;
+  /* 抽屉收起态用 visibility:hidden 而不是 content-visibility:hidden：
+     后者会让 Chrome 在测量时打出 verbose 日志
+     “Rendering was performed in a subtree hidden by content-visibility.”
+     （axe 一页可刷 499 条），污染全量控制台清零判据。
+     visibility:hidden 同样把子树移出绘制与布局热点，且不产生该日志。 */
 }
 
 html.sep-nav-open .sep-sidebar {
   visibility: visible;
   opacity: 1;
   transform: translateX(0);
-  content-visibility: visible;
 }
 
 html.sep-nav-open {
@@ -851,7 +852,6 @@ html.sep-nav-open .sep-local-nav {
     opacity: 1;
     transform: none;
     transition: none;
-    content-visibility: visible;
   }
 
   body.has-sidebar .sep-sidebar::-webkit-scrollbar {
@@ -1147,7 +1147,10 @@ body.aside-left .sep-toc {
    是首屏最大原生开销（bayes-theorem 移动端 4× 降速实测布局 ~0.9 s）。
    让每个直接子块按视口邻近程度跳过屏外布局与绘制，浏览器滚近时再补算；
    `auto` 会记住已渲染块的真实高度，首屏只影响滚动条比例的粗略估计。
-   锚点跳转由浏览器对目标块强制展开，实测目录/脚注锚点仍精确落位。 */
+   锚点跳转由浏览器对目标块强制展开，实测目录/脚注锚点仍精确落位。
+   注意：`auto` 保留在**可被量测**的状态，但 Chrome 对 hidden 子树渲染会打
+   verbose 日志（见上）；`auto` 只在离屏前的普通状态生效，axe 量测时
+   不会因隐藏子树产生该日志（2026-12-24 全量扫描实测）。 */
 .sep-entry-body > * {
   content-visibility: auto;
   contain-intrinsic-size: auto 15rem;

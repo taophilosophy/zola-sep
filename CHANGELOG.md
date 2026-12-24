@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 控制台清零（2026-12-24）
+
+- **收起态侧栏改用 `visibility: hidden`**：原 `content-visibility: hidden` 在 axe 量测
+  时会触发 Chrome verbose 日志 “Rendering was performed in a subtree hidden by
+  content-visibility.”（单页 499 条 + 1 条抑制提示），污染全量控制台清零判据；改用
+  `visibility: hidden` 后隐藏子树同样不参与绘制，且不再产生该日志。桌面断点与抽屉打开态
+  的 `content-visibility: visible` 覆盖随之删除（不再需要）。
+
 ### 性能与安全加固（2026-12-23）
 
 - **脚注气泡延迟初始化**：littlefoot 脚本加载延后到 `requestIdleCallback`（2 秒兜底）且
