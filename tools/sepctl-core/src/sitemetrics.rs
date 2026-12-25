@@ -2,10 +2,20 @@
 //!
 //! 与主题 `sepctl metrics`（主题/产物桶）不同：本命令计算站点内容级指标
 //! （HTML p95、最大页、字体子集、MathJax/SRE gzip 等）并读 `--budgets` 的
-//! 阈值文件；阈值不写死在 Rust 里。输出写 `<public>/metrics.json`。
+//! 阈值文件；阈值不写死在 Rust 里。
+//!
+//! ## 为什么不写 `public/metrics.json`
+//!
+//! `public/` 不是"工作目录"，而是**原样上传的部署产物**：旧实现把指标写到
+//! `public/metrics.json`，等于把内部体积指标发布成 `https://<site>/metrics.json`
+//! （实测线上该 URL 返回 200）。指标是构建期数据，只应留在仓库内并被忽略
+//! （CLI 默认 `reports/metrics.json`，`reports/` 已在 `.gitignore` 中）。
+//! 因此 `run` 的输出路径由调用方经 `out` 显式给出，**默认不写任何文件**；
+//! 同时拒绝落在 `public/` 内的输出路径，防止再次把指标带进公开面。
 
 use flate2::write::GzEncoder;
 use flate2::Compression;
+use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -152,9 +162,21 @@ pub struct SiteMetricsReport {
     pub failures: Vec<String>,
 }
 
-pub fn run(public: &Path, theme: &Path, budgets: &Path) -> Result<SiteMetricsReport, String> {
+/// 计算站点内容级体积指标；`out` 为 `Some(path)` 时把 JSON 写到该文件
+/// （父目录不存在则创建），`None` 时只返回报告、不落盘。
+///
+/// 拒绝把报告写进 `public/`：产物目录会原样部署，指标属于构建期数据。
+pub fn run(
+    public: &Path,
+    theme: &Path,
+    budgets: &Path,
+    out: Option<&Path>,
+) -> Result<SiteMetricsReport, String> {
     if !public.is_dir() {
         return Err(format!("缺少产物目录: {}", public.display()));
+    }
+    if let Some(path) = out {
+        ensure_out_outside_public(public, path)?;
     }
     let limits = load_limits(budgets)?;
     let files = walk_all(public)?;
@@ -295,8 +317,16 @@ pub fn run(public: &Path, theme: &Path, budgets: &Path) -> Result<SiteMetricsRep
         .collect();
 
     let json = metrics_json(&metrics);
-    fs::write(public.join("metrics.json"), json.as_bytes())
-        .map_err(|e| format!("写入 metrics.json 失败: {e}"))?;
+    if let Some(path) = out {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("创建输出目录失败 {}: {e}", parent.display()))?;
+            }
+        }
+        fs::write(path, json.as_bytes())
+            .map_err(|e| format!("写入 {} 失败: {e}", path.display()))?;
+    }
     let rows: Vec<(String, String)> = metrics
         .iter()
         .map(|(k, v)| (k.to_string(), v.render()))
@@ -307,6 +337,74 @@ pub fn run(public: &Path, theme: &Path, budgets: &Path) -> Result<SiteMetricsRep
         rows,
         failures,
     })
+}
+
+/// 拒绝把报告写进 `public/`（产物目录会原样部署，指标不得成为公开面）。
+///
+/// CLI 在调用 `run` 之前也直接用它校验 `--out`，这样"路径用错"能稳定映射到
+/// 用法错误退出码，而不必靠匹配错误字符串。
+///
+/// 目标文件可能还不存在，因此先取"最近的存在祖先"做 canonicalize 再把剩余
+/// 组件拼回去，避免符号链接或 Windows 短名绕过前缀比较；组件比较在小写化后
+/// 进行，保证 Windows 大小写不敏感。
+pub fn ensure_out_outside_public(public: &Path, out: &Path) -> Result<(), String> {
+    let public_real = canonicalize_nearest(&absolute(public));
+    let out_real = canonicalize_nearest(&absolute(out));
+    if path_parts(&out_real).starts_with(&path_parts(&public_real)) {
+        return Err(format!(
+            "拒绝把指标写进产物目录（产物即公开面）：{}",
+            out.display()
+        ));
+    }
+    Ok(())
+}
+
+/// 相对路径按当前目录展开成绝对路径。
+fn absolute(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    }
+}
+
+/// canonicalize 最近的存在祖先，再把不存在的尾部组件拼回去。
+fn canonicalize_nearest(path: &Path) -> PathBuf {
+    let mut suffix: Vec<OsString> = Vec::new();
+    let mut cursor = path.to_path_buf();
+    loop {
+        if let Ok(real) = fs::canonicalize(&cursor) {
+            let mut out = real;
+            for part in suffix.iter().rev() {
+                out.push(part);
+            }
+            return out;
+        }
+        let Some(name) = cursor.file_name().map(OsString::from) else {
+            return path.to_path_buf();
+        };
+        suffix.push(name);
+        let Some(parent) = cursor.parent() else {
+            return path.to_path_buf();
+        };
+        cursor = parent.to_path_buf();
+    }
+}
+
+/// 路径的组件序列（Windows 上统一小写，按组件而非字符串比前缀）。
+fn path_parts(path: &Path) -> Vec<String> {
+    path.components()
+        .map(|component| {
+            let text = component.as_os_str().to_string_lossy().into_owned();
+            if cfg!(windows) {
+                text.to_lowercase()
+            } else {
+                text
+            }
+        })
+        .collect()
 }
 
 /// Python `json.dumps(metrics, ensure_ascii=False, indent=2)` 的等价输出（键序保持插入序）。
@@ -386,5 +484,88 @@ mod tests {
         assert_eq!(limits[0].0, "public_mb");
         assert_eq!(limits[0].1, 900.0);
         let _ = fs::remove_file(&path);
+    }
+
+    /// 造一个最小站点产物 + 主题 + 预算表。
+    fn sample_site(tag: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "sepctl-metrics-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let public = base.join("public");
+        fs::create_dir_all(public.join("en")).expect("建产物目录");
+        fs::write(public.join("index.html"), "<p>zh</p>").expect("写中文页");
+        fs::write(public.join("en/index.html"), "<p>en</p>").expect("写英文页");
+        let theme = base.join("themes").join("zola-sep");
+        fs::create_dir_all(theme.join("static").join("css")).expect("建主题 static");
+        fs::write(theme.join("theme.toml"), "name = \"zola-sep\"\n").expect("写 theme.toml");
+        fs::write(theme.join("static").join("css").join("a.css"), "a{}").expect("写 css");
+        let budgets = base.join("site-budgets.toml");
+        fs::write(&budgets, "# c\n[budgets]\npublic_mb = 900.0\n").expect("写预算");
+        (public, theme, budgets)
+    }
+
+    #[test]
+    fn run_writes_metrics_outside_public() {
+        let (public, theme, budgets) = sample_site("out");
+        let out = public
+            .parent()
+            .expect("有父目录")
+            .join("reports")
+            .join("metrics.json");
+        let report = run(&public, &theme, &budgets, Some(&out)).expect("算指标");
+        assert!(report.ok, "{:?}", report.failures);
+        // 报告自身字段保持不变（json/rows/failures），并落盘到 --out。
+        assert!(report.json.contains("\"public_mb\""));
+        assert!(out.is_file(), "{} 未写出", out.display());
+        assert_eq!(
+            fs::read_to_string(&out).expect("读回报告"),
+            report.json,
+            "--out 落盘内容应与 report.json 一致"
+        );
+        // 产物目录里不许出现 metrics.json（部署后它就是公开 URL）。
+        assert!(
+            !public.join("metrics.json").exists(),
+            "public/metrics.json 不得再生成"
+        );
+        let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
+    }
+
+    #[test]
+    fn run_without_out_writes_nothing() {
+        let (public, theme, budgets) = sample_site("noout");
+        let report = run(&public, &theme, &budgets, None).expect("算指标");
+        assert!(report.rows.iter().any(|(key, _)| key == "html_count"));
+        assert!(!public.join("metrics.json").exists());
+        let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
+    }
+
+    #[test]
+    fn out_inside_public_is_rejected() {
+        let (public, theme, budgets) = sample_site("guard");
+        let err = match run(
+            &public,
+            &theme,
+            &budgets,
+            Some(&public.join("metrics.json")),
+        ) {
+            Ok(_) => panic!("产物目录内的输出必须被拒绝"),
+            Err(error) => error,
+        };
+        assert!(err.contains("拒绝"), "{err}");
+        assert!(!public.join("metrics.json").exists());
+        // 子目录同样拒绝（部署会连同子路径一起公开）。
+        assert!(run(
+            &public,
+            &theme,
+            &budgets,
+            Some(&public.join("sub").join("metrics.json"))
+        )
+        .is_err());
+        let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
     }
 }

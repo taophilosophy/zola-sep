@@ -203,6 +203,11 @@ pub struct LoadResult {
     pub ready_state: Option<String>,
     /// 结束审计时仍未见响应的同源请求 URL（排查 L2/L3 超时用；正常为空）。
     pub pending: Vec<String>,
+    /// 环境挂起分类（`pending` 非空且其它计数全 0 时才有值）。
+    ///
+    /// 只用于让报告一眼分清「环境挂起」与「页面缺陷」，**不放宽判定**：
+    /// 带 `stall` 的加载照样算失败（见 `RunReport::load_failed`）。
+    pub stall: Option<ready::Stall>,
     /// 性能采样（仅 `task.perf` 的加载有值）。
     pub perf: Option<perf::PerfSample>,
     /// 主文档 HTTP 状态码（`Network.responseReceived` 的 Document 响应）。
@@ -253,6 +258,9 @@ impl RunReport {
     }
 
     /// 单次加载是否失败（含 DOM 与 axe）。
+    ///
+    /// **不改判定口径**：新增的 `stall` 分类不进入失败条件——它在
+    /// `LoadResult::stall` 里只为诊断服务；这里仍然只看真实缺陷计数。
     #[must_use]
     pub fn load_failed(&self, load: &LoadResult) -> bool {
         load.navigation_error.is_some()
@@ -551,11 +559,19 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
 
     // 矩阵阶段：并发跑，结果按任务下标落槽，最后按 id 稳定排序。
     // 事件隔离靠"每次加载一个独立 Target + 独立累加器"，不共享可变状态。
-    // 线上模式按页面分组、组内串行：同一页面的多视口/多主题共享同 URL 的 HTTP 缓存
-    // （GitHub Pages 给 HTML 的 Cache-Control 是 max-age=600，组内第二个变体直接命中缓存），
-    // 在慢网络上能省掉一半以上的 HTML 传输；本地模式每任务独立成组，行为不变。
+    //
+    // **同页变体串行、跨页并行**（本地与线上同一口径，2026-12-25 起）：
+    // Chrome 的 socket pool 是**按 profile 共享**的，对同主机（`127.0.0.1:<port>`）
+    // 只有约 6 个并发连接。旧实现让同一路由的 12 个「视口 × 主题」变体同时开 target，
+    // 540 个请求挤在 6 条连接上——后开的 target 的**阻塞渲染 CSS**排在先开 target 的
+    // 54 个字体子集后面，文档停在 `readyState=interactive`，壳仓 quality 在 2 vCPU
+    // runner 上因此 12 次加载里 6 次假红（run 51584789380）。按路由分组后：
+    //   * 跨页并行度仍由 `--concurrency` 控制（全量矩阵同时开 6 个不同页面，总时长不变）；
+    //   * 同一页的多变体共享同一时刻只有 1 个 target，没有同 URL 的自竞争；
+    //   * `--only <路由>` 退化为串行——那正是 CI 的两条命令，串行换来可复现。
+    // 线上模式同样分组：顺带让同 URL 的 HTML 命中 `max-age=600` 的缓存。
     let total = tasks.len();
-    let groups: Vec<Vec<usize>> = if options.online.is_some() {
+    let groups: Vec<Vec<usize>> = {
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut index = 0;
         while index < tasks.len() {
@@ -568,8 +584,6 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
             groups.push(group);
         }
         groups
-    } else {
-        (0..tasks.len()).map(|index| vec![index]).collect()
     };
     let slots: Arc<Mutex<Vec<Option<LoadResult>>>> =
         Arc::new(Mutex::new((0..total).map(|_| None).collect()));
@@ -745,6 +759,7 @@ async fn load_one(
         theme_actual: None,
         ready_state: None,
         pending: Vec::new(),
+        stall: None,
         perf: None,
         document_status: None,
         cpu_profile: None,
@@ -1363,8 +1378,36 @@ async fn load_one(
     if let Ok(guard) = dialogs.lock() {
         result.verdict.dialogs = guard.clone();
     }
+
+    // 环境挂起分类（只为诊断，不改判定）：在途请求非空、且文档没解析完（下游断言
+    // 都是中间态证据）或其它一切干净时，把「环境挂起」显式标出来。壳仓 quality
+    // run 51584789380 的现场正属于这一类——打印计数全 0 却因主题/axe 判红。
+    let defects = verdict_defects(&result);
+    result.stall = ready::classify_stall(&result.pending, result.ready_state.as_deref(), defects);
+
     result.elapsed_ms = millis(started);
     result
+}
+
+/// 单次加载里「真实缺陷计数」之和。
+///
+/// 统计口径刻意包含所有会进入 `load_failed` 的项（主题不符与 axe 超标也算），
+/// 因为这些正是壳仓现场把加载判红、却在失败行里打印 0 的项
+/// （`失败 …：console 0 / log 0 / csp 0 / network 0 / dom 0 / nojs 0 / layout 0`）。
+/// 它们只在 `stall` 的 `defects` 字段里出现，不改变失败判定本身。
+fn verdict_defects(load: &LoadResult) -> usize {
+    load.verdict.console_errors.len()
+        + load.verdict.log_errors.len()
+        + load.verdict.csp_violations.len()
+        + load.verdict.network_failures.len()
+        + load.verdict.exceptions.len()
+        + load.verdict.dialogs.len()
+        + usize::from(load.navigation_error.is_some())
+        + load.dom.len()
+        + load.nojs.len()
+        + load.layout.len()
+        + usize::from(theme_mismatch(load))
+        + load.axe.len()
 }
 
 /// 轮询"是否已发出第一个请求"，兼容响应快到 evaluate 返回前就完成的情况。
@@ -1482,6 +1525,7 @@ mod tests {
                 theme_actual: None,
                 ready_state: None,
                 pending: Vec::new(),
+                stall: None,
                 perf: None,
                 document_status: Some(200),
                 cpu_profile: None,
@@ -1542,6 +1586,7 @@ mod tests {
                 theme_actual: None,
                 ready_state: None,
                 pending: Vec::new(),
+                stall: None,
                 perf: None,
                 document_status: None,
                 cpu_profile: None,

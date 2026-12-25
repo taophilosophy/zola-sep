@@ -135,6 +135,109 @@ pub fn observed_idle_window(samples: &[(u64, i64)], idle_ms: u64) -> bool {
     samples.iter().all(|(_, outstanding)| *outstanding == 0) && !samples.is_empty()
 }
 
+/// 「环境挂起」分类结果（写进报告的 `pages[].stall`）。
+///
+/// 为什么要单列：壳仓 quality 在 `/a/abduction/` 上出现过 12 次加载 6 次失败，
+/// **打印出来的各项缺陷计数全为 0**，只有 15–19 条在途未响应请求与
+/// `readyState: interactive`。这种失败与「页面真有缺陷」在报告里长得一样，
+/// 排查方向一开始就会错。分类本身**不放宽判定**：带 `stall` 的加载照样按原有
+/// 缺陷计数判定失败（见 `RunReport::load_failed`），只是把「环境挂起」标出来。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stall {
+    /// 在途未响应请求数。
+    pub pending: usize,
+    /// 就绪判定结束时的 `document.readyState`。
+    pub ready_state: Option<String>,
+    /// 在途请求里属于渲染关键资源的条数（`css` / `script` / `font`）。
+    pub blocking: usize,
+    /// 下游缺陷计数之和（console/log/CSP/network/DOM/noJS/布局/主题/axe/异常/弹窗）。
+    ///
+    /// 文档没解析完时这些计数是**在中间态文档上量到的**：`theme-init.js` 可能还没跑、
+    /// CSS 可能还没应用，于是「主题不符」和「axe 大量违规」都只是挂起的后果。
+    /// 报告里带着这个数，读者能一眼看出「stall 之后还有 N 条下游计数」。
+    pub defects: usize,
+}
+
+impl Stall {
+    /// 序列化进报告。
+    #[must_use]
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "pending": self.pending,
+            "ready_state": self.ready_state,
+            "blocking": self.blocking,
+            "defects": self.defects,
+        })
+    }
+
+    /// 人类可读的一行（失败摘要用）。
+    #[must_use]
+    pub fn line(&self) -> String {
+        let mut line = format!(
+            "stall：{} 条在途未响应请求（渲染关键资源 {} 条），readyState={}",
+            self.pending,
+            self.blocking,
+            self.ready_state.as_deref().unwrap_or("unknown")
+        );
+        if self.defects > 0 {
+            line.push_str(&format!(
+                "；另有 {0} 条下游计数（在未完成文档上测得，需复测确认）",
+                self.defects
+            ));
+        }
+        line
+    }
+}
+
+/// 在途未响应请求的分类（纯函数，便于单测）。
+///
+/// 判定为 `stall` 的两个条件（满足其一）：
+///   1. `pending` 非空且 `defects == 0`——请求发出去了但永远没拿到响应头，
+///      而其它一切干净：只可能是环境（服务器排队、浏览器网络服务被饿死等）；
+///   2. `pending` 非空且文档**没有**到达 `readyState=complete`——这时下游断言
+///      （主题、axe、DOM、布局）都是在中间态文档上量的，不能当站点证据。
+///      壳仓 run 51584789380 的现场就属于这一类：6 次失败的打印计数全 0，
+///      实际把加载判红的是「主题不符 + axe 违规」这两个下游后果。
+///
+/// 文档已完成解析、pending 仍非空且确实存在下游计数时**不**判 stall：
+/// 那更可能是真缺陷（例如脚本持续轮询）拖住了网络，不能拿"环境问题"洗白。
+#[must_use]
+pub fn classify_stall(
+    pending: &[String],
+    ready_state: Option<&str>,
+    defects: usize,
+) -> Option<Stall> {
+    if pending.is_empty() {
+        return None;
+    }
+    let complete = ready_state == Some("complete");
+    if defects > 0 && complete {
+        return None;
+    }
+    let blocking = pending.iter().filter(|url| is_render_blocking(url)).count();
+    Some(Stall {
+        pending: pending.len(),
+        ready_state: ready_state.map(ToString::to_string),
+        blocking,
+        defects,
+    })
+}
+
+/// 是否是**渲染关键**资源（CSS / script / 字体）。
+///
+/// 判据只看路径扩展名：查询串（Zola 的 `?h=`）先剥掉。字体算关键资源是因为
+/// 主题对中文正文用 `font-display: swap/optional`，字体没到时文本仍可读、但
+/// `document.fonts.ready` 不落定；把它计入 `blocking` 是为了在报告里区分
+/// 「卡在 CSS/脚本」与「只卡在字体尾部」两种挂起形态。
+#[must_use]
+pub fn is_render_blocking(url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let lower = path.to_ascii_lowercase();
+    [".css", ".js", ".mjs", ".woff2", ".woff", ".ttf", ".otf"]
+        .iter()
+        .any(|extension| lower.ends_with(extension))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +287,72 @@ mod tests {
     fn never_busy_counts_as_idle() {
         assert!(observed_idle_window(&[(0, 0), (100, 0)], 500));
         assert!(!observed_idle_window(&[], 500), "没有采样不算观察到空闲");
+    }
+
+    #[test]
+    fn stall_requires_pending_and_zero_defects() {
+        // 壳仓 quality run 51584789380 的现场：15–19 条在途、readyState=interactive。
+        // 这正是「环境挂起」而不是站点缺陷。
+        let pending = vec![
+            "http://127.0.0.1:8899/css/components.css?h=9796".to_string(),
+            "http://127.0.0.1:8899/fonts/lxgwwenkaigb/lxgwwenkaigb-subset-004.woff2".to_string(),
+        ];
+        let stall = classify_stall(&pending, Some("interactive"), 0).expect("应判为 stall");
+        assert_eq!(stall.pending, 2);
+        assert_eq!(stall.blocking, 2, "css 与字体都算渲染关键资源");
+        assert_eq!(stall.ready_state.as_deref(), Some("interactive"));
+        assert_eq!(stall.defects, 0);
+        assert!(stall.line().contains("stall"), "{}", stall.line());
+
+        // 没有在途请求就不是挂起（那是普通的加载失败）。
+        assert!(classify_stall(&[], Some("complete"), 0).is_none());
+        assert!(classify_stall(&[], Some("interactive"), 0).is_none());
+    }
+
+    #[test]
+    fn incomplete_document_marks_stall_even_with_downstream_counts() {
+        // 壳仓实际形态：打印出的缺陷计数全 0，但把加载判红的是「主题不符 + axe」，
+        // 而这两项都是在 readyState=interactive 的中间态文档上测的。文档没解析完
+        // 时它们不能当站点证据，必须标 stall 并带上缺陷计数。
+        let pending = vec!["http://127.0.0.1:8899/css/layout.css".to_string()];
+        let stall = classify_stall(&pending, Some("interactive"), 188).expect("应判为 stall");
+        assert_eq!(stall.defects, 188);
+        assert!(stall.line().contains("下游计数"), "{}", stall.line());
+
+        // 文档已完成解析、却还有在途请求并且真有缺陷 ⇒ 不判 stall（可能是站点缺陷）。
+        assert!(classify_stall(&pending, Some("complete"), 2).is_none());
+        // 文档已完成解析、在途请求是孤零零的字体、其它干净 ⇒ 仍是 stall（环境）。
+        assert!(classify_stall(&pending, Some("complete"), 0).is_some());
+        // readyState 未知（`--no-js` 或取状态失败）但其它干净 ⇒ 按 stall 处理。
+        assert!(classify_stall(&pending, None, 0).is_some());
+    }
+
+    #[test]
+    fn stall_counts_only_render_blocking_resources() {
+        let pending = vec![
+            "http://127.0.0.1:8899/css/layout.css".to_string(),
+            "http://127.0.0.1:8899/js/theme-init.js".to_string(),
+            "http://127.0.0.1:8899/img/hero.png".to_string(),
+            "http://127.0.0.1:8899/data.json".to_string(),
+        ];
+        let stall = classify_stall(&pending, Some("loading"), 0).expect("应判为 stall");
+        assert_eq!(stall.blocking, 2, "只有 css/js 算渲染关键资源");
+        assert!(is_render_blocking("http://x/a.woff2?h=1"));
+        assert!(!is_render_blocking("http://x/a.png"));
+        assert!(!is_render_blocking("http://x/a.json"));
+    }
+    #[test]
+    fn stall_json_shape() {
+        let stall = Stall {
+            pending: 3,
+            ready_state: Some("interactive".to_string()),
+            blocking: 1,
+            defects: 2,
+        };
+        let json = stall.to_json();
+        assert_eq!(json["pending"], serde_json::json!(3));
+        assert_eq!(json["ready_state"], serde_json::json!("interactive"));
+        assert_eq!(json["blocking"], serde_json::json!(1));
+        assert_eq!(json["defects"], serde_json::json!(2));
     }
 }

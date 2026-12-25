@@ -106,6 +106,9 @@ enum Command {
         /// 预算表；默认 tests/site-budgets.toml。
         #[arg(long, default_value = "tests/site-budgets.toml")]
         budgets: std::path::PathBuf,
+        /// 报告输出文件；默认 reports/metrics.json（该目录不入库，且不得落在产物目录内）。
+        #[arg(long, default_value = "reports/metrics.json")]
+        out: std::path::PathBuf,
     },
 
     /// 比对/重写结构快照（原 scripts/snapshot.py）。
@@ -470,7 +473,8 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             public,
             theme,
             budgets,
-        } => cmd::sitemetrics::run(&public, &theme, &budgets, format),
+            out,
+        } => cmd::sitemetrics::run(&public, &theme, &budgets, &out, format),
         Command::Snapshot { update, public } => cmd::snapshot::run(update, public, format),
         Command::I18n { root } => cmd::i18n::run(root, format),
         Command::Lock {

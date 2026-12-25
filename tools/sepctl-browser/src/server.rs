@@ -3,6 +3,17 @@
 //! 用 `tiny_http` 而不是 `axum`：依赖树 3 个 vs 50+，同步阻塞模型放一个
 //! `std::thread` 就够，也不会和 chromiumoxide 的事件循环争同一个 tokio runtime 的 worker。
 //!
+//! **接收与响应必须解耦**（2026-12-25 实测教训）：`tiny_http` 的响应写入发生在调用
+//! `recv_timeout` 的线程里。旧实现用 8 个 worker「既收又写」，一旦若干客户端读响应慢
+//! （浏览器 6 个 target × 每 target 6 连接，CI 2 vCPU 上网络服务线程被 CPU 挤占），
+//! 8 个 worker 全部卡在 `write` 上，后续已解析好的请求留在消息队列里没人取——
+//! 浏览器侧表现为 15–19 个「在途未响应请求」（含阻塞渲染的 `components.css`），
+//! 文档停在 `readyState=interactive`。回归测试 `stalled_reader_does_not_block_other_requests`
+//! 在旧实现上 30 s 拿不到任何响应，修复后 <1 s 全部 200。
+//! 现在的模型：N 个接收 worker 只 `recv` 并派发；每个请求在自己的线程里读文件 +
+//! 写响应，写阻塞只影响它自己。派发上限 `MAX_HANDLERS` 是背压闸门，防止极端情况下
+//! 线程暴涨；达到上限时才退回「在接收线程内处理」。
+//!
 //! 四条硬约束（缺一条就会制造假红或假绿）：
 //!   1. **禁止路径穿越**：percent-decode 后交给 `safe_relative_path`，只接受
 //!      `Component::Normal`（拒绝 `..`/`.`、盘符前缀、反斜杠、控制字符与冒号），
@@ -20,6 +31,59 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
+
+/// 接收 worker 数（只做 `recv` + 派发，不做写响应）。
+///
+/// 8 个是「同时排队的请求」而不是「同时处理的请求」：真正的写由每请求线程完成，
+/// 所以这个数字不再限制并发响应数，只影响「一轮能取走多少已到达的请求」。
+pub const RECV_WORKERS: usize = 8;
+
+/// 同时在处理的请求上限（背压闸门）。
+///
+/// 取值依据：浏览器侧对同一主机最多 ~6 连接/target × 并发 target。`--concurrency`
+/// 上限 16，按每 target 12 个在途连接算 192 是理论峰值；再留一倍余量取 256，
+/// 单机线程栈 2 MB/线程 → 最坏 512 MB 虚拟地址（Windows 64 位上不是问题）。
+/// 超过上限时退回接收线程内同步处理：**慢，但不会丢**。
+pub const MAX_HANDLERS: usize = 256;
+
+/// 派发闸门：控制「已派发但未完成」的请求数。
+#[derive(Debug, Default)]
+struct InFlight {
+    /// 正在处理的请求数。
+    active: Mutex<usize>,
+}
+
+impl InFlight {
+    /// 尝试占用一个名额；已满返回 `false`（调用方应改为就地处理）。
+    fn try_acquire(&self) -> bool {
+        let mut active = self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if *active >= MAX_HANDLERS {
+            return false;
+        }
+        *active += 1;
+        true
+    }
+
+    /// 归还名额。
+    fn release(&self) {
+        let mut active = self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *active = active.saturating_sub(1);
+    }
+
+    /// 当前在处理的请求数（测试与诊断用）。
+    fn active(&self) -> usize {
+        *self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
 
 /// 一次请求的结果，用于报告。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +134,8 @@ pub struct StaticServer {
     /// 服务根目录。
     pub root: PathBuf,
     server: Arc<Server>,
+    /// 派发闸门（Drop 时要等它清空，否则进程退出时半截响应会被截断）。
+    in_flight: Arc<InFlight>,
     workers: Vec<std::thread::JoinHandle<()>>,
 }
 
@@ -91,21 +157,34 @@ impl StaticServer {
         let state = Arc::new(ServerState::default());
         let root = root.to_path_buf();
         let server = Arc::new(server);
+        let in_flight = Arc::new(InFlight::default());
         let mut workers = Vec::new();
-        // tiny_http 内部按连接派发接收任务，但 `request.respond` 的响应写入发生在调用
-        // `recv_timeout` 的线程里——单 worker 时任何一次对端暂不读取的写入都会让整个
-        // 服务器队头阻塞。给接收循环 8 个 worker 作为并发加固（默认并发 6 页 × 每页
-        // ≤6 连接）；空闲 worker 在 100 ms 轮询里只做一次原子读。
-        for _ in 0..8 {
+        // 接收线程**只 recv + 派发**：响应写在每请求线程里，所以慢客户端无法把
+        // 接收循环堵住（旧 8 worker 模型的核心缺陷，见模块注释与回归测试）。
+        for _ in 0..RECV_WORKERS {
             let server = Arc::clone(&server);
             let state = Arc::clone(&state);
             let root = root.clone();
+            let in_flight = Arc::clone(&in_flight);
             workers.push(std::thread::spawn(move || loop {
                 if state.stop.load(Ordering::Relaxed) {
                     break;
                 }
                 match server.recv_timeout(std::time::Duration::from_millis(100)) {
-                    Ok(Some(request)) => handle(&root, &state, request),
+                    Ok(Some(request)) => {
+                        // 背压闸门：名额用尽时就地处理（慢但不丢请求）。
+                        if in_flight.try_acquire() {
+                            let root = root.clone();
+                            let state = Arc::clone(&state);
+                            let in_flight = Arc::clone(&in_flight);
+                            std::thread::spawn(move || {
+                                handle(&root, &state, request);
+                                in_flight.release();
+                            });
+                        } else {
+                            handle(&root, &state, request);
+                        }
+                    }
                     Ok(None) => continue,
                     Err(_) => break,
                 }
@@ -116,6 +195,7 @@ impl StaticServer {
             state,
             root,
             server,
+            in_flight,
             workers,
         })
     }
@@ -159,6 +239,14 @@ impl Drop for StaticServer {
         self.server.unblock();
         for worker in self.workers.drain(..) {
             let _ = worker.join();
+        }
+        // 接收线程已经停；等在处理的响应收尾。Drop 后立刻删产物目录/关 Chrome 的
+        // 场景里，这一步保证不会把「写了一半的响应」当成服务器故障。
+        // 用「短暂持锁读一次 + sleep」轮询而不是 `wait_timeout`：只关心最终归零，
+        // 不需要精确唤醒，省掉 PoisonError 的嵌套处理。
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while self.in_flight.active() > 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }
 }
@@ -437,6 +525,138 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_gets_all_succeed() {
+        // 回归背景：壳仓 quality.yml 的 /a/abduction/ 在 2 vCPU runner 上首波 6 个
+        // target 冷启动时出现 15–19 个在途未响应请求（含阻塞 CSS），文档停在
+        // readyState=interactive。并发压测要守住「服务器在所有请求上都必须回 200」，
+        // 否则任何并发调优都只是在掩盖服务器一侧的丢请求。
+        let dir = scratch_dir("concurrent");
+        std::fs::create_dir_all(dir.join("css")).expect("建目录");
+        let body: Vec<u8> = vec![b'x'; 64 * 1024];
+        std::fs::write(dir.join("css/big.css"), &body).expect("写大 css");
+        std::fs::write(dir.join("css/small.css"), b"a{}").expect("写小 css");
+        std::fs::write(dir.join("index.html"), b"<html></html>").expect("写 html");
+
+        let server = StaticServer::start(&dir, 0).expect("启动服务器");
+        let base = server.base_url();
+        let port = server.address.port();
+
+        // 24 个线程 × 3 个资源 = 72 个并发 GET，覆盖「同一批资源被多 target 同时拉取」。
+        let mut handles = Vec::new();
+        for index in 0..24 {
+            handles.push(std::thread::spawn(move || {
+                let resources = ["css/big.css", "css/small.css", "index.html"];
+                let resource = resources[index % resources.len()];
+                let status = raw_get_status(port, &format!("/{resource}"), None)
+                    .unwrap_or_else(|error| panic!("第 {index} 个并发 GET 失败：{error}"));
+                (resource, status)
+            }));
+        }
+        let mut failed = Vec::new();
+        for handle in handles {
+            let (resource, status) = handle.join().expect("并发线程不应 panic");
+            if status != 200 {
+                failed.push((resource, status));
+            }
+        }
+        assert!(
+            failed.is_empty(),
+            "并发 GET 必须全部 200；失败：{failed:?}（base {base}）"
+        );
+        assert_eq!(
+            server.respond_errors(),
+            0,
+            "写响应不应出现任何错误（respond_errors 必须为 0）"
+        );
+        let received = server.received();
+        assert_eq!(
+            received.get("/css/big.css"),
+            Some(&8),
+            "8 次大文件请求必须都到达服务器"
+        );
+        assert_eq!(
+            received.get("/css/small.css"),
+            Some(&8),
+            "8 次小文件请求必须都到达服务器"
+        );
+        assert_eq!(
+            received.get("/index.html"),
+            Some(&8),
+            "8 次页面请求必须都到达服务器"
+        );
+
+        drop(server);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stalled_reader_does_not_block_other_requests() {
+        // 头阻（head-of-line blocking）回归：tiny_http 的响应写在 `recv_timeout`
+        // 的调用线程里，对端不读响应体时 write 会阻塞。旧实现 8 个 worker 全部被
+        // 慢客户端占满后，别的连接上的请求会一直排队——正是「15–19 个在途未响应
+        // 请求、文档停在 interactive」的可疑形态。响应必须与接收解耦：任何慢客户端
+        // 只能拖住它自己那一个请求。
+        let dir = scratch_dir("stalled");
+        let big: Vec<u8> = vec![b'y'; 4 * 1024 * 1024];
+        std::fs::write(dir.join("big.css"), &big).expect("写大文件");
+        std::fs::write(dir.join("small.css"), b"a{}").expect("写小文件");
+
+        let server = StaticServer::start(&dir, 0).expect("启动服务器");
+        let port = server.address.port();
+
+        // 8 个「只读头、不读体」的连接把旧的 8 个 worker 全部钉住。
+        let mut stalled = Vec::new();
+        for _ in 0..8 {
+            let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).expect("连接");
+            std::net::TcpStream::set_read_timeout(&stream, Some(std::time::Duration::from_secs(5)))
+                .expect("设读超时");
+            write_get(&mut stream, "/big.css", None).expect("发大文件请求");
+            // 读到响应头即停：body 留在内核缓冲区里，把服务器的写端堵住。
+            let _ = read_headers(&mut stream).expect("读响应头");
+            stalled.push(stream);
+        }
+        // 给服务器一点时间进入「写大文件被阻塞」的状态。
+        std::thread::sleep(std::time::Duration::from_millis(300));
+
+        // 此时再发 16 个正常请求：它们必须在 10 s 内全部 200。
+        let mut handles = Vec::new();
+        for index in 0..16 {
+            handles.push(std::thread::spawn(move || {
+                let status = raw_get_status(port, "/small.css", None)
+                    .unwrap_or_else(|error| panic!("第 {index} 个正常 GET 失败：{error}"));
+                status
+            }));
+        }
+        let started = std::time::Instant::now();
+        let statuses: Vec<u16> = handles
+            .into_iter()
+            .map(|handle| handle.join().expect("正常 GET 线程不应 panic"))
+            .collect();
+        assert_eq!(
+            statuses,
+            vec![200u16; 16],
+            "慢客户端不得阻塞其它请求（耗时 {:?}）",
+            started.elapsed()
+        );
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "其它请求被头阻拖延超过 10 s"
+        );
+
+        // 放掉慢客户端，让服务器把被阻塞的写收尾（连接重置属于正常关闭）。
+        drop(stalled);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(
+            server.respond_errors(),
+            0,
+            "客户端主动断开（ConnectionReset）不计写失败"
+        );
+
+        drop(server);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn server_serves_range_and_rejects_traversal() {
         let dir = std::env::temp_dir().join(format!(
             "sepctl-server-{}-{}",
@@ -468,6 +688,86 @@ mod tests {
 
         drop(server);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 建一个带唯一后缀的临时目录（测试并行时不互相踩）。
+    fn scratch_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "sepctl-server-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|delta| delta.as_nanos())
+                .unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        dir
+    }
+
+    /// 用裸 TcpStream 发一个 HTTP/1.1 GET，返回状态码（只读响应头）。
+    fn raw_get_status(
+        port: u16,
+        path: &str,
+        headers: Option<&[(&str, &str)]>,
+    ) -> std::io::Result<u16> {
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))?;
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(30)))?;
+        stream.set_write_timeout(Some(std::time::Duration::from_secs(30)))?;
+        write_get(&mut stream, path, headers)?;
+        let (status, _) = read_headers(&mut stream)?;
+        Ok(status)
+    }
+
+    /// 写一条 `Connection: close` 的 GET。
+    fn write_get(
+        stream: &mut std::net::TcpStream,
+        path: &str,
+        headers: Option<&[(&str, &str)]>,
+    ) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut request =
+            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
+        if let Some(headers) = headers {
+            for (name, value) in headers {
+                request.push_str(&format!("{name}: {value}\r\n"));
+            }
+        }
+        request.push_str("\r\n");
+        stream.write_all(request.as_bytes())
+    }
+
+    /// 读到响应头结束（`\r\n\r\n`），返回状态码与其余已读字节。**不读取响应体**：
+    /// 慢读客户端测试要靠「不读体」把服务器的写端堵住。
+    fn read_headers(stream: &mut std::net::TcpStream) -> std::io::Result<(u16, Vec<u8>)> {
+        use std::io::Read;
+        let mut buffer = Vec::new();
+        let mut chunk = [0u8; 1024];
+        loop {
+            if let Some(position) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
+                let status = buffer[..position]
+                    .split(|byte| *byte == b'\n')
+                    .next()
+                    .and_then(|line| line.split(|byte| *byte == b' ').nth(1))
+                    .and_then(|code| std::str::from_utf8(code).ok())
+                    .and_then(|code| code.trim().parse::<u16>().ok())
+                    .unwrap_or(0);
+                return Ok((status, buffer));
+            }
+            let read = stream.read(&mut chunk)?;
+            if read == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "连接在响应头之前关闭",
+                ));
+            }
+            buffer.extend_from_slice(&chunk[..read]);
+            if buffer.len() > 256 * 1024 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "响应头异常过长",
+                ));
+            }
+        }
     }
 
     /// 借助 tiny_http 自己的客户端发一个 GET。

@@ -58,13 +58,13 @@ permissions:
   id-token: write
 jobs:
   deploy:
-    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3
     with:
       theme-path: themes/zola-sep
       args: --minify --check
 ```
 
-`@v2` 是主题仓的移动主版本标签（指向最新 2.x 发布提交）。工作流内部检出站点仓库与
+`@v3` 是主题仓的移动主版本标签（指向最新 3.x 发布提交）。工作流内部检出站点仓库与
 子模块、解析 Pages 地址、调用同仓自引用复合 action `$/.github/actions/site-build`
 （安装 Zola 0.23.6、Rust、Pagefind extended 并按 sha256 校验，再运行 `sepctl site build`），
 最后上传并部署 Pages。GitHub 仓库 **Settings → Pages → Source** 选 **GitHub Actions**。
@@ -140,7 +140,6 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].copy_code` | 布尔 | `true` | 代码块复制按钮 |
 | `[extra.sep].integrity` | 布尔 | `true` | 本地 CSS/JS 的 SRI |
 | `[extra.sep].pagefind` | 布尔 | `false` | Pagefind 搜索入口与弹窗 |
-| `[extra.sep].outline_level` | 布尔/整数/数组/字符串 | — | `outline` 的 1.x 兼容别名 |
 | `[extra.sep].i18n.<lang>` | 表 | — | 按语言覆盖界面文案（键须在词典中） |
 
 ## 文档与契约

@@ -15,9 +15,9 @@
    本组件**只做 key → 字面量**，不做任何判断、不读 config：
    一旦它开始读配置，它就变成第二个真源，E03/E04 也就失去意义。
 
-   不在本表里的三个键（见 theme_contract::KEY_ALLOWLIST 的理由）：
-     outline / outline_level —— 数组字面量无法从文本转回数组，仍由 base.html:69 提供；
-     i18n                    —— 是表不是标量，模板侧默认 `{}`，单列不算默认值。 #}
+   不在本表的非标量键（见 theme_contract::DEFAULTS_KEY_ALLOW 的理由）：
+     outline                 —— 数组字面量无法从文本转回数组，仍由 base.html 的大纲段提供；
+     i18n / site             —— 是表不是标量，模板侧默认 `{}`，单列不算默认值。 #}
 {% component sep.default(key: string) %}
 {%- if key == "preset" -%}
 {%- elif key == "nav_mode" -%}auto

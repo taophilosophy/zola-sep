@@ -1,8 +1,15 @@
 {% if doc_description %}<meta name="description" content="{{ doc_description }}">{% endif %}
 <link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
+{# 抓取策略：`[extra].noindex` 与构建器写入的 `[extra].stub`（仅标题、尚无正文的占位词条）
+   一律 noindex, follow——薄内容页不该进索引，但保留链接传递。404 由自身模板输出。 #}
+{% if fm.noindex or fm.stub %}<meta name="robots" content="noindex, follow">{% endif %}
 {% set trs = [] %}
 {% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
-{% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ <sep.href href={t.permalink} /> }}">
+{# 自引用 hreflang：只输出「其它语言」的 alternate 不构成完整的 hreflang 声明
+   （Google 的国际化指引要求每个语言版本都指回自己）。x-default 仍取默认语言版本。 #}
+{% set here_lang = lang | default(value=config.default_language) %}
+<link rel="alternate" hreflang="{{ here_lang }}" href="{{ current_url | default(value=config.base_url) }}">
+{% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl != here_lang %}<link rel="alternate" hreflang="{{ tl }}" href="{{ <sep.href href={t.permalink} /> }}">
 {% endif %}{% endfor %}
 {% set_global x_default = current_url | default(value=config.base_url) %}
 {% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl == config.default_language %}{% set_global x_default = t.permalink %}{% endif %}{% endfor %}

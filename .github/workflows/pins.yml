@@ -51,7 +51,7 @@ jobs:
               sha=${spec##*@}
               name=${spec%@*}
               label=$(echo "${line#*#}" | sed -E 's/^[[:space:]]+//; s/[^A-Za-z0-9._-].*$//; s/[[:space:]]+$//')
-              # 同仓注册物（如 deploy-pages.yml 内的 taophilosophy/zola-sep/.github/actions/...@v2）：
+              # 同仓注册物（如 deploy-pages.yml 内的 taophilosophy/zola-sep/.github/actions/...@v3）：
               # 它与调用方工作流来自同一标签、同一提交，SHA 钉版不增加任何边界；
               # 允许同仓 v* 标签引用，只核对标签存在。跨仓引用仍必须是 40 位 SHA。
               case "$name" in

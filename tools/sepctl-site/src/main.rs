@@ -691,15 +691,8 @@ fn display_author(name: &str) -> String {
     }
 }
 
-/// 把 "Mar 10, 2007" 这类英文日期按目标语言本地化；无法解析则原样返回。
-fn localize_date(value: &str, lang: &str, build: &BuildConfig) -> String {
-    if value.is_empty() {
-        return value.to_string();
-    }
-    let date_format = build.date_format(lang);
-    if date_format.is_empty() {
-        return value.to_string();
-    }
+/// 解析 "Mar 10, 2007" 这类英文日期为 `(月, 日, 年)`；无法解析返回 `None`。
+fn parse_pubinfo_date(value: &str) -> Option<(u32, u32, i32)> {
     let months = [
         ("january", 1),
         ("february", 2),
@@ -717,21 +710,65 @@ fn localize_date(value: &str, lang: &str, build: &BuildConfig) -> String {
     let cleaned = value.replace(',', " ");
     let parts: Vec<&str> = cleaned.split_whitespace().collect();
     if parts.len() < 3 {
-        return value.to_string();
+        return None;
     }
     let month = parts[0].to_lowercase();
     let month = months
         .iter()
         .find(|(name, _)| *name == month || name[..3] == month)
-        .map(|(_, n)| *n);
-    let day = parts[1].parse::<u32>().ok();
-    let year = parts[2].parse::<i32>().ok();
-    match (month, day, year) {
-        (Some(m), Some(d), Some(y)) => date_format
+        .map(|(_, n)| *n)?;
+    let day = parts[1].parse::<u32>().ok()?;
+    let year = parts[2].parse::<i32>().ok()?;
+    Some((month, day, year))
+}
+
+/// 机器可读日期（ISO 8601 `YYYY-MM-DD`）。
+///
+/// 结构化数据（JSON-LD 的 `datePublished`、Google Scholar 的 `citation_publication_date`）
+/// 只认机器格式；展示用的本地化文本仍由 `localize_date` 产出。两者必须分成两张表，
+/// 否则「2011年3月9日」会被当成日期值写进 JSON-LD（2026-12-25 线上实测的缺陷）。
+///
+/// 无法解析时返回空串（不猜）；输入本身已是 ISO 时原样保留（只做补零）。
+fn iso_date(value: &str) -> String {
+    if value.is_empty() {
+        return String::new();
+    }
+    if let Some((month, day, year)) = parse_pubinfo_date(value) {
+        return format!("{year:04}-{month:02}-{day:02}");
+    }
+    let trimmed = value.trim();
+    let date_part = trimmed.split(['T', ' ']).next().unwrap_or(trimmed);
+    let numbers: Vec<&str> = date_part.split(['-', '/']).collect();
+    if numbers.len() == 3
+        && numbers[0].len() == 4
+        && numbers
+            .iter()
+            .all(|part| part.chars().all(|c| c.is_ascii_digit()))
+    {
+        let month = numbers[1].parse::<u32>().ok();
+        let day = numbers[2].parse::<u32>().ok();
+        if let (Some(month), Some(day)) = (month, day) {
+            return format!("{}-{month:02}-{day:02}", numbers[0]);
+        }
+    }
+    String::new()
+}
+
+/// 把 "Mar 10, 2007" 这类英文日期按目标语言本地化；无法解析则原样返回。
+fn localize_date(value: &str, lang: &str, build: &BuildConfig) -> String {
+    if value.is_empty() {
+        return value.to_string();
+    }
+    let date_format = build.date_format(lang);
+    if date_format.is_empty() {
+        return value.to_string();
+    }
+    match parse_pubinfo_date(value) {
+        Some((m, d, y)) => date_format
             .replace("{year}", &format!("{y}"))
             .replace("{month}", &format!("{m}"))
             .replace("{day}", &format!("{d}")),
-        _ => value.to_string(),
+        None => value.to_string(),
     }
 }
 
@@ -954,6 +991,8 @@ fn walk_dir(
         let raw = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
         stats.bytes_in += raw.len() as u64;
         let (fm_title, body) = split_front_matter(raw);
+        // 骨架判定必须看剥 H1 之前的原始正文（见 body_is_stub 的注释）。
+        let original_body = body;
 
         let summary_title = summary.title.get(&normalize_path(&full_rel)).cloned();
         let raw_title = fm_title
@@ -991,6 +1030,7 @@ fn walk_dir(
             UpstreamAnchors::default()
         };
         let body = strip_leading_h1(body, &raw_title);
+        let stub = !is_readme && body_is_stub(original_body);
         let authors = ver.as_ref().map(|v| v.authors.as_slice()).unwrap_or(&[]);
         let body = strip_leading_meta(body, authors, lang);
         let body = clean_annotated_headings(body, lang);
@@ -1035,6 +1075,12 @@ fn walk_dir(
         if is_summary {
             s.push_str("hidden = true\n");
         }
+        // 占位骨架：按内容仓 `rules/01` 的约定，未翻译词条只有一行 H1（连空行都没有）。
+        // 这类页面在站上对读者是空的，且会让 1800+ 条薄页进入 sitemap；主题据 `stub`
+        // 输出 `noindex, follow`（head.html），保留链接传递但不索引。
+        if !is_readme && stub {
+            s.push_str("stub = true\n");
+        }
         if let Some(v) = &ver {
             if !v.authors.is_empty() {
                 let list = v
@@ -1048,18 +1094,33 @@ fn walk_dir(
             if !v.source_url.is_empty() || !v.sha256.is_empty() {
                 s.push_str("\n[extra.version]\n");
                 s.push_str(&format!("source_url = {}\n", toml_string(&v.source_url)));
+                // edition 是版本名（Winter 2025），不是日期，只做展示本地化。
                 s.push_str(&format!(
                     "edition = {}\n",
                     toml_string(&localize_date(&v.edition, lang, build))
                 ));
+                // 日期双写：展示文本（本地化）＋ 机器字段（ISO 8601）。
+                // 主题的 JSON-LD 与 citation meta 只读 `*_iso`（见 presets/sep-cn/page-meta.html）。
                 s.push_str(&format!(
                     "first_published = {}\n",
                     toml_string(&localize_date(&v.first_published, lang, build))
                 ));
+                if !iso_date(&v.first_published).is_empty() {
+                    s.push_str(&format!(
+                        "first_published_iso = {}\n",
+                        toml_string(&iso_date(&v.first_published))
+                    ));
+                }
                 s.push_str(&format!(
                     "substantive_revision = {}\n",
                     toml_string(&localize_date(&v.substantive_revision, lang, build))
                 ));
+                if !iso_date(&v.substantive_revision).is_empty() {
+                    s.push_str(&format!(
+                        "substantive_revision_iso = {}\n",
+                        toml_string(&iso_date(&v.substantive_revision))
+                    ));
+                }
                 s.push_str(&format!("sha256 = {}\n", toml_string(&v.sha256)));
             }
         }
@@ -1348,6 +1409,30 @@ fn first_h1(body: &str) -> Option<String> {
             .map(|t| t.trim().to_string())
             .filter(|t| !t.is_empty())
     })
+}
+
+/// 是否为「仅标题骨架」：除首个 H1 外没有任何正文行。
+///
+/// 内容仓 `rules/01` 规定未翻译词条就是只有一行 H1 的骨架（`zh/a/abduction.md`
+/// 全文 33 字节）。这类页面在站上对读者是空的；主题据 `[extra].stub` 输出
+/// `noindex, follow`，保留链接传递但不让 1800+ 条薄页进入索引。
+///
+/// 判据只看**原始正文**（剥 H1 与元信息之前）的实质行数：恰好一行 H1 即骨架。
+/// 比按文件大小猜更稳（一份完整词条也可能很短），也不会被转换阶段补出的锚点或
+/// 实体误导——那一步发生在剥 H1 之后。
+fn body_is_stub(body: &str) -> bool {
+    let mut substantive = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with("<!--") && line.ends_with("-->") {
+            continue;
+        }
+        substantive.push(line);
+    }
+    substantive.len() == 1 && substantive[0].starts_with("# ")
 }
 
 /// 标题比较键：去掉显式锚点 `{#id}` 与反斜杠转义。
@@ -3541,6 +3626,54 @@ fn normalize(path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn iso_date_formats_pubinfo_and_iso_inputs() {
+        // 上游 baseline 的 pubinfo 是 "Mar 10, 2002"；JSON-LD 只认 ISO。
+        assert_eq!(iso_date("Mar 10, 2002"), "2002-03-10");
+        assert_eq!(iso_date("Sep 9, 2011"), "2011-09-09");
+        assert_eq!(iso_date("Jul 1, 2026"), "2026-07-01");
+        // 已是 ISO 的输入补零后原样返回（带时间也可以）。
+        assert_eq!(iso_date("2023-1-5"), "2023-01-05");
+        assert_eq!(iso_date("2023-01-05T10:00:00Z"), "2023-01-05");
+        // 无法解析时绝不猜测。
+        assert_eq!(iso_date(""), "");
+        assert_eq!(iso_date("春季"), "");
+        assert_eq!(iso_date("unknown 2023"), "");
+    }
+
+    #[test]
+    fn localize_date_still_produces_display_text() {
+        let build = BuildConfig {
+            date_formats: HashMap::from([(
+                "zh".to_string(),
+                "{year}年{month}月{day}日".to_string(),
+            )]),
+            ..BuildConfig::default()
+        };
+        assert_eq!(localize_date("Mar 10, 2002", "zh", &build), "2002年3月10日");
+        // 展示文本与机器字段服务不同消费者，二者都不能消失。
+        assert_eq!(iso_date("Mar 10, 2002"), "2002-03-10");
+    }
+
+    #[test]
+    fn stub_is_exactly_one_heading() {
+        // 内容仓未译词条的真实形态：只有一行 H1。
+        assert!(body_is_stub("# 溯因 Abduction (Igor Douven)\n"));
+        assert!(body_is_stub("# 彼得·阿伯拉尔 Peter Abelard\n\n"));
+        // 任何实质正文（含二级标题、引用、脚注定义）都不是骨架。
+        assert!(!body_is_stub("# 标题\n\n正文第一段。\n"));
+        assert!(!body_is_stub("# 标题\n\n## 1. 小节\n"));
+        assert!(!body_is_stub(
+            "# 标题\n\n> *首次发表于 2023 年 1 月 11 日。*\n"
+        ));
+        assert!(!body_is_stub("# 标题\n\n[^note]: 脚注定义\n"));
+        // 空正文与多行 H1 都不是骨架（前者由构建器缺 H1 报错覆盖）。
+        assert!(!body_is_stub(""));
+        assert!(!body_is_stub("没有 H1 的一段话。\n"));
+        // 纯注释残留不算正文，仍按骨架处理。
+        assert!(body_is_stub("# 标题\n\n<!-- 待译 -->\n"));
+    }
 
     fn temp_out(name: &str) -> PathBuf {
         let root =

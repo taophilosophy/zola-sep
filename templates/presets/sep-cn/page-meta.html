@@ -2,10 +2,27 @@
    Zola 0.23.6 有 json_encode 过滤器，逐字段输出可避免手写 JSON 的引号错误。
    json_encode 不转义 <，标题/描述/作者里若含 </script> 会提前闭合脚本块；
    统一把 < 写成 JSON 的 \u003c，既保持 JSON 语义又阻断 HTML 解析。
-   仅在 [extra.sep].preset == "sep-cn" 时由 page.html 包含。 #}
+   仅在 [extra.sep].preset == "sep-cn" 时由 page.html 包含。
+
+   机器可读日期（2026-12-25 修复）：`first_published` / `substantive_revision` 由构建器
+   按站点 `date_formats` 本地化成「2011年3月9日」这类**展示用**文本；把它直接写进
+   schema.org 的 `datePublished` 与 `citation_publication_date` 违反 ISO 8601 约定
+   （Google Scholar 也只认机器格式）。构建器另写 `first_published_iso` /
+   `substantive_revision_iso`（`YYYY-MM-DD`），这里优先取机器字段，缺省时把
+   展示文本当兜底（独立使用主题、没有构建器的站点仍能输出原值）。
+
+   页面类型（2026-12-25 修复）：原先所有 page.html 页面一律输出 `ScholarlyArticle`，
+   目录页（summary、mu-lu-s）、术语表、人名表与进度页都被标成了学术文章，削弱结构化
+   数据的可信度。改为显式判定：`[extra].scholarly` 为真，或页面带 `[extra.version]`
+   （构建器只给 SEP 词条写这张表）。其余页面输出 `WebPage`；citation meta 仅学术页输出。 #}
 {% set page_lang = page.lang | default(value=config.default_language) %}
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"ScholarlyArticle","headline":{{ page.title | json_encode | replace(from="<", to="\\u003c") | safe }},"inLanguage":{{ page_lang | json_encode | replace(from="<", to="\\u003c") | safe }},"url":{{ (current_url | default(value=config.base_url)) | json_encode | replace(from="<", to="\\u003c") | safe }}{% if page.description %},"description":{{ page.description | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if page.extra?.authors is defined %},"author":[{% for author in page.extra.authors %}{"@type":"Person","name":{{ author | json_encode | replace(from="<", to="\\u003c") | safe }}}{% if not loop.last %},{% endif %}{% endfor %}]{% endif %}{% if page.extra?.version?.first_published is defined %},"datePublished":{{ page.extra.version.first_published | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if page.updated %},"dateModified":{{ page.updated | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}}</script>
-{# Google Scholar 抓取用的 citation meta；只在有对应字段时输出。 #}
-{% if page.extra?.authors is defined %}{% for author in page.extra.authors %}<meta name="citation_author" content="{{ author }}">{% endfor %}{% endif %}
-<meta name="citation_title" content="{{ page.title }}">
-{% if page.extra?.version?.first_published is defined %}<meta name="citation_publication_date" content="{{ page.extra.version.first_published }}">{% endif %}
+{% set academic = page.extra?.scholarly | default(value=(page.extra?.version is defined and page.extra.version is map)) %}
+{% set published_machine = page.extra?.version?.first_published_iso | default(value=page.extra?.version?.first_published) %}
+{% set modified_machine = page.updated | default(value=page.extra?.version?.substantive_revision_iso | default(value=page.extra?.version?.substantive_revision)) %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":{% if academic %}"ScholarlyArticle"{% else %}"WebPage"{% endif %},"headline":{{ page.title | json_encode | replace(from="<", to="\\u003c") | safe }},"inLanguage":{{ page_lang | json_encode | replace(from="<", to="\\u003c") | safe }},"url":{{ (current_url | default(value=config.base_url)) | json_encode | replace(from="<", to="\\u003c") | safe }}{% if page.description %},"description":{{ page.description | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if academic and page.extra?.authors is defined %},"author":[{% for author in page.extra.authors %}{"@type":"Person","name":{{ author | json_encode | replace(from="<", to="\\u003c") | safe }}}{% if not loop.last %},{% endif %}{% endfor %}]{% endif %}{% if academic and published_machine %},"datePublished":{{ published_machine | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}{% if modified_machine %},"dateModified":{{ modified_machine | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}}</script>
+{# Google Scholar 抓取用的 citation meta；只在学术页且有对应字段时输出。
+   `citation_publication_date` 的官方口径是 `YYYY/MM/DD`；机器字段为 ISO 时做一次转换，
+   非 ISO（独立站点的自由文本）原样输出，不猜测。 #}
+{% if academic and page.extra?.authors is defined %}{% for author in page.extra.authors %}<meta name="citation_author" content="{{ author }}">{% endfor %}{% endif %}
+{% if academic %}<meta name="citation_title" content="{{ page.title }}">{% endif %}
+{% if academic and published_machine %}<meta name="citation_publication_date" content="{% if published_machine is matching(pat='^[0-9]{4}-[0-9]{2}-[0-9]{2}') %}{{ published_machine | replace(from="-", to="/") }}{% else %}{{ published_machine }}{% endif %}">{% endif %}

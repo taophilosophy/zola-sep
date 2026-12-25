@@ -13,8 +13,8 @@ weight = 6
 | HTML | WHATWG HTML Living Standard 结构约束；每页单一 `main` 与合理标题层级 | `sepctl browser` 的 DOM/axe 门禁、`sepctl audit` |
 | 无障碍 | WCAG 2.2 AA 目标（对比度、键盘可达、焦点可见、跳过链接、reduced-motion、forced-colors） | 模板、`static/css/a11y.css`、axe/浏览器测试 |
 | 安全 | CSP Level 3 语义（meta 可表达部分：`default-src`/`script-src`/`style-src`…）；SRI sha384；外链 scheme 白名单与控制字符拒绝；不可信内容 fail-closed | `templates/partials/csp.html`、模板 `allowed_schemes`、fixtures |
-| 供应链 | GitHub Actions 全 40 位 SHA 钉版（pins 周核验）；Pagefind 资产 SHA-256 钉值；主题/字体/脚本许可清单；注册工作流/action 以移动主版本标签 `@v2` 钉版 | `.github/workflows`、`.github/actions/site-build`、`release.yml`、`THIRD-PARTY.lock` |
-| 版本与变更 | SemVer 2.0.0；Keep a Changelog 1.1.0；1.x/2.x 兼容层与 `MIGRATION-*.md` | `CHANGELOG.md`、`COMPATIBILITY.md`、`MIGRATION-*.md` |
+| 供应链 | GitHub Actions 全 40 位 SHA 钉版（pins 周核验）；Pagefind 资产 SHA-256 钉值；主题/字体/脚本许可清单；注册工作流/action 以移动主版本标签 `@v3` 钉版 | `.github/workflows`、`.github/actions/site-build`、`release.yml`、`THIRD-PARTY.lock` |
+| 版本与变更 | SemVer 2.0.0；Keep a Changelog 1.1.0；旧配置兼容读取与 `MIGRATION-*.md` | `CHANGELOG.md`、`COMPATIBILITY.md`、`MIGRATION-*.md` |
 | 开源与许可 | BSD-2-Clause；REUSE 元数据 | `LICENSE`、`REUSE.toml`、`NOTICE` |
 
 ## 已知边界

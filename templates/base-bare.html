@@ -1,9 +1,11 @@
 {# 无导航骨架：404 与不依赖 page/section 上下文的独立页使用。
    不渲染 header/sidebar/toc/search/footer，只保留文档结构、样式与主题脚本。 #}
 {%- set sep_cfg = config.extra.sep | default(value={}) -%}
-{# 默认值单点：见 partials/sep-defaults.html（include 单向，必须在这里捕获）。 #}
+{# 默认值单点：见 partials/sep-defaults.html（include 单向，必须在这里捕获）。
+   与 base.html 同一写法：默认值是字符串，`default(value=(… | trim == "true"))`
+   把它转成真布尔，避免再写一份字面量 true 变成第二真源。 #}
 {%- set integrity_default %}{{<sep.default key="integrity" />}}{% endset -%}
-{%- set integrity_attr_on = sep_cfg.integrity | default(value=true) -%}
+{%- set integrity_attr_on = sep_cfg.integrity | default(value=(integrity_default | trim == "true")) -%}
 <!DOCTYPE html>
 <html lang="{{ config.default_language }}" dir="{{ text_direction() }}" data-theme="light">
 <head>

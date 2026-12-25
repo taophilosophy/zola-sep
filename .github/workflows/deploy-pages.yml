@@ -8,7 +8,7 @@ name: Deploy a zola-sep site to GitHub Pages
 #     id-token: write
 #   jobs:
 #     deploy:
-#       uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+#       uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3
 #       with:
 #         theme-path: themes/zola-sep
 #         args: --minify --check

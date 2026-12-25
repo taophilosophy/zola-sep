@@ -1,7 +1,8 @@
 //! 站点产物检查（主题 `sepctl` 通用能力）：
 //!   * `eager-first-image`：每页正文第一张图 `loading=lazy` → `loading=eager`（幂等）；
 //!   * `smoke`：数据驱动的烟雾断言（`[[case]] path/contains/absent`）；
-//!   * `linkcheck`：渲染后 HTML 的站内链接与锚点检查（`zola check` 不覆盖的部分）。
+//!   * `linkcheck`：渲染后 HTML 的站内链接与锚点检查（`zola check` 不覆盖的部分）；
+//!   * `purge`：清理只供构建期 `load_data` 读取的数据文件（`toc.*.json` / `sidebar*.json`）。
 //!
 //! 全部逻辑在 core，cmd 只负责参数/输出/退出码。
 
@@ -93,6 +94,78 @@ fn collect_by_extension(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result
                 .is_some_and(|e| e == std::ffi::OsStr::new(ext))
         {
             out.push(path);
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// purge（构建期数据文件）
+// ---------------------------------------------------------------------------
+
+/// 判定文件名是否为"只给构建期读"的数据文件。
+///
+/// 主题的侧栏 TOC 走 `load_data`（`toc.json` / `toc.<lang>.json` /
+/// `toc.doc.<key>.<lang>.json` / `toc.catalog.<key>.<lang>.json` 以及 1.x 兼容的
+/// `sidebar*.json`）。`load_data` 的搜索路径包含站点 `content/` 与输出目录，
+/// 所以 `zola build` 会把这些 JSON **原样复制进 `public/`**；渲染完成后它们
+/// 对访客毫无用处，却会被 GitHub Pages 当成公开文件（实测 `toc.doc.a.zh.json`
+/// 单文件 58 KB、全站 115 个约 11 MB，线上均返回 200）。
+fn is_build_only_asset(name: &str) -> bool {
+    if !name.ends_with(".json") {
+        return false;
+    }
+    // `toc.json` 本身也以 `toc.` 开头，同一条件即覆盖全部形态。
+    name.starts_with("toc.") || name.starts_with("sidebar")
+}
+
+/// 删除 `root` 下全部构建期数据文件，返回被删的相对路径（`/` 分隔、排序、去重）。
+///
+/// 安全约束：
+/// * 只处理**普通文件**（`symlink_metadata` 判定）：遇到符号链接直接报错，
+///   既不跟随也不删除——产物中出现链接本身即异常，跟随可能把删除带出 `root`；
+/// * 遍历只进入真实目录，不越过 `root`；
+/// * 逐个 `remove_file`，不用 `remove_dir_all`（目录绝不在清理范围内）。
+pub fn purge_build_only_assets(root: &Path) -> Result<Vec<String>, String> {
+    if !root.is_dir() {
+        return Err(format!("缺少产物目录: {}", root.display()));
+    }
+    let mut removed = Vec::new();
+    purge_inner(root, root, &mut removed)?;
+    removed.sort_unstable();
+    removed.dedup();
+    Ok(removed)
+}
+
+fn purge_inner(root: &Path, dir: &Path, removed: &mut Vec<String>) -> Result<(), String> {
+    let entries = fs::read_dir(dir).map_err(|e| format!("读取目录失败 {}: {e}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("读取目录项失败 {}: {e}", dir.display()))?;
+        let path = entry.path();
+        let meta = fs::symlink_metadata(&path)
+            .map_err(|e| format!("stat 失败 {}: {e}", path.display()))?;
+        if meta.file_type().is_symlink() {
+            return Err(format!(
+                "产物含符号链接，拒绝清理（不跟随、不删除）: {}",
+                path.display()
+            ));
+        }
+        if meta.is_dir() {
+            purge_inner(root, &path, removed)?;
+        } else if meta.is_file() {
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if !is_build_only_asset(name) {
+                continue;
+            }
+            fs::remove_file(&path).map_err(|e| format!("删除失败 {}: {e}", path.display()))?;
+            let rel = path
+                .strip_prefix(root)
+                .map_err(|e| format!("路径不在产物目录内 {}: {e}", path.display()))?
+                .to_string_lossy()
+                .replace('\\', "/");
+            removed.push(rel);
         }
     }
     Ok(())
@@ -611,6 +684,93 @@ mod tests {
         assert!(fixed.contains("<img loading=\"eager\" src=\"a\">"));
         assert!(fixed.contains("<img loading=\"lazy\" src=\"b\">"));
         assert!(fixed.starts_with("<img loading=\"lazy\" src=\"top\">"));
+    }
+
+    #[test]
+    fn purge_removes_build_only_data_and_keeps_real_assets() {
+        let dir = std::env::temp_dir().join(format!(
+            "sepctl-purge-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let public = dir.join("public");
+        fs::create_dir_all(public.join("js")).expect("建产物目录");
+        for name in ["toc.zh.json", "toc.doc.a.zh.json", "sidebar.json"] {
+            fs::write(public.join(name), b"{}").expect("写数据文件");
+        }
+        fs::write(public.join("index.html"), "<p>x</p>").expect("写页面");
+        fs::write(public.join("js").join("theme.js"), "x").expect("写脚本");
+
+        let removed = purge_build_only_assets(&public).expect("清理产物");
+        assert_eq!(
+            removed,
+            vec![
+                "sidebar.json".to_string(),
+                "toc.doc.a.zh.json".to_string(),
+                "toc.zh.json".to_string(),
+            ]
+        );
+        for name in ["toc.zh.json", "toc.doc.a.zh.json", "sidebar.json"] {
+            assert!(!public.join(name).exists(), "{name} 应被删除");
+        }
+        assert!(public.join("index.html").is_file(), "HTML 不得被删");
+        assert!(public.join("js").join("theme.js").is_file(), "JS 不得被删");
+
+        // 子目录里的同类文件同样清理，相对路径保持 `/` 分隔。
+        fs::create_dir_all(public.join("en")).expect("建子目录");
+        fs::write(public.join("en").join("toc.catalog.a.zh.json"), b"{}").expect("写");
+        let removed = purge_build_only_assets(&public).expect("再清理");
+        assert_eq!(removed, vec!["en/toc.catalog.a.zh.json".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn purge_rejects_symlinks_without_following() {
+        let dir = std::env::temp_dir().join(format!(
+            "sepctl-purge-link-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let public = dir.join("public");
+        fs::create_dir_all(&public).expect("建产物目录");
+        fs::write(public.join("toc.zh.json"), b"{}").expect("写真数据文件");
+
+        // 造一个指向目录外的链接：既不能用它把删除带出 public，也不能删掉链接本身。
+        let outside = dir.join("outside");
+        fs::create_dir_all(&outside).expect("建外部目录");
+        let victim = outside.join("toc.outside.json");
+        fs::write(&victim, b"{}").expect("写外部文件");
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&victim, public.join("toc.link.json")).expect("建符号链接");
+            let error = purge_build_only_assets(&public).expect_err("符号链接必须被拒绝");
+            assert!(error.contains("符号链接"), "{error}");
+            assert!(victim.is_file(), "不得跟随链接删除目标文件");
+        }
+        #[cfg(windows)]
+        {
+            // Windows 上建符号链接需要开发者模式或管理员权限。有权限就覆盖“拒绝”分支；
+            // 没有权限时 `symlink` 直接失败，此时只保留下面“外部文件未被误删”的强约束。
+            if std::os::windows::fs::symlink_file(&victim, public.join("toc.link.json")).is_ok() {
+                let error = purge_build_only_assets(&public).expect_err("符号链接必须被拒绝");
+                assert!(error.contains("符号链接"), "{error}");
+            }
+        }
+        assert!(victim.is_file(), "目录外文件不得被删除");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn purge_on_missing_root_is_an_error() {
+        let missing = std::env::temp_dir().join("sepctl-purge-missing-does-not-exist");
+        assert!(purge_build_only_assets(&missing).is_err());
     }
 
     #[test]

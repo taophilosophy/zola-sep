@@ -20,13 +20,13 @@
 //!
 //! | 码 | 判据 |
 //! | --- | --- |
-//! | E01 | 模板读了 `[extra.sep]` 里没有声明的键（`outline_level` 是文档化别名，豁免） |
+//! | E01 | 模板读了 `[extra.sep]` 里没有声明的键（3.0 起 allowlist 为空） |
 //! | E02 | `[extra.sep]` 声明了但没有任何模板读取（死键，allowlist 初始为空） |
 //! | E03 | `sep-defaults.html` 的某个键与 `[extra.sep]` 的类型/字面量不一致 |
-//! | E04 | 两边的键集不相等（`i18n` 是表、`outline`/`outline_level` 是数组/别名，三者豁免） |
+//! | E04 | 两边的键集不相等（`i18n` 是表、`outline` 是数组，二者豁免） |
 //! | E05 | `sep.setting` 的 `fallback` 写死了字面量，或引用了与 `key` 不匹配的默认值变量 |
 //! | E06 | `[extra.sep]` 出现 schema 白名单外的键（防 `pagefnd` 这类拼错） |
-//! | E07 | README 配置表的键集 ≠ `[extra.sep]` 键集（`outline_level` 作为别名豁免） |
+//! | E07 | README 配置表的键集 ≠ `[extra.sep]` 键集（3.0 起 allowlist 为空） |
 //! | E08 | 出现动态键 `sep_cfg[expr]` / `config.extra.sep[expr]`，无法静态校验 |
 //! | E09 | README 配置表的默认值列与 `theme.toml` 不一致 |
 //! | E10 | 演示 `zola.toml` 的 `[extra.sep]` 出现 schema 白名单外的键 |
@@ -53,7 +53,6 @@ pub const SCHEMA_KEYS: &[&str] = &[
     "nav_mode",
     "toc_per_doc",
     "outline",
-    "outline_level",
     "sidebar",
     "aside",
     "site_title",
@@ -80,19 +79,21 @@ pub const SCHEMA_KEYS: &[&str] = &[
 
 /// E01 的豁免：模板读了、但 `theme.toml` 故意不设默认的键。
 ///
-/// `outline_level` 是 `outline` 的 1.x 别名（2.0 起只保留 `outline`），
-/// 模板仍接受它以便老站点平滑迁移，但它不该有独立默认值（有了就会和 `outline` 打架）。
-pub const READ_ALLOW: &[&str] = &["outline_level"];
+/// 3.0 起 `outline_level` 已从模板与 schema 移除（1.x/2.x 的旧别名不再接受），
+/// 因此这里没有需要豁免的键；保留常量是为了不改动校验函数的形状。
+pub const READ_ALLOW: &[&str] = &[];
 
 /// E04 的豁免：不参与"键集必须相等"比较的键。
 ///
 /// * `i18n` 是**表**不是标量，模板侧默认是 `{}`，与"字面量"不可比；
-/// * `outline` / `outline_level` 是数组/别名，文本无法回转数组，仍在 base.html
-///   以字面量 `[2, 3]` 提供（单点但不在 sep-defaults.html 里）。
-pub const DEFAULTS_KEY_ALLOW: &[&str] = &["i18n", "site", "outline", "outline_level"];
+/// * `outline` 是数组，文本无法回转数组，仍在 base.html 以字面量 `[2, 3]` 提供
+///   （单点但不在 sep-defaults.html 里）。
+pub const DEFAULTS_KEY_ALLOW: &[&str] = &["i18n", "site", "outline"];
 
 /// E07 的豁免：README 里允许出现、但不属于 `[extra.sep]` 的条目。
-pub const README_ALLOW: &[&str] = &["outline_level"];
+///
+/// 3.0 起 README 不再列 `outline_level`（该键已移除），故为空。
+pub const README_ALLOW: &[&str] = &[];
 
 /// E08 的登记表：允许出现动态键访问的位置（文件相对 `templates/` 的 posix 路径）。
 ///
@@ -1086,14 +1087,12 @@ mod tests {
 | `[extra.sep].math` | 布尔 | `false` | x |
 | `[extra.sep].nav_mode` | 字符串 | `\"auto\"` | x |
 | `[extra.sep].outline` | 数组 | `[2, 3]` | x |
-| `[extra.sep].outline_level` | 别名 | — | x |
 | `[extra.sep].i18n.<lang>` | 表 | — | x |
 ";
         let map = parse_readme_defaults(text);
         assert_eq!(map["math"], Literal::Bool(false));
         assert_eq!(map["nav_mode"], Literal::Str("auto".to_string()));
         assert!(!map.contains_key("outline"));
-        assert!(!map.contains_key("outline_level"));
         assert!(!map.contains_key("i18n"));
     }
 
@@ -1102,18 +1101,22 @@ mod tests {
         let text = "\
 | `[extra.sep].sidebar` | 布尔 | `true` | x |
 | `[extra.sep].i18n.<lang>` | 表 | — | x |
-| `[extra.sep].outline_level` | 布尔/整数 | — | x |
 | `brand` | 本地化表 | — | 不是 [extra.sep] 的行 |
 ";
         let keys = parse_readme_keys(text);
         assert_eq!(
             keys.into_iter().collect::<Vec<_>>(),
-            vec![
-                "i18n".to_string(),
-                "outline_level".to_string(),
-                "sidebar".to_string()
-            ]
+            vec!["i18n".to_string(), "sidebar".to_string()]
         );
+    }
+
+    /// 3.0：移除的旧别名 `outline_level` 不得再出现在 schema 或 README 豁免里。
+    #[test]
+    fn removed_outline_level_is_not_accepted() {
+        assert!(!SCHEMA_KEYS.contains(&"outline_level"));
+        assert!(!READ_ALLOW.contains(&"outline_level"));
+        assert!(!DEFAULTS_KEY_ALLOW.contains(&"outline_level"));
+        assert!(!README_ALLOW.contains(&"outline_level"));
     }
 
     /// 取第一个组件单元。

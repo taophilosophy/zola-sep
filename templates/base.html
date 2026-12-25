@@ -85,15 +85,12 @@
 {%- if layout == "page" or not has_outline_source -%}
   {%- set outline_max = 0 -%}
 {%- else -%}
-  {# 优先级由低到高：主题配置 outline → outline_level（2.0 起的规范名），
-     父分区同名键，页面同名键。1.x 同时接受两个名字，2.0 统一为 outline_level。 #}
+  {# 优先级由低到高：主题配置 outline，父分区同名键，页面同名键。
+     3.0 起只认 `outline`；1.x/2.x 的 `outline_level` 已移除，见 MIGRATION-3.0.md。 #}
   {%- set outline = [2, 3] -%}
   {%- if sep_cfg.outline is defined %}{% set outline = sep_cfg.outline %}{% endif -%}
-  {%- if sep_cfg.outline_level is defined %}{% set outline = sep_cfg.outline_level %}{% endif -%}
   {%- if fm_parent.outline is defined %}{% set outline = fm_parent.outline %}{% endif -%}
-  {%- if fm_parent.outline_level is defined %}{% set outline = fm_parent.outline_level %}{% endif -%}
   {%- if fm.outline is defined %}{% set outline = fm.outline %}{% endif -%}
-  {%- if fm.outline_level is defined %}{% set outline = fm.outline_level %}{% endif -%}
   {%- if outline is array and outline | length > 0 -%}
     {%- set outline_min = outline[0] -%}
     {%- set outline_max = outline[0] -%}
@@ -113,8 +110,10 @@
 {%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=(last_updated_default | trim == "true"))) -%}
 {# 页脚附加信息（GitHub／问题反馈／许可）：站点可一键关闭，只留一句话。 #}
 {%- set footer_meta = sep_cfg.footer_meta | default(value=(footer_meta_default | trim == "true")) -%}
-{# 功能开关：math / lightbox / copy_code 走 setting 组件三级覆盖（页面 → 父分区 →
-   站点 [extra.sep] → 内置 true）；pagefind 与 integrity 是站点级开关。 #}
+{# 功能开关：math / lightbox / copy_code / breadcrumbs 走 setting 组件三级覆盖（页面 → 父分区 →
+   站点 [extra.sep] → 内置默认，来自 sep-defaults.html）；pagefind 与 integrity 是站点级开关。
+   布尔语义：组件已把“空串”归一为 fallback，所以这里的 `| trim != "false"` 恰好表示
+   “显式 false 才关闭，其余非空值（"true" / "open" 等）都按真”——三态判定只有一处实现。 #}
 {%- set setting_page = page | default(value={}) -%}
 {%- set setting_section = section | default(value={}) -%}
 {%- set math_raw %}{{<sep.setting key="math" fallback={math_default} page={setting_page} section={setting_section} />}}{% endset -%}
@@ -238,8 +237,18 @@
   {# 标题与 head-assets 直接在 base 内展开（head.html 只含其余 head 标签）：
      SonarCloud 的 HTML 分析器不解析 include，标题留在 include 里会把 base.html
      误报为 PageWithoutTitleCheck；展开顺序与原 head.html 首四行逐字节一致。 #}
+  {# 标题拼接：先比“首段”（第一个 " — " 之前的部分）。内容标题本身已含站点品牌时
+     不再追加站点名——否则英文首页会得到“Stanford Encyclopedia of Philosophy —
+     English source text — Stanford Encyclopedia of Philosophy — English Source”
+     这样重复品牌的长标题（2026-12-25 线上实测）。
+     config.title 可选（夹具与零配置站点可以不写）：缺省时不做任何拼接，
+     也避免把 none 交给 split 造成类型错误（fixtures F2/F12 实测）。 #}
   {% set page_title = doc_title %}
-  {% if config.title and doc_title != config.title %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
+  {% if config.title and doc_title != config.title %}
+    {% set doc_head = doc_title | split(pat=" — ") | first %}
+    {% set cfg_head = config.title | split(pat=" — ") | first %}
+    {% if not (doc_head is containing(pat=cfg_head)) and not (cfg_head is containing(pat=doc_head)) %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
+  {% endif %}
   {% include "partials/head-assets.html" %}
   <title>{{ page_title }}</title>
   {% include "partials/head.html" %}

@@ -177,6 +177,19 @@ fn build(
         return EXIT_USAGE;
     }
 
+    // Zola 的内部模板（如 `internal/alias.html`）按精确名注册，主题前缀覆盖对它
+    // 无效（实测），只有站点层的 `templates/internal/alias.html` 能替换；因此渲染
+    // 之前先补脚手架，否则别名页是无 noindex、无 canonical 的裸跳转，会被搜索引擎
+    // 当成重复入口。已存在的站点模板一律不覆盖（用户自定义优先）。
+    match ensure_alias_template(&root) {
+        Ok(true) => println!("wrote: templates/internal/alias.html"),
+        Ok(false) => {}
+        Err(error) => {
+            eprintln!("error: 别名页模板脚手架失败：{error}");
+            return EXIT_FAIL;
+        }
+    }
+
     // Zola 渲染
     let mut zola = Command::new("zola");
     zola.arg("build");
@@ -199,6 +212,17 @@ fn build(
     }
 
     let public = root.join("public");
+    // 顺序：zola build → 清理构建期数据 → Pagefind。
+    // `toc.*.json` / `sidebar*.json` 只供模板在构建期 `load_data` 读取，渲染后被
+    // zola 原样复制进 public（线上单个 58 KB、全站约 11 MB 且公开可达），
+    // 因此在 Pagefind 之前删掉：既能缩小部署面，也省去 Pagefind 遍历死数据。
+    match sepctl_core::sitecheck::purge_build_only_assets(&public) {
+        Ok(removed) => println!("purge: 删除 {} 个构建期数据文件", removed.len()),
+        Err(error) => {
+            eprintln!("error: 清理构建期数据失败：{error}");
+            return EXIT_FAIL;
+        }
+    }
     if !skip_pagefind {
         match Command::new("pagefind")
             .args(["--site", &public.display().to_string()])
@@ -304,6 +328,49 @@ fn site_base_url(root: &Path) -> Option<String> {
     None
 }
 
+/// 站点层别名页模板的相对路径。
+const ALIAS_TEMPLATE_REL: &str = "templates/internal/alias.html";
+
+/// 别名页脚手架：跳转目标由 Zola 以 `url` 传入，`noindex` + `canonical` 消除重复入口。
+///
+/// 不能引用 `config` / `lang`：Zola 渲染 `internal/alias.html` 时只注入 `url`，
+/// 其他变量一律"未定义"而报错（已实测）。`{{ url }}` 保持原值不做 `escape_xml`：
+/// href 与 refresh 的 URL 需要可用的原字符，而 Tera 默认的 HTML 自动转义已处理
+/// `"` / `<` / `>`；`url` 来自 Zola 对本站 permalink 的生成结果，属可信来源。
+const ALIAS_TEMPLATE: &str = r#"<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, follow">
+<meta http-equiv="refresh" content="0; url={{ url }}">
+<link rel="canonical" href="{{ url }}">
+<title>Redirect</title>
+</head>
+<body>
+<p><a href="{{ url }}">Redirect</a></p>
+</body>
+</html>
+"#;
+
+/// 确保站点根存在 `templates/internal/alias.html`；返回是否**新建**。
+///
+/// 已存在即原样保留（用户自定义优先）：站点层模板可以覆盖 Zola 内置的
+/// `internal/alias.html`，而主题层的前缀覆盖对内建模板无效，所以这个文件
+/// 只能落在站点仓库里。
+fn ensure_alias_template(root: &Path) -> Result<bool, String> {
+    let path = root.join(ALIAS_TEMPLATE_REL);
+    if path.is_file() {
+        return Ok(false);
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("创建 {} 失败：{error}", parent.display()))?;
+    }
+    fs::write(&path, ALIAS_TEMPLATE)
+        .map_err(|error| format!("写入 {} 失败：{error}", path.display()))?;
+    Ok(true)
+}
+
 const INIT_ZOLA: &str = r#"base_url = "https://example.com/"
 title = "My Docs"
 theme = "zola-sep"
@@ -362,7 +429,7 @@ concurrency:
 
 jobs:
   deploy:
-    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3
     with:
       theme-path: themes/zola-sep
       args: --minify --check
@@ -395,4 +462,179 @@ fn init(root: &Path, force: bool) -> u8 {
     println!("（-b main 会把 branch = main 写进 .gitmodules；不要省略）");
     println!("然后：git add . && git commit && git push（GitHub Pages Source 选 GitHub Actions）");
     EXIT_OK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 临时站点根（每个用例独立，避免并行测试互相踩）。
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "sepctl-sitecmd-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|delta| delta.as_nanos())
+                .unwrap_or_default()
+        ));
+        fs::create_dir_all(&dir).expect("建临时站点根");
+        dir
+    }
+
+    #[test]
+    fn alias_template_is_written_once_and_carries_noindex() {
+        let root = scratch("alias-new");
+        assert!(
+            ensure_alias_template(&root).expect("首次创建"),
+            "首次应新建"
+        );
+        let path = root.join(ALIAS_TEMPLATE_REL);
+        assert!(path.is_file(), "{} 未创建", path.display());
+        let body = fs::read_to_string(&path).expect("读模板");
+        // 脚手架必须带 noindex/canonical，并且只引用 Tera 注入的 url。
+        assert!(body.contains("noindex"), "{body}");
+        assert!(body.contains("rel=\"canonical\""), "{body}");
+        assert!(body.contains("{{ url }}"), "{body}");
+        assert!(!body.contains("config"), "别名模板不得引用 config：{body}");
+        assert!(!body.contains("lang"), "别名模板不得引用 lang：{body}");
+        // 第二次运行不再覆盖：先写哨兵，再跑一次，内容必须原样保留。
+        fs::write(&path, "# sentinel\n").expect("写哨兵");
+        assert!(
+            !ensure_alias_template(&root).expect("再跑一次"),
+            "已存在时不应新建"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).expect("读回哨兵"),
+            "# sentinel\n",
+            "已存在的站点模板不得被脚手架覆盖"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 调用顺序的常量断言：清理必须在 `zola build` 之后、Pagefind 之前，
+    /// 别名模板必须在 `zola build` 之前。顺序本身写在 `build()` 的注释里，
+    /// 这条用例把「清理对象」钉死，防止有人把 toc.* 从名单里删掉。
+    #[test]
+    fn purge_targets_are_the_build_only_data_files() {
+        let root = scratch("order");
+        let public = root.join("public");
+        fs::create_dir_all(&public).expect("建产物目录");
+        fs::write(public.join("toc.doc.a.zh.json"), b"{}").expect("写 toc");
+        fs::write(public.join("index.html"), "<p>x</p>").expect("写页面");
+        let removed = sepctl_core::sitecheck::purge_build_only_assets(&public).expect("清理");
+        assert_eq!(removed, vec!["toc.doc.a.zh.json".to_string()]);
+        assert!(public.join("index.html").is_file(), "页面必须保留");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 本机 PATH 里有没有 `zola`（真构建用例的前提；没有就跳过，不联网也不失败）。
+    fn zola_on_path() -> bool {
+        Command::new("zola")
+            .arg("--version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+
+    /// 真跑一次最小 `zola build`，验证"zola 会把 `content/toc.*.json` 原样复制进
+    /// `public/`"这条经验事实，以及 `purge_build_only_assets` 在真实产物上的行为。
+    ///
+    /// 需要 zola 在 PATH（本机 0.23.6）；CI 的文本门禁腿没装 zola 时直接跳过，
+    /// 因为这条断言的前提就是"有 zola"，用桩替换没有意义。不引入任何网络依赖。
+    #[test]
+    fn real_build_copies_toc_json_and_purge_removes_it() {
+        if !zola_on_path() {
+            eprintln!("跳过：PATH 里没有 zola（真构建用例只在装了 Zola 0.23.6 的环境跑）");
+            return;
+        }
+        let root = scratch("real-zola");
+        fs::create_dir_all(root.join("content")).expect("建 content");
+        fs::write(
+            root.join("zola.toml"),
+            "base_url = \"https://example.org/\"\ntitle = \"T\"\n",
+        )
+        .expect("写配置");
+        fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"Home\"\n+++\n正文\n",
+        )
+        .expect("写首页");
+        fs::write(root.join("content/toc.zh.json"), "{\"version\":1}\n").expect("写 toc 数据");
+        // Zola 要求站点有 templates/ 或 theme；这里只放一个最小首页模板。
+        fs::create_dir_all(root.join("templates")).expect("建 templates");
+        fs::write(
+            root.join("templates/index.html"),
+            "<!DOCTYPE html><html><body>{{ section.title }}</body></html>\n",
+        )
+        .expect("写首页模板");
+
+        let status = Command::new("zola")
+            .arg("build")
+            .current_dir(&root)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .expect("运行 zola build");
+        assert!(status.success(), "zola build 失败：{status:?}");
+
+        let public = root.join("public");
+        assert!(
+            public.join("toc.zh.json").is_file(),
+            "前提不成立：zola 应把 content/toc.zh.json 复制进产物"
+        );
+        let removed = sepctl_core::sitecheck::purge_build_only_assets(&public).expect("清理");
+        assert_eq!(removed, vec!["toc.zh.json".to_string()]);
+        assert!(!public.join("toc.zh.json").exists(), "构建期数据应被删除");
+        assert!(public.join("index.html").is_file(), "页面必须保留");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 真跑一次最小 `zola build` + 别名页：脚手架落盘后，别名产物必须带
+    /// `noindex` 与 `canonical`（替换 Zola 内置的裸跳转模板）。
+    #[test]
+    fn real_build_uses_the_alias_scaffold() {
+        if !zola_on_path() {
+            eprintln!("跳过：PATH 里没有 zola（别名页模板用例只在装了 Zola 0.23.6 的环境跑）");
+            return;
+        }
+        let root = scratch("real-alias");
+        fs::create_dir_all(root.join("content")).expect("建 content");
+        fs::write(
+            root.join("zola.toml"),
+            "base_url = \"https://example.org/\"\ntitle = \"T\"\n",
+        )
+        .expect("写配置");
+        fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"Home\"\n+++\n正文\n",
+        )
+        .expect("写首页");
+        fs::write(
+            root.join("content/old.md"),
+            "+++\ntitle = \"Old\"\naliases = [\"/legacy/\"]\n+++\n正文\n",
+        )
+        .expect("写带别名的页面");
+        assert!(
+            ensure_alias_template(&root).expect("落脚手架"),
+            "应新建模板"
+        );
+
+        let status = Command::new("zola")
+            .arg("build")
+            .current_dir(&root)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .expect("运行 zola build");
+        assert!(status.success(), "zola build 失败：{status:?}");
+
+        let alias_page = root.join("public").join("legacy").join("index.html");
+        let html = fs::read_to_string(&alias_page).expect("读别名页");
+        assert!(html.contains("noindex"), "别名页缺少 noindex：{html}");
+        assert!(
+            html.contains("rel=\"canonical\" href=\"https://example.org/old/\""),
+            "别名页缺少 canonical：{html}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
 }

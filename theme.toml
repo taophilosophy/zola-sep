@@ -35,8 +35,7 @@ toc_per_doc = true
 # 页内大纲级别：false、单个层级（2–6）、[min, max] 或 "deep"（2–6）。
 # 逐页可在页面 [extra] 用 outline 覆盖。
 outline = [2, 3]
-# 2.0 起的规范名；1.x 同时接受 outline 与 outline_level（同名时 outline 优先）。
-# outline_level = [2, 3]
+# 3.0 起只认 outline；1.x/2.x 的 outline_level 已移除，见 MIGRATION-3.0.md。
 # 全站关闭左栏目录；逐页 [extra].sidebar = false 关闭单页。
 sidebar = true
 # 右栏页内大纲；"left" 放到正文左侧，false 关闭。逐页 [extra].aside 覆盖。
@@ -99,7 +98,7 @@ csp_extra = ""
 csp = false
 
 # 界面文案覆盖（键集声明） ------------------------------------------------------
-# 这里是**空表**：不写任何默认文案，只把「i18n 是 [extra.sep] 的一个键」显式声明出来，
+# 这里是**空表**：不写任何默认文案，只把“i18n 是 [extra.sep] 的一个键”显式声明出来，
 # 让 `sepctl theme-contract` 的键集比对能闭合（否则模板读 i18n、theme.toml 却没声明，
 # E01 会报"读了未声明的键"）。站点按语言覆盖时写：
 #   [extra.sep.i18n.zh]

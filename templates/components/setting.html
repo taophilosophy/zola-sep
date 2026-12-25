@@ -1,7 +1,14 @@
 {# 三级设置解析（对齐 zola-vitepress-theme 的 setting 组件）：
    页面 [extra] → 最近父分区的 [extra] → 站点 [extra.sep] → 调用方 fallback。
    组件是卫生上下文，调用方显式传 page/section；布尔值以 true/false 文本返回，
-   调用方用 `| trim != "false"` 转回布尔。 #}
+   调用方用 `| trim != "false"` 转回布尔。
+
+   布尔语义（2026-12-25 明确为三态，只在组件这一处实现，调用方不再各写一套）：
+   * `""`（键写了但空串，TOML 合法却无意义）——按**未设置**处理，回落到 fallback；
+   * `"false"` / 布尔 false —— 假；
+   * `"true"` 与其它非空值（如 `"open"`）—— 真。
+   这样调用方的 `| trim != "false"` 恰好等价于上述三态；若不在这里归一，空串会被
+   判成真，与"空串应该回落到 fallback"的约定相反。 #}
 {% component sep.setting(key: string, fallback: string = "", @config, @lang, @page = {}, @section = {}) %}
 {%- set setting_value = fallback -%}
 {%- set parent_section = section -%}
@@ -16,6 +23,9 @@
   {%- set setting_value = parent_section.extra[key] -%}
 {%- elif config.extra.sep is defined and config.extra.sep[key] is defined -%}
   {%- set setting_value = config.extra.sep[key] -%}
+{%- endif -%}
+{%- if setting_value is string and setting_value | trim == "" -%}
+  {%- set setting_value = fallback -%}
 {%- endif -%}
 {{- setting_value -}}
 {% endcomponent %}

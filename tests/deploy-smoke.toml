@@ -12,8 +12,12 @@ contains = [
   "giallo-light.css",
   "sep-footer-license",
   "href=\"https://taophilosophy.github.io/zola-sep/docs/\"",
+  "hreflang=\"zh\"",
 ]
-absent = ["googletagmanager", "<script>"]
+# 构建期 TOC 数据（toc.zh.json 等）只供 load_data 读取，不随站点发布。
+# zola.toml 的 ignored_content（`**/toc.*.json`）已在 zola build 阶段抑制复制，
+# sepctl site build 渲染后还会再清理一次（双保险）；这里只断言页面不引用它们。
+absent = ["googletagmanager", "<script>", "toc.zh.json"]
 
 [[case]]
 path = "demo/"
@@ -33,7 +37,15 @@ contains = [
   "aria-live=\"polite\"",
   "application/ld+json",
   "\"@type\":\"ScholarlyArticle\"",
+  "datePublished",
+  "citation_publication_date",
 ]
+
+# 非词条页不得冒充学术文章：普通页面输出 WebPage，且没有词条专属的学术出版日期。
+[[case]]
+path = "demo/about/"
+contains = ["\"@type\":\"WebPage\""]
+absent = ["\"@type\":\"ScholarlyArticle\"", "citation_publication_date", "datePublished"]
 
 [[case]]
 path = "demo/components/"
@@ -42,6 +54,11 @@ contains = ["markdown-alert-note", "sep-badge"]
 [[case]]
 path = "demo/math/"
 contains = ["sep-math"]
+
+# 逐页 outline = false 必须真的关掉右栏大纲：产物里连 sep-toc 类名都不该出现。
+[[case]]
+path = "demo/switches/"
+absent = ["sep-toc"]
 
 [[case]]
 path = "generic/intro/"

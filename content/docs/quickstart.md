@@ -35,7 +35,7 @@ cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl --
 
 - `zola.toml`：`base_url`、`title`、`theme = "zola-sep"`、常用 Markdown 设置；
 - `.github/workflows/pages.yml`：薄调用主题仓注册的可复用工作流
-  `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2`（内部检出站点与子模块、
+  `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3`（内部检出站点与子模块、
   解析 Pages 地址、调用同仓自引用复合 action `$/.github/actions/site-build`
   构建，再上传与部署 Pages）。生成的工作流顶层带 `pages: write` 与 `id-token: write`——
   调用方 `permissions` 是被调工作流权限的上限，缺任一项部署会失败。

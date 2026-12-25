@@ -11,12 +11,12 @@ action**，站点仓库只保留薄调用工作流。不使用手工脚本或本
 
 | 注册物 | 引用 | 作用 |
 | ---- | ---- | ---- |
-| 可复用工作流 | `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2` | checkout 站点与子模块、可选子模块指针同步、解析 Pages 地址、构建、预算、门禁、上传并部署 Pages |
-| 复合 action | `taophilosophy/zola-sep/.github/actions/site-build@v2` | 安装 Zola `0.23.6`、Rust、Pagefind extended（sha256 校验）并运行 `sepctl site build` |
-| Pagefind 安装 action | `taophilosophy/zola-sep/.github/actions/install-pagefind@v2` | 下载、sha256 校验并安装 `pagefind_extended` |
+| 可复用工作流 | `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3` | checkout 站点与子模块、可选子模块指针同步、解析 Pages 地址、构建、预算、门禁、上传并部署 Pages |
+| 复合 action | `taophilosophy/zola-sep/.github/actions/site-build@v3` | 安装 Zola `0.23.6`、Rust、Pagefind extended（sha256 校验）并运行 `sepctl site build` |
+| Pagefind 安装 action | `taophilosophy/zola-sep/.github/actions/install-pagefind@v3` | 下载、sha256 校验并安装 `pagefind_extended` |
 
-`@v2` 是主题仓的**移动主版本标签**（指向最新 2.x 发布提交），由仓库的 Release 工作流
-在发布时维护；升级到新的 2.x 版本无需改站点工作流，不要写 `@main`（分支会漂移）。
+`@v3` 是主题仓的**移动主版本标签**（指向最新 3.x 发布提交），由仓库的 Release 工作流
+在发布时维护；升级到新的 3.x 版本无需改站点工作流，不要写 `@main`（分支会漂移）。
 引用的第三方 action 一律钉 40 位 SHA。
 
 ## 站点工作流（薄调用）
@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   deploy:
-    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3
     with:
       theme-path: themes/zola-sep
       args: --minify --check
@@ -109,7 +109,12 @@ git submodule add -b main https://github.com/taophilosophy/zola-sep themes/zola-
   失败即红；不存在则跳过。站点把项目专属检查放这里，例如体积预算与内容渲染残留扫描。
 - **体积预算**：`site-budgets` 非空时运行
   `sepctl site-metrics --public public --theme <theme-path> --budgets <file>`
-  （读取刚构建出的 `public/`）。
+  （读取刚构建出的 `public/`；指标写 `reports/metrics.json` 而非 `public/`，避免公开内部数据）。
+- **产物清洁与别名页**：`site build` 在 `zola build` 之后、Pagefind 之前删除产物里的
+  `toc.*.json` / `sidebar*.json`（只服务构建期 `load_data`，不得发布），并在站点缺少
+  `templates/internal/alias.html` 时写入带 `noindex, follow` 与 `canonical` 的跳转脚手架
+  （已存在则不覆盖）。`zola.toml` 同时应写
+  `ignored_content = ["**/toc.*.json", "**/sidebar*.json"]`（`**/` 不能省，Zola 按完整路径匹配）。
 
 ## 定时子模块同步
 
@@ -126,7 +131,7 @@ on:
 
 jobs:
   deploy:
-    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2
+    uses: taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3
     with:
       sync-submodules: true
       poll-window: "320"

@@ -31,7 +31,8 @@ Markdown 页仍会生成页面，只是不进入目录。
 
 源目录是 `docs/zh`（默认语言）与 `docs/en`（英文镜像），`README.md`、`SUMMARY.md`、
 `html/`、`images/` 等按其约定放置。`preset = "sep-cn"` 启用词条语义（作者/版次/pubinfo/
-`ScholarlyArticle` JSON-LD/预设文案）；通用文档站保持默认空字符串。
+JSON-LD 结构化数据/预设文案）：带 `[extra.version]` 或 `[extra].scholarly` 的词条页输出
+`ScholarlyArticle`，目录页等输出 `WebPage`；通用文档站保持默认空字符串。
 
 页面渲染转换（剥离重复首发/修订/作者行、文献回列、参考链接本地化等）由 `site build`
 的 `sep-cn` 预设层完成，不改源文件；`html/` 原始副本保持冻结。

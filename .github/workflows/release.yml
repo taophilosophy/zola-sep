@@ -1,11 +1,11 @@
 name: Release
 
-# 发布主题版本并维护移动主版本标签 `v2`：
-#   * 推送 `v*` 标签（如 v2.2.0）或 workflow_dispatch 传入版本号触发；
+# 发布主题版本并维护移动主版本标签 `v3`：
+#   * 推送 `v*` 标签（如 v3.0.0）或 workflow_dispatch 传入版本号触发；
 #   * 校验注册物（可复用工作流 + 复合 action）在位；
-#   * 创建/更新 GitHub Release，并把 `v2` 指到本次发布提交——
-#     站点仓库以 `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v2`
-#     引用，升级到新的 2.x 版本无需改工作流。
+#   * 创建/更新 GitHub Release，并把 `v3` 指到本次发布提交——
+#     站点仓库以 `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3`
+#     引用，升级到新的 3.x 版本无需改工作流。
 
 on:
   push:

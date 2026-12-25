@@ -1,6 +1,32 @@
 # Changelog
 
-## [Unreleased]
+## [3.0.0] - 2026-12-25
+
+### 审计与修复（2026-12-25）
+
+- **全量审计落地**：主题仓 + 部署壳仓 + SEP-CN 实际站点三层审计（功能／安全／标准／
+  测试／Zola 原生适配）。逐项见 `SECURITY-AUDIT-2026-12-25.md`。
+- **结构化数据修正**：JSON-LD 只对学术页（带 `[extra.version]` 或
+  `[extra].scholarly = true`）输出 `ScholarlyArticle`，目录页／术语表／进度页改为
+  `WebPage`；`datePublished` / `dateModified` / `citation_publication_date` 改取机器可读
+  日期（构建器新增 `first_published_iso` / `substantive_revision_iso`，展示文本不变）。
+- **抓取策略**：新增 `[extra].noindex` 与构建器写入的 `[extra].stub`（仅一行 H1 的骨架
+  词条），`head.html` 输出 `noindex, follow`；`/zh/...` 别名页由 `site build` 写入的
+  `templates/internal/alias.html` 脚手架输出 `noindex` 与 `canonical`。
+- **产物洁净**：`site build` 在 Zola 渲染后删除 `toc.*.json` / `sidebar*.json`；
+  `site-metrics` 默认写 `reports/metrics.json` 并拒绝写入 `public/`；主题演示站
+  `zola.toml` 补 `ignored_content = ["**/toc.*.json", "**/sidebar*.json"]`。
+- **标题与国际化**：标题已含站点品牌时不再重复追加（修复英文首页 `A — B — A — B`
+  长标题）；新增自引用 `hreflang`；`outline_level` 旧别名移除（见 `MIGRATION-3.0.md`）；
+  `base-bare.html` 的 SRI 默认值改走 `sep-defaults.html` 单点。
+- **浏览器门禁稳定性**：`sepctl-browser` 静态服务器改“接收 worker + 每请求线程写响应”，
+  同页多变体串行、跨页并行（消除 Chrome 同主机连接池自竞争导致的
+  `readyState=interactive` 假红）；报告新增 `stall` 诊断分类（不放宽判定）。
+- **测试覆盖**：新增 core/site/browser 回归测试（产物清理、metrics 输出边界、别名模板
+  脚手架、ISO 日期转换、stub 判定、标题/JSON-LD/烟雾断言、服务器并发与 stall 分类），
+  Rust 测试 17+10+8+81+139+64+7 = 326 项全绿。
+- **发布与供应链**：移动主版本标签升级为 `@v3`；部署文档、CLI `site init` 模板与
+  `SECURITY.md`／`COMPATIBILITY.md` 同步；`MIGRATION-3.0.md` 改写为真实 3.0 迁移指南。
 
 ### 控制台清零（2026-12-24）
 
@@ -162,6 +188,24 @@
   渲染器降级参数：并行扫描时后台标签页 rAF 可能永不触发（实测单页卡 4 分钟）。
 - `Audits` 域的 `NavigationEntryMarkedSkippable`（本工具 about:blank 跳转产生的测量副产品）
   不计入报告 issues。
+
+## [2.2.7] - 2026-12-23
+
+### 性能
+
+- 脚注气泡延迟到空闲时初始化，交互前提前加载。
+
+### 2.2.x 滚动补丁（标签 v2.2.0–v2.2.6）
+
+2.2.0–2.2.6 为同日滚动发布的补丁标签，原 CHANGELOG 漏记，2026-12-25 审计补录：
+
+- **2.2.0**：修复子路径 404、站内文档与标准 GitHub Actions 部署。
+- **2.2.1**：治理：新增 issue/PR 模板，标注历史审计档案。
+- **2.2.2**：修复：裁掉未被引用的脚注定义，避免 Zola 生成悬空 `#fr-` 回链。
+- **2.2.3**：修复：转义美元后的公式定界符误判与未引用脚注导致的死锚。
+- **2.2.4**：修复：解析失败的相对链接回退为纯文本，消除 `*Gx*` 死链。
+- **2.2.5**：修复：公式内 `](` 被误判为 Markdown 链接。
+- **2.2.6**：修复：浏览器门禁的 zola build 超时提到 600 秒。
 
 ## [2.1.0] - 2026-12-20
 

@@ -98,6 +98,29 @@ labels = { zh = "仓库", en = "Repo" }
 完整旧版说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界等）保留在
 [参考手册](@/docs/reference.md)。
 
+## 3.0 变更（行为差异）
+
+逐条的迁移步骤见 `MIGRATION-3.0.md`；这里只列影响配置与产物语义的六处：
+
+- **`outline_level` 已移除**：3.0 只认 `[extra.sep].outline` 与页面／父分区
+  `[extra].outline`；旧键不再被读取，大纲回退默认 `[2, 3]`。
+- **构建期数据不进产物**：`zola.toml` 写
+  `ignored_content = ["**/toc.*.json", "**/sidebar*.json"]`（必须带 `**/`：Zola 以完整
+  路径匹配 glob，裸 `toc.*.json` 命不中 `content/` 下文件）。`sepctl site build` 在
+  `zola build` 后、Pagefind 前还会再清理一遍（双保险），所以用 `zola build` 直出的站点
+  需自己配置这一行。
+- **体积指标出产物**：`sepctl site-metrics` 写 `--out`（默认 `reports/metrics.json`），
+  拒绝把输出放进 `public/`；此前默认写 `<public>/metrics.json` 会公开内部指标。
+- **抓取策略**：`[extra].noindex = true` 或构建器写入的 `[extra].stub`（正文恰为一行的
+  骨架词条）会让页面输出 `<meta name="robots" content="noindex, follow">`；判据在构建期
+  计算，模板只读真值，不提供反向开关。
+- **结构化数据分型**：带 `[extra.version]` 或显式 `[extra].scholarly = true` 的页面输出
+  `ScholarlyArticle`，其余页面（目录页、术语表、进度页等）输出 `WebPage`；
+  `citation_*` meta 只在学术页输出。
+- **机器可读日期**：`datePublished` / `dateModified` / `citation_publication_date` 优先取
+  `[extra.version].first_published_iso` / `substantive_revision_iso`（`YYYY-MM-DD`），
+  缺省回退展示文本；`citation_publication_date` 按 Google Scholar 口径输出 `YYYY/MM/DD`。
+
 ## 搜索与 Pagefind
 
 - `pagefind = true` 时主题渲染搜索按钮；构建后必须对 `public/` 运行 Pagefind extended：
@@ -110,5 +133,6 @@ labels = { zh = "仓库", en = "Repo" }
 
 ## 主题预设
 
-`preset = "sep-cn"` 启用 SEP 词条语义（作者/版次/pubinfo/`ScholarlyArticle` JSON-LD/
-预设文案）。通用文档站保持默认空字符串。
+`preset = "sep-cn"` 启用 SEP 词条语义（作者/版次/pubinfo/JSON-LD 结构化数据/预设文案）：
+带 `[extra.version]` 或 `[extra].scholarly` 的词条页输出 `ScholarlyArticle`，目录页等输出
+`WebPage`。通用文档站保持默认空字符串。

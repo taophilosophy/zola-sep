@@ -8,6 +8,10 @@ weight = 5
 > `zola.toml` 的 `[extra.sep.site]`（见[配置参考](@/docs/configuration.md)），旧的根目录
 > `site.toml`（1.x 兼容名 `sep-site.toml`）仍被自动读取。快速上手与部署请看
 > [快速开始](@/docs/quickstart.md)与[部署](@/docs/deployment.md)。
+>
+> 3.0 的行为差异（`outline_level` 移除、`stub`/`noindex` 抓取语义、JSON-LD 分型与
+> 机器可读日期）见[配置参考的 “3.0 变更”](@/docs/configuration.md)一节，
+> 迁移步骤见 `MIGRATION-3.0.md`。
 
 在线演示：<https://taophilosophy.github.io/zola-sep/>（`/generic/` 零数据、`/manual/` 手写目录、`/demo/` SEP 预设）。
 
@@ -34,7 +38,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭）；语言标签读 `data-lang`（站点开 `[markdown.highlighting] data_attr_position = "pre"` 时生效） |
 | 图片缩放 | medium-zoom 1.1.2（MIT）；链接图片与 `data-no-zoom` 不接管，`prefers-reduced-motion` 时不启用；`lightbox` 可逐页/分区关闭 |
 | 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
-| 功能开关 | `math` / `lightbox` / `copy_code` 支持页面 → 父分区 → 站点三级覆盖；`pagefind` / `integrity` 为站点级 |
+| 功能开关 | `math` / `lightbox` / `copy_code` / `breadcrumbs` 支持页面 → 父分区 → 站点三级覆盖；空串按未设置回落到默认，只有显式 `false` 才关闭；`pagefind` / `integrity` 为站点级 |
 | 404 与首页标题 | 404 输出 `noindex, follow`；首页渲染视觉隐藏的 h1，保证每页恰好一个一级标题 |
 | 顶部导航分组 | `[[extra.sep.site.nav]]`（或旧 `site.toml` 的 `[[nav]]`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
@@ -47,7 +51,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
 | 无障碍 | 跳过链接、导航屏 `role="dialog"`＋焦点陷阱、TOC `aria-current`、搜索 `aria-live`、宽表格 `tabindex` 可键盘横向滚动、`prefers-reduced-motion`、`forced-colors` 边框 |
-| 结构化数据 |  preset `sep-cn` 开启时词条页输出 schema.org `ScholarlyArticle` 的 JSON-LD（headline/author/inLanguage/datePublished/dateModified/description），`<` 转义为 `\u003c` |
+| 结构化数据 | preset `sep-cn` 开启时，带 `[extra.version]` 或 `[extra].scholarly` 的页面输出 schema.org `ScholarlyArticle` 的 JSON-LD（headline/author/inLanguage/datePublished/dateModified/description），其余页面输出 `WebPage`；`<` 转义为 `\u003c` |
 | 内置资源 | MathJax **4.1.3** `tex-svg.js`＋SRE（语音/盲文）＋自托管 `@mathjax/mathjax-newcm-font@4.1.3` 字形分片（`static/mathjax/fonts/`，`loader.paths.fonts` 指本地，零 CDN）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
@@ -296,7 +300,6 @@ labels = { zh = "分类目录" }
 | `[extra.sep].copy_code` | 布尔 | `true` | 代码块复制按钮；页面/分区可覆盖 |
 | `[extra.sep].integrity` | 布尔 | `true` | 本地 CSS/JS 的 SRI（sha384）；CDN 或反代改写资源时设为 `false` |
 | `[extra.sep].pagefind` | 布尔 | `false` | 未生成 Pagefind 索引的站点设为 `false`，不渲染搜索框与搜索脚本 |
-| `[extra.sep].outline_level` | 布尔/整数/数组/字符串 | — | `outline` 的 1.x 兼容别名；同名时 `outline` 优先 |
 | `[extra.sep].i18n.<lang>` | 表 | — | 词典之上的最高优先文案层；键必须是词典已知键（`sepctl i18n` 校验） |
 | `[languages.<code>].title/description` | 字符串 | — | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
 | `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
@@ -461,7 +464,7 @@ $S i18n                          # 核心+预设词典键集与模板引用
 $S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
 $S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言
 $S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查
-$S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml  # 站点内容级体积指标
+$S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml --out reports/metrics.json  # 站点内容级体积指标（禁止写进 public/）
 $S snapshot                      # 结构片段快照（--update 重写）
 $S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏等 17 个用例
 $S jsonld                        # JSON-LD 转义

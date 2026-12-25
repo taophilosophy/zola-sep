@@ -11,6 +11,10 @@ build_search_index = false
 generate_feeds = false
 generate_sitemap = true
 generate_robots_txt = true
+# 构建期 TOC 数据（content/toc.*.json）只供模板 load_data 读取，不随站点发布。
+# 必须写 `**/`：Zola 用完整路径匹配 glob，裸 `toc.*.json` 命不中 content/ 下文件
+# （2026-12-25 实测：线上 toc.doc.a.zh.json 被公开）。site build 另会渲染后清理。
+ignored_content = ["**/toc.*.json", "**/sidebar*.json"]
 # 演示站正文使用 Tera 组件（badge / image / figure），因此不能跳过内容模板化。
 # 不写该键即全部求值；正文含 {{ 字面量的生产站需要自行排除（见 README 正文约定）。
 

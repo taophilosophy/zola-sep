@@ -19,4 +19,5 @@ reports/
 
 # 助手工作区记忆与本地会话状态（不属于项目源码）
 .workbuddy/
+.mimosa/
 
