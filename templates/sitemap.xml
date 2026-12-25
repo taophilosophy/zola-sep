@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{#- sitemap.xml：Zola 内置模板的等价覆盖，唯一差异是把“不进索引”的页面从 sitemap 排除。
+    判据与 partials/head.html 完全一致：`[extra].stub`（构建器写入的仅标题骨架词条）
+    或 `[extra].noindex = true`（任意页面/分区）。Zola 自身已排除 hidden 与 render=false；
+    `SitemapEntry.extra` 原样携带 front matter 的 `extra`（site/src/sitemap.rs）。
+    调换条件或漏掉任一键都会让 noindex 页面继续出现在 sitemap（2026-12-25 审计残留项）。
+    `extra` 缺失/为 null 时按“正常页面”收录；保留 <lastmod> 与内置模板同形。 -#}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    {%- for sitemap_entry in entries %}
+    {%- set skip = false %}
+    {%- if sitemap_entry.extra is map %}
+      {%- if sitemap_entry.extra.stub | default(value=false) or sitemap_entry.extra.noindex | default(value=false) %}
+        {%- set skip = true %}
+      {%- endif %}
+    {%- endif %}
+    {%- if not skip %}
+    <url>
+        <loc>{{ sitemap_entry.permalink | escape_xml | safe }}</loc>
+        {%- if sitemap_entry.updated %}
+        <lastmod>{{ sitemap_entry.updated }}</lastmod>
+        {%- endif %}
+    </url>
+    {%- endif %}
+    {%- endfor %}
+</urlset>

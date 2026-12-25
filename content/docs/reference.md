@@ -462,11 +462,11 @@ S='cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --'
 $S check-site zola.toml          # 站点身份契约（[extra.sep.site] 优先，回退 site.toml/sep-site.toml）
 $S i18n                          # 核心+预设词典键集与模板引用
 $S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
-$S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言
+$S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言（path 支持 HTML 页与 sitemap.xml 等文本产物）
 $S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查
 $S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml --out reports/metrics.json  # 站点内容级体积指标（禁止写进 public/）
 $S snapshot                      # 结构片段快照（--update 重写）
-$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏等 17 个用例
+$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap 等 18 个用例
 $S jsonld                        # JSON-LD 转义
 $S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源
 $S audit public --expect-integrity

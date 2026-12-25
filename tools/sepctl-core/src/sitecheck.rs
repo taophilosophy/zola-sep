@@ -200,26 +200,34 @@ pub fn check_smoke(root: &Path, cases_path: &Path) -> Result<(usize, Vec<String>
     let mut errors = Vec::new();
     for case in &file.case {
         let rel = case.path.trim_start_matches("/");
+        // 路径解析：空路径＝首页；明确指向文件的（尾部不是 `/` 且直接命中文件，或
+        // 以 `.html` 结尾）按文件读；其余按目录拼 `index.html`。支持 `.xml` 等非 HTML
+        // 产物（如 `/sitemap.xml`），否则 smoke 无法断言 sitemap 内容。
         let target = if rel.is_empty() {
             root.join("index.html")
-        } else if rel.ends_with(".html") {
-            root.join(rel)
+        } else if rel.ends_with('/') {
+            root.join(rel).join("index.html")
         } else {
-            root.join(rel.trim_end_matches("/")).join("index.html")
+            let direct = root.join(rel);
+            if direct.is_file() || rel.ends_with(".html") {
+                direct
+            } else {
+                direct.join("index.html")
+            }
         };
         if !target.is_file() {
             errors.push(format!("{} 不存在（smoke 目标）", target.display()));
             continue;
         }
-        let html = fs::read_to_string(&target)
+        let content = fs::read_to_string(&target)
             .map_err(|e| format!("读取 {} 失败: {e}", target.display()))?;
         for needle in &case.contains {
-            if !html.contains(needle.as_str()) {
+            if !content.contains(needle.as_str()) {
                 errors.push(format!("{} 缺少标记 {needle:?}", case.path));
             }
         }
         for needle in &case.absent {
-            if html.contains(needle.as_str()) {
+            if content.contains(needle.as_str()) {
                 errors.push(format!("{} 不应出现标记 {needle:?}", case.path));
             }
         }
@@ -798,12 +806,18 @@ mod tests {
         fs::create_dir_all(dir.join("a")).expect("建目录");
         fs::write(dir.join("a/index.html"), "<p>ScholarlyArticle ok</p>").expect("写页");
         fs::write(
+            dir.join("sitemap.xml"),
+            "<urlset><url><loc>/keep/</loc></url></urlset>",
+        )
+        .expect("写 sitemap");
+        fs::write(
             dir.join("smoke.toml"),
-            "[[case]]\npath = \"/a/\"\ncontains = [\"ScholarlyArticle\"]\nabsent = [\"bad\"]\n",
+            "[[case]]\npath = \"/a/\"\ncontains = [\"ScholarlyArticle\"]\nabsent = [\"bad\"]\n\n\
+             [[case]]\npath = \"/sitemap.xml\"\ncontains = [\"/keep/\"]\nabsent = [\"/stub/\"]\n",
         )
         .expect("写用例");
         let (count, errors) = check_smoke(&dir, &dir.join("smoke.toml")).expect("smoke");
-        assert_eq!(count, 1);
+        assert_eq!(count, 2);
         assert!(errors.is_empty(), "{errors:?}");
         let _ = fs::remove_dir_all(&dir);
     }

@@ -9,8 +9,8 @@
 | 项 | 值 |
 | --- | --- |
 | `theme.toml` 的 `min_version` | 0.23.6 |
-| 最近人工核验日期 | 2026-12-25 |
-| 核验方式 | `zola build`、`zola check --skip-external-links`、17 个契约 fixture、浏览器矩阵（全量 372 次加载；同页变体串行、跨页并发） |
+| 最近人工核验日期 | 2026-12-26 |
+| 核验方式 | `zola build`、`zola check --skip-external-links`、18 个契约 fixture、浏览器矩阵（全量 372 次加载；同页变体串行、跨页并发） |
 | 上游发布分支 | <https://github.com/getzola/zola/releases> |
 
 ## 版本升级时要检查什么

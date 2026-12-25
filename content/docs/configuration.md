@@ -98,6 +98,15 @@ labels = { zh = "仓库", en = "Repo" }
 完整旧版说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界等）保留在
 [参考手册](@/docs/reference.md)。
 
+## 3.1 变更（行为差异）
+
+- **sitemap 与抓取策略一致**：主题新增 `templates/sitemap.xml`，按与 `head.html` 相同的
+  判据排除 `[extra].stub` 与 `[extra].noindex = true` 的页面，避免骨架词条与别名页仍通过
+  sitemap 暴露给爬虫；正常页面仍输出 `<loc>` 与 `<lastmod>`。若站点自行覆盖
+  `templates/sitemap.xml`，需自行保留该过滤。
+- **smoke 支持非 HTML 产物**：`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等已存在
+  的文本文件，不再强制按目录拼接 `index.html`。
+
 ## 3.0 变更（行为差异）
 
 逐条的迁移步骤见 `MIGRATION-3.0.md`；这里只列影响配置与产物语义的六处：

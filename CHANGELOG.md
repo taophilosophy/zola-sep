@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.1.0] - 2026-12-26
+
+### 新增与修复（2026-12-25 审计补遗）
+
+- **sitemap 排除 noindex/stub**：新增 `templates/sitemap.xml`（Zola 内置 sitemap 模板的
+  等价覆盖），按与 `partials/head.html` 相同判据排除 `[extra].stub` 与
+  `[extra].noindex = true` 的页面，避免骨架词条仍被 sitemap 暴露；新增 F16 `sitemap`
+  契约夹具（总数 18 用例 / 59 断言 / 18 次构建），覆盖保留页在 sitemap、stub/noindex
+  被排除、以及两类页面本身仍输出 `noindex, follow`。
+- **smoke 支持非 HTML 产物**：`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等已存在
+  的文本文件；壳仓 `tests/deploy-smoke.toml` 同步增加 sitemap 断言。
+- **文档与审计**：`configuration.md` 补 3.1 行为差异；`reference.md` 与 `COMPATIBILITY.md`
+  同步；`SECURITY-AUDIT-2026-12-25.md` 增 §7 补遗（含壳仓 `poll-upstream.sh` 失败语义、
+  push 与 sync 解耦、`pins.yml` 覆盖主题子模块、SEP-CN 部署文档漂移修复）。
+
 ## [3.0.1] - 2026-12-25
 
 ### 修复

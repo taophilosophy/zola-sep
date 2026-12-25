@@ -105,8 +105,7 @@
 ## 5. 残余风险与未在本轮实施
 
 1. **SEP-CN 内容仓文档漂移**（SEC-085-16）：并行会话仍在编辑内容仓，本轮不改
-   `AGENTS.md`／`rules/05/site.md`；建议按壳仓当前 6 小时窗口/320 分钟轮询与
-   `sepctl site build --check` 更新。
+   `AGENTS.md`／`rules/05/site.md`；已在 §7 补遗中用隔离 worktree 关闭。
 2. **进度页与骨架页内容策略**：骨架页已自动 `noindex, follow`，但 `/progress/` 仍是
    2026-12-18 的静态快照（由内容仓 `sep progress` 生成）；该页对读者的公开范围与
    生成时机由内容仓决定。
@@ -115,8 +114,8 @@
    或按实测放宽，不要静默改门禁。
 4. **部署缓存/SRI**：GitHub Pages 的 10 分钟 HTML 缓存窗口与 `?h=` SRI 存在旧 HTML
    引用新资源的理论窗口；需要 Pages 层缓存策略或资源保留机制才能根治，本轮只记录。
-5. **`poll-upstream.sh` 静默失败**与 `zola.dev.toml` 过期配置、`pins.yml` 未覆盖
-   主题子模块 action：未改变行为，列入后续治理。
+5. **`poll-upstream.sh` 静默失败与 `pins.yml` 未覆盖主题子模块 action**：已在 §7 补遗
+   修复；`zola.dev.toml` 过期配置仍列入后续治理（本地预览档，不进入部署）。
 6. **CSP 嵌入边界**：meta CSP 不支持 `frame-ancestors`；GitHub Pages 无法下发响应头，
    维持已知边界并在 `content/docs/standards.md` 记录。
 7. **未核证声明**：本轮不宣称 WCAG/ISO/SOC 等认证；标准对接仅做条款级检查与本地实测。
@@ -124,7 +123,29 @@
 ## 6. 关联产物
 
 - `MIGRATION-3.0.md`（3.0 迁移指南）
-- `CHANGELOG.md`（`[3.0.0]` 与 2.2.x 补录）
-- 主题代码与测试（见 `git diff a031caf`，发布提交 `v3.0.0`）
+- `CHANGELOG.md`（`[3.0.0]`、`[3.0.1]`、`[3.1.0]` 与 2.2.x 补录）
+- 主题代码与测试（见 `git diff a031caf`，发布提交 `v3.0.0`／`v3.0.1`／`v3.1.0`）
 - 壳仓 `taophilosophy.github.io` 的 `zola.toml`、`.github/workflows/deploy.yml`、
   `.github/workflows/quality.yml`、`tests/deploy-smoke.toml`（同轮提交）
+
+## 7. 补遗（2026-12-26，v3.1.0／壳仓／SEP-CN）
+
+1. **sitemap 与抓取策略对齐**（承接 SEC-085-07）：新增 `templates/sitemap.xml`，按与
+   `partials/head.html` 相同判据排除 `[extra].stub` 与 `[extra].noindex = true` 页面；
+   F16 `sitemap` 契约夹具（6 断言）实测保留页在 sitemap、stub/noindex 不在 sitemap 且
+   页面本身仍输出 `noindex, follow`。主题契约夹具增至 18 用例 / 59 断言 / 18 次构建。
+2. **smoke 支持非 HTML 产物**：`sepctl smoke` 的 `path` 可直接命中已存在的文本文件
+   （如 `/sitemap.xml`），单测覆盖；壳仓 `tests/deploy-smoke.toml` 增加 sitemap 断言。
+3. **壳仓 `poll-upstream.sh` 不再静默失败**：远端读取失败或返回空值、`submodule update`
+   失败、子模块 `pin_to_main` 的 fetch/checkout/merge 失败均显式报错并在窗口结束以退出码 3
+   失败，不再输出 `changed=false`；用临时本地仓库验证 `changed=false`／`changed=true`、
+   指针推进与子模块保持 `main` 分支（ALL PASS）。
+4. **壳仓 push 与 sync 解耦**：`deploy.yml` 的 `sync` 仅在定时档或手动档
+   `sync_docs=true` 时运行；push 直接校验并部署触发提交 `github.sha`，不再受上游同步
+   滞后或外部仓库可用性影响；`quality_gate`／`build` 的 `skipped` 分支语义不变。
+5. **`pins.yml` 覆盖主题子模块**：仅初始化 `themes/zola-sep` 子模块（避免拉取 GB 级
+   `docs`），把主题 `.github/workflows/*.yml` 与 `.github/actions/*/action.yml` 纳入
+   钉版核验。
+6. **SEP-CN 文档漂移修复**（关闭 SEC-085-16 残余项）：在隔离 worktree（不触碰本机
+   未提交 WIP）更新 `AGENTS.md` 与 `rules/05/site.md` 的部署链、构建命令、URL 与静态源
+   描述，提交推送后由 SEP-CN CI 核验。

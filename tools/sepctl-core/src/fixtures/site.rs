@@ -381,6 +381,38 @@ compile_sass = false
 build_search_index = false
 ";
 
+// ── F16：sitemap 过滤 stub/noindex ───────────────────────────────────────────
+
+pub const F16_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Sitemap Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+generate_sitemap = true
+";
+
+pub const F16_KEEP: &str = "+++\ntitle = \"Keep\"\n+++\n正文。\n";
+
+pub const F16_STUB: &str = "\
++++
+title = \"Stub\"
+[extra]
+stub = true
++++
+正文。
+";
+
+pub const F16_NOINDEX: &str = "\
++++
+title = \"Noindex\"
+[extra]
+noindex = true
++++
+正文。
+";
+
 // ── F14：JSON-LD 转义 ─────────────────────────────────────────────────────────
 
 pub const F14_ZOLA: &str = "\

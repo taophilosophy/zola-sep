@@ -669,6 +669,54 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F16：sitemap 不收录 stub/noindex 页面（3.1 补遗；其余页面保持收录）。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F16",
+        name: "sitemap",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F16_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/keep.md", site::F16_KEEP),
+            text("content/stub.md", site::F16_STUB),
+            text("content/noindex.md", site::F16_NOINDEX),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F16-①",
+                    Assert::Contains("public/sitemap.xml", "https://example.com/keep/")
+                ),
+                a(
+                    "F16-②",
+                    Assert::NotContains("public/sitemap.xml", "https://example.com/stub/")
+                ),
+                a(
+                    "F16-③",
+                    Assert::NotContains("public/sitemap.xml", "https://example.com/noindex/")
+                ),
+                // 页面仍渲染、仍可被链接到达，只是 meta noindex 且不进 sitemap。
+                a("F16-④", Assert::FileExists("public/stub/index.html")),
+                a(
+                    "F16-⑤",
+                    Assert::Contains(
+                        "public/stub/index.html",
+                        "name=\"robots\" content=\"noindex, follow\""
+                    )
+                ),
+                a(
+                    "F16-⑥",
+                    Assert::Contains(
+                        "public/noindex/index.html",
+                        "name=\"robots\" content=\"noindex, follow\""
+                    )
+                ),
+            ]
+        )],
+    },
     // F14：JSON-LD 转义（`jsonld` 子命令）。
     CaseSpec {
         suite: Suite::Jsonld,
@@ -937,7 +985,7 @@ fn copy_tree(src: &Path, dst: &Path, exclude: &[&str]) -> Result<(), crate::Erro
 
 /// 用硬链接树复制（跨卷或权限不足时回退为整份复制）。
 ///
-/// 为什么硬链接：主题目录 6.2 MB × 17 个 case，复制要几百毫秒到几秒；
+/// 为什么硬链接：主题目录 6.2 MB × 18 个 case，复制要几百毫秒到几秒；
 /// 硬链接后每个文件只多一个目录项。
 fn link_tree(src: &Path, dst: &Path) -> Result<(), crate::Error> {
     for entry in WalkDir::new(src).sort_by_file_name() {
@@ -980,15 +1028,17 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// **F15「主题默认值」**（+1 case / +4 断言 / +1 build）。理由是原清单里没有任何
 /// 一条断言钉住 `math` / `pagefind` 的默认值——把 theme.toml 的 math 改成 true，
 /// 16 个 case 照样全绿，等于这两个默认值没有门禁。
-pub const FIXTURES_CASE_COUNT: usize = 17;
+/// 3.1 补遗再加 **F16「sitemap 过滤」**（+1 case / +6 断言 / +1 build）：noindex/
+/// stub 页面必须从 sitemap 排除，同时仍渲染并带 `noindex, follow`。
+pub const FIXTURES_CASE_COUNT: usize = 18;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 53;
+pub const FIXTURES_ASSERTION_COUNT: usize = 59;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 17;
+pub const TOTAL_BUILD_COUNT: usize = 18;
 
 #[cfg(test)]
 mod tests {
