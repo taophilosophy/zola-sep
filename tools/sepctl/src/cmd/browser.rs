@@ -536,7 +536,10 @@ fn index_search(output: &std::path::Path) -> Result<(), String> {
         std::path::Path::new("."),
         "pagefind",
         &args,
-        std::time::Duration::from_secs(300),
+        // 4864 页未压缩站点（browser --build 不走 --minify）在本地慢盘机器上
+        // 实测索引超过 300 s；与 zola build 的 600 s 上限对齐，避免 CI 2-vCPU
+        // runner 在索引阶段假失败。压缩版全量构建（site build --minify）实测 143 s。
+        std::time::Duration::from_secs(600),
     ) {
         Ok(result) if result.success() => {}
         Ok(result) => {

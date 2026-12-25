@@ -21,7 +21,8 @@
   `base-bare.html` 的 SRI 默认值改走 `sep-defaults.html` 单点。
 - **浏览器门禁稳定性**：`sepctl-browser` 静态服务器改“接收 worker + 每请求线程写响应”，
   同页多变体串行、跨页并行（消除 Chrome 同主机连接池自竞争导致的
-  `readyState=interactive` 假红）；报告新增 `stall` 诊断分类（不放宽判定）。
+  `readyState=interactive` 假红）；报告新增 `stall` 诊断分类（不放宽判定）；`browser --build`
+  的 Pagefind 索引超时由 300 s 提到 600 s（4864 页未压缩站点实测依据）。
 - **测试覆盖**：新增 core/site/browser 回归测试（产物清理、metrics 输出边界、别名模板
   脚手架、ISO 日期转换、stub 判定、标题/JSON-LD/烟雾断言、服务器并发与 stall 分类），
   Rust 测试 17+10+8+81+139+64+7 = 326 项全绿。

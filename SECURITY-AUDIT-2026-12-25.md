@@ -54,9 +54,10 @@
 | SEC-085-12 | low | `.github/workflows/deploy.yml` | 部署 build 固定 `ref: main`，触发提交与实际构建内容可漂移 | push 事件检出 `github.sha`，schedule/dispatch 用 `main`；写 `public/build-info.json` 与运行摘要记录三仓 SHA（只含公开哈希） |
 | SEC-085-13 | low | `tools/sepctl/src/cmd/sitecmd.rs` | `site init` 生成 `@v2` 工作流与旧模板，3.0 站点会引用旧主版本 | 更新为 `@v3`，文档与 README 示例同步；`pins.yml` 同仓标签示例同步 |
 | SEC-085-14 | info | `content/docs/configuration.md` 等 | 新增行为缺少文档说明 | 补 3.0 变更节（`outline_level`、产物清理、`metrics` 输出、`noindex/stub`、JSON-LD 分型、机器日期）；`deployment.md` 补清洁/别名页说明 |
-| SEC-085-15 | info | 壳仓 `tests/deploy-smoke.toml`、主题 smoke | 既有烟雾断言未覆盖本次回归 | 主题新增 `WebPage` 非学术页断言、自引用 `hreflang`、`datePublished` 等；壳仓 smoke 待主题同步后升级（见 §5 残余） |
-| SEC-085-16 | info | SEP-CN `AGENTS.md`、`rules/05/site.md` | 部署机制描述仍为旧的「30 分钟定时 / push 已撤除 / builder CLI」 | 记录为残余：内容仓正在并行作业，本轮不修改内容仓规则文档；建议按壳仓 `README.md`/`deploy.yml` 同步 |
+| SEC-085-15 | info | 壳仓 `tests/deploy-smoke.toml`、主题 smoke | 既有烟雾断言未覆盖本次回归 | 主题 smoke 增至 14 条（含 `WebPage`、自引用 `hreflang`、`datePublished`）；壳仓 smoke 增至 6 条（词条 ISO 日期、`/summary/` `WebPage`、`/zh/...` 别名 `noindex`+`canonical`、stub `noindex`、英文首页标题与三向 `hreflang`） |
+| SEC-085-16 | info | SEP-CN `AGENTS.md`、`rules/05/site.md` | 部署机制描述仍为旧的「30 分钟定时 / push 已撤除 / builder CLI」 | 记录为残余：内容仓正在并行作业（085 审计规格卡），本轮不修改内容仓规则文档；建议按壳仓 `README.md`/`deploy.yml` 同步 |
 | SEC-085-17 | info | 壳仓 `tools/poll-upstream.sh`、`zola.dev.toml`、`pins.yml` | `poll-upstream.sh` 对远端失败静默（`changed=false`）；`zola.dev.toml` 为本地忽略的旧配置；`pins.yml` 不扫描主题子模块 action | 记录为残余风险（未改变行为）；建议后续单独加固 |
+| SEC-085-18 | low | `tools/sepctl/src/cmd/browser.rs` | `browser --build` 的 Pagefind 索引超时 300 s；4864 页未压缩站点在慢盘本机实测超过 300 s 被终止（压缩版全量构建索引 143 s） | Pagefind 超时与 zola build 对齐为 600 s（注释记录实测依据）；不改变判定口径 |
 
 ## 3. 测试与回归验证
 
@@ -74,9 +75,17 @@
 | `zola build` + `zola check --skip-external-links` | 通过；`public/` 无 `toc.*.json` |
 | `sepctl browser --target local --build --only /demo/entry/ --fail-on serious` | 12 次加载，0 失败（串行同页变体） |
 
-壳仓与部署站（待同步主题 v3 后由 CI 复核）：`zola.toml`、`deploy.yml`、`quality.yml`、
-`tests/deploy-smoke.toml` 已按 §2 修改；`quality.yml` 成为部署前置；`sepctl site build`
-的清理/别名脚手架在隔离副本验证通过。
+壳仓与部署站（本地实跑，2026-12-25，主题 `ef1f46c` + 内容 `f2886c31`）：
+
+| 检查 | 结果 |
+| --- | --- |
+| `sepctl site build --minify --check`（壳仓） | 通过：stage sep-cn → zola build → purge → Pagefind → linkcheck → smoke |
+| 全量 linkcheck | `pages=7395 links=1511396 broken=0 ignored=29` |
+| 部署烟雾断言（`tests/deploy-smoke.toml`） | 通过：6 条用例（ISO 日期、`WebPage`、别名/骨架 `noindex`、英文标题与三向 `hreflang`） |
+| 产物清洁 | `public/` 无 `toc.*.json` / `sidebar*.json` / `metrics.json`；`templates/internal/alias.html` 已生成并生效（别名页含 `noindex, follow` + `canonical`） |
+| 站点体积预算（`--out reports/metrics.json`） | `budget=ok`（`public_mb=788.2` ≤ 900，`html_mb=511.1` ≤ 520，`js_gzip_kb=33.1` ≤ 34） |
+| 页面抽检 | `/a/abduction/` JSON-LD `datePublished=2011-03-09`、`citation_publication_date` 存在；`/summary/` 为 `"@type":"WebPage"`；`/en/` 标题为 `Stanford Encyclopedia of Philosophy — English source text` 且 `hreflang=en/zh/x-default` 齐全；`/a/abelard/` 骨架页 `noindex, follow` |
+| 壳仓质量门禁浏览器部分 | 主题演示站 `/demo/entry/` 12 次加载 0 失败；壳仓 `/a/abduction/` 的 `browser --build` 本机因 Pagefind 300 s 超时暴露（已修至 600 s，CI runner 复跑确认） |
 
 ## 4. Zola 原生适配结论（保留与新增）
 
@@ -101,8 +110,8 @@
    2026-12-18 的静态快照（由内容仓 `sep progress` 生成）；该页对读者的公开范围与
    生成时机由内容仓决定。
 3. **体积预算**：`tests/site-budgets.toml` 的 `html_mb` 与 `public_mb` 余量偏低
-   （审计时约 98%/90% 占用）；本轮未修改阈值，部署前请按实际指标决定是否调整或拆分
-   大索引页。
+   （实跑约 `511.1/520` 与 `788.2/900`）；本轮未修改阈值，后续若超限优先拆分大索引页
+   或按实测放宽，不要静默改门禁。
 4. **部署缓存/SRI**：GitHub Pages 的 10 分钟 HTML 缓存窗口与 `?h=` SRI 存在旧 HTML
    引用新资源的理论窗口；需要 Pages 层缓存策略或资源保留机制才能根治，本轮只记录。
 5. **`poll-upstream.sh` 静默失败**与 `zola.dev.toml` 过期配置、`pins.yml` 未覆盖
