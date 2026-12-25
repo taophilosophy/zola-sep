@@ -58,6 +58,7 @@
 | SEC-085-16 | info | SEP-CN `AGENTS.md`、`rules/05/site.md` | 部署机制描述仍为旧的「30 分钟定时 / push 已撤除 / builder CLI」 | 记录为残余：内容仓正在并行作业（085 审计规格卡），本轮不修改内容仓规则文档；建议按壳仓 `README.md`/`deploy.yml` 同步 |
 | SEC-085-17 | info | 壳仓 `tools/poll-upstream.sh`、`zola.dev.toml`、`pins.yml` | `poll-upstream.sh` 对远端失败静默（`changed=false`）；`zola.dev.toml` 为本地忽略的旧配置；`pins.yml` 不扫描主题子模块 action | 记录为残余风险（未改变行为）；建议后续单独加固 |
 | SEC-085-18 | low | `tools/sepctl/src/cmd/browser.rs` | `browser --build` 的 Pagefind 索引超时 300 s；4864 页未压缩站点在慢盘本机实测超过 300 s 被终止（压缩版全量构建索引 143 s） | Pagefind 超时与 zola build 对齐为 600 s（注释记录实测依据）；不改变判定口径 |
+| SEC-085-19 | high | `tools/sepctl-browser/src/lib.rs` 预热段 | 部署流程 `quality_gate` 在 2-vCPU runner 上：首页 12 次通过、`/a/abduction/` 前 9 个加载（按视口/主题顺序）全部停在 `readyState=loading`，唯一在途为带 SRI 的 `js/theme-init.js`，后 3 个通过；原预热 `new_page(base_url)` 后立即 `close()` 并未等待加载，等于未预热还中止了一次 SRI 请求 | **3.0.1 修复**：预热显式导航并轮询到 `readyState=complete` 且 `sepSyncHighlight` 已定义再关闭，失败重试一次（75 s/次，总上限约 180 s）；本地 5 轮重复 + 新预热 12/12 通过。报告摘要增服务器 `respond_errors` 与 `theme-init.js` 计数；壳仓 quality 失败时上传 `reports/` 工件 |
 
 ## 3. 测试与回归验证
 

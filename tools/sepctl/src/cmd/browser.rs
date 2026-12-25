@@ -597,13 +597,30 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
     let mut out = String::new();
     out.push_str("# 浏览器测试报告\n\n");
     out.push_str(&format!(
-        "- Chrome：`{}`（`{}`）\n- base_url：`{}`\n- 失败阈值：`{}`\n- 加载：{} 次，失败 {} 次\n\n",
+        "- Chrome：`{}`（`{}`）\n- base_url：`{}`\n- 失败阈值：`{}`\n- 加载：{} 次，失败 {} 次\n",
         report.chrome_version,
         report.chrome_path,
         report.base_url,
         report.fail_on,
         report.loads.len(),
         report.failed_loads()
+    ));
+    // 服务器侧计数是「浏览器没发请求 / 发了没到 / 到了没回」三者的分辨依据：
+    // 页面停在 `readyState=loading` 且只有 theme-init.js 在途时，若这里 theme-init
+    // 计数低于加载次数，问题在浏览器/连接层；若计数齐全但 respond_errors 非 0，问题
+    // 在本地服务器写响应。2026-12-25 部署 quality_gate 假红因此可以直接判层。
+    let received_total: usize = report.server_received.values().sum();
+    let theme_init_seen = report
+        .server_received
+        .get("/js/theme-init.js")
+        .copied()
+        .unwrap_or(0);
+    out.push_str(&format!(
+        "- 服务器：respond_errors={}；收到 {} 个路径 / {} 次请求（theme-init.js {} 次）\n\n",
+        report.server_respond_errors,
+        report.server_received.len(),
+        received_total,
+        theme_init_seen
     ));
     out.push_str(
         "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | noJS | axe(c/s/m) |\n",

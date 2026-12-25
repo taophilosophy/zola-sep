@@ -541,19 +541,52 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
         .map(|value| value.product)
         .unwrap_or_else(|_| "unknown".to_string());
 
-    // 冷启动预热：Chrome 刚启动时，并发矩阵的首批六个 Target 会同时冷启并请求同一
-    // 资源（首页首屏的同步脚本 `js/theme-init.js`，带 SRI）。CI 实测偶发六个页全部
-    // 停在 `readyState=loading`、唯一在途请求即该脚本（部分请求甚至未到达本地服务器）。
-    // 先串行打开一页完成一次完整加载并关闭，把浏览器/网络服务/渲染进程热起来，再进入
-    // 并发矩阵；预热失败不改变主流程（真实缺陷仍由矩阵断言暴露）。
+    // 冷启动预热：Chrome 刚启动时，矩阵首批 Target 会停在 `readyState=loading`、
+    // 唯一在途请求即首屏同步脚本 `js/theme-init.js`（带 SRI；历史 CI 多次复现，
+    // 2026-12-25 部署 quality_gate 又在 2-vCPU runner 上出现：前 9 个串行加载全卡
+    // 在 loading/theme-init.js，后 3 个才通过）。
+    //
+    // 旧实现 `browser.new_page(base_url)` 后立刻 `close()`——new_page 只创建 Target
+    // 不等待导航，等于在首页请求刚发出时就把页面关掉，既没有预热网络/渲染进程，
+    // 还留下一条被中止的 SRI 获取。现在显式导航并等到 `document.readyState ===
+    // "complete"` 且 `theme-init.js` 已执行（`sepSyncHighlight` 为函数）再关闭；
+    // 失败重试一次（两次共最多 ~180 s：单次 75 s 等待 + 15 s 余量）。预热失败不改变主流程：
+    // 真实页面缺陷仍由矩阵断言暴露，诊断信息保持原口径。
     if options.online.is_none() && !tasks.is_empty() {
-        let warm = tokio::time::timeout(
-            std::time::Duration::from_secs(15),
-            browser.new_page(base_url.clone()),
-        )
-        .await;
-        if let Ok(Ok(page)) = warm {
-            let _ = page.close().await;
+        for attempt in 0..2 {
+            let warm = tokio::time::timeout(std::time::Duration::from_secs(90), async {
+                let Ok(page) = browser.new_page("about:blank").await else {
+                    return false;
+                };
+                let jump = format!(
+                    "window.location.href = {}",
+                    serde_json::to_string(&base_url).unwrap_or_else(|_| format!("'{base_url}'"))
+                );
+                let _ = page.evaluate(jump).await;
+                let deadline = Instant::now() + std::time::Duration::from_secs(75);
+                let mut ready = false;
+                while Instant::now() < deadline {
+                    if let Ok(evaluation) = page
+                        .evaluate("[document.readyState, typeof window.sepSyncHighlight].join('|')")
+                        .await
+                    {
+                        if evaluation.value().and_then(Value::as_str) == Some("complete|function") {
+                            ready = true;
+                            break;
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                }
+                let _ = page.close().await;
+                ready
+            })
+            .await;
+            if matches!(warm, Ok(true)) {
+                break;
+            }
+            if attempt == 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
         }
     }
 

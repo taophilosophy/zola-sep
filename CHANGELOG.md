@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.0.1] - 2026-12-25
+
+### 修复
+
+- **浏览器冷启动预热真正等待加载完成**：`browser --build` 的预热原先是
+  `new_page(base_url)` 后立刻 `close()`（只创建 Target、不等待导航），在 2-vCPU
+  runner 上仍可能让矩阵前 9 个加载停在 `readyState=loading`、唯一在途请求为带 SRI
+  的 `js/theme-init.js`。现在显式导航并轮询到 `document.readyState === "complete"`
+  且 `sepSyncHighlight` 已定义，再关闭；失败重试一次（单次 75 s 上限）。
+- **诊断增强**：浏览器报告的 Markdown 摘要增加 `respond_errors`、已收到路径/请求数
+  与 `theme-init.js` 次数，可直接区分“浏览器没发请求”与“本地服务器没回”；
+  `quality.yml` 在失败时也上传 `reports/` 工件留现场（壳仓侧同步）。
+
 ## [3.0.0] - 2026-12-25
 
 ### 审计与修复（2026-12-25）
