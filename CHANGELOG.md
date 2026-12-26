@@ -8,7 +8,8 @@
 - **原生 `hidden` 双读（T-10，行为变更）**：`section.html`／`sidebar.html` 过滤 `p.hidden or p.extra?.hidden`；`base.html` 归一 `is_hidden`；隐藏页与 `noindex`／`stub` 页统一 `noindex, follow` 且不送 Pagefind（无 `data-pagefind-body`）；`sitemap.xml` 同时排除 `[extra].hidden`。`[extra].hidden` 保留到 4.0，新写用原生 `hidden = true`。
 - **被引用区块（T-11）**：新增 `[extra.sep].backlinks`（`true`／`false`／`"auto"`，默认 `"auto"`：预设 `sep-cn` 开、通用站关）与 `backlinks_limit`（默认 50）；`partials/backlinks.html` 读 `page.backlinks`，空则不输出，超出显示「其余 N 条略」（i18n 键 `backlinks_more`）。
 - **阅读时长（T-12）**：新增 `[extra.sep].reading_time`（`true`／`false`／`"auto"`，默认 `"auto"`）；`page.html` 标题下输出 `page.reading_time`，文案 `reading_time`（`$NUMBER` 占位）。
-- **测试与文档**：新增 F19（配置 fail-fast，3 阶段／3 断言）／F20（backlinks＋reading_time，3 阶段／11 断言）／F21（hidden 双读与 noindex，17 断言）夹具，夹具总数 23 用例／104 断言／27 次构建；`theme_contract.rs` schema 白名单补三键；README／`docs/configuration.md`／`docs/reference.md` 同步；新增 `MIGRATION-3.2.md`。
+- **Atom feed（T-13）**：`templates/atom.xml` 覆盖内置模板（作者优先读 `[extra].authors`，回退顶层 `authors`／`config.author`；绝对 URL＋`xml:base`）；`base.html`／`head.html` 在卷分区 `generate_feeds`（卷内页继承）或站点 `config.generate_feeds` 时输出 `<link rel="alternate" type="application/atom+xml">`。构建器 `sepctl site build`：卷分区写 `generate_feeds = true`、词条页写 `date`（实质修订日优先、回退首次发布日）、骨架／目录／无版本辅助页写 `include_in_feeds = false`、SUMMARY 页改原生 `hidden = true`（T-10 构建器侧）。新增 F22 夹具（12 断言）。
+- **测试与文档**：新增 F19（配置 fail-fast，3 阶段／3 断言）／F20（backlinks＋reading_time，3 阶段／11 断言）／F21（hidden 双读与 noindex，17 断言）／F22（Atom feed 与自动发现，12 断言）夹具，夹具总数 24 用例／116 断言／28 次构建；`theme_contract.rs` schema 白名单补三键；README／`docs/configuration.md`／`docs/reference.md` 同步；新增 `MIGRATION-3.2.md`。
 
 ### 变更与加固（2026-12-26，specs/086 T-06～T-09）
 

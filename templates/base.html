@@ -63,6 +63,27 @@
 {%- if sep_cfg.outline is defined and not (sep_cfg.outline is array or sep_cfg.outline == "deep" or sep_cfg.outline == false or sep_cfg.outline is number) -%}
   {{ throw(message="[extra.sep] invalid outline (expect false | number | [min,max] | \"deep\")") }}
 {%- endif -%}
+{#- Feed 自动发现（specs/086 T-13）：卷分区开了 generate_feeds → 指向该分区 feed（卷内页继承）；
+    否则站点当前语言开了 config.generate_feeds → 指向站点 feed。文件名取 config.feed_filenames[0]。 -#}
+{%- set feed_name = "atom.xml" -%}
+{%- if config.feed_filenames is defined and config.feed_filenames | length > 0 -%}{%- set feed_name = config.feed_filenames[0] -%}{%- endif -%}
+{%- set feed_url = "" -%}
+{%- set feed_title = config.title | default(value="") -%}
+{%- if section is defined and section.generate_feeds -%}
+  {%- set feed_url = section.permalink ~ feed_name -%}
+  {%- if section.title %}{%- set feed_title = feed_title ~ " - " ~ section.title -%}{%- endif -%}
+{%- elif page is defined and page.ancestors is defined and page.ancestors | length > 0 -%}
+  {%- set feed_ancestor_path = page.ancestors | last -%}
+  {%- set feed_ancestor_path = feed_ancestor_path | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
+  {%- set feed_ancestor = get_section(path=feed_ancestor_path, metadata_only=true, lang=html_lang, allow_missing=true) -%}
+  {%- if feed_ancestor is map and feed_ancestor.generate_feeds -%}
+    {%- set feed_url = feed_ancestor.permalink ~ feed_name -%}
+    {%- if feed_ancestor.title %}{%- set feed_title = feed_title ~ " - " ~ feed_ancestor.title %}{%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if feed_url == "" and config.generate_feeds -%}
+  {%- set feed_url = get_url(path=feed_name) -%}
+{%- endif -%}
 {# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。
    math / lightbox / copy_code 走 components/setting.html 的同一套顺序。 #}
 {%- set fm_parent = {} -%}

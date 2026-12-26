@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{#- Atom 1.0 覆盖（specs/086 T-13）：在内置模板基础上把作者改为优先读 `[extra].authors`
+    （SEP-CN 构建器把词条作者写在 extra 里；Zola 内置模板只读顶层 `authors`，会退成
+    Unknown），其余结构、绝对 URL（link/id）与 content 的 xml:base 与内置模板一致。
+    模板后缀 .xml 走 Tera 自动转义，`page.content` 会被转义成合法的 type="html" 文本。 -#}
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{{ lang }}">
+    <title>{{ config.title }}
+    {%- if term %} - {{ term.name }}
+    {%- elif section and section.title %} - {{ section.title }}
+    {%- endif -%}
+    </title>
+    {%- if config.description %}
+    <subtitle>{{ config.description }}</subtitle>
+    {%- endif %}
+    <link rel="self" type="application/atom+xml" href="{{ feed_url | safe }}"/>
+    <link rel="alternate" type="text/html" href="{% if section %}{{ section.permalink | safe }}{% else %}{{ config.base_url | safe }}{% endif %}"/>
+    <generator uri="https://www.getzola.org/">Zola</generator>
+    {% if last_updated is defined %}<updated>{{ last_updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% endif %}
+    <id>{{ feed_url | safe }}</id>
+    {%- for page in pages %}
+    <entry xml:lang="{{ page.lang }}">
+        <title>{{ page.title }}</title>
+        {% if page.date %}<published>{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</published>{% endif %}
+        {% if page.updated %}<updated>{{ page.updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% elif page.date %}<updated>{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% endif %}
+        {% set entry_authors = page.authors %}
+        {% if page.extra is defined and page.extra.authors is defined and page.extra.authors | length > 0 %}{% set entry_authors = page.extra.authors %}{% endif %}
+        {% for author in entry_authors %}
+        <author><name>{{ author }}</name></author>
+        {% else %}
+        <author><name>{% if config.author %}{{ config.author }}{% else %}Unknown{% endif %}</name></author>
+        {% endfor %}
+        <link rel="alternate" type="text/html" href="{{ page.permalink | safe }}"/>
+        <id>{{ page.permalink | safe }}</id>
+        {% if page.summary %}
+        <summary type="html">{{ page.summary }}</summary>
+        {% else %}
+        <content type="html" xml:base="{{ page.permalink | escape_xml | safe }}">{{ page.content }}</content>
+        {% endif %}
+    </entry>
+    {%- endfor %}
+</feed>

@@ -22,6 +22,9 @@
 {% set_global x_default = current_url | default(value=config.base_url) %}
 {% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl == config.default_language %}{% set_global x_default = t.permalink %}{% endif %}{% endfor %}
 <link rel="alternate" hreflang="x-default" href="{{ <sep.href href={x_default} /> }}">
+{# Feed 自动发现（T-13）：base.html 已按「卷分区 feed 优先，其次站点 feed」算好 feed_url。 #}
+{% if feed_url %}<link rel="alternate" type="application/atom+xml" title="{{ feed_title }}" href="{{ feed_url }}">
+{% endif %}
 
 {# Open Graph 与 Twitter 卡片。说明：分享预览标签由本站自身实现。
    og:type 首页为 website，其余为 article；图片取本页 [extra].image，其次 site.toml 的 og_image，

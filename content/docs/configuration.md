@@ -133,6 +133,11 @@ labels = { zh = "仓库", en = "Repo" }
 - **两个新块的默认值**：`backlinks` 与 `reading_time` 默认 `"auto"`——`preset = "sep-cn"`
   的站点默认开启（标题下阅读时长、文末「被以下条目引用」），通用站点默认关闭；显式
   `false`／`true` 覆盖。
+- **Atom feed**：`templates/atom.xml` 覆盖 Zola 内置模板（作者优先读 `[extra].authors`）；
+  head 在 `section.generate_feeds`（卷分区 feed，卷内页继承）或 `config.generate_feeds`
+  （站点 feed）时输出 `<link rel="alternate" type="application/atom+xml">`。构建器为卷
+  分区写 `generate_feeds = true`、为词条页写 `date`（实质修订日优先）、为骨架／目录／
+  辅助页写 `include_in_feeds = false`；全站条数由 `zola.toml` 的 `feed_limit` 限制。
 
 ## 3.1 变更（行为差异）
 

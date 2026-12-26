@@ -69,6 +69,11 @@ reading_time = false
   读 `page.reading_time`，文案取 i18n 键 `reading_time`（`$NUMBER` 占位，中文「约 N 分钟」）。
 - 两个开关的 `"auto"` 都表示「跟随预设」：`sep-cn` 开、通用站关；显式 `true`／`false`
   可覆盖任一预设。
+- **Atom feed**（T-13）：`templates/atom.xml` 覆盖内置模板（作者优先读 `[extra].authors`，
+  回退顶层 `authors`／`config.author`）；head 在卷分区 `generate_feeds = true`（卷内页
+  继承该卷 feed）或站点 `config.generate_feeds = true` 时输出 feed 自动发现链接。构建器
+  `sepctl site build` 为卷分区写 `generate_feeds = true`、为词条页写 `date`（实质修订日
+  优先、回退首次发布日）、为骨架／目录／无版本辅助页写 `include_in_feeds = false`。
 
 ## 3. 升级检查清单
 

@@ -670,6 +670,71 @@ noindex = true
 正文。
 ";
 
+// ── F22：Atom feed 与 head 自动发现（T-13） ─────────────────────────────────
+
+/// 站点级 feed 开启＋限流 2；卷分区另开 section feed。
+pub const F22_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Feed Fixture\"
+author = \"Fixture Author\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+generate_feeds = true
+feed_limit = 2
+";
+
+pub const F22_SECTION: &str = "\
++++
+title = \"卷一\"
+generate_feeds = true
++++
+卷一说明。
+";
+
+pub const F22_OLD: &str = "\
++++
+title = \"Old Entry\"
+date = 2026-01-01
++++
+旧文。
+";
+
+pub const F22_MID: &str = "\
++++
+title = \"Mid Entry\"
+date = 2026-02-01
++++
+中文。
+";
+
+pub const F22_NEW: &str = "\
++++
+title = \"New Entry\"
+date = 2026-03-01
++++
+新文。
+";
+
+/// 最新但显式 `include_in_feeds = false`，不得进 feed。
+pub const F22_SKIP: &str = "\
++++
+title = \"Skipped Entry\"
+date = 2026-04-01
+include_in_feeds = false
++++
+不进 feed。
+";
+
+/// 无 `date`，Zola 不放进 feed。
+pub const F22_NODATE: &str = "\
++++
+title = \"No Date Entry\"
++++
+无日期。
+";
+
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。

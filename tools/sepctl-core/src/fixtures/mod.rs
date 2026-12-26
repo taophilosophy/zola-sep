@@ -1100,6 +1100,83 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F22：Atom feed 与 head 自动发现（T-13）。feed_limit=2、卷分区 feed、include_in_feeds。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F22",
+        name: "feeds",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F22_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/vol/_index.md", site::F22_SECTION),
+            text("content/vol/old.md", site::F22_OLD),
+            text("content/vol/mid.md", site::F22_MID),
+            text("content/vol/new.md", site::F22_NEW),
+            text("content/vol/skip.md", site::F22_SKIP),
+            text("content/vol/nodate.md", site::F22_NODATE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a("F22-①", Assert::FileExists("public/atom.xml")),
+                a("F22-②", Assert::FileExists("public/vol/atom.xml")),
+                a(
+                    "F22-③",
+                    Assert::Contains("public/vol/atom.xml", "<title>New Entry</title>")
+                ),
+                a(
+                    "F22-④",
+                    Assert::Contains("public/vol/atom.xml", "<title>Mid Entry</title>")
+                ),
+                a(
+                    "F22-⑤",
+                    Assert::NotContains("public/vol/atom.xml", "<title>Old Entry</title>")
+                ),
+                a(
+                    "F22-⑥",
+                    Assert::NotContains("public/vol/atom.xml", "Skipped Entry")
+                ),
+                a(
+                    "F22-⑦",
+                    Assert::NotContains("public/vol/atom.xml", "No Date Entry")
+                ),
+                a(
+                    "F22-⑧",
+                    Assert::Contains("public/atom.xml", "https://example.com/vol/new/")
+                ),
+                a(
+                    "F22-⑨",
+                    Assert::Contains(
+                        "public/vol/index.html",
+                        "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/atom.xml\""
+                    )
+                ),
+                a(
+                    "F22-⑩",
+                    Assert::Contains(
+                        "public/vol/new/index.html",
+                        "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/atom.xml\""
+                    )
+                ),
+                a(
+                    "F22-⑪",
+                    Assert::Contains(
+                        "public/index.html",
+                        "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture\" href=\"https://example.com/atom.xml\""
+                    )
+                ),
+                a(
+                    "F22-⑫",
+                    Assert::Contains(
+                        "public/vol/atom.xml",
+                        "<author><name>Fixture Author</name></author>"
+                    )
+                ),
+            ]
+        )],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1420,16 +1497,16 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// 086 任务（W1/W2）加 **F17「head 元数据」**（11 断言）与 **F18「代码块属性」**（3 断言）；
 /// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
 /// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
-/// （17 断言 / 1 build）。
-pub const FIXTURES_CASE_COUNT: usize = 23;
+/// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）。
+pub const FIXTURES_CASE_COUNT: usize = 24;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 104;
+pub const FIXTURES_ASSERTION_COUNT: usize = 116;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 27;
+pub const TOTAL_BUILD_COUNT: usize = 28;
 
 #[cfg(test)]
 mod tests {

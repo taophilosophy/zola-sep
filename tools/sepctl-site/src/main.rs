@@ -1040,13 +1040,35 @@ fn walk_dir(
         let (body_out, counts) = transform(&body, &full_rel, docs, &mut ids, &mut upstream);
 
         let sort_by = if lang == "zh" { "weight" } else { "title" };
+        // Feed 日期（specs/086 T-13）：优先实质修订日，其次首次发布日；只有非骨架词条
+        // 才写 `date`（Zola 只把有 date 的页面放进 feed）。`include_in_feeds = false`
+        // 显式排除骨架词条、目录页与无版本元数据的辅助页。
+        let feed_date = if stub {
+            None
+        } else {
+            ver.as_ref().and_then(|v| {
+                let revised = iso_date(&v.substantive_revision);
+                if !revised.is_empty() {
+                    Some(revised)
+                } else {
+                    let published = iso_date(&v.first_published);
+                    if published.is_empty() { None } else { Some(published) }
+                }
+            })
+        };
         let mut s = String::with_capacity(body_out.len() + 420);
         s.push_str("+++\n");
         s.push_str(&format!("title = {}\n", toml_string(&title)));
+        if is_summary {
+            // 原生 hidden（T-10 双读）：SUMMARY 目录页不进分区列表／侧栏／sitemap／search。
+            s.push_str("hidden = true\n");
+        }
         if is_readme {
             s.push_str(&format!(
                 "template = \"section.html\"\nsort_by = \"{sort_by}\"\n"
             ));
+            // 卷首页各自产出 Atom feed（T-13）；全站条数由 zola.toml 的 feed_limit 限流。
+            s.push_str("generate_feeds = true\n");
             if lang == "zh" && !dir_rel.is_empty() {
                 s.push_str(&zh_dir_alias_line(&dir_rel).map_err(|e| format!("{full_rel}: {e}"))?);
             }
@@ -1065,6 +1087,14 @@ fn walk_dir(
                 }
             }
         }
+        if !is_readme {
+            if let Some(d) = &feed_date {
+                s.push_str(&format!("date = {d}\n"));
+            }
+            if is_summary || stub || ver.is_none() {
+                s.push_str("include_in_feeds = false\n");
+            }
+        }
         if !is_readme && let Some(t) = &updated {
             s.push_str(&format!("updated = {}\n", toml_string(t)));
             stats.updated += 1;
@@ -1072,9 +1102,6 @@ fn walk_dir(
         s.push_str("\n[extra]\n");
         s.push_str(&format!("lang = {}\n", toml_string(lang)));
         s.push_str(&format!("source = {}\n", toml_string(&full_rel)));
-        if is_summary {
-            s.push_str("hidden = true\n");
-        }
         // 占位骨架：按内容仓 `rules/01` 的约定，未翻译词条只有一行 H1（连空行都没有）。
         // 这类页面在站上对读者是空的，且会让 1800+ 条薄页进入 sitemap；主题据 `stub`
         // 输出 `noindex, follow`（head.html），保留链接传递但不索引。
