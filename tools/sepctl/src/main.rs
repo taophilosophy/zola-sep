@@ -369,6 +369,49 @@ enum Command {
         no_dom: bool,
     },
 
+    /// 视觉回归＋性能预算巡检（定时只报告；需 --features browser）。
+    Visual {
+        /// 产物目录；默认 public。
+        #[arg(long)]
+        public: Option<std::path::PathBuf>,
+        /// 监听端口。
+        #[arg(long, default_value = "8897")]
+        port: u16,
+        /// Chrome 路径。
+        #[arg(long = "chrome-path")]
+        chrome_path: Option<std::path::PathBuf>,
+        /// 用例与预算文件；默认 tests/visual.toml。
+        #[arg(long, default_value = "tests/visual.toml")]
+        cases: std::path::PathBuf,
+        /// 基线目录；默认 tests/visual/baseline。
+        #[arg(long = "baseline-dir")]
+        baseline_dir: Option<std::path::PathBuf>,
+        /// 截图输出目录；默认 reports/visual。
+        #[arg(long = "out-dir")]
+        out_dir: Option<std::path::PathBuf>,
+        /// 用当前截图覆盖基线（首次运行或确认视觉变更后使用）。
+        #[arg(long = "update-baseline")]
+        update_baseline: bool,
+        /// 逐通道容差（0–255）。
+        #[arg(long)]
+        tolerance: Option<u8>,
+        /// 变化像素占比阈值（百分比，如 0.2）。
+        #[arg(long = "diff-ratio")]
+        diff_ratio: Option<f64>,
+        /// 报告输出路径。
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+        /// 只跑指定路由（精确或前缀）。
+        #[arg(long)]
+        only: Option<String>,
+        /// 只跑浅色或深色。
+        #[arg(long)]
+        theme: Option<String>,
+        /// 不重建产物，直接用 --public 指向的目录（仅当该目录是本地 base_url 构建时才有意义）。
+        #[arg(long = "no-build")]
+        no_build: bool,
+    },
+
     /// 门禁清单（tools/gates.toml）的查询与自检。
     Gates {
         /// 只看某条腿：linux / windows / canary。
@@ -591,6 +634,38 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
                 flame_dir,
                 no_axe,
                 no_dom,
+            },
+            format,
+        ),
+        Command::Visual {
+            public,
+            port,
+            chrome_path,
+            cases,
+            baseline_dir,
+            out_dir,
+            update_baseline,
+            tolerance,
+            diff_ratio,
+            out,
+            only,
+            theme,
+            no_build,
+        } => cmd::visual::run(
+            cmd::visual::Args {
+                public,
+                port,
+                chrome_path,
+                cases,
+                baseline_dir,
+                out_dir,
+                update_baseline,
+                tolerance,
+                diff_ratio,
+                out,
+                only,
+                theme,
+                no_build,
             },
             format,
         ),

@@ -1331,6 +1331,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "toml",
  "walkdir",
 ]
 
@@ -1339,6 +1340,7 @@ name = "sepctl-browser"
 version = "1.0.0"
 dependencies = [
  "chromiumoxide",
+ "flate2",
  "futures-util",
  "scraper",
  "sepctl-core",
@@ -1346,6 +1348,7 @@ dependencies = [
  "serde_json",
  "tiny_http",
  "tokio",
+ "toml",
  "url",
  "walkdir",
 ]

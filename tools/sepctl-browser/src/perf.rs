@@ -112,6 +112,30 @@ pub fn collect_script() -> String {
     )
 }
 
+/// 渲染健全性探针：页面到底加载了几张样式表、几处样式被 404、几张图坏掉。
+///
+/// 为什么需要：视觉回归最危险的失效不是"截图变了"，而是**截图根本没渲染**——
+/// 若产物用线上 `base_url` 构建而本地服务它，`<link rel=stylesheet>` 全指向线上，
+/// 取不到样式，截出来是一张无样式裸 HTML；它照样有像素、有体积、有差异，
+/// 看起来"跑通了"。这个探针把那类假绿变成显式错误。
+#[must_use]
+pub fn render_probe_script() -> &'static str {
+    r#"(() => {
+  const sheets = Array.from(document.styleSheets);
+  const loaded = sheets.filter((sheet) => {
+    try { return sheet.cssRules.length > 0; } catch (error) { return true; }
+  }).length;
+  const images = Array.from(document.images);
+  const brokenImages = images.filter((image) => image.complete && image.naturalWidth === 0).length;
+  const cssLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
+  const crossOrigin = cssLinks.filter((link) => {
+    try { return new URL(link.href, location.href).origin !== location.origin; }
+    catch (error) { return true; }
+  }).length;
+  return { sheets: sheets.length, loaded, cssLinks: cssLinks.length, crossOrigin, brokenImages, images: images.length };
+})()"#
+}
+
 /// 解析 `collect_script` 的返回值。
 #[must_use]
 pub fn parse(value: &Value, throttle: &str) -> Option<PerfSample> {

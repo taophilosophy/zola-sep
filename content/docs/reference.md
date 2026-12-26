@@ -538,7 +538,7 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 | 链接器与复现 | `tools/.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang`、`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm` |
 | 搜索 | Pagefind **1.6.0** extended（SHA-256 钉值由 `sepctl vendor-pins --check` 守） |
 | 产物 | 零 Node／零 Python 依赖：只依赖 `cargo`、`zola`、`pagefind`、`git`（Windows 另需 llvm-mingw 的 `bin` 在 `PATH`） |
-| CI 附加巡检 | `assets-pins.yml`（每周一查 `THIRD-PARTY.lock` 上游版本，有新版开 issue；只通知，不阻断）；`pins.yml`（每周一核 action 钉版↔上游 tag） |
+| CI 附加巡检 | `assets-pins.yml`（每周一查 `THIRD-PARTY.lock` 上游版本，有新版开 issue；只通知，不阻断）；`pins.yml`（每周一核 action 钉版↔上游 tag）；`visual.yml`（每周一跑视觉回归＋性能预算，只报告） |
 
 Windows 本地准备：
 
@@ -580,6 +580,7 @@ $S budgets                       # 产物体积预算
 $S vendor-pins --check           # pagefind 版本/钉值一致性与 Zola 版本 ↔ theme.toml min_version 断言
 $S gates --leg linux --run --except browser   # 一次跑完整条文本门禁链
 $S gates --leg windows --run --except browser # Windows 腿（gnullvm + llvm-mingw）
+$S visual                                     # 视觉回归＋性能预算（只报告，需 --features browser）
 ```
 
 链接检查的两类豁免（单一事实源）：
@@ -609,6 +610,29 @@ $S browser --target online --base-url https://taophilosophy.github.io/ \
   --urls-file flame-pages.txt --profile-only --perf-sample 40 \
   --no-axe --flame-dir reports/flame --out reports/flame.json
 ```
+
+视觉回归与性能预算（定时巡检，**只报告、不阻断**）：
+
+```sh
+$S visual                                  # 本地重建产物 → 3 页 × 浅/深截图 + LCP/CLS/TBT
+$S visual --update-baseline                # 确认视觉变更后重写 tests/visual/baseline/
+$S visual --only /demo/components/         # 只跑匹配路由
+$S visual --public public --no-build       # 复用已有产物（须是本地 base_url 构建的）
+```
+
+用例与预算写在 `tests/visual.toml`（`[[page]] route`、`[visual] tolerance/diff_ratio_percent`、
+`[budgets] lcp_ms/cls/tbt_ms`）。口径是固定视口 1280×800、DPR 1、**只截首屏**：整页高度随内容
+漂移，无法区分「变没变」与「长没长」，首屏之外的改动不检测是设计预期。逐通道差值 ≤ tolerance
+不计，变化像素占比 > `diff_ratio_percent` 才判 `changed`。
+
+`visual` 默认**自己重建产物**（与 `browser --build` 同一条路：临时目录 + `http://127.0.0.1:<port>/`）。
+直接服务仓库里的 `public/` 是错的：那份产物用线上 `base_url` 构建，`<link rel="stylesheet">`
+全指向线上，本地取不到样式，截出来是无样式裸 HTML——它照样有像素、有体积、看着"跑通了"。
+为此截图前会跑渲染探针：样式表跨源、一张都没生效、或页面根本没有样式表，都判该用例为 `error`。
+
+性能断言用 CDP 实测的 LCP／CLS／TBT（桌面不节流），**不产出 Lighthouse 四类分数**——加权合成
+分的波动无法归因到具体改动。退出码语义：0 = 巡检完成（有差异／超预算也不改退出码，因为是"只报告"），
+1 = 环境或产物问题（Chrome 起不来、产物不存在），3 = 找不到 Chrome。
 
 `browser --build` 自己重建产物、在**被测目录**里跑 Pagefind、再起静态服务；缺 pagefind 会直接失败。
 本机浏览测试需要 Chrome/Chromium（支持 `--chrome-path`），CI 用 runner 预装的 Chrome。

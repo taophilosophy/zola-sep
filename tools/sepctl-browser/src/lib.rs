@@ -24,6 +24,8 @@ pub mod nojs;
 pub mod perf;
 pub mod ready;
 pub mod server;
+pub mod visual;
+pub mod visualrun;
 
 use collect::{
     ConsoleEntry, LogEntry, NetworkSamples, RawFailure, Verdict, finalize, in_scope, is_ignored,
@@ -748,7 +750,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
 }
 
 /// 建一个临时 profile 目录（冷缓存语义要求无持久 profile）。
-fn profile_dir() -> Result<std::path::PathBuf, String> {
+pub(crate) fn profile_dir() -> Result<std::path::PathBuf, String> {
     let dir = std::env::temp_dir().join(format!(
         "sepctl-chrome-profile-{}-{}",
         std::process::id(),

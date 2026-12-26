@@ -480,7 +480,7 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
 /// 本地绝对 URL，之后 `audit`/`snapshot` 拿到的就是"本地味道"的产物。
 /// 用 `--output-dir` 落到临时目录，仓库的 `public/` 保持干净。
 #[cfg(feature = "browser")]
-fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
+pub(crate) fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
     let dir = tempfile::Builder::new()
         .prefix("sepctl-browser-build-")
         .tempdir()

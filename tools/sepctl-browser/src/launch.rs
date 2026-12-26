@@ -249,9 +249,14 @@ mod tests {
             assert!(args.iter().any(|arg| arg == required), "缺 {required}");
         }
         assert!(args.iter().any(|arg| arg.starts_with("--user-data-dir=")));
-        assert!(
-            !args.iter().any(|arg| arg == "--no-sandbox"),
-            "本地（CI 未设）不该加 --no-sandbox"
+        // `--no-sandbox` 只在 CI 下加（本地保留 sandbox）。断言必须跟着环境走：
+        // 开发机上常导出 CI=true（本轮实测即如此），写死"不该有"会在这种机器上假红。
+        let expect_no_sandbox = std::env::var("CI").is_ok();
+        assert_eq!(
+            args.iter().any(|arg| arg == "--no-sandbox"),
+            expect_no_sandbox,
+            "CI={:?} 时 --no-sandbox 的存在性不符：{args:?}",
+            std::env::var("CI").ok()
         );
     }
 

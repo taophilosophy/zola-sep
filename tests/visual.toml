@@ -1,0 +1,29 @@
+# 视觉回归＋性能预算（specs/086 T-18）：定时只报告，不进 PR 门禁。
+#
+# 用例：每个 route × 浅色／深色，固定视口 1280×800、DPR 1。
+# 截图基线在 tests/visual/baseline/（<slug>-<theme>.png），产物截图写 reports/visual/。
+# 首次没有基线时只登记「首跑」，用 `sepctl visual --update-baseline` 生成基线。
+# 阈值口径：逐通道差值 ≤ tolerance 视为未变化；变化像素占比 > diff_ratio_percent 才算差异。
+
+# 代表页：首页（入口形态）、组件演示页（提示块/徽标/图片）、手写目录章页（长文＋右栏大纲）。
+[[page]]
+route = "/"
+
+[[page]]
+route = "/demo/components/"
+
+[[page]]
+route = "/manual/chapter-one/"
+
+[visual]
+# 逐通道容差（0–255）：抗锯齿与色彩管理噪声都在这个量级内。
+tolerance = 12
+# 变化像素占比阈值（百分比）。
+diff_ratio_percent = 0.2
+
+[budgets]
+# CDP 实测口径（不是 Lighthouse 分数）：LCP／CLS／TBT 三项上限。
+# 桌面视口不节流，数值比移动端宽松；这里抓的是「明显退化」而不是「差一分」。
+lcp_ms = 2500
+cls = 0.1
+tbt_ms = 300
