@@ -136,6 +136,8 @@ csp = false
 
 主题使用不需要 Node、npm 或 Bun：CSS 与 JS 都是原生静态文件，没有打包步骤，站点只需要
 Zola 0.23.6。主题的校验与浏览器测试都在 `tools/sepctl`（Rust），只在维护主题或站点 CI 时运行。
+Windows 上维护工具链使用 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（clang 驱动 + lld），
+不使用 MSVC 工具链，也不引入 GNU 工具；`tools/.cargo/config.toml` 已固定 linker 与 `/Brepro`。
 
 搜索框在构建后读取 Pagefind 索引。在 `zola build` 之后运行 Pagefind 二进制即可：
 

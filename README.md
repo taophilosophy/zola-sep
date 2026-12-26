@@ -5,7 +5,7 @@
 （`preset = "sep-cn"`）可选启用；默认零 SEP 耦合。
 
 - 演示：<https://taophilosophy.github.io/zola-sep/>
-- 最低要求：**Zola 0.23.6**（Tera 2）；构建工具 `sepctl` 需要 Rust stable
+- 最低要求：**Zola 0.23.6**（Tera 2）；构建工具 `sepctl` 需要 Rust stable（Windows 为 LLVM 原生 `x86_64-pc-windows-gnullvm` + [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)，不用 MSVC、不引入 GNU 工具；见 `tools/.cargo/config.toml`）
 - 非官方主题，与斯坦福大学 / 《斯坦福哲学百科全书》无隶属关系
 
 ## 特性（常用）
@@ -161,6 +161,13 @@ cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- browser --targe
 ```
 
 无需 Node / npm / Bun：主题产物是原生 CSS/JS，工具链是 Rust。
+
+Windows 本地构建工具链（见 SEP-CN 仓 ADR-0134，2026-12-26）：`rustup set default-host x86_64-pc-windows-gnullvm`
+后 `rustup toolchain install stable`，并把 llvm-mingw 的 `bin` 加入 `PATH`（钉版 `20261104`，
+SHA-256 `552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f`）。链接器与 C/C++
+编译用 `x86_64-w64-mingw32-clang`（clang 驱动 + lld），不使用 MSVC 工具链，也不引入 GNU 工具；
+`tools/Cargo.toml` 已用 edition 2024 / resolver 3，`tools/.cargo/config.toml` 固定了 linker、
+`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm`。CI 的 Windows 腿同口径。
 
 ## 兼容与许可
 

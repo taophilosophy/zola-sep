@@ -62,10 +62,30 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # LLVM 原生 Windows 工具链（见 SEP-CN 仓 ADR-0134）：x86_64-pc-windows-gnullvm +
+      # llvm-mingw（clang 驱动 + lld）。不使用 MSVC，也不引入 GNU 工具。
+      - name: 切换默认 host（Windows → gnullvm）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: rustup set default-host x86_64-pc-windows-gnullvm
+
       - name: 安装 Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ inputs.leg == 'windows' && 'stable-x86_64-pc-windows-gnullvm' || 'stable' }}
+
+      - name: 安装 llvm-mingw（LLVM 原生）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ver = '20261104'
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$ver/llvm-mingw-$ver-ucrt-x86_64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          curl.exe -fsSL --retry 3 -o $zip $url
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLower()
+          if ($sha -ne '552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f') { throw "llvm-mingw SHA256 不符：$sha" }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP -Force
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP "llvm-mingw-$ver-ucrt-x86_64\bin")
 
       - name: 取门禁清单
         id: plan
@@ -125,12 +145,30 @@ jobs:
         with:
           tool: zola@0.23.6
 
+      - name: 切换默认 host（Windows → gnullvm）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: rustup set default-host x86_64-pc-windows-gnullvm
+
       - name: 安装 Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ inputs.leg == 'windows' && 'stable-x86_64-pc-windows-gnullvm' || 'stable' }}
           # clippy 门禁需要该组件；action 默认 minimal profile 不含 clippy。
           components: clippy
+
+      - name: 安装 llvm-mingw（LLVM 原生）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ver = '20261104'
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$ver/llvm-mingw-$ver-ucrt-x86_64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          curl.exe -fsSL --retry 3 -o $zip $url
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLower()
+          if ($sha -ne '552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f') { throw "llvm-mingw SHA256 不符：$sha" }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP -Force
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP "llvm-mingw-$ver-ucrt-x86_64\bin")
 
       # 分键缓存：带 browser 与不带 browser 的产物若共用键会互相失效并反复冷编译（ARCH §5.4）。
       - name: 缓存 Rust 产物

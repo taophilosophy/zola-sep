@@ -6,6 +6,10 @@
 
 - Zola 0.23.6（预编译二进制即可）
 - Rust stable（维护 `tools/sepctl` 门禁、浏览器套件与产物审计）
+- Windows 本地构建：LLVM 原生工具链（见 SEP-CN 仓 ADR-0134）——`rustup set default-host x86_64-pc-windows-gnullvm`、
+  仅保留滚动 stable 工具链，并安装 [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)（钉版 `20261104`，
+  SHA-256 `552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f`）后把其 `bin` 加入 `PATH`。
+  **不使用 MSVC 工具链，不引入 GNU 工具**（不装 gcc/binutils/MSYS2；llvm-mingw 的 gcc/ar 等名字是 LLVM 工具别名）
 - **不需要 Node.js、npm 或 Bun**；请勿引入依赖它们的构建步骤
 
 ## 本地验证（提交前必跑）
