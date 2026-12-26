@@ -1208,3 +1208,70 @@ html[lang="en"] .sep-search input[type="search"] {
   font-size: 0.86rem;
   color: var(--sep-text-muted);
 }
+
+/* 作者索引（specs/086 T-15）。 */
+.sep-authors-summary {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  color: var(--sep-text-muted);
+}
+
+.sep-authors-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 1rem 0 1.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--sep-hairline);
+  border-radius: 0.5rem;
+}
+
+.sep-authors-nav a {
+  display: inline-block;
+  min-width: 1.6rem;
+  padding: 0.1rem 0.3rem;
+  text-align: center;
+  color: var(--sep-link);
+  text-decoration: none;
+  border-radius: 0.25rem;
+}
+
+.sep-authors-nav a:hover {
+  text-decoration: underline;
+}
+
+.sep-authors-letter {
+  margin: 1.25rem 0;
+}
+
+.sep-authors-letter-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--sep-hairline);
+}
+
+.sep-authors-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sep-author {
+  margin: 0.65rem 0;
+}
+
+.sep-author-name {
+  font-weight: 600;
+}
+
+.sep-author-zh {
+  margin-left: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--sep-text-muted);
+}
+
+.sep-author-entries {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.95rem;
+}

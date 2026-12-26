@@ -116,7 +116,8 @@ fn is_build_only_asset(name: &str) -> bool {
         return false;
     }
     // `toc.json` 本身也以 `toc.` 开头，同一条件即覆盖全部形态。
-    name.starts_with("toc.") || name.starts_with("sidebar")
+    // `authors.json` 是作者单页（T-15）的构建期聚合数据，同样只供 load_data 读取。
+    name.starts_with("toc.") || name.starts_with("sidebar") || name == "authors.json"
 }
 
 /// 删除 `root` 下全部构建期数据文件，返回被删的相对路径（`/` 分隔、排序、去重）。

@@ -735,6 +735,25 @@ title = \"No Date Entry\"
 无日期。
 ";
 
+// ── F23：作者单页 /authors/（T-15） ─────────────────────────────────────────
+
+/// 构建器生成的作者页 front matter（与 write_authors 输出同形）。
+pub const F23_AUTHORS_MD: &str = "\
++++
+title = \"作者列表\"
+template = \"authors.html\"
+path = \"authors\"
+weight = 999999
+
+[extra]
+lang = \"zh\"
+source = \"authors\"
++++
+";
+
+/// 26 个字母分节齐全（A–Z，空节也保留以保证锚点齐全）；A、D 两节有作者。
+pub const F23_AUTHORS_JSON: &str = r#"{"count":2,"entry_count":3,"groups":[{"letter":"A","authors":[{"name":"Peter Aczel","zh":null,"sort":"Aczel, Peter","entries":[{"title":"词条三","url":"/a/aczel/"}]}]},{"letter":"B","authors":[]},{"letter":"C","authors":[]},{"letter":"D","authors":[{"name":"Corey Dyck","zh":"科里·戴克","sort":"Dyck, Corey","entries":[{"title":"词条一","url":"/1/entry-one/"},{"title":"词条二","url":"/2/entry-two/"}]}]},{"letter":"E","authors":[]},{"letter":"F","authors":[]},{"letter":"G","authors":[]},{"letter":"H","authors":[]},{"letter":"I","authors":[]},{"letter":"J","authors":[]},{"letter":"K","authors":[]},{"letter":"L","authors":[]},{"letter":"M","authors":[]},{"letter":"N","authors":[]},{"letter":"O","authors":[]},{"letter":"P","authors":[]},{"letter":"Q","authors":[]},{"letter":"R","authors":[]},{"letter":"S","authors":[]},{"letter":"T","authors":[]},{"letter":"U","authors":[]},{"letter":"V","authors":[]},{"letter":"W","authors":[]},{"letter":"X","authors":[]},{"letter":"Y","authors":[]},{"letter":"Z","authors":[]}]}"#;
+
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。

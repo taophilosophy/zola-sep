@@ -15,7 +15,7 @@
 //! 源文件不改；content/ 与 static/ 都是构建产物。
 
 use serde::Deserialize;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -73,6 +73,285 @@ struct Version {
     first_published: String,
     substantive_revision: String,
     sha256: String,
+}
+
+/// 作者索引（specs/086 T-15）：聚合 zh 词条页的 `extra.authors`，并用
+/// `zh/ren-ming-biao.md` 归一别名与中文译名，产出 `content/authors.json` 与
+/// `content/authors.md`（单页 `/authors/`，不启 taxonomy、不建 per-author 页）。
+#[derive(Default)]
+struct AuthorIndex {
+    /// 人名表行：原文与清洗后的中文译名（无汉字时为 None）。
+    registry: Vec<RegistryPerson>,
+    /// 归一化姓名键（折叠变音符、小写、姓/名两种顺序）→ registry 下标。
+    lookup: HashMap<String, usize>,
+    /// 规范作者键 → 该作者的条目列表。
+    buckets: HashMap<String, AuthorBucket>,
+    /// 至少有一位作者的词条 URL（去重计数用）。
+    entries: HashSet<String>,
+}
+
+struct RegistryPerson {
+    zh: Option<String>,
+}
+
+#[derive(Default)]
+struct AuthorBucket {
+    /// 排序键：优先「姓, 名」原文；无逗号时用展示名。
+    sort_key: String,
+    /// 展示名（名 姓）。
+    name: String,
+    /// 人名表中文译名（可选）。
+    zh: Option<String>,
+    entries: Vec<AuthorEntry>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct AuthorEntry {
+    title: String,
+    url: String,
+}
+
+/// 拉丁字母变音符折叠（作者名排序/归一分节用；不引入额外 crate）。
+fn fold_latin_char(c: char) -> Option<char> {
+    Some(match c {
+        'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' | 'à' | 'á' | 'â' | 'ã' | 'ä' | 'å'
+        | 'ā' | 'ă' | 'ą' => 'a',
+        'Ç' | 'Ć' | 'Ĉ' | 'Ċ' | 'Č' | 'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
+        'Ď' | 'Đ' | 'ď' | 'đ' | 'Ð' | 'ð' => 'd',
+        'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ĕ' | 'Ė' | 'Ę' | 'Ě' | 'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ĕ'
+        | 'ė' | 'ę' | 'ě' => 'e',
+        'Ĝ' | 'Ğ' | 'Ġ' | 'Ģ' | 'ĝ' | 'ğ' | 'ġ' | 'ģ' => 'g',
+        'Ĥ' | 'Ħ' | 'ĥ' | 'ħ' => 'h',
+        'Ì' | 'Í' | 'Î' | 'Ï' | 'Ĩ' | 'Ī' | 'Ĭ' | 'Į' | 'İ' | 'ì' | 'í' | 'î' | 'ï' | 'ĩ' | 'ī'
+        | 'ĭ' | 'į' | 'ı' => 'i',
+        'Ĵ' | 'ĵ' => 'j',
+        'Ķ' | 'ķ' => 'k',
+        'Ł' | 'ł' => 'l',
+        'Ĺ' | 'Ļ' | 'Ľ' | 'Ŀ' | 'Ń' | 'Ņ' | 'Ň' | 'Ñ' | 'ĺ' | 'ļ' | 'ľ' | 'ŀ' | 'ń' | 'ņ' | 'ň'
+        | 'ñ' => 'n',
+        'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' | 'Ŏ' | 'Ő' | 'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø'
+        | 'ō' | 'ŏ' | 'ő' => 'o',
+        'Ŕ' | 'Ŗ' | 'Ř' | 'ŕ' | 'ŗ' | 'ř' => 'r',
+        'Ś' | 'Ŝ' | 'Ş' | 'Š' | 'ś' | 'ŝ' | 'ş' | 'š' | 'ß' => 's',
+        'Ţ' | 'Ť' | 'Ŧ' | 'ţ' | 'ť' | 'ŧ' => 't',
+        'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ũ' | 'Ū' | 'Ŭ' | 'Ů' | 'Ű' | 'Ų' | 'ù' | 'ú' | 'û' | 'ü' | 'ũ'
+        | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+        'Ŵ' | 'ŵ' => 'w',
+        'Ý' | 'Ÿ' | 'Ŷ' | 'ý' | 'ÿ' | 'ŷ' => 'y',
+        'Ź' | 'Ż' | 'Ž' | 'ź' | 'ż' | 'ž' => 'z',
+        'Æ' | 'æ' => 'a',
+        'Œ' | 'œ' => 'o',
+        'Þ' | 'þ' => 't',
+        _ => return None,
+    })
+}
+
+/// 姓名折叠：小写、去变音符、标点/空白归一为单个空格。
+fn fold_name(name: &str) -> String {
+    let mut out = String::new();
+    let mut last_space = true;
+    for c in name.chars() {
+        let folded = if c.is_ascii_alphanumeric() {
+            Some(c.to_ascii_lowercase())
+        } else if let Some(f) = fold_latin_char(c) {
+            Some(f)
+        } else if c.is_alphanumeric() {
+            Some(c.to_lowercase().next().unwrap_or(c))
+        } else {
+            None
+        };
+        match folded {
+            Some(ch) => {
+                out.push(ch);
+                last_space = false;
+            }
+            None => {
+                if !last_space {
+                    out.push(' ');
+                    last_space = true;
+                }
+            }
+        }
+    }
+    out.trim().to_string()
+}
+
+/// 姓名的归一化查找键：「名 姓」与「姓 名」两种顺序（仅当原文含逗号时给出逆序）。
+fn person_keys(name: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    let folded = fold_name(name);
+    if !folded.is_empty() {
+        keys.push(folded.clone());
+    }
+    if let Some((last, first)) = name.split_once(',') {
+        let reversed = fold_name(&format!("{first} {last}"));
+        if !reversed.is_empty() && !keys.contains(&reversed) {
+            keys.push(reversed);
+        }
+    }
+    keys
+}
+
+/// 人名表「译法」列清洗：去掉括注；只有主文含汉字才作为中文名。
+fn clean_zh_name(cell: &str) -> Option<String> {
+    let main = cell.split(['（', '(']).next().unwrap_or("").trim();
+    if main.is_empty() {
+        return None;
+    }
+    if main.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)) {
+        Some(main.to_string())
+    } else {
+        None
+    }
+}
+
+/// 作者分节字母：折叠后的首个拉丁字母大写，否则 `#`。
+fn bucket_letter(sort_key: &str) -> char {
+    let folded = fold_name(sort_key);
+    match folded.chars().next() {
+        Some(c) if c.is_ascii_lowercase() => c.to_ascii_uppercase(),
+        _ => '#',
+    }
+}
+
+impl AuthorIndex {
+    fn new(docs: &Path) -> Self {
+        let mut index = Self::default();
+        index.load_registry(&docs.join("zh").join("ren-ming-biao.md"));
+        index
+    }
+
+    /// 读 `zh/ren-ming-biao.md`：| 原文 | 别名 | 译法 | ... |；缺失时保持空表。
+    fn load_registry(&mut self, path: &Path) {
+        let Ok(raw) = fs::read_to_string(path) else {
+            return;
+        };
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("| ") || trimmed.starts_with("| ---") || trimmed.starts_with("| 原文")
+            {
+                continue;
+            }
+            let cells: Vec<&str> = trimmed.trim_matches('|').split('|').map(str::trim).collect();
+            if cells.len() < 3 || cells[0].is_empty() {
+                continue;
+            }
+            let original = cells[0].to_string();
+            let zh = clean_zh_name(cells[2]);
+            let idx = self.registry.len();
+            self.registry.push(RegistryPerson { zh });
+            let mut names = vec![original];
+            for alias in cells[1].split([';', '；', '、', '/']) {
+                let alias = alias.trim();
+                if !alias.is_empty() && alias != "—" {
+                    names.push(alias.to_string());
+                }
+            }
+            for name in names {
+                for key in person_keys(&name) {
+                    self.lookup.entry(key).or_insert(idx);
+                }
+            }
+        }
+    }
+
+    /// 记录一位作者与一个词条（zh 页）。
+    fn record(&mut self, raw: &str, title: &str, url: &str) {
+        let raw = raw.trim();
+        if raw.is_empty() || title.is_empty() || url.is_empty() {
+            return;
+        }
+        let display = display_author(raw);
+        let mut row = None;
+        for key in person_keys(raw).into_iter().chain(person_keys(&display)) {
+            if let Some(&idx) = self.lookup.get(&key) {
+                row = Some(idx);
+                break;
+            }
+        }
+        let sort_key = if raw.contains(',') {
+            raw.to_string()
+        } else {
+            display.clone()
+        };
+        let (canonical, zh) = match row {
+            Some(idx) => (format!("row:{idx}"), self.registry[idx].zh.clone()),
+            None => (format!("name:{}", fold_name(&display)), None),
+        };
+        let bucket = self.buckets.entry(canonical).or_insert_with(|| AuthorBucket {
+            sort_key: sort_key.clone(),
+            name: display.clone(),
+            zh: zh.clone(),
+            entries: Vec::new(),
+        });
+        if bucket.zh.is_none() {
+            bucket.zh = zh;
+        }
+        if !bucket.entries.iter().any(|e| e.url == url) {
+            bucket.entries.push(AuthorEntry { title: title.to_string(), url: url.to_string() });
+        }
+        self.entries.insert(url.to_string());
+    }
+
+    /// 输出 JSON 载荷：A–Z 全部分节（含空节，保证锚点齐全）＋有内容时追加 `#`。
+    fn to_json(&self) -> serde_json::Value {
+        let mut groups: BTreeMap<char, Vec<&AuthorBucket>> = BTreeMap::new();
+        for bucket in self.buckets.values() {
+            groups.entry(bucket_letter(&bucket.sort_key)).or_default().push(bucket);
+        }
+        let mut letters: Vec<char> = ('A'..='Z').collect();
+        if groups.contains_key(&'#') {
+            letters.push('#');
+        }
+        let groups_json: Vec<serde_json::Value> = letters
+            .iter()
+            .map(|letter| {
+                let mut list: Vec<&AuthorBucket> =
+                    groups.get(letter).cloned().unwrap_or_default();
+                list.sort_by(|a, b| {
+                    fold_name(&a.sort_key)
+                        .cmp(&fold_name(&b.sort_key))
+                        .then_with(|| a.name.cmp(&b.name))
+                });
+                let authors: Vec<serde_json::Value> = list
+                    .iter()
+                    .map(|bucket| {
+                        let mut entries = bucket.entries.clone();
+                        entries.sort_by(|a, b| a.url.cmp(&b.url));
+                        serde_json::json!({
+                            "name": bucket.name,
+                            "zh": bucket.zh,
+                            "sort": bucket.sort_key,
+                            "entries": entries.iter().map(|e| serde_json::json!({
+                                "title": e.title,
+                                "url": e.url,
+                            })).collect::<Vec<_>>(),
+                        })
+                    })
+                    .collect();
+                serde_json::json!({ "letter": letter.to_string(), "authors": authors })
+            })
+            .collect();
+        serde_json::json!({
+            "count": self.buckets.len(),
+            "entry_count": self.entries.len(),
+            "groups": groups_json,
+        })
+    }
+}
+
+/// 写 `content/authors.json` 与 `content/authors.md`（T-15）。
+///
+/// 必须在 `write_toc_files` 之后调用：作者页不进目录数据（导航入口由站点 nav 提供）。
+fn write_authors(out: &Path, index: &AuthorIndex) -> Result<(), String> {
+    let json = index.to_json();
+    let json_path = out.join("authors.json");
+    fs::write(&json_path, serde_json::to_string(&json).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("写 {} 失败: {e}", json_path.display()))?;
+    let md = "+++\ntitle = \"作者列表\"\ntemplate = \"authors.html\"\npath = \"authors\"\nweight = 999999\n\n[extra]\nlang = \"zh\"\nsource = \"authors\"\n+++\n";
+    let md_path = out.join("authors.md");
+    fs::write(&md_path, md).map_err(|e| format!("写 {} 失败: {e}", md_path.display()))?;
+    Ok(())
 }
 
 #[derive(Default)]
@@ -485,6 +764,7 @@ pub fn run(
     let mut stats = Stats::default();
     let mut dirs: BTreeSet<(String, String)> = BTreeSet::new();
     let mut index_dirs: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut authors = AuthorIndex::new(&docs);
 
     stage_lang(
         &docs,
@@ -497,6 +777,7 @@ pub fn run(
         &mut index_dirs,
         &mut stats,
         &build,
+        &mut authors,
     )?;
     stage_lang(
         &docs,
@@ -509,6 +790,7 @@ pub fn run(
         &mut index_dirs,
         &mut stats,
         &build,
+        &mut authors,
     )?;
 
     write_sections(&out, &dirs, &index_dirs, &summary)?;
@@ -516,6 +798,9 @@ pub fn run(
 
     // 逐卷目录：SUMMARY 顺序 + 分类目录（mu-lu-s）。替代运行期抽取 HTML 片段。
     write_toc_files(&docs, &out, &static_dir)?;
+
+    // 作者单页（T-15）：在目录数据生成之后写出，作者页不混进侧栏「未列入目录」分组。
+    write_authors(&out, &authors)?;
 
     copy_assets(&docs, &static_dir)?;
 
@@ -901,6 +1186,7 @@ fn stage_lang(
     index_dirs: &mut BTreeSet<(String, String)>,
     stats: &mut Stats,
     build: &BuildConfig,
+    authors: &mut AuthorIndex,
 ) -> Result<(), String> {
     let root = docs.join(lang);
     if !root.is_dir() {
@@ -908,6 +1194,7 @@ fn stage_lang(
     }
     walk_dir(
         &root, &root, docs, out, lang, summary, versions, git_times, dirs, index_dirs, stats, build,
+        authors,
     )
 }
 
@@ -925,6 +1212,7 @@ fn walk_dir(
     index_dirs: &mut BTreeSet<(String, String)>,
     stats: &mut Stats,
     build: &BuildConfig,
+    authors: &mut AuthorIndex,
 ) -> Result<(), String> {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .map_err(|e| e.to_string())?
@@ -955,7 +1243,7 @@ fn walk_dir(
             }
             walk_dir(
                 &path, root, docs, out, lang, summary, versions, git_times, dirs, index_dirs,
-                stats, build,
+                stats, build, authors,
             )?;
             continue;
         }
@@ -1033,12 +1321,22 @@ fn walk_dir(
         };
         let body = strip_leading_h1(body, &raw_title);
         let stub = !is_readme && body_is_stub(original_body);
-        let authors = ver.as_ref().map(|v| v.authors.as_slice()).unwrap_or(&[]);
-        let body = strip_leading_meta(body, authors, lang);
+        let entry_authors = ver.as_ref().map(|v| v.authors.as_slice()).unwrap_or(&[]);
+        let body = strip_leading_meta(body, entry_authors, lang);
         let body = clean_annotated_headings(body, lang);
         let body = transform_references(&body, lang, build);
         let (body_out, counts) = transform(&body, &full_rel, docs, &mut ids, &mut upstream);
 
+        // 作者索引（T-15）：只收 zh 词条页（非 README），作者取自 extra.authors。
+        if lang == "zh"
+            && !is_readme
+            && !entry_authors.is_empty()
+            && let Some(url) = url_for(&format!("{lang}/{rel_str}"))
+        {
+            for author in entry_authors {
+                authors.record(author, &title, &url);
+            }
+        }
         let sort_by = if lang == "zh" { "weight" } else { "title" };
         // Feed 日期（specs/086 T-13）：优先实质修订日，其次首次发布日；只有非骨架词条
         // 才写 `date`（Zola 只把有 date 的页面放进 feed）。`include_in_feeds = false`
@@ -1241,8 +1539,9 @@ fn write_sections(
         } else {
             "_index.en.md"
         };
+        // 合成卷分区同样产出 Atom feed（T-13）：没有 README 的字母卷目录由这里补 _index。
         let mut body = format!(
-            "+++\ntitle = {}\ntemplate = \"section.html\"\nsort_by = \"{sort_by}\"\n",
+            "+++\ntitle = {}\ntemplate = \"section.html\"\nsort_by = \"{sort_by}\"\ngenerate_feeds = true\n",
             toml_string(&title)
         );
         if lang == "zh" {
@@ -3766,5 +4065,44 @@ mod tests {
     fn leaves_code_alone() {
         let src = "`\\(x_1\\)`";
         assert_eq!(wrap_math(src), src);
+    }
+
+    #[test]
+    fn authors_index_normalizes_and_aggregates() {
+        let dir = std::env::temp_dir().join(format!("sep-authors-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let reg = dir.join("ren-ming-biao.md");
+        fs::write(
+            &reg,
+            "| 原文 | 别名 | 译法 | 籍属 |\n| --- | --- | --- | --- |\n| Dyck, Corey | — | 科里·戴克 | 美国 |\n| Douven, Igor | — | 伊戈尔·杜文 | 荷兰 |\n| Aczel, Peter | — | Aczel（无通行汉名） | 英国 |\n",
+        )
+        .unwrap();
+        let mut index = AuthorIndex::default();
+        index.load_registry(&reg);
+        index.record("Dyck, Corey", "词条一", "/1/entry-one/");
+        index.record("Corey Dyck", "词条二", "/2/entry-two/");
+        index.record("Douven, Igor", "词条一", "/1/entry-one/");
+        index.record("Aczel, Peter", "词条三", "/3/entry-three/");
+        index.record("Unknown, Person", "词条四", "/4/entry-four/");
+        assert_eq!(index.buckets.len(), 4);
+        assert_eq!(index.entries.len(), 4);
+        let json = index.to_json();
+        assert_eq!(json["count"], 4);
+        assert_eq!(json["entry_count"], 4);
+        let groups = json["groups"].as_array().unwrap();
+        assert_eq!(groups.len(), 26, "A–Z 分节必须齐全（含空节）");
+        let d = groups.iter().find(|g| g["letter"] == "D").unwrap();
+        let dyck = d["authors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["name"] == "Corey Dyck")
+            .expect("Dyck 应合并为一位作者");
+        assert_eq!(dyck["zh"], "科里·戴克");
+        assert_eq!(dyck["entries"].as_array().unwrap().len(), 2);
+        let a = groups.iter().find(|g| g["letter"] == "A").unwrap();
+        assert_eq!(a["authors"][0]["name"], "Peter Aczel");
+        assert!(a["authors"][0]["zh"].is_null(), "只有英文括注时不带中文名");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

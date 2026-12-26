@@ -1177,6 +1177,81 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F23：作者单页 /authors/（T-15）。A–Z 锚点齐全、作者/中文名/词条链接、空数据兜底。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F23",
+        name: "authors",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F15_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/authors.md", site::F23_AUTHORS_MD),
+            text("content/authors.json", site::F23_AUTHORS_JSON),
+        ],
+        phases: &[
+            phase!(
+                &[],
+                true,
+                [
+                    a("F23-①", Assert::FileExists("public/authors/index.html")),
+                    a(
+                        "F23-②",
+                        Assert::Contains("public/authors/index.html", "id=\"letter-A\"")
+                    ),
+                    a(
+                        "F23-③",
+                        Assert::Contains("public/authors/index.html", "id=\"letter-Z\"")
+                    ),
+                    a(
+                        "F23-④",
+                        Assert::Contains("public/authors/index.html", "href=\"#letter-Z\"")
+                    ),
+                    a(
+                        "F23-⑤",
+                        Assert::Contains("public/authors/index.html", "Corey Dyck")
+                    ),
+                    a(
+                        "F23-⑥",
+                        Assert::Contains("public/authors/index.html", "科里·戴克")
+                    ),
+                    a(
+                        "F23-⑦",
+                        Assert::Contains(
+                            "public/authors/index.html",
+                            "href=\"https://example.com/1/entry-one/\""
+                        )
+                    ),
+                    a(
+                        "F23-⑧",
+                        Assert::Contains("public/authors/index.html", "共 2 位作者 · 3 个条目")
+                    ),
+                    a(
+                        "F23-⑨",
+                        Assert::Contains("public/authors/index.html", "词条二")
+                    ),
+                    a(
+                        "F23-⑩",
+                        Assert::NotContains("public/authors/index.html", "sep-authors-empty")
+                    ),
+                ]
+            ),
+            phase!(
+                &[text("content/authors.json", "{}")],
+                true,
+                [
+                    a(
+                        "F23-⑪",
+                        Assert::Contains("public/authors/index.html", "暂无作者数据。")
+                    ),
+                    a(
+                        "F23-⑫",
+                        Assert::NotContains("public/authors/index.html", "id=\"letter-A\"")
+                    ),
+                ]
+            ),
+        ],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1497,16 +1572,17 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// 086 任务（W1/W2）加 **F17「head 元数据」**（11 断言）与 **F18「代码块属性」**（3 断言）；
 /// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
 /// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
-/// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）。
-pub const FIXTURES_CASE_COUNT: usize = 24;
+/// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
+/// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）。
+pub const FIXTURES_CASE_COUNT: usize = 25;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 116;
+pub const FIXTURES_ASSERTION_COUNT: usize = 128;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 28;
+pub const TOTAL_BUILD_COUNT: usize = 30;
 
 #[cfg(test)]
 mod tests {

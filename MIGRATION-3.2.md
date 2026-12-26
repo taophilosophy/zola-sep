@@ -70,10 +70,16 @@ reading_time = false
 - 两个开关的 `"auto"` 都表示「跟随预设」：`sep-cn` 开、通用站关；显式 `true`／`false`
   可覆盖任一预设。
 - **Atom feed**（T-13）：`templates/atom.xml` 覆盖内置模板（作者优先读 `[extra].authors`，
-  回退顶层 `authors`／`config.author`）；head 在卷分区 `generate_feeds = true`（卷内页
-  继承该卷 feed）或站点 `config.generate_feeds = true` 时输出 feed 自动发现链接。构建器
-  `sepctl site build` 为卷分区写 `generate_feeds = true`、为词条页写 `date`（实质修订日
-  优先、回退首次发布日）、为骨架／目录／无版本辅助页写 `include_in_feeds = false`。
+  回退顶层 `authors`／`config.author`；条目为纯文本摘要而非整页 HTML）；head 在卷分区
+  `generate_feeds = true`（卷内页继承该卷 feed）或站点 `config.generate_feeds = true` 时
+  输出 feed 自动发现链接。构建器 `sepctl site build` 为卷分区写 `generate_feeds = true`、
+  为词条页写 `date`（实质修订日优先、回退首次发布日）、为骨架／目录／无版本辅助页写
+  `include_in_feeds = false`。
+- **作者索引 `/authors/`**（T-15）：构建器聚合 zh 词条 `extra.authors`（用
+  `zh/ren-ming-biao.md` 归一别名与中文译名），写 `content/authors.json` 与
+  `content/authors.md`；主题 `templates/authors.html` 渲染 A–Z 单页（26 节锚点齐全）。
+  不启 taxonomy、不建 per-author URL。`authors.json` 是构建期数据，需在站点
+  `zola.toml` 的 `ignored_content` 加 `**/authors.json`（`sepctl site build` 也会清理）。
 
 ## 3. 升级检查清单
 

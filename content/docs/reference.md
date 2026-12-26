@@ -51,7 +51,8 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
 | 被引用 | 文末「被以下条目引用」区块读 Zola 0.23 的 `page.backlinks`（空则不输出）；`backlinks` 取 `true`／`false`／`"auto"`（默认跟随预设），`backlinks_limit` 默认 50，超出显示「其余 N 条略」 |
 | 阅读时长 | 标题下输出 `page.reading_time`（按语言语速）；`reading_time` 取 `true`／`false`／`"auto"`（默认跟随预设），文案 `reading_time` 用 `$NUMBER` 占位 |
-| Atom feed | 卷分区 `_index.md` 设 `generate_feeds = true` → 该卷 `/atom.xml`，卷首页与卷内页的 head 输出 `<link rel="alternate" type="application/atom+xml">`（卷分区 feed 优先）；站点 `generate_feeds = true` → 全站 feed（`feed_limit` 限流）。`templates/atom.xml` 覆盖内置模板：作者优先读 `[extra].authors`（SEP-CN 构建器写法），回退顶层 `authors` 与 `config.author`；link/id 用绝对 URL，content 带 `xml:base` 保留相对链接 |
+| Atom feed | 卷分区 `_index.md` 设 `generate_feeds = true` → 该卷 `/atom.xml`，卷首页与卷内页的 head 输出 `<link rel="alternate" type="application/atom+xml">`（卷分区 feed 优先）；站点 `generate_feeds = true` → 全站 feed（`feed_limit` 限流）。`templates/atom.xml` 覆盖内置模板：作者优先读 `[extra].authors`（SEP-CN 构建器写法），回退顶层 `authors` 与 `config.author`；link/id 用绝对 URL；条目用纯文本摘要（去标签截断 280 字；有 `<!-- more -->` 时用其 HTML 摘要）而非整页 HTML，控制 feed 体积 |
+| 作者索引 | 单页 `/authors/`（对齐 SEP 上游 `authors.html`，不启 taxonomy、不建 per-author 页）：`templates/authors.html` 读构建器聚合的 `content/authors.json`（zh 词条 `extra.authors`＋`zh/ren-ming-biao.md` 归一/中文译名），按姓氏 A–Z 分节（26 节锚点齐全）、每作者列其词条；数据缺失时给空状态提示 |
 | 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 自动分索引；结果列表 `aria-live="polite"`，↑↓ 选择、回车打开、Esc 关闭 |
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
@@ -69,7 +70,7 @@ zola-sep/
 ├─ templates/
 │  ├─ base.html                # 有导航骨架；布局开关计算与扩展 block
 │  ├─ base-bare.html           # 无导航骨架（404 等独立页）
-│  ├─ index.html  page.html  section.html  404.html  anchor-link.html  atom.xml
+│  ├─ index.html  page.html  section.html  authors.html  404.html  anchor-link.html  atom.xml
 │  ├─ components/              # Tera 组件库
 │  │  ├─ util.html             # rel_path / nav_label / nav_href / nav_active
 │  │  ├─ nav.html              # menu_items / nav_bar / nav_screen

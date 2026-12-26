@@ -31,10 +31,13 @@
         {% endfor %}
         <link rel="alternate" type="text/html" href="{{ page.permalink | safe }}"/>
         <id>{{ page.permalink | safe }}</id>
+        {# 摘要而非全文（specs/086 T-13 体积实测）：SEP 词条正文长，50 条全文 feed
+           单卷可达 10 MB+；这里用去标签截断的纯文本摘要，条目链接指向原页。
+           Zola 有 <!-- more --> 时保留其 HTML 摘要。 #}
         {% if page.summary %}
         <summary type="html">{{ page.summary }}</summary>
         {% else %}
-        <content type="html" xml:base="{{ page.permalink | escape_xml | safe }}">{{ page.content }}</content>
+        <summary type="text">{{ page.content | striptags | truncate(length=280) }}</summary>
         {% endif %}
     </entry>
     {%- endfor %}
