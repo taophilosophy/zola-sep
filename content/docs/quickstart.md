@@ -7,7 +7,7 @@ weight = 1
 适用：仓库里已有（或即将有）`README.md` + `SUMMARY.md` + 若干 Markdown 与资源，
 或已有 Zola `content/`。本地构建需要 Git、Zola 0.23.6、Rust stable（Windows 为 LLVM 原生
 `x86_64-pc-windows-gnullvm` + llvm-mingw，不用 MSVC、不引入 GNU 工具；见
-[参考手册](reference.md)）；
+[参考手册](@/docs/reference.md)）；
 GitHub Actions 部署时会自动安装 Zola、Rust 与 Pagefind extended（按需）。
 
 ## 1. 加主题子模块（必须指定 main 分支）
