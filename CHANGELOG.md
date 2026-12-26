@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 画廊合规（2026-12-26）
+
+- `screenshot.png` 改为 2000×1000（演示站 `/manual/chapter-one/` 文档页，Chrome headless 自动截取），满足官方画廊 `getzola/themes`「screenshot.png 约 2000×1000」的要求；已用官方 `generate_docs.py` 本地跑通（1 个主题、0 错误、0 排除），其余要求（`theme.toml` 必需字段、`zola.toml` 与可构建默认站点、`README.md`、最新 Zola 构建通过）本已满足。
+
 ### 工具链与依赖升级（2026-12-26）
 
 - 构建转 LLVM 原生（`x86_64-pc-windows-gnullvm`，llvm-mingw 20261104／clang 23.1.5，无 MSVC／GNU 工具链）；`tools/.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang` 链接器、`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm`；CI `gates.yml` 的 Windows 腿切换 default-host 到 gnullvm 并安装钉版 llvm-mingw（SHA-256 校验）；`rust-toolchain.toml` 补 `llvm-tools`；workspace 升级 edition 2024、resolver 3、rust-version 1.101，tokio／walkdir／similar／sha2 等依赖升级，修正 Rust 1.101 clippy 新 lint 与 edition 2024 匹配人体工学。
