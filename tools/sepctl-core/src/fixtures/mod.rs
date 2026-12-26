@@ -1319,6 +1319,57 @@ pub const CASES: &[CaseSpec] = &[
             ),
         ],
     },
+    // F25：404 搜索入口（T-20）。pagefind 开：404 输出搜索按钮、弹窗与 search.js，
+    // 并补 meta sep-base（search.js 靠它定位 Pagefind 索引）；关：一律不输出。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F25",
+        name: "404-search",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F25_ZOLA_PAGEFIND_ON),
+            text("content/_index.md", site::F25_HOME),
+        ],
+        phases: &[
+            phase!(
+                &[],
+                true,
+                [
+                    a(
+                        "F25-①",
+                        Assert::Contains("public/404.html", "data-search-open")
+                    ),
+                    a(
+                        "F25-②",
+                        Assert::Contains("public/404.html", "id=\"sep-search\"")
+                    ),
+                    a(
+                        "F25-③",
+                        Assert::Contains("public/404.html", "js/search.js")
+                    ),
+                    a(
+                        "F25-④",
+                        Assert::Contains("public/404.html", "name=\"sep-base\"")
+                    ),
+                    a("F25-⑤", Assert::Contains("public/404.html", "sep-404-search-btn")),
+                ]
+            ),
+            phase!(
+                &[text("zola.toml", site::F25_ZOLA_PAGEFIND_OFF)],
+                true,
+                [
+                    a(
+                        "F25-⑥",
+                        Assert::NotContains("public/404.html", "data-search-open")
+                    ),
+                    a(
+                        "F25-⑦",
+                        Assert::NotContains("public/404.html", "js/search.js")
+                    ),
+                ]
+            ),
+        ],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1641,16 +1692,16 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
 /// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
 /// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）；W4 加 **F24「CSP 分档」**
-/// （3 阶段 / 8 断言 / 3 build）。
-pub const FIXTURES_CASE_COUNT: usize = 26;
+/// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）。
+pub const FIXTURES_CASE_COUNT: usize = 27;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 136;
+pub const FIXTURES_ASSERTION_COUNT: usize = 143;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 33;
+pub const TOTAL_BUILD_COUNT: usize = 35;
 
 #[cfg(test)]
 mod tests {

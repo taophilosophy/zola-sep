@@ -8,6 +8,19 @@
   <main class="sep-main sep-404">
     <h1 class="sep-sr-only">404</h1>
     <p class="sep-404-code">404</p>
+    {# specs/086 T-20：走错地址时给一条搜索入口。按钮沿用顶栏的 `data-search-open`
+       约定（search.js 在文档级绑定），因此这里只输出按钮，弹窗与脚本由
+       base-bare 在 pagefind 开启时补上；pagefind 关闭时不输出按钮（没有索引可搜）。 #}
+    {%- set pf_default %}{{<sep.default key="pagefind" />}}{% endset -%}
+    {%- set pf_on = config.extra.sep.pagefind | default(value=(pf_default | trim == "true")) -%}
+    {% if pf_on %}
+    <p class="sep-404-search">
+      <button class="sep-search-btn sep-404-search-btn" type="button" aria-label="{{ i18n.search | default(value='搜索') }}" aria-keyshortcuts="/ control+k meta+k" data-search-open>
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="sep-search-text">{{ i18n.search | default(value='搜索') }}</span>
+      </button>
+    </p>
+    {% endif %}
     {# Zola 0.23.6 只为全站生成一个根 404.html，模板拿不到访问路径的语言；
        这里静态列出所有配置语言，按 lang 属性标注，不用脚本嗅探路径。 #}
     {{<sep.not_found lang={config.default_language} />}}

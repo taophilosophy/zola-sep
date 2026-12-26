@@ -814,6 +814,40 @@ title = \"CSP Page\"
 正文 $x$。
 ";
 
+// ── F25：404 搜索入口（specs/086 T-20） ───────────────────────────────────────
+
+pub const F25_ZOLA_PAGEFIND_ON: &str = "\
+base_url = \"https://example.com/\"
+title = \"404 Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+pagefind = true
+";
+
+pub const F25_ZOLA_PAGEFIND_OFF: &str = "\
+base_url = \"https://example.com/\"
+title = \"404 Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+pagefind = false
+";
+
+pub const F25_HOME: &str = "\
++++
+title = \"首页\"
++++
+
+正文。
+";
+
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。

@@ -985,6 +985,18 @@ html[lang="en"] .sep-search input[type="search"] {
   line-height: 1;
 }
 
+/* 404 搜索入口（specs/086 T-20）：复用顶栏按钮外观，居中放在 404 数字下方。
+   顶栏那份样式带 flex: 0 0 auto 与固定高度，这里重置为自适应。 */
+.sep-404-search {
+  margin: 0.6rem 0 1.6rem;
+}
+
+.sep-404-search-btn {
+  flex: 0 1 auto;
+  height: auto;
+  padding: 8px 14px;
+}
+
 .sep-404-lang h2 {
   margin-top: 0.2em;
 }

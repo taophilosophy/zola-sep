@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-27，specs/086 T-20；目标版本 3.2.0）
+
+- **404 搜索入口（T-20）**：`base-bare.html` 在 `[extra.sep].pagefind = true` 时补搜索弹窗、`search.js` 与 `<meta name="sep-base">`（脚本靠它定位 Pagefind 索引）；`404.html` 在 404 数字下输出搜索按钮（复用顶栏 `data-search-open` 约定，`search.js` 文档级绑定，无需额外脚本）。`pagefind` 关闭时三样一律不输出——没有索引可搜，按钮只会是坏入口。新增 F25 夹具（2 阶段／7 断言）。
+- **测试与文档**：夹具总数 27 用例／143 断言／35 次构建；`docs/reference.md` 补 404 搜索入口与 `pagefind` 的联动说明。
+
 ### 变更与新增（2026-12-26，specs/086 T-10～T-14；目标版本 3.2.0）
 
 - **配置 fail-fast（T-14，行为变更）**：`base.html` 顶层对未知 `preset`、非法 `outline`、`csp_extra` 含双引号／换行一律 `throw`（构建失败并点名键名），不再静默回退；迁移见 `MIGRATION-3.2.md` §1.1。

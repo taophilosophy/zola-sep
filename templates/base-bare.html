@@ -1,23 +1,45 @@
 {# 无导航骨架：404 与不依赖 page/section 上下文的独立页使用。
-   不渲染 header/sidebar/toc/search/footer，只保留文档结构、样式与主题脚本。 #}
+   不渲染 header/sidebar/toc/footer，只保留文档结构、样式与主题脚本。
+   specs/086 T-20：`[extra.sep].pagefind = true` 时补搜索弹窗与 search.js——
+   404 页因此能直接搜，而不是「走错页面就只能退回首页」。
+   search.js 依赖 `<meta name="sep-base">` 定位 Pagefind 索引，head-assets.html
+   负责输出；本骨架不输出 head.html（那里面还有导航/OG 等页级元数据）。 #}
 {%- set sep_cfg = config.extra.sep | default(value={}) -%}
 {# 默认值单点：见 partials/sep-defaults.html（include 单向，必须在这里捕获）。
    与 base.html 同一写法：默认值是字符串，`default(value=(… | trim == "true"))`
    把它转成真布尔，避免再写一份字面量 true 变成第二真源。 #}
 {%- set integrity_default %}{{<sep.default key="integrity" />}}{% endset -%}
 {%- set integrity_attr_on = sep_cfg.integrity | default(value=(integrity_default | trim == "true")) -%}
+{%- set pagefind_default %}{{<sep.default key="pagefind" />}}{% endset -%}
+{%- set pagefind_on = sep_cfg.pagefind | default(value=(pagefind_default | trim == "true")) -%}
+{# 搜索弹窗要用的界面文案（search／search_* 等）：只合并主题核心三层词典，
+   不引入预设层与站点层——404 不显示导航与页脚，缺键时用模板里的中文兜底即可。
+   与 base.html 同一合并顺序（低→高）：en → 默认语言 → 当前语言。 #}
+{%- set i18n = {} -%}
+{%- if pagefind_on -%}
+  {%- set i18n_layers = [
+    load_data(path="sep-i18n/en.toml", required=false),
+    load_data(path="sep-i18n/" ~ config.default_language ~ ".toml", required=false)
+  ] -%}
+  {%- for layer in i18n_layers -%}
+    {%- if layer is map -%}{% set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
 <!DOCTYPE html>
 <html lang="{{ config.default_language }}" dir="{{ text_direction() }}" data-theme="light">
 <head>
   {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
   {% include "partials/head-assets.html" %}
+  {% if pagefind_on %}<meta name="sep-base" content="{{ config.base_url }}">{% endif %}
   <title>{% block title %}{{ config.title }}{% endblock title %}</title>
   {% block head_extra %}{% endblock head_extra %}
 </head>
 <body class="sep-body">
   {% block content %}{% endblock content %}
+  {% if pagefind_on %}{% include "partials/search.html" %}{% endif %}
   <script type="module" src="{{ get_url(path='js/theme.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/theme.js', sha_type=384, base64=true) }}"{% endif %}></script>
+  {% if pagefind_on %}<script type="module" src="{{ get_url(path='js/search.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/search.js', sha_type=384, base64=true) }}"{% endif %}></script>{% endif %}
   {% block scripts %}{% endblock scripts %}
 </body>
 </html>

@@ -32,7 +32,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 三栏布局 | 固定侧栏（≥60rem）＋正文＋右栏大纲（≥80rem）；正文列 `min(68rem, 100%)`，版心 90/110/130rem 三档，侧栏 17/18rem、≥90rem 为 `clamp(18rem, 15vw, 22rem)` |
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
 | 站点身份 | 推荐写在 `zola.toml` 的 `[extra.sep.site]`；兼容根目录 `site.toml`/`sep-site.toml`。提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；缺失时退 `config.title` / `config.description` |
-| 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
+| 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言；`pagefind` 开启时 404 额外输出搜索按钮（`data-search-open`）、搜索弹窗与 `search.js`，并补 `<meta name="sep-base">` 让脚本定位索引，关闭时这三样一律不出现 |
 | 抓取与 sitemap | 原生 `hidden = true` 与旧写法 `[extra].hidden = true` 双读（不进分区列表／侧栏／sitemap，`[extra].hidden` 保留到 4.0）；`templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub`、`[extra].noindex`、`[extra].hidden` 的页面；隐藏页与 noindex／stub 页不送 Pagefind（无 `data-pagefind-body`，Pagefind 也认 `noindex` meta）；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
 | 配置 fail-fast | `base.html` 顶层对未知 `preset`、非法 `outline`、`csp_extra` 含双引号／换行直接 `throw`（构建失败并点名键名），不设逃生阀；见 `MIGRATION-3.2.md` |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
@@ -41,7 +41,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 图片缩放 | medium-zoom 1.1.2（MIT）；链接图片与 `data-no-zoom` 不接管，`prefers-reduced-motion` 时不启用；`lightbox` 可逐页/分区关闭 |
 | 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
 | 功能开关 | `math` / `lightbox` / `copy_code` / `breadcrumbs` 支持页面 → 父分区 → 站点三级覆盖；空串按未设置回落到默认，只有显式 `false` 才关闭；`pagefind` / `integrity` 为站点级 |
-| 404 与首页标题 | 404 输出 `noindex, follow`；首页渲染视觉隐藏的 h1，保证每页恰好一个一级标题 |
+| 404 与首页标题 | 404 输出 `noindex, follow`，并在 `pagefind` 开启时给一条搜索入口（走错地址不必退回首页）；首页渲染视觉隐藏的 h1，保证每页恰好一个一级标题 |
 | 顶部导航分组 | `[[extra.sep.site.nav]]`（或旧 `site.toml` 的 `[[nav]]`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
