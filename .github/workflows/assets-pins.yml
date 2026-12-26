@@ -1,0 +1,125 @@
+name: assets-pins
+
+# 第三方资产版本巡检（specs/086 T-17／R-15）：读 THIRD-PARTY.lock 的
+# version／upstream／check，查上游最新版本，输出「当前 vs 最新」表；
+# 发现新版时开 issue 通知（只通知，不改锁文件、不阻断任何部署）。
+# 手动触发：Actions → assets-pins → Run workflow（表见运行摘要与日志）。
+# check 取值：npm:<包名>｜github-release:<owner>/<repo>｜none（人工核对）。
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"   # 每周一 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  assets-pins:
+    name: 第三方资产版本巡检
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: 巡检 THIRD-PARTY.lock 上游版本
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          lock=THIRD-PARTY.lock
+          rows=""
+          checked=0
+          outdated=0
+          failed=0
+
+          # 按 [组] 切块解析（与 sepctl lock 同口径，容忍锁文件里的非严格 TOML）。
+          mapfile -t entries < <(awk '
+            function flush() {
+              if (group != "") print group "\t" ver "\t" chk
+            }
+            /^\[/ {
+              flush()
+              gsub(/^\[|\].*$/, "", $0)
+              group=$0; ver=""; chk=""
+              next
+            }
+            /^version[ \t]*=/ { sub(/^version[ \t]*=[ \t]*/, ""); ver=$0 }
+            /^check[ \t]*=/ { sub(/^check[ \t]*=[ \t]*/, ""); chk=$0 }
+            END { flush() }
+          ' "$lock")
+
+          for entry in "${entries[@]}"; do
+            IFS=$'\t' read -r group ver chk <<< "$entry"
+            [ -n "$group" ] || continue
+            checked=$((checked + 1))
+            latest=""
+            case "$chk" in
+              npm:*)
+                pkg=${chk#npm:}
+                enc=${pkg//\//%2f}
+                latest=$(curl -fsSL --max-time 20 "https://registry.npmjs.org/${enc}/latest" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
+                ;;
+              github-release:*)
+                repo=${chk#github-release:}
+                latest=$(gh api "repos/${repo}/releases/latest" --jq '.tag_name // empty' 2>/dev/null || true)
+                if [ -z "$latest" ]; then
+                  latest=$(gh api "repos/${repo}/tags?per_page=1" --jq '.[0].name // empty' 2>/dev/null || true)
+                fi
+                ;;
+              none|"")
+                latest="—"
+                ;;
+              *)
+                latest="?"
+                ;;
+            esac
+            if [ "$chk" = "none" ] || [ -z "$chk" ]; then
+              status="跳过（人工核对）"
+            elif [ -z "$latest" ] || [ "$latest" = "?" ]; then
+              status="检查失败"
+              failed=$((failed + 1))
+            else
+              norm=${latest#v}
+              if [[ "$ver" == *"$norm"* ]]; then
+                status="最新"
+              else
+                status="有新版"
+                outdated=$((outdated + 1))
+              fi
+            fi
+            row="| ${group} | ${ver} | ${latest} | ${status} | ${chk} |"
+            rows="${rows}${row}"$'\n'
+            echo "$row"
+          done
+
+          table=$(printf '| 资产组 | 当前 | 最新 | 状态 | 检查方式 |\n| --- | --- | --- | --- | --- |\n%s' "$rows")
+          echo "$table"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "## 第三方资产版本巡检"
+              echo
+              echo "$table"
+              echo
+              echo "checked=${checked} outdated=${outdated} failed=${failed}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$outdated" -gt 0 ]; then
+            title="第三方资产版本巡检：发现 ${outdated} 项可更新"
+            run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-taophilosophy/zola-sep}/actions/runs/${GITHUB_RUN_ID:-0}"
+            body=$(printf '%s\n\n运行记录：%s\n\n本 issue 由 assets-pins 工作流自动创建（只通知，不修改锁文件、不阻断部署）。\n' "$table" "$run_url")
+            existing=$(gh issue list --state open --search "第三方资产版本巡检 in:title" --json number --jq '.[0].number // empty' 2>/dev/null || true)
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "$body" || echo "warn: issue 评论失败（不阻断）"
+            else
+              gh issue create --title "$title" --body "$body" || echo "warn: issue 创建失败（不阻断）"
+            fi
+          fi
+          echo "checked=${checked} outdated=${outdated} failed=${failed}"
+          # 巡检只通知：检查失败也不让工作流变红（避免失败邮件与误判阻断）。
+          exit 0

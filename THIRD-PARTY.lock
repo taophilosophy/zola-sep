@@ -2,11 +2,17 @@
 # 每组 sha256 = 对“每文件 sha256 + 相对路径”排序拼接后再取 sha256；
 # 用 sepctl lock 比对工作树。
 # Pagefind 不随主题分发（构建后由站点生成），故不在此列。
+#
+# 版本巡检字段（specs/086 T-17；.github/workflows/assets-pins.yml 读取，sepctl lock 忽略）：
+#   upstream = 上游项目主页／发布页（给人看，也是人工核对入口）
+#   check    = 自动检查方式：npm:<包名>｜github-release:<owner>/<repo>｜none（人工核对）
 
 [mathjax-tex-svg]
 version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz
+upstream = https://www.npmjs.com/package/mathjax
+check = npm:mathjax
 count = 1
 sha256 = ff246412884330fd1322a539bf0036592f0ff24b7e1dc774f087bf3de931a5c8
 
@@ -14,6 +20,8 @@ sha256 = ff246412884330fd1322a539bf0036592f0ff24b7e1dc774f087bf3de931a5c8
 version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz
+upstream = https://www.npmjs.com/package/mathjax
+check = npm:mathjax
 count = 8
 sha256 = 9ac31dca8128896f05fd8cd4d38ee4fb7deed859161a81286399fd4daffa3488
 
@@ -21,6 +29,8 @@ sha256 = 9ac31dca8128896f05fd8cd4d38ee4fb7deed859161a81286399fd4daffa3488
 version = 4.1.3 (SRE 4.1.2)
 license = Apache-2.0
 source = https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz
+upstream = https://www.npmjs.com/package/mathjax
+check = npm:mathjax
 count = 1
 sha256 = ae9b9ea64706954a60440e5dbb94dc8eeda2b4be19b41d65b9dbfc025f469e1c
 
@@ -28,6 +38,8 @@ sha256 = ae9b9ea64706954a60440e5dbb94dc8eeda2b4be19b41d65b9dbfc025f469e1c
 version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz
+upstream = https://www.npmjs.com/package/mathjax
+check = npm:mathjax
 count = 2
 sha256 = aa0cdcd506ff5699e4d2dc13ef3815f480ccd46fb9f8dad980cb6d8fc961d4e8
 
@@ -35,6 +47,8 @@ sha256 = aa0cdcd506ff5699e4d2dc13ef3815f480ccd46fb9f8dad980cb6d8fc961d4e8
 version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz
+upstream = https://www.npmjs.com/package/mathjax
+check = npm:mathjax
 count = 16
 sha256 = 515a7466b8e653147b2aad69777cb0a757a25ab4b125ecdf80694537d1e4f800
 
@@ -42,6 +56,8 @@ sha256 = 515a7466b8e653147b2aad69777cb0a757a25ab4b125ecdf80694537d1e4f800
 version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/@mathjax/mathjax-newcm-font/-/mathjax-newcm-font-4.1.3.tgz
+upstream = https://www.npmjs.com/package/@mathjax/mathjax-newcm-font
+check = npm:@mathjax/mathjax-newcm-font
 count = 42
 sha256 = df9b4c081be4caf21378b3e0140fba268ed7a48804b4a4b4738240dc445e6411
 
@@ -49,6 +65,8 @@ sha256 = df9b4c081be4caf21378b3e0140fba268ed7a48804b4a4b4738240dc445e6411
 version = 4.1.3
 license = Apache-2.0
 source = https://registry.npmjs.org/@mathjax/mathjax-mhchem-font-extension/-/mathjax-mhchem-font-extension-4.1.3.tgz
+upstream = https://www.npmjs.com/package/@mathjax/mathjax-mhchem-font-extension
+check = npm:@mathjax/mathjax-mhchem-font-extension
 count = 2
 sha256 = c45d669e8e0ab9b205d07a1ca2569fb86c4a38bfd0d4f8e46ab4ea305221d90a
 
@@ -56,6 +74,8 @@ sha256 = c45d669e8e0ab9b205d07a1ca2569fb86c4a38bfd0d4f8e46ab4ea305221d90a
 version = 4.1.4
 license = MIT
 source = https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4
+upstream = https://github.com/goblindegook/littlefoot
+check = github-release:goblindegook/littlefoot
 count = 1
 sha256 = e7fd9257e1d294ee22226664c86767556128c9294f7231cb474ad9d1e8eca3bb
 
@@ -63,6 +83,8 @@ sha256 = e7fd9257e1d294ee22226664c86767556128c9294f7231cb474ad9d1e8eca3bb
 version = 4.1.4
 license = MIT
 source = https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4
+upstream = https://github.com/goblindegook/littlefoot
+check = github-release:goblindegook/littlefoot
 count = 1
 sha256 = 65f01b17e5814f7927faac3a9ac6ee653f227c004203a0afb706c66667944ede
 
@@ -70,6 +92,8 @@ sha256 = 65f01b17e5814f7927faac3a9ac6ee653f227c004203a0afb706c66667944ede
 version = 1.1.2
 license = MIT
 source = https://registry.npmjs.org/medium-zoom/-/medium-zoom-1.1.2.tgz
+upstream = https://www.npmjs.com/package/medium-zoom
+check = npm:medium-zoom
 count = 2
 sha256 = 734cd3e2becf3b96ca2bf16357e939ddb4bcd98952cb1d19f89eed4c61b36e82
 
@@ -77,6 +101,8 @@ sha256 = 734cd3e2becf3b96ca2bf16357e939ddb4bcd98952cb1d19f89eed4c61b36e82
 version = LXGW WenKai GB 1.530
 license = SIL OFL 1.1
 source = https://github.com/lxgw/LxGWTeXWen/releases/tag/v1.530
+upstream = https://github.com/lxgw/LxgwWenkaiGB
+check = github-release:lxgw/LxgwWenkaiGB
 count = 54
 sha256 = ff1c83809bdd104854db57b3b3c8a690b25add5f4807b0ade7fc6965df3e400b
 
@@ -84,6 +110,8 @@ sha256 = ff1c83809bdd104854db57b3b3c8a690b25add5f4807b0ade7fc6965df3e400b
 version = LXGW WenKai Mono GB 1.530
 license = SIL OFL 1.1
 source = https://github.com/lxgw/LxGWTeXWen/releases/tag/v1.530
+upstream = https://github.com/lxgw/LxgwWenkaiGB
+check = github-release:lxgw/LxgwWenkaiGB
 count = 54
 sha256 = 0ed14163e5b9da8897a5a6a72ad8380b99e718c3b8c0041697480add4d15a192
 
@@ -91,6 +119,8 @@ sha256 = 0ed14163e5b9da8897a5a6a72ad8380b99e718c3b8c0041697480add4d15a192
 version = Source Sans Pro v24 (Google Fonts static)
 license = SIL OFL 1.1
 source = https://github.com/google/fonts/raw/main/ofl/sourcesans3/SourceSans3%5Bopsz%2Cwght%5D.ttf
+upstream = https://github.com/google/fonts/tree/main/ofl/sourcesans3
+check = none
 count = 6
 sha256 = a1c21734791d9400976c5c28c2e019c0dfe390e9bcd3478ad18e54fb1f9be74d
 
@@ -98,6 +128,8 @@ sha256 = a1c21734791d9400976c5c28c2e019c0dfe390e9bcd3478ad18e54fb1f9be74d
 version = 4.14.1
 license = MPL-2.0
 source = https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz
+upstream = https://www.npmjs.com/package/axe-core
+check = npm:axe-core
 count = 1
 sha256 = 03419b0ec4f169af7d44ce481e2b2de536dab828b5f9e64327f959216dfd2754
 
@@ -105,5 +137,7 @@ sha256 = 03419b0ec4f169af7d44ce481e2b2de536dab828b5f9e64327f959216dfd2754
 version = SIL OFL 1.1
 license = SIL OFL 1.1
 source = https://openfontlicense.org/open-font-license-official-text/
+upstream = https://openfontlicense.org/open-font-license-official-text/
+check = none
 count = 1
 sha256 = 9464563e542a74c7fac986ac6176f7fc05e4178bbc12c7a92301c3db198f1567
