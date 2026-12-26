@@ -55,4 +55,6 @@ cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl --
 ```
 
 `--check` 运行站内链接/锚点检查（`base_url` 带子路径时强制前缀）与可选的
-`tests/deploy-smoke.toml` 烟雾断言。
+`tests/deploy-smoke.toml` 烟雾断言；`--skip-pagefind` 跳过 Pagefind 索引。
+Windows 本地维护工具链为 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（不用 MSVC、
+不引入 GNU 工具），准备步骤见[参考手册](@/docs/reference.md)的“工具链与版本”。

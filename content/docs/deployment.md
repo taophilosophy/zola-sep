@@ -7,6 +7,27 @@ weight = 3
 zola-sep 的标准部署是 GitHub Actions：主题仓提供**注册的可复用工作流**与**注册的复合
 action**，站点仓库只保留薄调用工作流。不使用手工脚本或本地 hack。
 
+## 本地与 CI 工具链
+
+| 项 | 值 |
+| ---- | ---- |
+| 站点引擎 | Zola **0.23.6**（`site-build` 与 CI 固定该版本） |
+| 维护工具链 | Rust stable 滚动（当前 1.101.0）；`tools/` 为 edition 2024、resolver 3 |
+| Windows 工具链 | **LLVM 原生**：`x86_64-pc-windows-gnullvm` + llvm-mingw（clang 驱动 + lld）；**不使用 MSVC 工具链，不引入 GNU 工具**（gcc／binutils／MSYS2） |
+| 搜索 | Pagefind **1.6.0** extended（SHA-256 钉值在 workflow `env:` 与 `site-build` action 中同步） |
+
+Windows 本地准备：
+
+```sh
+rustup set default-host x86_64-pc-windows-gnullvm
+rustup toolchain install stable --profile minimal --component clippy,rustfmt,llvm-tools
+# 把 llvm-mingw 的 bin 加入 PATH（钉版 20261104，SHA-256 见 .github/workflows/gates.yml）
+```
+
+`tools/.cargo/config.toml` 已固定 `x86_64-w64-mingw32-clang` 链接器、`-Wl,/Brepro` 与
+`CC/CXX/AR_x86_64_pc_windows_gnullvm`；CI 的 `gates.yml` 在 Windows 腿先切换 default-host
+到 gnullvm，再安装钉版 llvm-mingw 并校验 SHA-256。Linux 腿使用默认 stable。
+
 ## 仓库互作的注册物
 
 | 注册物 | 引用 | 作用 |
@@ -158,6 +179,12 @@ cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl --
 cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl -- \
   site build --check --base-url https://<user>.github.io/<repo>/
 ```
+
+本仓库（主题演示站 + 主题文档）同样走 Pages 工作流：推送 `main` 后
+`.github/workflows/deploy-pages.yml` 构建并部署到 <https://taophilosophy.github.io/zola-sep/>，
+文档源码在 `content/docs/`（随演示站一起构建，无需单独部署步骤）。
+壳仓 `taophilosophy.github.io` 的 `deploy.yml` 通过 `site-build` 复合 action 复用同一套
+工具链与构建流程；站点文档（README／SECURITY 与 `docs/` 子模块）随壳仓推送部署。
 
 ## 常见问题
 

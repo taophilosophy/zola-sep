@@ -1,17 +1,17 @@
 +++
 title = "参考手册"
-description = "zola-sep 旧版 README 归档：功能、目录结构、i18n、侧栏数据、组件、安全边界与开发命令。"
+description = "zola-sep 主题完整参考：功能、目录结构、配置、i18n、侧栏数据、组件、安全边界与开发命令。"
 weight = 5
 +++
 
-> 本文是 2.x 旧版 README 的完整归档，保留全部细节；站点身份的新规范写法是
-> `zola.toml` 的 `[extra.sep.site]`（见[配置参考](@/docs/configuration.md)），旧的根目录
-> `site.toml`（1.x 兼容名 `sep-site.toml`）仍被自动读取。快速上手与部署请看
-> [快速开始](@/docs/quickstart.md)与[部署](@/docs/deployment.md)。
+> 本文是主题的完整参考手册（3.x 权威版），覆盖功能、目录结构、配置、i18n、侧栏数据、
+> 组件、安全边界与开发命令。快速上手与部署请看[快速开始](@/docs/quickstart.md)与
+> [部署](@/docs/deployment.md)；3.0／3.1 的行为差异见[配置参考](@/docs/configuration.md)
+> 的变更小节，迁移步骤见 `MIGRATION-3.0.md`。
 >
-> 3.0 的行为差异（`outline_level` 移除、`stub`/`noindex` 抓取语义、JSON-LD 分型与
-> 机器可读日期）见[配置参考的 “3.0 变更”](@/docs/configuration.md)一节，
-> 迁移步骤见 `MIGRATION-3.0.md`。
+> 站点身份的新规范写法是 `zola.toml` 的 `[extra.sep.site]`；旧的根目录 `site.toml`
+> （1.x 兼容名 `sep-site.toml`）仍被自动读取。2.x 旧版 README 的细节已并入本文并随 3.x
+> 更新，不再单独维护旧稿。
 
 在线演示：<https://taophilosophy.github.io/zola-sep/>（`/generic/` 零数据、`/manual/` 手写目录、`/demo/` SEP 预设）。
 
@@ -33,6 +33,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
 | 站点身份 | 推荐写在 `zola.toml` 的 `[extra.sep.site]`；兼容根目录 `site.toml`/`sep-site.toml`。提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；缺失时退 `config.title` / `config.description` |
 | 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
+| 抓取与 sitemap | `templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub` 与 `[extra].noindex = true` 的页面；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
 | 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭）；语言标签读 `data-lang`（站点开 `[markdown.highlighting] data_attr_position = "pre"` 时生效） |
@@ -86,17 +87,21 @@ zola-sep/
 │  └─ mathjax/tex-svg.js
 ├─ contracts/hooks.md          # 主题内容钩子契约（构建器输出的类/属性）
 ├─ tools/Cargo.toml            # Rust 工具链 workspace（sepctl）
+├─ tools/.cargo/config.toml    # Windows LLVM 原生 linker / -Wl,/Brepro / CC·CXX·AR（ADR-0134）
 ├─ tools/sepctl/               # check-site/i18n/theme-contract/fixtures/snapshot/
 │                              # audit/metrics/budgets/site-metrics/browser 等子命令
 ├─ tests/                      # 浏览器 allowlist、夹具与 vendor axe
+├─ content/docs/               # 主题文档（随演示站构建与部署）
 ├─ content/                    # 演示站内容（安装主题时不复制）
+├─ .github/workflows/          # CI（gates 双平台腿）、Pages 部署与发布
 └─ zola.toml                   # 演示站引擎配置
 ```
 
 ## 安装
 
 ```sh
-git submodule add https://github.com/taophilosophy/zola-sep themes/zola-sep
+# 必须指定 -b main：省略会让子模块跟随远端默认 HEAD，更新后可能落在 detached HEAD
+git submodule add -b main https://github.com/taophilosophy/zola-sep themes/zola-sep
 ```
 
 ```toml
@@ -156,18 +161,16 @@ curl -fsSL -o pagefind_extended.tar.gz \
 echo "20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07  pagefind_extended.tar.gz" | sha256sum -c -
 tar -xzf pagefind_extended.tar.gz
 install -m 0755 pagefind_extended /usr/local/bin/pagefind
-pagefind --version        # 输出里必须含 extended
+pagefind --version        # 只打印版本号，不暴露构建风味（见下文校验方式）
 ```
 
-Pagefind 是 Rust 程序，不依赖 Node。三条获取路径都行：
+Pagefind 是 Rust 程序，不依赖 Node 或 Python。两条获取路径都行：
 
 - GitHub Releases 下 `pagefind_extended-*` 资产（**推荐**，可校验 sha256）；
-- `cargo install pagefind --features extended --locked`（本仓本地验证用的就是这条）；
-- `python -m pip install 'pagefind[extended]'`。
+- `cargo install pagefind --features extended --locked`（本仓本地验证用的就是这条）。
 
-⚠ 三条路径都必须带 extended：`cargo install pagefind`（不带 `--features extended`）、
-`pip install pagefind`（不带 `[extended]`）装的是**标准版，不支持中日韩分词**，
-中文站点的搜索结果会缺词。
+⚠ 两条路径都必须带 extended：`cargo install pagefind`（不带 `--features extended`）装的是
+**标准版，不支持中日韩分词**，中文站点的搜索结果会缺词。
 
 ⚠ `pagefind --version` 只输出 `pagefind x.y.z`，**不暴露构建风味，不能用来判断是否 extended**
 （extended 构建与标准版打印同一行）。所以"是不是 extended"只能靠两件事：
@@ -453,6 +456,28 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
   需要默认折叠的分组可在数据里写 `collapsed: true`，或在分区 `_index.md` 写 `[extra] sidebar = "closed"`。
 - 提示块标题由 CSS 变量注入，文案不能含双引号或反斜杠（CI 校验）。
 
+## 工具链与版本
+
+| 项 | 值 |
+| ---- | ---- |
+| 站点引擎 | Zola **0.23.6**（Tera 2；`theme.toml` 的 `min_version`） |
+| 维护工具链 | Rust stable 滚动（当前 1.101.0）；edition 2024、workspace resolver 3 |
+| Windows 工具链 | **LLVM 原生**：`x86_64-pc-windows-gnullvm` + llvm-mingw（clang 驱动 + lld）；**不使用 MSVC 工具链，不引入 GNU 工具**（gcc／binutils／MSYS2） |
+| 链接器与复现 | `tools/.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang`、`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm` |
+| 搜索 | Pagefind **1.6.0** extended（SHA-256 钉值由 `sepctl vendor-pins --check` 守） |
+| 产物 | 零 Node／零 Python 依赖：只依赖 `cargo`、`zola`、`pagefind`、`git`（Windows 另需 llvm-mingw 的 `bin` 在 `PATH`） |
+
+Windows 本地准备：
+
+```sh
+rustup set default-host x86_64-pc-windows-gnullvm
+rustup toolchain install stable --profile minimal --component clippy,rustfmt,llvm-tools
+# 把 llvm-mingw 的 bin 加入 PATH（钉版 20261104；SHA-256 校验见 CI）
+```
+
+CI 在 Linux 与 Windows 两腿跑同一份 `tools/gates.toml` 门禁清单（Windows 腿用
+`stable-x86_64-pc-windows-gnullvm` + llvm-mingw；见 `.github/workflows/gates.yml`）。
+
 ## 开发
 
 ```sh
@@ -461,6 +486,8 @@ zola build                       # 演示站
 zola check --skip-external-links # 站内链接
 
 S='cargo run --locked --manifest-path tools/Cargo.toml -p sepctl --'
+$S site build --check            # 一站式：GitBook/SEP-CN 暂存 → zola build → Pagefind → 链接/烟雾检查
+$S site init                     # 在站点仓库生成最小 zola.toml 与 Pages 薄调用工作流
 $S check-site zola.toml          # 站点身份契约（[extra.sep.site] 优先，回退 site.toml/sep-site.toml）
 $S i18n                          # 核心+预设词典键集与模板引用
 $S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
@@ -471,11 +498,15 @@ $S snapshot                      # 结构片段快照（--update 重写）
 $S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap 等 18 个用例
 $S jsonld                        # JSON-LD 转义
 $S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源
+$S install-check                 # 临时站点装主题并构建两次（安装侧验收）
+$S docs                          # 文档与门禁清单一致性检查
+$S version-check                 # CHANGELOG / CITATION / tag 三处版本一致
 $S audit public --expect-integrity
 $S lock                          # 第三方产物完整性
 $S budgets                       # 产物体积预算
 $S vendor-pins --check           # pagefind 版本/钉值一致性
 $S gates --leg linux --run --except browser   # 一次跑完整条文本门禁链
+$S gates --leg windows --run --except browser # Windows 腿（gnullvm + llvm-mingw）
 ```
 
 浏览器级测试（CSP、MathJax 可访问名、Pagefind、横向溢出、6 视口 × 深浅主题、axe）在 Rust 里：
@@ -508,11 +539,12 @@ $S browser --target online --base-url https://taophilosophy.github.io/ \
 每页产出 `flame-<viewport>-<slug>.folded/.svg` 与按视口聚合的 `flame-<viewport>-all.*`，汇总在
 `flame-summary.json`（忙时口径排除 `(idle)`，`(program)` 保留为独立帧）。
 
-## 零 Node 边界
+## 零 Node／零 Python 边界
 
-主题与部署链只依赖 `cargo` / `zola` / `pagefind` / `git`。唯一的例外是 GitHub 官方 action
-内部使用的 Node 运行时——它属于 CI 平台实现，不进入主题产物，也不需要站点安装任何 JS 工具链。
-壳仓的浏览器 QA 也使用本仓的 Rust 套件（`sepctl browser`），不再安装 Bun / Playwright。
+主题与部署链只依赖 `cargo` / `zola` / `pagefind` / `git`（Windows 本地另需 llvm-mingw 的 `bin`）。
+唯一的例外是 GitHub 官方 action 内部使用的 Node 运行时——它属于 CI 平台实现，不进入主题产物，
+也不需要站点安装任何 JS 工具链。门禁、浏览器套件与站点构建器全部是 Rust（`sepctl`），
+不依赖 Python、Bun 或 Playwright；壳仓的浏览器 QA 同样使用本仓的 `sepctl browser`。
 
 不需要数学公式的下游站点可裁剪随主题分发的 17 MB MathJax：
 

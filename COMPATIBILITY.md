@@ -9,6 +9,8 @@
 | 项 | 值 |
 | --- | --- |
 | `theme.toml` 的 `min_version` | 0.23.6 |
+| 维护工具链 | Rust stable 滚动（当前 1.101.0；edition 2024／resolver 3）；Windows 为 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（不用 MSVC、不引入 GNU 工具） |
+| 搜索钉值 | Pagefind 1.6.0 extended（SHA-256 校验；`sepctl vendor-pins --check` 守一致） |
 | 最近人工核验日期 | 2026-12-26 |
 | 核验方式 | `zola build`、`zola check --skip-external-links`、18 个契约 fixture、浏览器矩阵（全量 372 次加载；同页变体串行、跨页并发） |
 | 上游发布分支 | <https://github.com/getzola/zola/releases> |

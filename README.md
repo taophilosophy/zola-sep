@@ -155,10 +155,19 @@ labels = { zh = "首页", en = "Home" }
 
 ```sh
 zola build                                   # 构建主题自带演示站
-cargo test --locked --manifest-path tools/Cargo.toml -p sepctl-browser
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- site build --check
+cargo test --locked --manifest-path tools/Cargo.toml --workspace
+cargo fmt --all --manifest-path tools/Cargo.toml -- --check
+cargo clippy --locked --manifest-path tools/Cargo.toml --all-targets -- -D warnings -D unsafe_code
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- gates --leg linux --run --except browser
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- gates --leg windows --run --except browser
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- browser --target local --build --fail-on serious
 ```
+
+文档源码在 `content/docs/`（快速开始、配置参考、部署、GitBook 布局、参考手册、标准基线），
+随演示站构建并部署到 <https://taophilosophy.github.io/zola-sep/>。工具链与版本：Zola 0.23.6；
+Rust stable 滚动（当前 1.101.0，edition 2024／resolver 3）；Windows 为 LLVM 原生
+`x86_64-pc-windows-gnullvm` + llvm-mingw（不用 MSVC、不引入 GNU 工具）。
 
 无需 Node / npm / Bun：主题产物是原生 CSS/JS，工具链是 Rust。
 

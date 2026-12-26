@@ -17,6 +17,10 @@
 ```sh
 zola build
 zola check --skip-external-links
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- site build --check
+cargo test --locked --manifest-path tools/Cargo.toml --workspace
+cargo fmt --all --manifest-path tools/Cargo.toml -- --check
+cargo clippy --locked --manifest-path tools/Cargo.toml --all-targets -- -D warnings -D unsafe_code
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- check-site zola.toml
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- i18n
 cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- fixtures

@@ -5,10 +5,30 @@ weight = 1
 +++
 
 适用：仓库里已有（或即将有）`README.md` + `SUMMARY.md` + 若干 Markdown 与资源，
-或已有 Zola `content/`。本地构建需要 Git、Zola 0.23.6、Rust stable（Windows 为 LLVM 原生
-`x86_64-pc-windows-gnullvm` + llvm-mingw，不用 MSVC、不引入 GNU 工具；见
-[参考手册](@/docs/reference.md)）；
-GitHub Actions 部署时会自动安装 Zola、Rust 与 Pagefind extended（按需）。
+或已有 Zola `content/`。三步完成：加主题子模块 → 生成最小配置与 Pages 工作流 →
+本地构建并推送部署。
+
+## 0. 环境与工具链
+
+| 工具 | 要求 | 说明 |
+| ---- | ---- | ---- |
+| Git | 任意现行版本 | 子模块必须 `branch = main` |
+| Zola | **0.23.6**（Tera 2） | 预编译二进制即可 |
+| Rust | stable 滚动（当前 1.101.0） | 只维护/构建 `sepctl` 时需要；`tools/` 为 edition 2024 |
+| Pagefind | 1.6.0 **extended** | 可选；`site build` 检测到 `pagefind` 在 PATH 时自动建索引 |
+
+Windows 本地维护工具链为 **LLVM 原生**（见 SEP-CN 仓 ADR-0134）：`x86_64-pc-windows-gnullvm`
++ [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)（clang 驱动 + lld），**不使用 MSVC
+工具链，不引入 GNU 工具**（不装 gcc/binutils/MSYS2）。准备命令：
+
+```sh
+rustup set default-host x86_64-pc-windows-gnullvm
+rustup toolchain install stable --profile minimal --component clippy,rustfmt,llvm-tools
+# 再把 llvm-mingw 的 bin 目录加入 PATH（钉版 20261104，SHA-256 见 .github/workflows/gates.yml）
+```
+
+Linux/macOS 直接用默认 stable 即可。GitHub Actions 部署时会自动安装 Zola、Rust 与
+Pagefind extended（按需），无需在站点仓库里预装。
 
 ## 1. 加主题子模块（必须指定 main 分支）
 
@@ -60,6 +80,26 @@ cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl --
 推送 `main` 即构建并部署；工作流输入与定时同步见
 [部署](@/docs/deployment.md)。
 
+`site build` 依次完成：按布局暂存（GitBook／SEP-CN／普通 Zola）→ `zola build`（可 `--minify`）
+→ 清理构建期 JSON（`toc.*.json`／`sidebar*.json`）→ Pagefind 索引（检测到 `pagefind` 时）→
+首图 `loading` 优化 → `--check` 下的站内链接/锚点检查与 `tests/deploy-smoke.toml` 烟雾断言。
+
+## 4. 本地验证（维护主题或站点时）
+
+```sh
+# 站点侧（在站点仓库根）
+cargo run --locked --manifest-path themes/zola-sep/tools/Cargo.toml -p sepctl -- site build --check
+zola check --skip-external-links
+
+# 主题侧（在本主题仓库根）
+cargo test --locked --manifest-path tools/Cargo.toml --workspace
+cargo clippy --locked --manifest-path tools/Cargo.toml --all-targets -- -D warnings -D unsafe_code
+cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- gates --leg linux --run --except browser
+```
+
+Windows 上最后一条改用 `--leg windows`（同一份 `tools/gates.toml` 门禁清单）；浏览器级
+检查需要本机 Chrome/Chromium（`sepctl browser --target local --build --fail-on serious`）。
+
 ## GitBook 布局支持
 
 `sepctl site build` 自动识别并暂存：
@@ -87,6 +127,7 @@ sepctl site init  [--root DIR] [--force]
 - `--check`：构建后运行站内链接/锚点检查（含 `base_url` 子路径前缀校验）；
   存在 `tests/deploy-smoke.toml` 时一并运行。
 - `--minify`：传给 `zola build --minify`。
+- `--skip-pagefind`：不运行 Pagefind（未安装或只要静态产物时）。
 - 站点已有 `theme = "..."` 但主题装在其他目录名时，把 `--manifest-path` 指向实际路径，
   工作流里的 `theme-path` 输入同步修改。
 

@@ -1,6 +1,6 @@
 +++
 title = "文档"
-description = "zola-sep 的安装、配置、GitHub Actions 部署与参考手册。"
+description = "zola-sep 的安装、配置、工具链、GitHub Actions 部署与参考手册。"
 template = "section.html"
 sort_by = "weight"
 +++

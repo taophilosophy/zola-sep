@@ -6,6 +6,10 @@ weight = 2
 
 原则：**新站点只用一份 `zola.toml`**。
 
+工具链与版本：Zola 0.23.6；维护工具链 Rust stable 滚动（edition 2024 / resolver 3），Windows 为
+LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（不用 MSVC、不引入 GNU 工具；见
+[参考手册](@/docs/reference.md) 的“工具链与版本”）。
+
 - `[extra.sep]`：主题行为选项（全部默认值来自 `theme.toml`，站点只写需要覆盖的键）。
 - `[extra.sep.site]`：站点身份（品牌、导航、仓库、编辑入口、分享图、语言显示名、
   构建器显示文案），键集与原 `site.toml` 相同。
@@ -91,12 +95,17 @@ labels = { zh = "仓库", en = "Repo" }
 
 ## 主题行为选项
 
-全部键与默认值见[主题 README 的选项表](https://github.com/taophilosophy/zola-sep#extrasep-选项默认值以-themetoml-为准)；
+全部键与默认值以 `theme.toml` 的 `[extra.sep]` 为准（[主题 README 的选项表](https://github.com/taophilosophy/zola-sep#extrasep-选项默认值以-themetoml-为准)与
+[参考手册](@/docs/reference.md) 的配置表同步列出）；常用键：`preset`、`nav_mode`、`toc_per_doc`、
+`outline`、`sidebar`、`aside`、`site_title`、`breadcrumbs`、`catalog_switch`、`footer_meta`、
+`edit_link`、`last_updated`、`og_image`、`sidebar_source`、`math`、`lightbox`、`copy_code`、
+`integrity`、`pagefind`、`csp`、`allowed_schemes`、`search_result_limit`、`search_max_pages`、
+`csp_extra`、`i18n.<lang>`。
 逐页/逐分区覆盖用页面 front matter `[extra]`（如 `sidebar = false`、`outline = [2, 4]`、
 `math = false`、`edit_link = false`），优先级：页面 → 父分区 → `[extra.sep]` → 内置默认。
 
-完整旧版说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界等）保留在
-[参考手册](@/docs/reference.md)。
+完整说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界、工具链与开发命令等）
+在[参考手册](@/docs/reference.md)。
 
 ## 3.1 变更（行为差异）
 

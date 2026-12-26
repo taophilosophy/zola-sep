@@ -22,6 +22,9 @@
 - 站点身份 URL 字段（`github`/`edit_base`/`logo`/`og_image`/`nav.url`）由 `sepctl check-site` 限定 scheme，并拒绝控制字符与首尾空白；导航与数据侧栏模板另有 scheme 允许清单作为二次防线。`[extra.sep]` 的安全相关值由 `theme-contract` E12–E15 拦截（`allowed_schemes` token 白名单、`csp_extra` 字符、`sidebar_source` 路径、`preset` 名与预词典存在性）。
 - 随主题分发的第三方产物由 `THIRD-PARTY.lock` + `sepctl lock` 钉版。
 - CI 全程 `permissions: contents: read`，actions 全 SHA 钉版。
+- 工具链供应链：Windows 构建使用 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw
+  （钉版 `20261104`，下载后校验 SHA-256），不使用 MSVC 工具链、不引入 GNU 工具；
+  Rust 工具链滚动 stable（不钉版，见 SEP-CN 仓 ADR-0134）。
 
 ## 已知非漏洞
 
