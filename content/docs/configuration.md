@@ -142,6 +142,10 @@ labels = { zh = "仓库", en = "Repo" }
 - **作者索引 `/authors/`**：构建器聚合 `content/authors.json`（zh 词条 `extra.authors`＋
   `zh/ren-ming-biao.md` 归一）并写 `content/authors.md`（`template = "authors.html"`），
   主题按姓氏 A–Z 分节渲染；`authors.json` 属构建期数据（`ignored_content` + 产物清理）。
+- **CSP 分档**：提示块标题改为静态 CSS（`:lang(zh)` 中文、默认英文兜底），`head.html`
+  不再输出内联 `<style>`；`csp.html` 的 `style-src` 在 `math = false` 时只有 `'self'`，
+  `math = true` 时保留 `'unsafe-inline'`（MathJax 写内联样式）。i18n 词典的 `alert_*`
+  五个键随静态化移除（站点覆盖文案改由自定义 CSS 提供）。
 
 ## 3.1 变更（行为差异）
 

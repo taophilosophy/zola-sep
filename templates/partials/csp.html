@@ -3,13 +3,17 @@
    GitHub Pages 不能设响应头，meta 形式不支持 frame-ancestors / report-only / sandbox。
    Pagefind 的 WASM 需要 'wasm-unsafe-eval'，其 worker 是同源 pagefind-worker.js；
    MathJax 运行时会用 blob: worker 与 data: 字体，故 worker-src 保留 blob:、font-src 保留 data:；
-   同时 MathJax 会写内联样式，style-src 保留 'unsafe-inline'。
+   MathJax 会写内联样式，所以只有 math 开启（math_on）时 style-src 才带 'unsafe-inline'；
+   math 关闭时 style-src 只有 'self'（提示块标题已改静态 :lang() CSS，不再输出内联 <style>，
+   specs/086 T-16）。base-bare.html 没有 math_on，按关闭处理。
    启用 GA 时自动追加 googletagmanager 与 google-analytics 源；GA 由自托管 analytics.js
    加载，没有内联脚本，因此不需要 'unsafe-inline' 或哈希。
    本地 `zola serve` 不输出：Zola 会注入内联 script（window.LiveReloadOptions）并连 WebSocket
    （components/site/src/lib.rs），与 script-src 'self'／connect-src 'self' 冲突，热重载会失效；
    浏览器测试以构建产物为准（sepctl browser --build）。 #}
 {%- if sep_cfg.csp and config.mode != "serve" -%}
+{%- set csp_math = false -%}
+{%- if math_on is defined and math_on -%}{%- set csp_math = true -%}{%- endif -%}
 {%- set ga_on = false -%}
 {%- if site is defined -%}
   {%- set analytics = site.analytics | default(value={}) -%}
@@ -21,5 +25,5 @@
   {%- set ga_id = analytics.id | default(value="") -%}
   {%- if ga_service == "google" and ga_id is string and ga_id is matching(pat="^G-[A-Z0-9]+$") -%}{%- set ga_on = true -%}{%- endif -%}
 {%- endif -%}
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{% if ga_on %} https://www.googletagmanager.com{% endif %}; style-src 'self' 'unsafe-inline'; img-src 'self' data:{% if ga_on %} https://*.google-analytics.com https://*.analytics.google.com{% endif %}; font-src 'self' data:; connect-src 'self'{% if ga_on %} https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com{% endif %}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'{% if sep_cfg.csp_extra %} {{ sep_cfg.csp_extra }}{% endif %}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{% if ga_on %} https://www.googletagmanager.com{% endif %}; style-src 'self'{% if csp_math %} 'unsafe-inline'{% endif %}; img-src 'self' data:{% if ga_on %} https://*.google-analytics.com https://*.analytics.google.com{% endif %}; font-src 'self' data:; connect-src 'self'{% if ga_on %} https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com{% endif %}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'{% if sep_cfg.csp_extra %} {{ sep_cfg.csp_extra }}{% endif %}">
 {%- endif -%}

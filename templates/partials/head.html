@@ -54,6 +54,5 @@
 {# 首帧主题初始化已移到 static/js/theme-init.js，在 head-assets 顶部加载；
    这样 CSP 只需要 script-src 'self'，不必维护内联脚本哈希。 #}
 
-{# 提示块标题随站点语言：Zola 的 github_alerts 只产出结构，文案由主题样式取这里的变量。
-   约束：i18n 文案不得含双引号或反斜杠（CI 校验），否则会破坏 CSS 字符串。 #}
-<style>:root{--sep-alert-note:"{{ i18n.alert_note }}";--sep-alert-tip:"{{ i18n.alert_tip }}";--sep-alert-important:"{{ i18n.alert_important }}";--sep-alert-warning:"{{ i18n.alert_warning }}";--sep-alert-caution:"{{ i18n.alert_caution }}"}</style>
+{# 提示块标题文案已移到 static/css/components.css 的静态 :lang() 规则（specs/086 T-16）：
+   这里不再输出内联 <style>，math=false 的站点可去掉 style-src 'unsafe-inline'。 #}

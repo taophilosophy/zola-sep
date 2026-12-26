@@ -47,7 +47,21 @@ csp_extra = ""           # 需要追加指令时只写单引号与空格
   `hidden` 页不出现在列表与目录（但 URL 仍渲染可达）。
 - 若站点希望某页被搜索收录，请不要给它 `hidden`／`noindex`／`stub`。
 
-### 1.3 默认开启的两个新块（预设站点可见变化）
+### 1.3 CSP 分档与提示块静态文案（specs/086 T-16）
+
+- 提示块（`> [!NOTE]` 等）的标题文案从 `head.html` 的内联 `<style>` 改为
+  `static/css/components.css` 的静态规则：默认英文（Note／Tip／Important／Warning／
+  Caution）兜底，`:lang(zh)` 覆盖中文（注意／提示／重要／警告／谨慎）。其它语言回退英文。
+- `templates/partials/head.html` 不再输出内联 `<style>`；i18n 词典的 `alert_note`／
+  `alert_tip`／`alert_important`／`alert_warning`／`alert_caution` 五个键已移除。若站点
+  在 `[extra.sep.i18n.<lang>]` 里覆盖过这些键，需改为在站点 CSS 里覆盖
+  `.markdown-alert-*::before { content: "…" }`（否则 `sepctl i18n` 会报键不在词典）。
+- `csp.html` 的 `style-src` 按 `math_on` 分档：`math = false` 时只有 `'self'`（页面已无
+  内联样式），`math = true` 时保留 `'unsafe-inline'`（MathJax 运行时会写内联样式）。
+  既有 `csp = true` 且 `math = false` 的站点从此获得更严的样式策略；若站点自行注入
+  内联样式，请改用外部 CSS 或自行在 `csp_extra` 追加（不推荐）。
+
+### 1.4 默认开启的两个新块（预设站点可见变化）
 
 `[extra.sep].backlinks` 与 `[extra.sep].reading_time` 默认值都是 `"auto"`：通用站点
 关闭，`preset = "sep-cn"` 的站点默认开启。升级到 3.2 后，SEP 预设站点的词条页会在

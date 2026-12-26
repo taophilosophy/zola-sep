@@ -410,8 +410,10 @@ html[data-theme="dark"] .sep-btn-primary {
 /* Zola 的 [markdown] github_alerts = true 让解析器识别
        > [!NOTE]  > [!TIP]  > [!IMPORTANT]  > [!WARNING]  > [!CAUTION]
    并产出 <blockquote class="markdown-alert-note">…。结构由 Zola 负责，
-   这里只给外观：对齐提示块容器（整圈描边＋浅底＋粗体标题），
-   标题文案取 head.html 注入的语言变量。 */
+   这里只给外观：对齐提示块容器（整圈描边＋浅底＋粗体标题）。
+   标题文案是**静态 CSS**（specs/086 T-16）：默认英文兜底，`:lang(zh)` 覆盖中文；
+   不再由 head.html 输出内联 <style>，这样 math=false 的站点可以去掉
+   style-src 'unsafe-inline'。 */
 .sep-entry-body blockquote.markdown-alert,
 .sep-section-block blockquote.markdown-alert {
   margin: 1rem 0;
@@ -453,7 +455,7 @@ html[data-theme="dark"] .sep-btn-primary {
 }
 
 .markdown-alert-note::before {
-  content: var(--sep-alert-note);
+  content: "Note";
   color: var(--sep-c-note);
 }
 
@@ -463,7 +465,7 @@ html[data-theme="dark"] .sep-btn-primary {
 }
 
 .markdown-alert-tip::before {
-  content: var(--sep-alert-tip);
+  content: "Tip";
   color: var(--sep-c-tip);
 }
 
@@ -473,7 +475,7 @@ html[data-theme="dark"] .sep-btn-primary {
 }
 
 .markdown-alert-important::before {
-  content: var(--sep-alert-important);
+  content: "Important";
   color: var(--sep-c-important);
 }
 
@@ -483,7 +485,7 @@ html[data-theme="dark"] .sep-btn-primary {
 }
 
 .markdown-alert-warning::before {
-  content: var(--sep-alert-warning);
+  content: "Warning";
   color: var(--sep-c-warning);
 }
 
@@ -493,8 +495,29 @@ html[data-theme="dark"] .sep-btn-primary {
 }
 
 .markdown-alert-caution::before {
-  content: var(--sep-alert-caution);
+  content: "Caution";
   color: var(--sep-c-caution);
+}
+
+/* 中文提示块标题（:lang(zh) 覆盖；其它语言回退上面的英文默认）。 */
+:lang(zh) .markdown-alert-note::before {
+  content: "注意";
+}
+
+:lang(zh) .markdown-alert-tip::before {
+  content: "提示";
+}
+
+:lang(zh) .markdown-alert-important::before {
+  content: "重要";
+}
+
+:lang(zh) .markdown-alert-warning::before {
+  content: "警告";
+}
+
+:lang(zh) .markdown-alert-caution::before {
+  content: "谨慎";
 }
 
 /* 折叠块：正文里直接写原生 <details><summary>，外观对齐 details 容器 */

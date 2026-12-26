@@ -102,8 +102,9 @@ search_max_pages = 10
 csp_extra = ""
 # 安全 ------------------------------------------------------------------------
 # true 在 <head> 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 frame-ancestors。
-# 当前策略固定包含 style-src 'unsafe-inline'（提示块文案走内联 CSS 变量）与
-# 'wasm-unsafe-eval'（Pagefind 检索需要）；站点若不需要搜索/数学，可用响应头另行收紧。
+# style-src 分档（specs/086 T-16）：math 关闭时只有 'self'（提示块标题改静态 :lang() CSS，
+# 页面不再有内联 <style>）；math 开启时保留 'unsafe-inline'（MathJax 写内联样式）。
+# script-src 含 'wasm-unsafe-eval'（Pagefind 检索需要）；站点若不需要搜索可用响应头另行收紧。
 csp = false
 
 # 界面文案覆盖（键集声明） ------------------------------------------------------

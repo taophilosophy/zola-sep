@@ -1252,6 +1252,73 @@ pub const CASES: &[CaseSpec] = &[
             ),
         ],
     },
+    // F24：CSP 分档（T-16）。math=false 时 style-src 仅 'self'；math=true 保留
+    // 'unsafe-inline'；提示块标题改静态 :lang() CSS（中文覆盖、英文默认兜底）。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F24",
+        name: "csp-math",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F24_ZOLA_MATH_OFF),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F24_PAGE),
+        ],
+        phases: &[
+            phase!(
+                &[],
+                true,
+                [
+                    a(
+                        "F24-①",
+                        Assert::Contains(
+                            "public/page/index.html",
+                            "style-src 'self'; img-src"
+                        )
+                    ),
+                    a(
+                        "F24-②",
+                        Assert::NotContains("public/page/index.html", "unsafe-inline")
+                    ),
+                    a(
+                        "F24-③",
+                        Assert::NotContains("public/page/index.html", "<style")
+                    ),
+                    a(
+                        "F24-④",
+                        Assert::Contains("public/page/index.html", "markdown-alert-note")
+                    ),
+                    a(
+                        "F24-⑤",
+                        Assert::Contains("public/css/components.css", "content: \"Note\"")
+                    ),
+                    a(
+                        "F24-⑥",
+                        Assert::Contains("public/css/components.css", "content: \"注意\"")
+                    ),
+                ]
+            ),
+            phase!(
+                &[text("zola.toml", site::F24_ZOLA_MATH_ON)],
+                true,
+                [a(
+                    "F24-⑦",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "style-src 'self' 'unsafe-inline'; img-src"
+                    )
+                )]
+            ),
+            phase!(
+                &[text("zola.toml", site::F24_ZOLA_CSP_OFF)],
+                true,
+                [a(
+                    "F24-⑧",
+                    Assert::NotContains("public/page/index.html", "Content-Security-Policy")
+                )]
+            ),
+        ],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1573,16 +1640,17 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
 /// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
 /// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
-/// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）。
-pub const FIXTURES_CASE_COUNT: usize = 25;
+/// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）；W4 加 **F24「CSP 分档」**
+/// （3 阶段 / 8 断言 / 3 build）。
+pub const FIXTURES_CASE_COUNT: usize = 26;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 128;
+pub const FIXTURES_ASSERTION_COUNT: usize = 136;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 30;
+pub const TOTAL_BUILD_COUNT: usize = 33;
 
 #[cfg(test)]
 mod tests {

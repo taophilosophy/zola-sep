@@ -45,7 +45,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 顶部导航分组 | `[[extra.sep.site.nav]]`（或旧 `site.toml` 的 `[[nav]]`）带 `items` 即下拉（悬停展开、点击外部/Esc 收起）；<48rem 进导航屏（手风琴）；当前页高亮，子项命中时整组高亮 |
 | 本地导航条 | <80rem 出现：左“目录”（<60rem 打开侧栏抽屉）、右“本页目录”下拉（原生 `<details>`），面板顶部即“回到顶部”；无大纲的页面直接给回到顶部链接 |
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
-| 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观（注意/提示/重要/警告/谨慎） |
+| 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观；标题文案为静态 CSS（`:lang(zh)` 中文，默认英文兜底，其它语言回退英文），不再输出内联 `<style>` |
 | 正文组件 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图各自取尺寸；`figure` 支持块形式 body 图注 |
 | 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标 |
 | 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
@@ -281,8 +281,9 @@ labels = { zh = "分类目录" }
 用不同路径分开取；站点把主题装到任何目录名都不影响。`anchor-link.html` 的上下文没有 `config`，
 但它同样能通过 `load_data` 读到主题词典与站点覆盖。
 
-约束：词典值不得含双引号、反斜杠或换行（`head.html` 会把提示块文案注入 CSS 字符串）；
-`sepctl i18n` 会校验键集完整性与这条约束。
+约束：词典值不得含双引号、反斜杠或换行（沿用旧 CSS 注入防线；模板输出由 Tera 转义）；
+`sepctl i18n` 会校验键集完整性与这条约束。提示块标题已改静态 CSS（`components.css` 的
+`:lang(zh)` 与默认英文），不再读取 i18n 词典的 `alert_*` 键（3.2 移除）。
 
 ## 配置
 
@@ -485,7 +486,8 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 - 侧栏只内联“当前分组”的子项（旧站 2026-10-30 裁定沿用）：大站每页不必背整本目录；
   其它分组为指向分区页的链接。顺序与逐语言标题由 `sidebar.json` 提供（见上），
   需要默认折叠的分组可在数据里写 `collapsed: true`，或在分区 `_index.md` 写 `[extra] sidebar = "closed"`。
-- 提示块标题由 CSS 变量注入，文案不能含双引号或反斜杠（CI 校验）。
+- 提示块标题为静态 CSS 文案（`components.css`：`:lang(zh)` 中文，默认英文兜底）；
+  `math = false` 时 CSP 的 `style-src` 只有 `'self'`，`math = true` 才带 `'unsafe-inline'`。
 
 ## 工具链与版本
 
