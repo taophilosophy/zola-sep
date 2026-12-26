@@ -1048,8 +1048,9 @@ html[lang="en"] .sep-search input[type="search"] {
   border: 1px solid var(--sep-hairline-strong);
 }
 
-/* 代码块：复制按钮与语言标签。按钮由 copy-code.js 追加；标签读 pre 的
-   data-lang（需站点在 [markdown.highlighting] 设 data_attr_position = "pre"）。 */
+/* 代码块：复制按钮与语言/文件名标签。按钮由 copy-code.js 追加；标签读 pre 的
+   data-lang 与 data-name（需站点在 [markdown.highlighting] 设 data_attr_position = "pre"；
+   data-name 来自围栏 `name=mod.rs`，Zola 0.20+）。 */
 .sep-entry-body pre {
   position: relative;
 }
@@ -1080,12 +1081,13 @@ html[lang="en"] .sep-search input[type="search"] {
   color: var(--sep-code-btn-fg-active);
 }
 
-.sep-entry-body pre[data-lang] {
+.sep-entry-body pre[data-lang],
+.sep-entry-body pre[data-name] {
   padding-top: 2.1em;
 }
 
-.sep-entry-body pre[data-lang]::before {
-  content: attr(data-lang);
+.sep-entry-body pre[data-lang]::before,
+.sep-entry-body pre[data-name]::before {
   position: absolute;
   top: 0.45rem;
   left: 0.8rem;
@@ -1094,6 +1096,18 @@ html[lang="en"] .sep-search input[type="search"] {
   line-height: 1.4;
   letter-spacing: 0.02em;
   pointer-events: none;
+}
+
+.sep-entry-body pre[data-lang]::before {
+  content: attr(data-lang);
+}
+
+.sep-entry-body pre[data-name]:not([data-lang])::before {
+  content: attr(data-name);
+}
+
+.sep-entry-body pre[data-name][data-lang]::before {
+  content: attr(data-lang) " · " attr(data-name);
 }
 
 /* 面包屑：正文容器顶部、h1 之前（templates/partials/breadcrumbs.html）。

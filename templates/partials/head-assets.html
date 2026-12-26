@@ -8,6 +8,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+{# 站点图标组与主题色（可选，全在 [extra.sep.site] 下，缺省不输出任何标签）：
+   favicon / icon_svg / apple_touch_icon / manifest / theme_color（字符串或 {light,dark}）。
+   路径一律 get_url(path=...)，子路径部署不丢前缀。 #}
+{% set site_cfg = config.extra.sep.site | default(value={}) %}
+{% if site_cfg is map %}
+{% set site_icon_svg = site_cfg.icon_svg | default(value="") %}
+{% set site_favicon = site_cfg.favicon | default(value="") %}
+{% set site_apple_touch_icon = site_cfg.apple_touch_icon | default(value="") %}
+{% set site_manifest = site_cfg.manifest | default(value="") %}
+{% set site_theme_color = site_cfg.theme_color | default(value="") %}
+{% if site_icon_svg %}<link rel="icon" type="image/svg+xml" href="{{ get_url(path=site_icon_svg) }}">
+{% endif %}
+{% if site_favicon %}<link rel="icon" href="{{ get_url(path=site_favicon) }}">
+{% endif %}
+{% if site_apple_touch_icon %}<link rel="apple-touch-icon" href="{{ get_url(path=site_apple_touch_icon) }}">
+{% endif %}
+{% if site_manifest %}<link rel="manifest" href="{{ get_url(path=site_manifest) }}">
+{% endif %}
+{% if site_theme_color is string and site_theme_color %}<meta name="theme-color" content="{{ site_theme_color }}">
+{% elif site_theme_color is map %}{% if site_theme_color.light %}<meta name="theme-color" content="{{ site_theme_color.light }}" media="(prefers-color-scheme: light)">
+{% endif %}{% if site_theme_color.dark %}<meta name="theme-color" content="{{ site_theme_color.dark }}" media="(prefers-color-scheme: dark)">
+{% endif %}{% endif %}
+{% endif %}
 {# 字体：全部 @font-face 使用 font-display: optional，首访不换字形，杜绝回退字形闪烁。
    拉丁界面字体三个字重体积小，preload 让首帧即用；CJK 分包过多，不逐个 preload。
    preload 的 URL 必须与 @font-face 的 src 完全一致（fonts.css 不带 cachebust），

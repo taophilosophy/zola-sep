@@ -107,5 +107,6 @@ csp = false
 [extra.sep.i18n]
 
 # 站点身份声明（空表仅为键集闭合）：站点在 zola.toml 的 [extra.sep.site] 下写
-# brand/nav/github/... 与 [build]；旧 site.toml/sep-site.toml 仍自动兼容。
+# brand/nav/github/license_url/author/favicon/icon_svg/apple_touch_icon/manifest/
+# theme_color/... 与 [build]；旧 site.toml/sep-site.toml 仍自动兼容。
 [extra.sep.site]

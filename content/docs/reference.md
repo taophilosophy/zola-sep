@@ -36,7 +36,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 抓取与 sitemap | `templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub` 与 `[extra].noindex = true` 的页面；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
-| 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭）；语言标签读 `data-lang`（站点开 `[markdown.highlighting] data_attr_position = "pre"` 时生效） |
+| 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭；围栏写 `copy=false` 时输出 `data-copy="false"`，脚本跳过该块）；语言标签读 `data-lang`、文件名条读 `data-name`（`name=mod.rs`），均需站点开 `[markdown.highlighting] data_attr_position = "pre"` 才挂在 `<pre>` 上 |
 | 图片缩放 | medium-zoom 1.1.2（MIT）；链接图片与 `data-no-zoom` 不接管，`prefers-reduced-motion` 时不启用；`lightbox` 可逐页/分区关闭 |
 | 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
 | 功能开关 | `math` / `lightbox` / `copy_code` / `breadcrumbs` 支持页面 → 父分区 → 站点三级覆盖；空串按未设置回落到默认，只有显式 `false` 才关闭；`pagefind` / `integrity` 为站点级 |
@@ -206,11 +206,18 @@ workflow 的 `env:` 里，由 `sepctl vendor-pins --check` 守着不许漂移。
 ```toml
 github = "https://github.com/taophilosophy/SEP-CN"
 license = "CC BY-NC-SA 4.0"
+license_url = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+author = "斯坦福哲学百科全书简体中文翻译项目"
 logo = "logo.svg"
 logo_dark = "logo-dark.svg"
 logo_alt = "斯坦福哲学百科全书"
 og_image = "og-cover.png"
 edit_base = "https://github.com/taophilosophy/SEP-CN/edit/main/"
+favicon = "favicon.ico"
+icon_svg = "logo.svg"
+apple_touch_icon = "apple-touch-icon.png"
+manifest = "site.webmanifest"
+theme_color = { light = "#ffffff", dark = "#18181b" }
 
 [brand]
 zh = "斯坦福哲学百科全书"
@@ -239,7 +246,8 @@ labels = { zh = "分类目录" }
 | 键 | 说明 |
 | ---- | ---- |
 | `brand` / `tagline` / `description` | 本地化表 `{ zh = "…", en = "…" }`；缺当前语言回退 `default_language`，再缺回退 `config` |
-| `github` / `license` / `logo` / `logo_dark` / `logo_alt` / `og_image` / `edit_base` | 站点级单值；`logo` 与 `logo_dark` 同时存在时按明暗主题切换；`logo`／`og_image` 是 `static/` 内路径或绝对 URL；`logo_alt` 是 logo 图的 alt 文本（缺省为空）；`license` 显示在页脚 |
+| `github` / `license` / `license_url` / `logo` / `logo_dark` / `logo_alt` / `og_image` / `edit_base` / `author` | 站点级单值；`logo` 与 `logo_dark` 同时存在时按明暗主题切换；`logo`／`og_image` 是 `static/` 内路径或绝对 URL；`logo_alt` 是 logo 图的 alt 文本（缺省为空）；`license` 显示在页脚，同时给出 `license_url` 时 head 输出 `<link rel="license">`；`author` 写入 `<meta name="author">`（缺省回退 `config.author`） |
+| `favicon` / `icon_svg` / `apple_touch_icon` / `manifest` / `theme_color` | 可选站点图标组：分别输出 `<link rel="icon">`／`<link rel="icon" type="image/svg+xml">`／`<link rel="apple-touch-icon">`／`<link rel="manifest">`／`<meta name="theme-color">`；`theme_color` 可写单值或 `{ light, dark }`（按 `prefers-color-scheme` 输出两条）；缺省不输出任何标签 |
 | `language_labels` | 可选表：语言码 → 该语言自称（如 `zh = "简体中文"`）；缺省回退 i18n 的 `lang_<code>`，再缺回退语言码本身 |
 | `[[nav]]` | `labels`（本地化表）、`key`（翻译键兜底）或 `text`；`path`（`@/` 页）或 `url`；`langs` 限定语言；`items` 下拉分组（可嵌套、可给子项 `target` / `active_match`） |
 | `[build]` | 站点构建器显示文案（`summary_title`、`home_fallback_title`、`supplement_suffix`、`date_formats`、`reference_note_marker`）；主题不消费，供站点构建器 `--site` 读取 |
@@ -420,6 +428,15 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 ```
 
 - 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
+- 代码块围栏（Zola 原生属性，主题只加样式）：
+  ````markdown
+  ```rust,name=mod.rs          # 文件名条（data-name）
+  ```rust,copy=false           # 不显示复制按钮（data-copy="false"）
+  ```rust,linenos,hl_lines=2   # 行号与高亮行
+  ```
+  ````
+  语言标签与文件名条依赖站点在 `[markdown.highlighting]` 设 `data_attr_position = "pre"`
+  （演示站 `zola.toml` 已设）；未设时属性落在 `<code>` 上，复制按钮仍按块工作，但标签不显示。
 - 组件属性：`image`/`figure` 支持少量透传属性（`fetchpriority`、`sizes`、`role`、`aria-label` 等）；
   `zoom={false}` 退出图片缩放（输出 `data-no-zoom`）；
   `figure` 的块形式 body 会作为 HTML 图注输出，调用方需确保内容可信。

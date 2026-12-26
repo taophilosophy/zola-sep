@@ -53,11 +53,19 @@ math = true              # 含 .sep-math 或 $...$ 时按需加载 MathJax
 [extra.sep.site]
 github = "https://github.com/you/repo"
 license = "CC BY-SA 4.0"
+license_url = "https://creativecommons.org/licenses/by-sa/4.0/"  # 可选：输出 <link rel="license">
+author = "Your Name"          # 可选：meta author（缺省回退 config.author）
 logo = "logo.svg"             # static/ 内路径或绝对 URL
 logo_dark = "logo-dark.svg"   # 可选，暗色主题用
 logo_alt = "Site logo"
 og_image = "og-cover.png"
 edit_base = "https://github.com/you/repo/edit/main/"
+# 可选：站点图标组与主题色（缺省不输出任何标签；路径走 get_url，子路径部署不丢前缀）
+favicon = "favicon.ico"
+icon_svg = "logo.svg"
+apple_touch_icon = "apple-touch-icon.png"
+manifest = "site.webmanifest"
+theme_color = { light = "#ffffff", dark = "#18181b" }  # 也可写单个字符串
 
 [extra.sep.site.brand]
 zh = "我的文档"
@@ -92,6 +100,12 @@ url = "https://github.com/you/repo"  # 外链
 langs = ["zh"]                        # 语言过滤；旧名 langs 等价
 labels = { zh = "仓库", en = "Repo" }
 ```
+
+`[extra.sep.site]` 的图标组与站点元数据都是**可选键**：`favicon`／`icon_svg`／`apple_touch_icon`／
+`manifest` 只写有文件的那几个；`theme_color` 写字符串（单值）或 `{ light, dark }`（按系统配色输出两条
+`meta name="theme-color"`）；`license`＋`license_url` 同时给出时 head 输出 `<link rel="license">`。
+`author` 写入 `<meta name="author">`，缺省回退 `config.author`；head 另输出
+`<meta name="generator" content="Zola v…">`，非 noindex 页显式输出 `<meta name="robots" content="index, follow">`。
 
 ## 主题行为选项
 

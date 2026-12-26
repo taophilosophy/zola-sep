@@ -30,9 +30,16 @@ function writeClipboard(text) {
   });
 }
 
+// 官方 `copy` 属性（Zola 0.21+，围栏写 `copy=false` 时渲染为 data-copy="false"）：
+// 显式关闭复制按钮；缺省（无该属性或其它取值）照常加按钮。
+function copyDisabled(el) {
+  return Boolean(el && el.getAttribute('data-copy') === 'false');
+}
+
 if (codeBody) {
   for (const pre of codeBody.querySelectorAll('pre')) {
     const code = pre.querySelector('code') || pre;
+    if (copyDisabled(pre) || copyDisabled(code)) continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'sep-copy-code';

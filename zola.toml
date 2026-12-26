@@ -37,6 +37,9 @@ dark_theme = "github-dark"
 # 未标注或标注错误的语言直接让构建失败：静默渲染成无高亮的灰块，
 # 在文档站里很难被发现，构建期报错是唯一可靠的发现时机。
 error_on_missing_language = true
+# 把 data-lang / data-name 挂在 <pre> 上（默认在 <code>）：主题的代码块语言标签
+# 与文件名条读 pre 的这两个属性（static/css/components.css）。
+data_attr_position = "pre"
 
 [slugify]
 paths = "safe"

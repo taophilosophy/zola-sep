@@ -1,8 +1,15 @@
 {% if doc_description %}<meta name="description" content="{{ doc_description }}">{% endif %}
 <link rel="canonical" href="{{ current_url | default(value=config.base_url) }}">
+<meta name="generator" content="Zola{% if zola_version %} v{{ zola_version }}{% endif %}">
+{% set page_author = site_author | default(value="") %}{% if not page_author %}{% set page_author = config.author | default(value="") %}{% endif %}
+{% if page_author %}<meta name="author" content="{{ page_author }}">
+{% endif %}
+{% if site_license_url %}<link rel="license" href="{{ site_license_url }}">
+{% endif %}
 {# 抓取策略：`[extra].noindex` 与构建器写入的 `[extra].stub`（仅标题、尚无正文的占位词条）
-   一律 noindex, follow——薄内容页不该进索引，但保留链接传递。404 由自身模板输出。 #}
-{% if fm.noindex or fm.stub %}<meta name="robots" content="noindex, follow">{% endif %}
+   一律 noindex, follow——薄内容页不该进索引，但保留链接传递。404 由自身模板输出。
+   其余页面显式输出 index, follow（与 noindex 同处一源，避免依赖默认行为）。 #}
+{% if fm.noindex or fm.stub %}<meta name="robots" content="noindex, follow">{% else %}<meta name="robots" content="index, follow">{% endif %}
 {% set trs = [] %}
 {% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
 {# 自引用 hreflang：只输出「其它语言」的 alternate 不构成完整的 hreflang 声明

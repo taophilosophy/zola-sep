@@ -749,6 +749,137 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F17：head 元数据与站点图标组（T-02 图标/主题色、T-03 generator/author/robots、
+    // T-04 rel=license）。缺省不输出由既有演示站快照覆盖。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F17",
+        name: "head-meta",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F17_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F17_PAGE),
+            text("content/stub.md", site::F17_STUB),
+            text("static/favicon.ico", "x"),
+            text("static/logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            text("static/apple-touch-icon.png", "x"),
+            text("static/site.webmanifest", "{}"),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F17-①",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "name=\"generator\" content=\"Zola v"
+                    )
+                ),
+                a(
+                    "F17-②",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "name=\"robots\" content=\"index, follow\""
+                    )
+                ),
+                a(
+                    "F17-③",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "name=\"author\" content=\"Fixture Author\""
+                    )
+                ),
+                a(
+                    "F17-④",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "rel=\"license\" href=\"https://creativecommons.org/licenses/by/4.0/\""
+                    )
+                ),
+                a(
+                    "F17-⑤",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "rel=\"icon\" type=\"image/svg+xml\" href=\"https://example.com/logo.svg\""
+                    )
+                ),
+                a(
+                    "F17-⑥",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "rel=\"icon\" href=\"https://example.com/favicon.ico\""
+                    )
+                ),
+                a(
+                    "F17-⑦",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "rel=\"apple-touch-icon\" href=\"https://example.com/apple-touch-icon.png\""
+                    )
+                ),
+                a(
+                    "F17-⑧",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "rel=\"manifest\" href=\"https://example.com/site.webmanifest\""
+                    )
+                ),
+                a(
+                    "F17-⑨",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "name=\"theme-color\" content=\"#ffffff\" media=\"(prefers-color-scheme: light)\""
+                    )
+                ),
+                a(
+                    "F17-⑩",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "name=\"theme-color\" content=\"#18181b\" media=\"(prefers-color-scheme: dark)\""
+                    )
+                ),
+                a(
+                    "F17-⑪",
+                    Assert::Contains(
+                        "public/stub/index.html",
+                        "name=\"robots\" content=\"noindex, follow\""
+                    )
+                ),
+            ]
+        )],
+    },
+    // F18：代码块官方属性 data-copy／data-name（T-05）。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F18",
+        name: "code-attrs",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F18_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/code.md", site::F18_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F18-①",
+                    Assert::Contains("public/code/index.html", "data-lang=\"rust\"")
+                ),
+                a(
+                    "F18-②",
+                    Assert::Contains("public/code/index.html", "data-copy=\"false\"")
+                ),
+                a(
+                    "F18-③",
+                    Assert::Contains("public/code/index.html", "data-name=\"mod.rs\"")
+                ),
+            ]
+        )],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1030,15 +1161,15 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// 16 个 case 照样全绿，等于这两个默认值没有门禁。
 /// 3.1 补遗再加 **F16「sitemap 过滤」**（+1 case / +6 断言 / +1 build）：noindex/
 /// stub 页面必须从 sitemap 排除，同时仍渲染并带 `noindex, follow`。
-pub const FIXTURES_CASE_COUNT: usize = 18;
+pub const FIXTURES_CASE_COUNT: usize = 20;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 59;
+pub const FIXTURES_ASSERTION_COUNT: usize = 73;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 18;
+pub const TOTAL_BUILD_COUNT: usize = 20;
 
 #[cfg(test)]
 mod tests {

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 新增（2026-12-26，specs/086 T-02～T-05）
+
+- **站点图标组与主题色**：`[extra.sep.site]` 新增可选键 `favicon`／`icon_svg`／`apple_touch_icon`／`manifest`／`theme_color`（单值或 `{light,dark}`）；`head-assets.html` 仅在有值时输出对应 `<link>`／`<meta name="theme-color">`，缺省零输出（T-02）。
+- **head 基础元数据**：输出 `<meta name="generator" content="Zola v…">`、`<meta name="author">`（`site.author` 回退 `config.author`）、非 noindex 页显式 `<meta name="robots" content="index, follow">`（T-03）。
+- **`rel="license"`**：`[extra.sep.site]` 新增 `license_url`，与 `license` 同时给出时 head 输出 `<link rel="license">`（T-04）。
+- **代码块对齐官方属性**：`copy-code.js` 识别 `data-copy="false"`（围栏 `copy=false`）跳过复制按钮；CSS 为 `pre[data-name]`（`name=mod.rs`）加文件名条，与 `data-lang` 并存时显示 `lang · name`；演示站 `zola.toml` 设 `[markdown.highlighting] data_attr_position = "pre"`（T-05）。
+- **测试与文档**：新增 F17（head 元数据与图标组，11 断言）／F18（代码块 data 属性，3 断言）夹具（总数 20 用例／73 断言／20 次构建）；`docs/configuration.md`、`docs/reference.md` 补字段与围栏写法。
+
 ### 画廊合规（2026-12-26）
 
 - `screenshot.png` 改为 2000×1000（演示站 `/manual/chapter-one/` 文档页，Chrome headless 自动截取），满足官方画廊 `getzola/themes`「screenshot.png 约 2000×1000」的要求；已用官方 `generate_docs.py` 本地跑通（1 个主题、0 错误、0 排除），其余要求（`theme.toml` 必需字段、`zola.toml` 与可构建默认站点、`README.md`、最新 Zola 构建通过）本已满足。

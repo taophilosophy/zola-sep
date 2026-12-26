@@ -439,6 +439,72 @@ weight = 1
 正文。
 ";
 
+// ── F17：head 元数据与站点图标组（T-02／T-03／T-04） ─────────────────────────
+
+pub const F17_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Head Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep.site]
+license = \"CC BY 4.0\"
+license_url = \"https://creativecommons.org/licenses/by/4.0/\"
+author = \"Fixture Author\"
+favicon = \"favicon.ico\"
+icon_svg = \"logo.svg\"
+apple_touch_icon = \"apple-touch-icon.png\"
+manifest = \"site.webmanifest\"
+theme_color = { light = \"#ffffff\", dark = \"#18181b\" }
+";
+
+pub const F17_PAGE: &str = "+++\ntitle = \"Page\"\n+++\n正文。\n";
+
+pub const F17_STUB: &str = "\
++++
+title = \"Stub\"
+[extra]
+stub = true
++++
+正文。
+";
+
+// ── F18：代码块官方属性 data-copy／data-name（T-05） ────────────────────────
+
+pub const F18_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Code Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[markdown.highlighting]
+style = \"class\"
+light_theme = \"github-light\"
+dark_theme = \"github-dark\"
+data_attr_position = \"pre\"
+";
+
+pub const F18_PAGE: &str = "\
++++
+title = \"Code\"
++++
+```rust
+fn main() {}
+```
+
+```rust,copy=false
+let x = 1;
+```
+
+```rust,name=mod.rs
+let y = 2;
+```
+";
+
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。
