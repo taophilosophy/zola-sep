@@ -382,12 +382,10 @@ pub fn catalog_groups(markdown: &str) -> CatalogGroups {
                 .trim_start()
                 .trim_start_matches("* ")
                 .trim_start_matches("- "),
-        ) {
-            if href.ends_with(".md") {
-                if let Some(last) = out.last_mut() {
-                    last.1.push((clean_title(&text), href));
-                }
-            }
+        ) && href.ends_with(".md")
+            && let Some(last) = out.last_mut()
+        {
+            last.1.push((clean_title(&text), href));
         }
     }
     out
@@ -462,10 +460,10 @@ pub fn build_summary_toc(
                         }
                         continue;
                     }
-                } else if let Some(k) = &key {
-                    if book.is_empty() || k.split('/').next() != Some(book) {
-                        continue;
-                    }
+                } else if let Some(k) = &key
+                    && (book.is_empty() || k.split('/').next() != Some(book))
+                {
+                    continue;
                 }
                 let indent = line.chars().take_while(|c| c.is_whitespace()).count();
                 let node = match key.as_deref().and_then(|k| page_by_key.get(k)) {
@@ -659,10 +657,10 @@ pub fn build_catalog_toc(
         }
         for (title, href) in items {
             let key = href_to_key(&href);
-            if let Some(k) = &key {
-                if k.split('/').next() != Some(book) {
-                    continue;
-                }
+            if let Some(k) = &key
+                && k.split('/').next() != Some(book)
+            {
+                continue;
             }
             let node = match key.as_deref().and_then(|k| page_by_key.get(k)) {
                 Some(page) => {
@@ -906,10 +904,11 @@ mod tests {
             .collect();
         assert_eq!(keys, ["shu-yu-biao", "qian-yan/ban-quan"]);
         // 全站目录不产生"未列入"组
-        assert!(!toc
-            .groups
-            .iter()
-            .any(|g| g.key.as_deref() == Some("extra_entries")));
+        assert!(
+            !toc.groups
+                .iter()
+                .any(|g| g.key.as_deref() == Some("extra_entries"))
+        );
         assert_eq!(report.extra_pages, 0);
         // 各卷目录跳过前言，不计缺失
         let (vol, vol_report) = build_summary_toc("a", "zh", summary, &pages(), &aliases);

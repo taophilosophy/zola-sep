@@ -20,11 +20,11 @@ pub fn run(reuse: Option<PathBuf>, spdx_allow: Option<PathBuf>, format: OutputFo
         eprintln!("error: 找不到 {}", reuse_path.display());
         return EXIT_USAGE;
     }
-    if let Some(allow) = &spdx_allow {
-        if !allow.is_file() {
-            eprintln!("error: 找不到 {}", allow.display());
-            return EXIT_USAGE;
-        }
+    if let Some(allow) = &spdx_allow
+        && !allow.is_file()
+    {
+        eprintln!("error: 找不到 {}", allow.display());
+        return EXIT_USAGE;
     }
 
     eprintln!(

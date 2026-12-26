@@ -33,7 +33,9 @@ pub fn run(file: &Path, format: OutputFormat) -> u8 {
         .map(|text| site::zola_has_site(&text))
         .unwrap_or(false);
     if zola_has_site && (site_file.is_file() || legacy_file.is_file()) {
-        eprintln!("warn: [extra.sep.site] 与旧 site.toml/sep-site.toml 并存，按 [extra.sep.site] 校验（旧文件不再生效）");
+        eprintln!(
+            "warn: [extra.sep.site] 与旧 site.toml/sep-site.toml 并存，按 [extra.sep.site] 校验（旧文件不再生效）"
+        );
     }
     if !target.is_file() && file.as_os_str() == "site.toml" {
         if zola_has_site {

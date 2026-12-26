@@ -6,7 +6,7 @@
 //! 关键认知：**CSP 违规只出现在 `Log` 域**，`Runtime.consoleAPICalled` 里看不到。
 //! 演示站 `csp = true`，所以 `Log.enable` 不是可选项。
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 /// 一条 console 记录。
@@ -382,9 +382,11 @@ mod tests {
         let json = verdict.to_json();
         assert_eq!(json["csp_violations"][0]["source"], json!("security"));
         assert_eq!(json["failed"], json!(true));
-        assert!(json["network"]["failed"]
-            .as_array()
-            .expect("数组")
-            .is_empty());
+        assert!(
+            json["network"]["failed"]
+                .as_array()
+                .expect("数组")
+                .is_empty()
+        );
     }
 }

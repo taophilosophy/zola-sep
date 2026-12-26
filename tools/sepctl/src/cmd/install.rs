@@ -333,13 +333,13 @@ fn assert_site(site: &Path, config_name: &str) -> Vec<(String, String)> {
     }
 
     // ⑧ math = false 时页面不引用 js/math.js。
-    if let Some(html) = read(&public.join("a/index.html")) {
-        if html.contains("js/math.js") {
-            problems.push((
-                format!("install-check/{tag}-⑧"),
-                format!("{config_name}：math = false 时 public/a/index.html 仍引用 js/math.js"),
-            ));
-        }
+    if let Some(html) = read(&public.join("a/index.html"))
+        && html.contains("js/math.js")
+    {
+        problems.push((
+            format!("install-check/{tag}-⑧"),
+            format!("{config_name}：math = false 时 public/a/index.html 仍引用 js/math.js"),
+        ));
     }
 
     problems

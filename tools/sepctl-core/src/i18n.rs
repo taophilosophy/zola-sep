@@ -17,8 +17,8 @@
 //!      的升为 `error`（PRD P1-06 ③ 要求"白名单为空则 warn 不得不为 0"的反面：
 //!      漏登记的键必须能被发现，而不是被一条没人读的 warn 淹掉）。
 
-use crate::format::{Finding, Level};
 use crate::Error;
+use crate::format::{Finding, Level};
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

@@ -12,8 +12,8 @@
 //! `timeout_min`（防静默挂死一小时）、`run[0]` 在允许集内、任何位置无被禁可执行文件、
 //! gate id 仅 `[a-z0-9-]+`、`run` token 不含 shell 元字符。
 
-use crate::format::Finding;
 use crate::Error;
+use crate::format::Finding;
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -340,12 +340,12 @@ impl Manifest {
         except: &[String],
         only: Option<&str>,
     ) -> Result<Vec<&Gate>, String> {
-        if let Some(id) = only {
-            if !is_valid_gate_id(id) {
-                return Err(format!(
-                    "--only {id:?} 不是合法 gate id（只允许 {GATE_ID_PATTERN}）"
-                ));
-            }
+        if let Some(id) = only
+            && !is_valid_gate_id(id)
+        {
+            return Err(format!(
+                "--only {id:?} 不是合法 gate id（只允许 {GATE_ID_PATTERN}）"
+            ));
         }
         let mut selected: Vec<&Gate> = self.for_leg(leg);
         if let Some(id) = only {
@@ -537,15 +537,21 @@ timeout_min = 8
                 .is_err(),
             "browser 不在 windows 腿上，必须报错而不是静默 0 条"
         );
-        assert!(manifest
-            .select_for_run(Leg::Linux, &[], Some("missing"))
-            .is_err());
-        assert!(manifest
-            .select_for_run(Leg::Linux, &["build".to_string()], Some("build"))
-            .is_err());
-        assert!(manifest
-            .select_for_run(Leg::Linux, &[], Some("bad_id"))
-            .is_err());
+        assert!(
+            manifest
+                .select_for_run(Leg::Linux, &[], Some("missing"))
+                .is_err()
+        );
+        assert!(
+            manifest
+                .select_for_run(Leg::Linux, &["build".to_string()], Some("build"))
+                .is_err()
+        );
+        assert!(
+            manifest
+                .select_for_run(Leg::Linux, &[], Some("bad_id"))
+                .is_err()
+        );
     }
 
     #[test]
@@ -607,9 +613,11 @@ timeout_min = 1
 "#,
         );
         let findings = manifest.verify();
-        assert!(findings
-            .iter()
-            .any(|f| f.message.contains("sneaky 的 run 含被禁可执行文件 bash")));
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.message.contains("sneaky 的 run 含被禁可执行文件 bash"))
+        );
     }
 
     #[test]
@@ -630,12 +638,16 @@ timeout_min = 1
 "#,
         );
         let findings = manifest.verify();
-        assert!(findings
-            .iter()
-            .any(|f| f.message.contains("门禁 id 重复：dup")));
-        assert!(findings
-            .iter()
-            .any(|f| f.message.contains("dup 的 legs 为空")));
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.message.contains("门禁 id 重复：dup"))
+        );
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.message.contains("dup 的 legs 为空"))
+        );
     }
 
     #[test]
@@ -722,10 +734,12 @@ timeout_min = 1
             );
         }
         // 干净清单不应触发元字符告警。
-        assert!(parse(TWO)
-            .verify()
-            .iter()
-            .all(|finding| !finding.code.starts_with("gates/shell-meta")));
+        assert!(
+            parse(TWO)
+                .verify()
+                .iter()
+                .all(|finding| !finding.code.starts_with("gates/shell-meta"))
+        );
     }
 
     #[test]

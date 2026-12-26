@@ -7,9 +7,9 @@
 //! 两处各写一份才是真正的漂移源。
 
 use scraper::{Html, Selector};
-use sepctl_core::audit::{audit_file, AuditOptions};
+use sepctl_core::audit::{AuditOptions, audit_file};
 use sepctl_core::format::Level;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 use url::Url;
@@ -89,10 +89,10 @@ pub fn check_html(page_label: &str, html: &str, base: &Url) -> Vec<DomFailure> {
     if let Ok(selector) = Selector::parse("h1, h2, h3, h4, h5, h6") {
         for element in document.select(&selector) {
             let name = element.value().name();
-            if let Some(digit) = name.trim_start_matches('h').chars().next() {
-                if let Some(level) = digit.to_digit(10) {
-                    levels.push(level);
-                }
+            if let Some(digit) = name.trim_start_matches('h').chars().next()
+                && let Some(level) = digit.to_digit(10)
+            {
+                levels.push(level);
             }
         }
     }
@@ -227,9 +227,11 @@ mod tests {
     fn detects_heading_level_skips() {
         let html = "<html><body><main><h1>t</h1><h4>跳级</h4></main></body></html>";
         let failures = check_html("/x/", html, &base());
-        assert!(failures
-            .iter()
-            .any(|failure| failure.rule == "heading_order"));
+        assert!(
+            failures
+                .iter()
+                .any(|failure| failure.rule == "heading_order")
+        );
     }
 
     #[test]

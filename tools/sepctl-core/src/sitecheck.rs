@@ -265,10 +265,11 @@ pub fn linkcheck_with_base(
             .map_err(|e| format!("读取忽略表失败 {}: {e}", ignore_path.display()))?;
         for line in text.lines() {
             let line = line.trim();
-            if !line.is_empty() && !line.starts_with('#') {
-                if let Some((page, raw)) = line.split_once('|') {
-                    ignored.insert((page.trim().to_string(), raw.trim().to_string()));
-                }
+            if !line.is_empty()
+                && !line.starts_with('#')
+                && let Some((page, raw)) = line.split_once('|')
+            {
+                ignored.insert((page.trim().to_string(), raw.trim().to_string()));
             }
         }
     }
@@ -832,10 +833,12 @@ mod tests {
             safe_relative_path("/a/", true).expect("尾斜杠"),
             PathBuf::from("a")
         );
-        assert!(safe_relative_path("/", true)
-            .expect("站点根")
-            .as_os_str()
-            .is_empty());
+        assert!(
+            safe_relative_path("/", true)
+                .expect("站点根")
+                .as_os_str()
+                .is_empty()
+        );
         assert_eq!(
             safe_relative_path("/a/./../b", true).expect("点段归一"),
             PathBuf::from("b")

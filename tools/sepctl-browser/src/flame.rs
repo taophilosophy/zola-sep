@@ -8,7 +8,7 @@
 //! 3. **折叠栈用微秒**：CDP `timeDeltas` 是微秒，保留整数微秒，避免采样间隔换算误差；
 //! 4. **聚合输出**：每页 folded / SVG、按视口的聚合 folded / SVG，以及 `flame-summary.json`。
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -891,9 +891,11 @@ mod tests {
                 .get(&("trigger".to_string(), "theme.js".to_string(), 11)),
             Some(&500)
         );
-        assert!(parsed
-            .folded
-            .contains_key("updateTopState @ theme.js:54;trigger @ theme.js:11"));
+        assert!(
+            parsed
+                .folded
+                .contains_key("updateTopState @ theme.js:54;trigger @ theme.js:11")
+        );
     }
 
     #[test]

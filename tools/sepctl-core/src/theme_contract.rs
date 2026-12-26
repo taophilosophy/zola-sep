@@ -36,8 +36,8 @@
 //! | E14 | `sidebar_source` 不是安全相对路径（拒 `..`、反斜杠、空白、控制字符） |
 //! | E15 | `preset` 名不在 `[A-Za-z0-9_-]` 或缺少 `static/sep-i18n/presets/<preset>/{zh,en}.toml` |
 
-use crate::format::Finding;
 use crate::Error;
+use crate::format::Finding;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -482,13 +482,13 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
         // `{{<sep.setting key="math" … />}}` 也是一次**读取**：组件内部按 key 取
         // `config.extra.sep[key]`。不把它算进来，math/lightbox/copy_code/breadcrumbs
         // 就会被 E02 误判成死键（第一版实现就是这么误报的）。
-        if unit.kind == UnitKind::Component {
-            if let Some(key) = setting_key_of(unit) {
-                reads
-                    .entry(key)
-                    .or_default()
-                    .push((unit.file.clone(), unit.line));
-            }
+        if unit.kind == UnitKind::Component
+            && let Some(key) = setting_key_of(unit)
+        {
+            reads
+                .entry(key)
+                .or_default()
+                .push((unit.file.clone(), unit.line));
         }
         if is_dynamic_access(&unit.body) && !DYNAMIC_ALLOW.contains(&unit.file.as_str()) {
             dynamic.push((unit.file.clone(), unit.line));

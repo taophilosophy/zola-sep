@@ -9,5 +9,7 @@
   Python 脚本已全部迁入 Rust `sepctl`）；引用前请以当前代码与 `CHANGELOG.md` 为准。
 - 根目录的 `SECURITY-AUDIT-2026-12-08.md`、`SECURITY-AUDIT-2026-12-09.md`
   同样是历史记录；最新处置见 `SECURITY.md` 与 `SECURITY-AUDIT-2026-12-23.md`。
+- [`performance/2026-12-23/`](performance/2026-12-23/) 是线上 `taophilosophy.github.io`
+  修复前后的聚合火焰图、采样汇总与全量扫描摘要，对应根目录的 `SECURITY-AUDIT-2026-12-23.md`。
 
 新增使用文档请写进 `content/docs/`，不要再往本目录堆叠临时设计稿。

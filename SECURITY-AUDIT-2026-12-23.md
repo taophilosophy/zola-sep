@@ -45,7 +45,11 @@
 
 ## 3. 性能火焰图分析（线上实测）
 
-采样口径：`sepctl browser --profile-only --perf-sample 8 --flame-dir`；8 个代表页（首页、`/a/aristotle-logic/`、`/b/bayes-theorem/`、`/en/b/bayes-theorem/`、`/c/cohen/`、`/k/kant-science/`、`/en/a/aesthetics-19th-romantic/`、`/r/replication/`）× 2 视口；原始 `.folded`/`.svg` 与汇总在本地 `tmp/flame/`（报告不入库）。
+采样口径：`sepctl browser --profile-only --perf-sample 8 --flame-dir`；8 个代表页（首页、`/a/aristotle-logic/`、`/b/bayes-theorem/`、`/en/b/bayes-theorem/`、`/c/cohen/`、`/k/kant-science/`、`/en/a/aesthetics-19th-romantic/`、`/r/replication/`）× 2 视口。修复前后聚合火焰图、`flame-summary.json`、性能指标 JSON 与全量扫描汇总已归档到 [`docs/performance/2026-12-23/`](docs/performance/2026-12-23/)：
+
+- 修复前：[桌面聚合火焰图](docs/performance/2026-12-23/pre-1440x900-all.svg)、[移动聚合火焰图](docs/performance/2026-12-23/pre-390x844-all.svg)、[汇总](docs/performance/2026-12-23/pre-flame-summary.json)、[指标](docs/performance/2026-12-23/pre-perf.json)
+- 修复后：[桌面聚合火焰图](docs/performance/2026-12-23/post-1440x900-all.svg)、[移动聚合火焰图](docs/performance/2026-12-23/post-390x844-all.svg)、[汇总](docs/performance/2026-12-23/post-flame-summary.json)、[指标](docs/performance/2026-12-23/post-perf.json)
+- 全量扫描汇总：[修复前](docs/performance/2026-12-23/online-full-pre.json)、[修复后](docs/performance/2026-12-23/online-full-post.json)
 
 | 热点 | 修复前 | 原因 | 修复 |
 | ---- | ---- | ---- | ---- |

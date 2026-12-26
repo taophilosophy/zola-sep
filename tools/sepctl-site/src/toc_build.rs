@@ -337,12 +337,12 @@ fn catalog_h1_items(body: &str, doc_key: &str) -> Vec<toc::Node> {
 /// 标题 → (文字, 显式锚点)；识别构建器注入的尾部 `{#id}`。
 fn split_heading_anchor(text: &str) -> (&str, Option<&str>) {
     let text = text.trim_end();
-    if text.ends_with('}') {
-        if let Some(pos) = text.rfind("{#") {
-            let id = &text[pos + 2..text.len() - 1];
-            if !id.is_empty() && !id.chars().any(char::is_whitespace) {
-                return (text[..pos].trim_end(), Some(id));
-            }
+    if text.ends_with('}')
+        && let Some(pos) = text.rfind("{#")
+    {
+        let id = &text[pos + 2..text.len() - 1];
+        if !id.is_empty() && !id.chars().any(char::is_whitespace) {
+            return (text[..pos].trim_end(), Some(id));
         }
     }
     (text, None)

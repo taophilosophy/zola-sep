@@ -311,7 +311,9 @@ pub fn main() {
             "--static" => static_dir = it.next().expect("--static 缺参数").into(),
             "--site" => site_arg = Some(it.next().expect("--site 缺参数").into()),
             "-h" | "--help" => {
-                println!("用法: sep-site-builder --docs <内容仓> --out <content 目录> --static <static 目录> [--site <site.toml>]");
+                println!(
+                    "用法: sep-site-builder --docs <内容仓> --out <content 目录> --static <static 目录> [--site <site.toml>]"
+                );
                 return;
             }
             other => {
@@ -1063,11 +1065,9 @@ fn walk_dir(
                 }
             }
         }
-        if !is_readme {
-            if let Some(t) = &updated {
-                s.push_str(&format!("updated = {}\n", toml_string(t)));
-                stats.updated += 1;
-            }
+        if !is_readme && let Some(t) = &updated {
+            s.push_str(&format!("updated = {}\n", toml_string(t)));
+            stats.updated += 1;
         }
         s.push_str("\n[extra]\n");
         s.push_str(&format!("lang = {}\n", toml_string(lang)));
@@ -1441,10 +1441,10 @@ fn body_is_stub(body: &str) -> bool {
 /// 同一标题判成两回事。反斜杠在标题里没有语义，统一剥掉。
 fn comparable_heading(text: &str) -> String {
     let mut text = text.trim();
-    if text.ends_with('}') {
-        if let Some(pos) = text.rfind("{#") {
-            text = text[..pos].trim_end();
-        }
+    if text.ends_with('}')
+        && let Some(pos) = text.rfind("{#")
+    {
+        text = text[..pos].trim_end();
     }
     text.chars().filter(|c| *c != '\\').collect()
 }
@@ -1466,10 +1466,10 @@ fn strip_leading_h1<'a>(body: &'a str, title: &str) -> &'a str {
             offset += line.len();
             continue;
         }
-        if let Some(rest) = line.strip_prefix("# ") {
-            if comparable_heading(rest) == expected {
-                return &body[offset + line.len()..];
-            }
+        if let Some(rest) = line.strip_prefix("# ")
+            && comparable_heading(rest) == expected
+        {
+            return &body[offset + line.len()..];
         }
         break;
     }
@@ -1599,11 +1599,7 @@ fn footnote_def_key(line: &str) -> Option<&str> {
     let rest = trimmed.strip_prefix("[^")?;
     let end = rest.find("]:")?;
     let key = rest[..end].trim();
-    if key.is_empty() {
-        None
-    } else {
-        Some(key)
-    }
+    if key.is_empty() { None } else { Some(key) }
 }
 
 /// 收集一行文本里引用的脚注键（`[^key]`），按定义表过滤并去重入队。
@@ -1688,15 +1684,13 @@ fn transform_references(body: &str, lang: &str, build: &BuildConfig) -> String {
             kept.push(line.to_string());
             continue;
         }
-        if !in_fence {
-            if let Some((key, text)) = bibliography_def(line) {
-                biblio.push((key, text));
-                // 英文定义原样留在文末，让 Zola 渲染脚注；中文随列表搬走。
-                if keep_markers {
-                    kept.push(line.to_string());
-                }
-                continue;
+        if !in_fence && let Some((key, text)) = bibliography_def(line) {
+            biblio.push((key, text));
+            // 英文定义原样留在文末，让 Zola 渲染脚注；中文随列表搬走。
+            if keep_markers {
+                kept.push(line.to_string());
             }
+            continue;
         }
         kept.push(line.to_string());
     }
@@ -1805,7 +1799,7 @@ fn transform_references(body: &str, lang: &str, build: &BuildConfig) -> String {
 
 #[cfg(test)]
 mod tilde_escape_tests {
-    use super::{escape_prose_tildes, transform_segment, Counts};
+    use super::{Counts, escape_prose_tildes, transform_segment};
     use std::borrow::Cow;
     use std::path::Path;
 
@@ -1873,7 +1867,7 @@ mod tilde_escape_tests {
 
 #[cfg(test)]
 mod link_fallback_tests {
-    use super::{unwrap_dead_html_links, Counts};
+    use super::{Counts, unwrap_dead_html_links};
     use std::path::Path;
 
     fn counts() -> Counts {
@@ -1974,7 +1968,7 @@ mod link_fallback_tests {
 
 #[cfg(test)]
 mod math_mode_tests {
-    use super::{replace_unicode_macros, transform_segment, wrap_math, Counts};
+    use super::{Counts, replace_unicode_macros, transform_segment, wrap_math};
     use std::path::Path;
 
     fn counts() -> Counts {
@@ -2095,7 +2089,7 @@ mod math_mode_tests {
 
 #[cfg(test)]
 mod upstream_anchor_tests {
-    use super::{anchor_key, heading_with_id, upstream_anchors, UpstreamAnchors};
+    use super::{UpstreamAnchors, anchor_key, heading_with_id, upstream_anchors};
     use std::collections::HashMap;
     use std::path::Path;
 
@@ -2254,8 +2248,8 @@ mod strip_h1_tests {
 #[cfg(test)]
 mod entry_meta_tests {
     use super::{
-        clean_annotated_headings, parse_build_config, strip_leading_meta, transform_references,
-        BuildConfig,
+        BuildConfig, clean_annotated_headings, parse_build_config, strip_leading_meta,
+        transform_references,
     };
 
     fn build_with_marker() -> BuildConfig {
@@ -2777,27 +2771,25 @@ fn extract_block_anchors(text: &str) -> Vec<(String, String)> {
                 }
                 _ => false,
             };
-            if eligible {
-                if let Some(id) = id {
-                    let body_start = tag_end + 1;
-                    let body_end = if open == "<p" {
-                        text[body_start..]
-                            .find("</p>")
-                            .map(|e| body_start + e)
-                            .unwrap_or(body_start)
-                    } else {
-                        text[body_start..]
-                            .find("</p>")
-                            .or_else(|| text[body_start..].find("</div>"))
-                            .map(|e| body_start + e)
-                            .unwrap_or(body_start)
-                    };
-                    let inner = &text[body_start..body_end];
-                    let key = loose_key(&plain_heading(inner));
-                    if !key.is_empty() {
-                        let prefix: String = key.chars().take(64).collect();
-                        out.push((prefix, id));
-                    }
+            if eligible && let Some(id) = id {
+                let body_start = tag_end + 1;
+                let body_end = if open == "<p" {
+                    text[body_start..]
+                        .find("</p>")
+                        .map(|e| body_start + e)
+                        .unwrap_or(body_start)
+                } else {
+                    text[body_start..]
+                        .find("</p>")
+                        .or_else(|| text[body_start..].find("</div>"))
+                        .map(|e| body_start + e)
+                        .unwrap_or(body_start)
+                };
+                let inner = &text[body_start..body_end];
+                let key = loose_key(&plain_heading(inner));
+                if !key.is_empty() {
+                    let prefix: String = key.chars().take(64).collect();
+                    out.push((prefix, id));
                 }
             }
             pos = tag_end + 1;
@@ -2866,14 +2858,13 @@ fn replace_unicode_macros(s: &str) -> String {
         let abs = i + p;
         out.push_str(&s[i..abs]);
         let rest = &s[abs + PREFIX.len()..];
-        if let Some(end) = rest.find('}') {
-            if let Ok(cp) = u32::from_str_radix(&rest[..end], 16) {
-                if let Some(ch) = char::from_u32(cp) {
-                    out.push(ch);
-                    i = abs + PREFIX.len() + end + 1;
-                    continue;
-                }
-            }
+        if let Some(end) = rest.find('}')
+            && let Ok(cp) = u32::from_str_radix(&rest[..end], 16)
+            && let Some(ch) = char::from_u32(cp)
+        {
+            out.push(ch);
+            i = abs + PREFIX.len() + end + 1;
+            continue;
         }
         out.push_str(PREFIX);
         i = abs + PREFIX.len();
@@ -2986,14 +2977,14 @@ fn wrap_math(body: &str) -> String {
             at_line_start = true;
             continue;
         }
-        if let Some(stripped) = rest.strip_prefix('`') {
-            if let Some(p) = stripped.find('`') {
-                let end = p + 2;
-                out.push_str(&rest[..end]);
-                i += end;
-                at_line_start = false;
-                continue;
-            }
+        if let Some(stripped) = rest.strip_prefix('`')
+            && let Some(p) = stripped.find('`')
+        {
+            let end = p + 2;
+            out.push_str(&rest[..end]);
+            i += end;
+            at_line_start = false;
+            continue;
         }
         // 被反斜杠转义的 `$` / `\(` / `\[` 不是公式起点（如 `\$$1$M` 里的 `\$`）；
         // 旧实现把 `\$$` 误当成 `$$` 开标记，跨行吞掉后续正文与 `[^note]` 引用。
@@ -3004,37 +2995,37 @@ fn wrap_math(body: &str) -> String {
             at_line_start = false;
             continue;
         }
-        if let Some((open_len, close, display)) = math_open(rest) {
-            if let Some(pos) = find_close(&rest[open_len..], close, display) {
-                let inner = &rest[open_len..open_len + pos];
-                let end = open_len + pos + close.len();
-                // Markdown 链接文字常用 [text \[x\]](url)；闭合 \] / \) 后紧跟 ](
-                // 说明这是链接标签，不是公式。误包会吞掉链接文字里的 Markdown 强调。
-                let link_label = matches!(close, "\\]" | "\\)") && rest[end..].starts_with("](");
-                // \(...\) 与 \[...\] 是明确的 TeX 定界符，必须包装并实体化；
-                // $...$ / $$...$$ 有货币歧义，只在含 Markdown 敏感字符时包装，
-                // 其余交给运行期的 $ 兜底处理。
-                let must_wrap = matches!(close, "\\]" | "\\)") || needs_wrap(inner);
-                if link_label || !must_wrap {
-                    out.push_str(&rest[..end]);
+        if let Some((open_len, close, display)) = math_open(rest)
+            && let Some(pos) = find_close(&rest[open_len..], close, display)
+        {
+            let inner = &rest[open_len..open_len + pos];
+            let end = open_len + pos + close.len();
+            // Markdown 链接文字常用 [text \[x\]](url)；闭合 \] / \) 后紧跟 ](
+            // 说明这是链接标签，不是公式。误包会吞掉链接文字里的 Markdown 强调。
+            let link_label = matches!(close, "\\]" | "\\)") && rest[end..].starts_with("](");
+            // \(...\) 与 \[...\] 是明确的 TeX 定界符，必须包装并实体化；
+            // $...$ / $$...$$ 有货币歧义，只在含 Markdown 敏感字符时包装，
+            // 其余交给运行期的 $ 兜底处理。
+            let must_wrap = matches!(close, "\\]" | "\\)") || needs_wrap(inner);
+            if link_label || !must_wrap {
+                out.push_str(&rest[..end]);
+            } else {
+                let cls = if display {
+                    "sep-math sep-math-display"
                 } else {
-                    let cls = if display {
-                        "sep-math sep-math-display"
-                    } else {
-                        "sep-math"
-                    };
-                    out.push_str("<span class=\"");
-                    out.push_str(cls);
-                    out.push_str("\">");
-                    out.push_str(&escape_math(&rest[..open_len]));
-                    out.push_str(&escape_math(inner));
-                    out.push_str(&escape_math(close));
-                    out.push_str("</span>");
-                }
-                i += end;
-                at_line_start = false;
-                continue;
+                    "sep-math"
+                };
+                out.push_str("<span class=\"");
+                out.push_str(cls);
+                out.push_str("\">");
+                out.push_str(&escape_math(&rest[..open_len]));
+                out.push_str(&escape_math(inner));
+                out.push_str(&escape_math(close));
+                out.push_str("</span>");
             }
+            i += end;
+            at_line_start = false;
+            continue;
         }
         let ch = rest.chars().next().unwrap();
         out.push(ch);
@@ -3349,16 +3340,16 @@ fn transform_segment(seg: &str, full_rel: &str, repo: &Path, counts: &mut Counts
             if is_md || !target_is_absolute {
                 counts.unresolved += 1;
                 // 图片保留原样，拆掉 `![]()` 会把图片变成裸文字。
-                if let Some(open) = link_label_start(seg, abs) {
-                    if !(open > 0 && seg.as_bytes()[open - 1] == b'!') {
-                        let drop = abs - open;
-                        if out.len() >= drop {
-                            out.truncate(out.len() - drop);
-                            out.push_str(&seg[open + 1..abs]);
-                        }
-                        i = abs + 2 + close + 1;
-                        continue;
+                if let Some(open) = link_label_start(seg, abs)
+                    && !(open > 0 && seg.as_bytes()[open - 1] == b'!')
+                {
+                    let drop = abs - open;
+                    if out.len() >= drop {
+                        out.truncate(out.len() - drop);
+                        out.push_str(&seg[open + 1..abs]);
                     }
+                    i = abs + 2 + close + 1;
+                    continue;
                 }
             }
             out.push_str(&seg[abs..abs + 2 + close + 1]);
@@ -3448,11 +3439,7 @@ fn unwrap_dead_html_links(line: &str, full_rel: &str, repo: &Path) -> Option<Str
         }
     }
     out.push_str(&line[i..]);
-    if changed {
-        Some(out)
-    } else {
-        None
-    }
+    if changed { Some(out) } else { None }
 }
 
 /// 改写正文里的原生 HTML 相对链接（`<img src="../assets/...">` 等）。
@@ -3496,11 +3483,7 @@ fn rewrite_html_attrs(
         out.push('"');
         i = start + end + 1;
     }
-    if changed {
-        Some(out)
-    } else {
-        None
-    }
+    if changed { Some(out) } else { None }
 }
 
 fn split_target(inside: &str) -> (&str, &str) {

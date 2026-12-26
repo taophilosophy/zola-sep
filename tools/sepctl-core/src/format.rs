@@ -11,7 +11,7 @@
 //! json 模式遵守 ARCH §2.1：**stdout 只有一个 JSON 对象**，其它一律进 stderr。
 
 use crate::exit::{EXIT_FAIL, EXIT_OK};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 
 /// 全局 `--format` 的取值。

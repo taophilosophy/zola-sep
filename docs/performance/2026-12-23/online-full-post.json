@@ -1,0 +1,28 @@
+{
+  "summary": {
+    "axe_critical": 0,
+    "axe_minor": 0,
+    "axe_moderate": 0,
+    "axe_serious": 0,
+    "console": 0,
+    "console_all": 0,
+    "console_warnings": 0,
+    "csp_violations": 0,
+    "dom_failed": 0,
+    "failed": 0,
+    "flame_runs": 0,
+    "issues": 0,
+    "layout_failed": 0,
+    "loads": 4923,
+    "log_all": 0,
+    "log_errors": 0,
+    "log_warnings": 0,
+    "network_failed": 0,
+    "nojs_failed": 0,
+    "perf_failed": 0,
+    "perf_missing": 0,
+    "perf_samples": 0,
+    "theme_mismatch": 0
+  },
+  "loads": 4923
+}

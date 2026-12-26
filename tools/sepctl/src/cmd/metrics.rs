@@ -40,13 +40,12 @@ pub fn run(
         let payload = json!({
             "files": entries.iter().map(|(path, size)| json!({ "path": path, "bytes": size })).collect::<Vec<_>>(),
         });
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                if let Err(error) = std::fs::create_dir_all(parent) {
-                    eprintln!("error: 建目录 {} 失败：{error}", parent.display());
-                    return EXIT_FAIL;
-                }
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(error) = std::fs::create_dir_all(parent)
+        {
+            eprintln!("error: 建目录 {} 失败：{error}", parent.display());
+            return EXIT_FAIL;
         }
         let body = match serde_json::to_string_pretty(&payload) {
             Ok(body) => body,

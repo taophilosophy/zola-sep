@@ -7,7 +7,7 @@
 //! 所有体积都**按产物实测**，不读源文件：`static/` 里有的东西不一定进产物，
 //! 产物里也可能有构建期生成的文件（`giallo-*.css`、`pagefind/`）。
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -278,15 +278,15 @@ impl Violation {
 pub fn check(metrics: &Metrics, budgets: &BudgetItems) -> Vec<Violation> {
     let mut violations = Vec::new();
     let mut push = |key: &'static str, actual: f64, limit: Option<f64>, unit: &'static str| {
-        if let Some(limit) = limit {
-            if actual > limit {
-                violations.push(Violation {
-                    key,
-                    actual,
-                    limit,
-                    unit,
-                });
-            }
+        if let Some(limit) = limit
+            && actual > limit
+        {
+            violations.push(Violation {
+                key,
+                actual,
+                limit,
+                unit,
+            });
         }
     };
     push("js_gzip_kb", metrics.js_gzip_kb(), budgets.js_gzip_kb, "KB");

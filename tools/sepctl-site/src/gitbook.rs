@@ -56,21 +56,19 @@ fn parse_book_config(source: &Path) -> Result<BookConfig, String> {
         let trimmed = line.trim();
         if indent == 0 {
             in_structure = trimmed == "structure:";
-            if let Some((key, value)) = trimmed.split_once(':') {
-                if key.trim() == "root" {
-                    let root = unquote(value);
-                    if !root.is_empty() {
-                        cfg.root = PathBuf::from(root);
-                    }
+            if let Some((key, value)) = trimmed.split_once(':')
+                && key.trim() == "root"
+            {
+                let root = unquote(value);
+                if !root.is_empty() {
+                    cfg.root = PathBuf::from(root);
                 }
             }
-        } else if in_structure {
-            if let Some((key, value)) = trimmed.split_once(':') {
-                match key.trim() {
-                    "readme" => cfg.readme = unquote(value),
-                    "summary" => cfg.summary = unquote(value),
-                    _ => {}
-                }
+        } else if in_structure && let Some((key, value)) = trimmed.split_once(':') {
+            match key.trim() {
+                "readme" => cfg.readme = unquote(value),
+                "summary" => cfg.summary = unquote(value),
+                _ => {}
             }
         }
     }
@@ -488,7 +486,7 @@ fn parse_summary(markdown: &str) -> Vec<SummaryItem> {
 }
 
 fn build_toc_items(markdown: &str) -> Vec<serde_json::Value> {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
     // 以标题分节，再按缩进挂树。
     let mut roots: Vec<Value> = Vec::new();
     let mut stack: Vec<(usize, Value)> = Vec::new();
@@ -754,10 +752,10 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
         let dest_path = safe_staged_path(Path::new(&dest_rel))
             .map_err(|error| format!("暂存路径非法（{rel} → {dest_rel}）：{error}"))?;
         let dest_display = slash_path(&dest_path);
-        if let Some((dir, file)) = dest_display.rsplit_once('/') {
-            if !file.ends_with("_index.md") {
-                section_dirs.insert(dir.to_string());
-            }
+        if let Some((dir, file)) = dest_display.rsplit_once('/')
+            && !file.ends_with("_index.md")
+        {
+            section_dirs.insert(dir.to_string());
         }
     }
     for dir in &section_dirs {
@@ -913,11 +911,13 @@ mod tests {
             error.contains("非法组件") || error.contains("越界"),
             "{error}"
         );
-        assert!(!root
-            .parent()
-            .expect("父目录")
-            .join(format!("{root_name}-escape.md"))
-            .exists());
+        assert!(
+            !root
+                .parent()
+                .expect("父目录")
+                .join(format!("{root_name}-escape.md"))
+                .exists()
+        );
         write_under(&root, Path::new("guide/page.md"), b"ok").expect("合法写入");
         assert!(root.join("guide").join("page.md").is_file());
         let _ = fs::remove_dir_all(&root);

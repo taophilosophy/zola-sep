@@ -18,8 +18,8 @@
 //! **没有** pagefind，`tool: pagefind@1.6.0` 会 fallback 到 cargo-binstall 去装
 //! crates.io 上的**标准版**——它不带中日韩分词，中文站点会静默搜不到词。
 
-use crate::format::Finding;
 use crate::Error;
+use crate::format::Finding;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -229,16 +229,16 @@ pub fn check(root: &Path) -> Result<PinReport, Error> {
 
     // ③ 字面资产名里的版本片段必须与 env 一致
     for (asset_version, files) in &asset_versions {
-        if let Some(version) = &report.version {
-            if version != asset_version {
-                report.findings.push(Finding::error(
-                    format!("vendor-pins/asset-drift:{asset_version}"),
-                    format!(
-                        "资产名里的版本 {asset_version}（{}）与 {VERSION_KEY}={version} 不一致",
-                        files.join(", ")
-                    ),
-                ));
-            }
+        if let Some(version) = &report.version
+            && version != asset_version
+        {
+            report.findings.push(Finding::error(
+                format!("vendor-pins/asset-drift:{asset_version}"),
+                format!(
+                    "资产名里的版本 {asset_version}（{}）与 {VERSION_KEY}={version} 不一致",
+                    files.join(", ")
+                ),
+            ));
         }
     }
 
@@ -295,10 +295,10 @@ pub fn scan_text(text: &str) -> Scanned {
                 ("version", "${{ env.PAGEFIND_VERSION }}"),
                 ("sha256", "${{ env.PAGEFIND_SHA256 }}"),
             ] {
-                if let Some(value) = yaml_scalar(trimmed, key) {
-                    if value != expected {
-                        scanned.bad_bindings.push((lineno, line.to_string()));
-                    }
+                if let Some(value) = yaml_scalar(trimmed, key)
+                    && value != expected
+                {
+                    scanned.bad_bindings.push((lineno, line.to_string()));
                 }
             }
         }
@@ -590,12 +590,16 @@ runs:
         let report = check(&root).expect("检查应能跑");
         assert!(report.has_errors());
         let messages: Vec<&str> = report.findings.iter().map(|f| f.message.as_str()).collect();
-        assert!(messages
-            .iter()
-            .any(|m| m.contains("没有任何文件声明 PAGEFIND_VERSION")));
-        assert!(messages
-            .iter()
-            .any(|m| m.contains("没有任何文件声明 PAGEFIND_SHA256")));
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("没有任何文件声明 PAGEFIND_VERSION"))
+        );
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("没有任何文件声明 PAGEFIND_SHA256"))
+        );
     }
 
     fn scratch_dir(tag: &str) -> PathBuf {

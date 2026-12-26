@@ -1118,11 +1118,12 @@ mod tests {
         let site = provision_site(tmp.path(), &theme, case).expect("铺站点");
         assert!(site.join("zola.toml").is_file());
         assert!(site.join("content/_index.md").is_file());
-        assert!(site
-            .join("themes")
-            .join(case.theme_name)
-            .join("theme.toml")
-            .is_file());
+        assert!(
+            site.join("themes")
+                .join(case.theme_name)
+                .join("theme.toml")
+                .is_file()
+        );
     }
 
     #[test]
@@ -1135,47 +1136,59 @@ mod tests {
         assert!(
             check_assertion(site, &a("X-①", Assert::FileExists("public/a.html")), false).is_none()
         );
-        assert!(check_assertion(
-            site,
-            &a("X-②", Assert::FileExists("public/nope.html")),
-            false
-        )
-        .is_some());
-        assert!(check_assertion(
-            site,
-            &a("X-③", Assert::Contains("public/a.html", "hello")),
-            false
-        )
-        .is_none());
-        assert!(check_assertion(
-            site,
-            &a("X-④", Assert::NotContains("public/a.html", "bye")),
-            false
-        )
-        .is_none());
-        assert!(check_assertion(
-            site,
-            &a("X-⑤", Assert::NotContains("public/a.html", "hello")),
-            false
-        )
-        .is_some());
+        assert!(
+            check_assertion(
+                site,
+                &a("X-②", Assert::FileExists("public/nope.html")),
+                false
+            )
+            .is_some()
+        );
+        assert!(
+            check_assertion(
+                site,
+                &a("X-③", Assert::Contains("public/a.html", "hello")),
+                false
+            )
+            .is_none()
+        );
+        assert!(
+            check_assertion(
+                site,
+                &a("X-④", Assert::NotContains("public/a.html", "bye")),
+                false
+            )
+            .is_none()
+        );
+        assert!(
+            check_assertion(
+                site,
+                &a("X-⑤", Assert::NotContains("public/a.html", "hello")),
+                false
+            )
+            .is_some()
+        );
         assert!(
             check_assertion(site, &a("X-⑥", Assert::TreeNotContains("hello")), false).is_some()
         );
         assert!(check_assertion(site, &a("X-⑦", Assert::TreeNotContains("bye")), false).is_none());
         // F6 的二选一：构建失败时无条件通过。
-        assert!(check_assertion(
-            site,
-            &a("X-⑧", Assert::BuildFailsOrTreeClean("hello")),
-            true
-        )
-        .is_none());
-        assert!(check_assertion(
-            site,
-            &a("X-⑨", Assert::BuildFailsOrTreeClean("hello")),
-            false
-        )
-        .is_some());
+        assert!(
+            check_assertion(
+                site,
+                &a("X-⑧", Assert::BuildFailsOrTreeClean("hello")),
+                true
+            )
+            .is_none()
+        );
+        assert!(
+            check_assertion(
+                site,
+                &a("X-⑨", Assert::BuildFailsOrTreeClean("hello")),
+                false
+            )
+            .is_some()
+        );
     }
 
     #[test]

@@ -2,7 +2,8 @@
 name = "sepctl-site"
 description = "zola-sep 站点构建器：GitBook 结构暂存、多语言、目录与资产（库 + 兼容二进制）"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+rust-version = "1.101"
 publish = false
 autobins = false
 

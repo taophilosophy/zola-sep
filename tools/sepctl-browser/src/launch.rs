@@ -223,10 +223,12 @@ mod tests {
     fn missing_explicit_path_falls_back_and_explains() {
         let preflight = resolve(Some(Path::new("/definitely/not/chrome")));
         // 无论机器上有没有 Chrome，提示里都必须包含我们试过的那个路径。
-        assert!(preflight
-            .tried
-            .iter()
-            .any(|entry| entry.contains("/definitely/not/chrome")));
+        assert!(
+            preflight
+                .tried
+                .iter()
+                .any(|entry| entry.contains("/definitely/not/chrome"))
+        );
         if !preflight.ok() {
             let hint = preflight.hint();
             assert!(hint.contains("--chrome-path"));

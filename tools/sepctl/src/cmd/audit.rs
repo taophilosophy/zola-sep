@@ -12,12 +12,12 @@ use std::path::Path;
 /// 执行 `sepctl audit [DIR] [--base-url URL] [--expect-integrity]`。
 pub fn run(dir: &Path, base_url: Option<&str>, expect_integrity: bool, format: OutputFormat) -> u8 {
     let mut options = AuditOptions::new(dir, expect_integrity);
-    if let Some(raw) = base_url {
-        if let Err(reason) = options.set_base_url(raw) {
-            // 旧 `tools/audit`：`error: base_url 不合法：…` + 退出码 2。
-            eprintln!("error: base_url 不合法：{reason}");
-            return EXIT_USAGE;
-        }
+    if let Some(raw) = base_url
+        && let Err(reason) = options.set_base_url(raw)
+    {
+        // 旧 `tools/audit`：`error: base_url 不合法：…` + 退出码 2。
+        eprintln!("error: base_url 不合法：{reason}");
+        return EXIT_USAGE;
     }
 
     let report = match audit::audit(&options) {

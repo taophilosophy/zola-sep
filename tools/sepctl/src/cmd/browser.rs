@@ -508,7 +508,7 @@ fn build_for_local(port: u16) -> Result<tempfile::TempDir, String> {
                 "zola build --base-url {base} 失败（退出码 {:?}）：{}",
                 result.code,
                 result.stderr_tail()
-            ))
+            ));
         }
         Err(error) => return Err(error.to_string()),
     }
@@ -548,7 +548,7 @@ fn index_search(output: &std::path::Path) -> Result<(), String> {
                 output.display(),
                 result.code,
                 result.stderr_tail()
-            ))
+            ));
         }
         Err(error) => return Err(error.to_string()),
     }

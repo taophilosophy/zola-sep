@@ -1,0 +1,3297 @@
+{
+  "by_viewport": [
+    {
+      "busy_ms": 2138.394,
+      "folded": "flame-1440x900-all.folded",
+      "idle_ms": 30063.377,
+      "program_ms": 1770.603,
+      "runs": 8,
+      "svg": "flame-1440x900-all.svg",
+      "top_pages": [
+        {
+          "busy_ms": 489.115,
+          "route": "/en/b/bayes-theorem/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 352.694,
+          "route": "/en/a/aesthetics-19th-romantic/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 316.163,
+          "route": "/c/cohen/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 247.421,
+          "route": "/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 207.561,
+          "route": "/r/replication/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 183.639,
+          "route": "/a/aristotle-logic/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 178.027,
+          "route": "/b/bayes-theorem/",
+          "viewport": "1440x900"
+        },
+        {
+          "busy_ms": 163.774,
+          "route": "/k/kant-science/",
+          "viewport": "1440x900"
+        }
+      ],
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 7,
+          "self_ms": 119.775
+        },
+        {
+          "file": "toc.js",
+          "function": "absoluteTop",
+          "line": 18,
+          "runs": 3,
+          "self_ms": 42.065
+        },
+        {
+          "file": "toc.js",
+          "function": "activate",
+          "line": 64,
+          "runs": 2,
+          "self_ms": 32.294
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 8,
+          "self_ms": 30.248
+        },
+        {
+          "file": "",
+          "function": "PerformanceObserver.observe.type",
+          "line": 12,
+          "runs": 1,
+          "self_ms": 22.69
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 4,
+          "self_ms": 18.689
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 7,
+          "self_ms": 10.198
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 7,
+          "self_ms": 8.626
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 7,
+          "self_ms": 7.324
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 6,
+          "self_ms": 5.602
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 8,
+          "self_ms": 5.453
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 7,
+          "self_ms": 5.193
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 25,
+          "runs": 2,
+          "self_ms": 3.432
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 3.393
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 2,
+          "self_ms": 3.125
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 4,
+          "self_ms": 2.929
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "T",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 2.87
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 4,
+          "self_ms": 2.779
+        },
+        {
+          "file": "toc.js",
+          "function": "update",
+          "line": 80,
+          "runs": 3,
+          "self_ms": 2.505
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 2.477
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 4,
+          "self_ms": 2.413
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 4,
+          "self_ms": 2.267
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 3,
+          "self_ms": 1.756
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 29,
+          "runs": 2,
+          "self_ms": 1.735
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 3,
+          "self_ms": 1.703
+        },
+        {
+          "file": "toc.js",
+          "function": "headingMarks",
+          "line": 23,
+          "runs": 2,
+          "self_ms": 1.688
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 3,
+          "self_ms": 1.683
+        },
+        {
+          "file": "",
+          "function": "PerformanceObserver.observe.type",
+          "line": 19,
+          "runs": 1,
+          "self_ms": 1.655
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "E",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 1.571
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 2,
+          "self_ms": 1.283
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 2,
+          "self_ms": 1.267
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 1.192
+        },
+        {
+          "file": "catalog.js",
+          "function": "setMode",
+          "line": 22,
+          "runs": 2,
+          "self_ms": 1.18
+        },
+        {
+          "file": "toc.js",
+          "function": "createOutline",
+          "line": 49,
+          "runs": 2,
+          "self_ms": 1.146
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 2,
+          "self_ms": 1.142
+        },
+        {
+          "file": "toc.js",
+          "function": "markAt",
+          "line": 35,
+          "runs": 1,
+          "self_ms": 1.129
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.826
+        },
+        {
+          "file": "",
+          "function": "finish",
+          "line": 53,
+          "runs": 1,
+          "self_ms": 0.725
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.702
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTheme",
+          "line": 19,
+          "runs": 1,
+          "self_ms": 0.667
+        }
+      ],
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 9613.214,
+      "folded": "flame-390x844-all.folded",
+      "idle_ms": 23721.584,
+      "program_ms": 8576.36,
+      "runs": 8,
+      "svg": "flame-390x844-all.svg",
+      "top_pages": [
+        {
+          "busy_ms": 2165.497,
+          "route": "/en/a/aesthetics-19th-romantic/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 1947.224,
+          "route": "/en/b/bayes-theorem/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 1082.461,
+          "route": "/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 999.061,
+          "route": "/r/replication/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 929.947,
+          "route": "/c/cohen/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 884.646,
+          "route": "/b/bayes-theorem/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 809.793,
+          "route": "/k/kant-science/",
+          "viewport": "390x844"
+        },
+        {
+          "busy_ms": 794.585,
+          "route": "/a/aristotle-logic/",
+          "viewport": "390x844"
+        }
+      ],
+      "top_self": [
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 7,
+          "self_ms": 221.372
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 8,
+          "self_ms": 144.514
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 7,
+          "self_ms": 63.877
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 6,
+          "self_ms": 49.713
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 8,
+          "self_ms": 41.337
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 8,
+          "self_ms": 41.178
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 8,
+          "self_ms": 39.346
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 8,
+          "self_ms": 34.151
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 30.995
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "T",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 30.245
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 8,
+          "self_ms": 29.104
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 29,
+          "runs": 2,
+          "self_ms": 29.101
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 7,
+          "self_ms": 21.058
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 8,
+          "self_ms": 19.895
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 7,
+          "self_ms": 14.941
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "D",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 14.271
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 5,
+          "self_ms": 13.927
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 7,
+          "self_ms": 12.852
+        },
+        {
+          "file": "",
+          "function": "contains",
+          "line": 0,
+          "runs": 2,
+          "self_ms": 10.808
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 7,
+          "self_ms": 10.723
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 8,
+          "self_ms": 9.35
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "O",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 9.221
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 8,
+          "runs": 3,
+          "self_ms": 9.022
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 7,
+          "self_ms": 8.286
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 5,
+          "self_ms": 7.227
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "E",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 6.313
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 8,
+          "self_ms": 6.306
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 7,
+          "self_ms": 5.699
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "k",
+          "line": 1,
+          "runs": 2,
+          "self_ms": 5.601
+        },
+        {
+          "file": "theme.js",
+          "function": "window.addEventListener.passive",
+          "line": 82,
+          "runs": 3,
+          "self_ms": 5.196
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 5,
+          "self_ms": 5.162
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 7,
+          "self_ms": 4.943
+        },
+        {
+          "file": "toc.js",
+          "function": "update",
+          "line": 80,
+          "runs": 2,
+          "self_ms": 4.632
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 7,
+          "self_ms": 4.495
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 5,
+          "self_ms": 4.335
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTopState",
+          "line": 64,
+          "runs": 5,
+          "self_ms": 4.13
+        },
+        {
+          "file": "toc.js",
+          "function": "createOutline",
+          "line": 49,
+          "runs": 3,
+          "self_ms": 3.971
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 4,
+          "self_ms": 3.875
+        },
+        {
+          "file": "",
+          "function": "matchMedia",
+          "line": 0,
+          "runs": 5,
+          "self_ms": 3.855
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 166,
+          "runs": 2,
+          "self_ms": 3.815
+        }
+      ],
+      "viewport": "390x844"
+    }
+  ],
+  "runs": [
+    {
+      "busy_ms": 247.421,
+      "elapsed_ms": 11514,
+      "folded": "flame-1440x900-home.folded",
+      "id": "/ 1440x900 light",
+      "idle_ms": 10902.594,
+      "program_ms": 232.335,
+      "route": "/",
+      "samples": 19114,
+      "svg": "flame-1440x900-home.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 4.348
+        },
+        {
+          "file": "toc.js",
+          "function": "absoluteTop",
+          "line": 18,
+          "runs": 1,
+          "self_ms": 2.98
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.126
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.826
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.649
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.646
+        },
+        {
+          "file": "toc.js",
+          "function": "update",
+          "line": 80,
+          "runs": 1,
+          "self_ms": 0.597
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 0.58
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.566
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.565
+        },
+        {
+          "file": "toc.js",
+          "function": "createOutline",
+          "line": 49,
+          "runs": 1,
+          "self_ms": 0.555
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 0.554
+        },
+        {
+          "file": "toc.js",
+          "function": "headingMarks",
+          "line": 23,
+          "runs": 1,
+          "self_ms": 0.547
+        },
+        {
+          "file": "search.js",
+          "function": "setDetailed",
+          "line": 45,
+          "runs": 1,
+          "self_ms": 0.547
+        }
+      ],
+      "total_ms": 11150.015,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 1082.461,
+      "elapsed_ms": 5671,
+      "folded": "flame-390x844-home.folded",
+      "id": "/ 390x844 light",
+      "idle_ms": 3009.604,
+      "program_ms": 1011.293,
+      "route": "/",
+      "samples": 7199,
+      "svg": "flame-390x844-home.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 18.774
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 14.454
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.857
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 4.644
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 4.565
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.37
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.349
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 3.238
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.633
+        },
+        {
+          "file": "toc.js",
+          "function": "createOutline",
+          "line": 49,
+          "runs": 1,
+          "self_ms": 1.139
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.062
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTheme",
+          "line": 19,
+          "runs": 1,
+          "self_ms": 1.005
+        },
+        {
+          "file": "theme.js",
+          "function": "window.addEventListener.passive",
+          "line": 82,
+          "runs": 1,
+          "self_ms": 0.577
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.563
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.562
+        },
+        {
+          "file": "search.js",
+          "function": "setDetailed",
+          "line": 45,
+          "runs": 1,
+          "self_ms": 0.561
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.558
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.551
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.548
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 0.54
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTopState",
+          "line": 64,
+          "runs": 1,
+          "self_ms": 0.536
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 0.534
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.524
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.522
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.502
+        }
+      ],
+      "total_ms": 4092.065,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 183.639,
+      "elapsed_ms": 2974,
+      "folded": "flame-1440x900-a-aristotle-logic.folded",
+      "id": "/a/aristotle-logic/ 1440x900 light",
+      "idle_ms": 2321.28,
+      "program_ms": 165.04,
+      "route": "/a/aristotle-logic/",
+      "samples": 4090,
+      "svg": "flame-1440x900-a-aristotle-logic.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 4.356
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.97
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.683
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.13
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.091
+        },
+        {
+          "file": "",
+          "function": "finish",
+          "line": 53,
+          "runs": 1,
+          "self_ms": 0.725
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTheme",
+          "line": 19,
+          "runs": 1,
+          "self_ms": 0.667
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 0.657
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.641
+        },
+        {
+          "file": "catalog.js",
+          "function": "setMode",
+          "line": 22,
+          "runs": 1,
+          "self_ms": 0.638
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 0.612
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 0.599
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 0.593
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 0.587
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.565
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 0.545
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 0.54
+        }
+      ],
+      "total_ms": 2504.919,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 794.585,
+      "elapsed_ms": 3932,
+      "folded": "flame-390x844-a-aristotle-logic.folded",
+      "id": "/a/aristotle-logic/ 390x844 light",
+      "idle_ms": 2289.344,
+      "program_ms": 738.238,
+      "route": "/a/aristotle-logic/",
+      "samples": 5337,
+      "svg": "flame-390x844-a-aristotle-logic.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 22.84
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 5.443
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.764
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.93
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 2.699
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.692
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 2.137
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.656
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 1.16
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.143
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.108
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.083
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.065
+        },
+        {
+          "file": "",
+          "function": "matchMedia",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.632
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 0.567
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.559
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 89,
+          "runs": 1,
+          "self_ms": 0.55
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTopState",
+          "line": 64,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.538
+        },
+        {
+          "file": "",
+          "function": "PerformanceObserver.observe.type",
+          "line": 5,
+          "runs": 1,
+          "self_ms": 0.537
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 0.536
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 248,
+          "runs": 1,
+          "self_ms": 0.532
+        },
+        {
+          "file": "catalog.js",
+          "function": "setMode",
+          "line": 22,
+          "runs": 1,
+          "self_ms": 0.529
+        }
+      ],
+      "total_ms": 3083.929,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 178.027,
+      "elapsed_ms": 2985,
+      "folded": "flame-1440x900-b-bayes-theorem.folded",
+      "id": "/b/bayes-theorem/ 1440x900 light",
+      "idle_ms": 2438.443,
+      "program_ms": 163.211,
+      "route": "/b/bayes-theorem/",
+      "samples": 4538,
+      "svg": "flame-1440x900-b-bayes-theorem.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 3.403
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.878
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.233
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 1.141
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.123
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 0.952
+        },
+        {
+          "file": "",
+          "function": "Location",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.634
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.586
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.572
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 0.565
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 0.558
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 0.548
+        },
+        {
+          "file": "nav.js",
+          "function": "initGroups",
+          "line": 168,
+          "runs": 1,
+          "self_ms": 0.544
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 0.541
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.538
+        }
+      ],
+      "total_ms": 2616.47,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 884.646,
+      "elapsed_ms": 3592,
+      "folded": "flame-390x844-b-bayes-theorem.folded",
+      "id": "/b/bayes-theorem/ 390x844 light",
+      "idle_ms": 2211.128,
+      "program_ms": 825.002,
+      "route": "/b/bayes-theorem/",
+      "samples": 5342,
+      "svg": "flame-390x844-b-bayes-theorem.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 22.293
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 6.049
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 5.03
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.387
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.119
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.401
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.645
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.255
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 1.087
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.083
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.081
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.069
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.624
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.597
+        },
+        {
+          "file": "catalog.js",
+          "function": "panels",
+          "line": 12,
+          "runs": 1,
+          "self_ms": 0.582
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 0.576
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.562
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.556
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 0.555
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.553
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 0.551
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "nav.js",
+          "function": "initGroups",
+          "line": 168,
+          "runs": 1,
+          "self_ms": 0.548
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 248,
+          "runs": 1,
+          "self_ms": 0.544
+        },
+        {
+          "file": "",
+          "function": "PerformanceObserver.observe.type",
+          "line": 5,
+          "runs": 1,
+          "self_ms": 0.526
+        }
+      ],
+      "total_ms": 3095.774,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 316.163,
+      "elapsed_ms": 3515,
+      "folded": "flame-1440x900-c-cohen.folded",
+      "id": "/c/cohen/ 1440x900 light",
+      "idle_ms": 2852.115,
+      "program_ms": 188.393,
+      "route": "/c/cohen/",
+      "samples": 5422,
+      "svg": "flame-1440x900-c-cohen.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 114.056
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.961
+        },
+        {
+          "file": "",
+          "function": "PerformanceObserver.observe.type",
+          "line": 19,
+          "runs": 1,
+          "self_ms": 1.655
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.56
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 1.107
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.657
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 0.64
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 0.635
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.618
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.584
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 89,
+          "runs": 1,
+          "self_ms": 0.558
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 0.553
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "",
+          "function": "matchMedia",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.549
+        },
+        {
+          "file": "a11y.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.539
+        }
+      ],
+      "total_ms": 3168.278,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 929.947,
+      "elapsed_ms": 3703,
+      "folded": "flame-390x844-c-cohen.folded",
+      "id": "/c/cohen/ 390x844 light",
+      "idle_ms": 2326.419,
+      "program_ms": 847.643,
+      "route": "/c/cohen/",
+      "samples": 5640,
+      "svg": "flame-390x844-c-cohen.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 35.201
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 8.168
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 6.235
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 4.377
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.731
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 2.623
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.265
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.163
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.16
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 1.686
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.285
+        },
+        {
+          "file": "medium-zoom.min.js",
+          "function": "(anonymous)",
+          "line": 2,
+          "runs": 1,
+          "self_ms": 1.141
+        },
+        {
+          "file": "catalog.js",
+          "function": "setMode",
+          "line": 22,
+          "runs": 1,
+          "self_ms": 1.112
+        },
+        {
+          "file": "catalog.js",
+          "function": "panels",
+          "line": 12,
+          "runs": 1,
+          "self_ms": 1.111
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 1.094
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.069
+        },
+        {
+          "file": "",
+          "function": "matchMedia",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.675
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 0.613
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.611
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 248,
+          "runs": 1,
+          "self_ms": 0.605
+        },
+        {
+          "file": "nav.js",
+          "function": "initGroups",
+          "line": 168,
+          "runs": 1,
+          "self_ms": 0.58
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.55
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.55
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 11,
+          "runs": 1,
+          "self_ms": 0.544
+        },
+        {
+          "file": "zoom.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.536
+        }
+      ],
+      "total_ms": 3256.366,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 352.694,
+      "elapsed_ms": 4655,
+      "folded": "flame-1440x900-en-a-aesthetics-19th-romantic.folded",
+      "id": "/en/a/aesthetics-19th-romantic/ 1440x900 light",
+      "idle_ms": 3951.575,
+      "program_ms": 283.41,
+      "route": "/en/a/aesthetics-19th-romantic/",
+      "samples": 7288,
+      "svg": "flame-1440x900-en-a-aesthetics-19th-romantic.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "toc.js",
+          "function": "activate",
+          "line": 64,
+          "runs": 1,
+          "self_ms": 31.251
+        },
+        {
+          "file": "toc.js",
+          "function": "absoluteTop",
+          "line": 18,
+          "runs": 1,
+          "self_ms": 9.659
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 3.946
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.589
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 25,
+          "runs": 1,
+          "self_ms": 1.762
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 1.675
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.662
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "T",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.142
+        },
+        {
+          "file": "toc.js",
+          "function": "headingMarks",
+          "line": 23,
+          "runs": 1,
+          "self_ms": 1.141
+        },
+        {
+          "file": "toc.js",
+          "function": "markAt",
+          "line": 35,
+          "runs": 1,
+          "self_ms": 1.129
+        },
+        {
+          "file": "toc.js",
+          "function": "update",
+          "line": 80,
+          "runs": 1,
+          "self_ms": 1.089
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "E",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.968
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.744
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.609
+        },
+        {
+          "file": "toc.js",
+          "function": "createOutline",
+          "line": 49,
+          "runs": 1,
+          "self_ms": 0.591
+        },
+        {
+          "file": "",
+          "function": "toString",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.583
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.574
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 29,
+          "runs": 1,
+          "self_ms": 0.568
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.559
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.555
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 0.555
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "y",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.548
+        },
+        {
+          "file": "catalog.js",
+          "function": "panels",
+          "line": 12,
+          "runs": 1,
+          "self_ms": 0.547
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 8,
+          "runs": 1,
+          "self_ms": 0.545
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 0.545
+        }
+      ],
+      "total_ms": 4304.269,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 2165.497,
+      "elapsed_ms": 9625,
+      "folded": "flame-390x844-en-a-aesthetics-19th-romantic.folded",
+      "id": "/en/a/aesthetics-19th-romantic/ 390x844 light",
+      "idle_ms": 6975.905,
+      "program_ms": 1922.416,
+      "route": "/en/a/aesthetics-19th-romantic/",
+      "samples": 16205,
+      "svg": "flame-390x844-en-a-aesthetics-19th-romantic.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 32.273
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 19.372
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 18.12
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 29,
+          "runs": 1,
+          "self_ms": 15.487
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 14.486
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 12.287
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 10.419
+        },
+        {
+          "file": "",
+          "function": "contains",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 10.207
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 8.769
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 7.916
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 8,
+          "runs": 1,
+          "self_ms": 7.398
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 7.125
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 6.069
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 5.03
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "T",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.726
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.459
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.256
+        },
+        {
+          "file": "toc.js",
+          "function": "update",
+          "line": 80,
+          "runs": 1,
+          "self_ms": 4.083
+        },
+        {
+          "file": "theme.js",
+          "function": "window.addEventListener.passive",
+          "line": 82,
+          "runs": 1,
+          "self_ms": 4.007
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 3.389
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "O",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.357
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 166,
+          "runs": 1,
+          "self_ms": 3.035
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "c",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.394
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.265
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "k",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.265
+        }
+      ],
+      "total_ms": 9141.402,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 489.115,
+      "elapsed_ms": 3624,
+      "folded": "flame-1440x900-en-b-bayes-theorem.folded",
+      "id": "/en/b/bayes-theorem/ 1440x900 light",
+      "idle_ms": 2782.623,
+      "program_ms": 390.667,
+      "route": "/en/b/bayes-theorem/",
+      "samples": 5582,
+      "svg": "flame-1440x900-en-b-bayes-theorem.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "toc.js",
+          "function": "absoluteTop",
+          "line": 18,
+          "runs": 1,
+          "self_ms": 29.426
+        },
+        {
+          "file": "",
+          "function": "PerformanceObserver.observe.type",
+          "line": 12,
+          "runs": 1,
+          "self_ms": 22.69
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 16.978
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 4.54
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.169
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.903
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.731
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "T",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.728
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.682
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 25,
+          "runs": 1,
+          "self_ms": 1.67
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.212
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 29,
+          "runs": 1,
+          "self_ms": 1.167
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 1.154
+        },
+        {
+          "file": "toc.js",
+          "function": "activate",
+          "line": 64,
+          "runs": 1,
+          "self_ms": 1.043
+        },
+        {
+          "file": "toc.js",
+          "function": "update",
+          "line": 80,
+          "runs": 1,
+          "self_ms": 0.819
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.702
+        },
+        {
+          "file": "copy-code.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.662
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.657
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 0.645
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "E",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.603
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.586
+        },
+        {
+          "file": "",
+          "function": "addEventListener",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.556
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.544
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.536
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "D",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.533
+        }
+      ],
+      "total_ms": 3271.738,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 1947.224,
+      "elapsed_ms": 5093,
+      "folded": "flame-390x844-en-b-bayes-theorem.folded",
+      "id": "/en/b/bayes-theorem/ 390x844 light",
+      "idle_ms": 2653.101,
+      "program_ms": 1549.506,
+      "route": "/en/b/bayes-theorem/",
+      "samples": 7904,
+      "svg": "flame-390x844-en-b-bayes-theorem.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 205.834
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "T",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 25.519
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 19.808
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 15.592
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "D",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 14.271
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 29,
+          "runs": 1,
+          "self_ms": 13.614
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 12.875
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 7.863
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 6.636
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 6.479
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 6.215
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "O",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 5.864
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "E",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 5.258
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 4.693
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.629
+        },
+        {
+          "file": "footnotes.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.496
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "k",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.336
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 2.822
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.733
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.225
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "y",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.831
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.785
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.695
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 1.301
+        },
+        {
+          "file": "littlefoot.js",
+          "function": "e",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.201
+        }
+      ],
+      "total_ms": 4600.325,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 163.774,
+      "elapsed_ms": 2874,
+      "folded": "flame-1440x900-k-kant-science.folded",
+      "id": "/k/kant-science/ 1440x900 light",
+      "idle_ms": 2357.692,
+      "program_ms": 151.514,
+      "route": "/k/kant-science/",
+      "samples": 4325,
+      "svg": "flame-1440x900-k-kant-science.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 4.462
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.193
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 1.091
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.946
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.637
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 0.59
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.583
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.563
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.563
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.551
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 0.544
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 0.537
+        }
+      ],
+      "total_ms": 2521.466,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 809.793,
+      "elapsed_ms": 3313,
+      "folded": "flame-390x844-k-kant-science.folded",
+      "id": "/k/kant-science/ 390x844 light",
+      "idle_ms": 2058.135,
+      "program_ms": 748.343,
+      "route": "/k/kant-science/",
+      "samples": 4981,
+      "svg": "flame-390x844-k-kant-science.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 9.991
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 7.287
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 5.463
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 5.153
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 4.014
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 3.892
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 3.309
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.717
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.597
+        },
+        {
+          "file": "",
+          "function": "appendChild",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.752
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.65
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.14
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.14
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 1.1
+        },
+        {
+          "file": "catalog.js",
+          "function": "storedMode",
+          "line": 47,
+          "runs": 1,
+          "self_ms": 1.096
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.089
+        },
+        {
+          "file": "",
+          "function": "matchMedia",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.776
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.63
+        },
+        {
+          "file": "",
+          "function": "getElementById",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.611
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.591
+        },
+        {
+          "file": "",
+          "function": "toString",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.583
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 0.56
+        },
+        {
+          "file": "catalog.js",
+          "function": "setMode",
+          "line": 22,
+          "runs": 1,
+          "self_ms": 0.552
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.547
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 248,
+          "runs": 1,
+          "self_ms": 0.543
+        }
+      ],
+      "total_ms": 2867.928,
+      "viewport": "390x844"
+    },
+    {
+      "busy_ms": 207.561,
+      "elapsed_ms": 3016,
+      "folded": "flame-1440x900-r-replication.folded",
+      "id": "/r/replication/ 1440x900 light",
+      "idle_ms": 2457.055,
+      "program_ms": 196.033,
+      "route": "/r/replication/",
+      "samples": 4531,
+      "svg": "flame-1440x900-r-replication.svg",
+      "theme": "light",
+      "throttle": "none",
+      "top_self": [
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 2.232
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.882
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 1.235
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 1.099
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.991
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 0.709
+        },
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 0.618
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 0.6
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.583
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.536
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.535
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 0.508
+        }
+      ],
+      "total_ms": 2664.616,
+      "viewport": "1440x900"
+    },
+    {
+      "busy_ms": 999.061,
+      "elapsed_ms": 3702,
+      "folded": "flame-390x844-r-replication.folded",
+      "id": "/r/replication/ 390x844 light",
+      "idle_ms": 2197.948,
+      "program_ms": 933.919,
+      "route": "/r/replication/",
+      "samples": 5459,
+      "svg": "flame-390x844-r-replication.svg",
+      "theme": "light",
+      "throttle": "slow4g+cpu4x",
+      "top_self": [
+        {
+          "file": "nav.js",
+          "function": "scrollActiveIntoView",
+          "line": 228,
+          "runs": 1,
+          "self_ms": 11.632
+        },
+        {
+          "file": "theme.js",
+          "function": "updateTopState",
+          "line": 73,
+          "runs": 1,
+          "self_ms": 9.407
+        },
+        {
+          "file": "",
+          "function": "(garbage collector)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 6.78
+        },
+        {
+          "file": "theme-init.js",
+          "function": "(anonymous)",
+          "line": 3,
+          "runs": 1,
+          "self_ms": 4.445
+        },
+        {
+          "file": "search.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.889
+        },
+        {
+          "file": "nav.js",
+          "function": "markCurrent",
+          "line": 197,
+          "runs": 1,
+          "self_ms": 3.359
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.338
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 3.122
+        },
+        {
+          "file": "theme.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 2.891
+        },
+        {
+          "file": "",
+          "function": "(anonymous)",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.214
+        },
+        {
+          "file": "",
+          "function": "setTimeout",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.17
+        },
+        {
+          "file": "nav.js",
+          "function": "initGroups",
+          "line": 168,
+          "runs": 1,
+          "self_ms": 1.144
+        },
+        {
+          "file": "nav.js",
+          "function": "canonicalPath",
+          "line": 192,
+          "runs": 1,
+          "self_ms": 1.116
+        },
+        {
+          "file": "",
+          "function": "matchMedia",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.105
+        },
+        {
+          "file": "theme-init.js",
+          "function": "syncHighlight",
+          "line": 7,
+          "runs": 1,
+          "self_ms": 1.093
+        },
+        {
+          "file": "",
+          "function": "querySelectorAll",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 1.09
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTopState",
+          "line": 64,
+          "runs": 1,
+          "self_ms": 1.081
+        },
+        {
+          "file": "",
+          "function": "requestAnimationFrame",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.703
+        },
+        {
+          "file": "theme.js",
+          "function": "applyTheme",
+          "line": 19,
+          "runs": 1,
+          "self_ms": 0.634
+        },
+        {
+          "file": "",
+          "function": "scrollTo",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.56
+        },
+        {
+          "file": "",
+          "function": "querySelector",
+          "line": 0,
+          "runs": 1,
+          "self_ms": 0.557
+        },
+        {
+          "file": "nav.js",
+          "function": "(anonymous)",
+          "line": 89,
+          "runs": 1,
+          "self_ms": 0.556
+        },
+        {
+          "file": "catalog.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.552
+        },
+        {
+          "file": "math.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.544
+        },
+        {
+          "file": "toc.js",
+          "function": "(anonymous)",
+          "line": 1,
+          "runs": 1,
+          "self_ms": 0.544
+        }
+      ],
+      "total_ms": 3197.009,
+      "viewport": "390x844"
+    }
+  ],
+  "schema": "sepctl-flame/1"
+}

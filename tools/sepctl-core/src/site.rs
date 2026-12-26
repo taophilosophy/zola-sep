@@ -13,8 +13,8 @@
 //!    与 Tera 的 `matching()` 一致。仓库内现有 `active_match` 必须全绿，
 //!    若有旧用例被误杀，这里会单独报 `site/regex-engine` 而不是静默放过。
 
-use crate::format::Finding;
 use crate::Error;
+use crate::format::Finding;
 use std::path::Path;
 use toml::Value;
 
@@ -191,22 +191,22 @@ pub fn validate(data: &Value) -> SiteReport {
         }
     }
 
-    if let Some(value) = table.get("license") {
-        if value.as_str().is_none_or(str::is_empty) {
-            findings.push(Finding::error(
-                "site/bad-license",
-                "license 必须是非空字符串".to_string(),
-            ));
-        }
+    if let Some(value) = table.get("license")
+        && value.as_str().is_none_or(str::is_empty)
+    {
+        findings.push(Finding::error(
+            "site/bad-license",
+            "license 必须是非空字符串".to_string(),
+        ));
     }
 
-    if let Some(value) = table.get("logo_alt") {
-        if value.as_str().is_none_or(str::is_empty) {
-            findings.push(Finding::error(
-                "site/bad-logo-alt",
-                "logo_alt 必须是非空字符串".to_string(),
-            ));
-        }
+    if let Some(value) = table.get("logo_alt")
+        && value.as_str().is_none_or(str::is_empty)
+    {
+        findings.push(Finding::error(
+            "site/bad-logo-alt",
+            "logo_alt 必须是非空字符串".to_string(),
+        ));
     }
 
     for key in ["brand", "tagline", "description"] {
@@ -282,13 +282,13 @@ fn check_url(value: &Value, path: &str, findings: &mut Vec<Finding>) {
         ));
         return;
     }
-    if let Some((scheme, _)) = split_scheme(raw) {
-        if !SAFE_URL_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) {
-            findings.push(Finding::error(
-                format!("site/url-scheme:{path}"),
-                format!("{path} 只允许 http/https/mailto/tel scheme 或相对路径，拒绝 {scheme}:"),
-            ));
-        }
+    if let Some((scheme, _)) = split_scheme(raw)
+        && !SAFE_URL_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str())
+    {
+        findings.push(Finding::error(
+            format!("site/url-scheme:{path}"),
+            format!("{path} 只允许 http/https/mailto/tel scheme 或相对路径，拒绝 {scheme}:"),
+        ));
     }
 }
 
@@ -519,13 +519,13 @@ fn check_build(value: &Value, findings: &mut Vec<Finding>) {
     if let Some(formats) = table.get("date_formats") {
         check_localized(formats, "build.date_formats", findings);
     }
-    if let Some(marker) = table.get("reference_note_marker") {
-        if marker.as_str().is_none_or(str::is_empty) {
-            findings.push(Finding::error(
-                "site/build-marker",
-                "build.reference_note_marker 必须是非空字符串".to_string(),
-            ));
-        }
+    if let Some(marker) = table.get("reference_note_marker")
+        && marker.as_str().is_none_or(str::is_empty)
+    {
+        findings.push(Finding::error(
+            "site/build-marker",
+            "build.reference_note_marker 必须是非空字符串".to_string(),
+        ));
     }
 }
 
@@ -571,13 +571,13 @@ fn check_analytics(value: &Value, findings: &mut Vec<Finding>) {
         }
     }
     for key in ["respect_dnt", "send_page_view"] {
-        if let Some(value) = table.get(key) {
-            if !value.is_bool() {
-                findings.push(Finding::error(
-                    format!("site/analytics-bool:{key}"),
-                    format!("analytics.{key} 必须是布尔值"),
-                ));
-            }
+        if let Some(value) = table.get(key)
+            && !value.is_bool()
+        {
+            findings.push(Finding::error(
+                format!("site/analytics-bool:{key}"),
+                format!("analytics.{key} 必须是布尔值"),
+            ));
         }
     }
 }

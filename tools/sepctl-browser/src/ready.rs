@@ -125,10 +125,10 @@ pub fn observed_idle_window(samples: &[(u64, i64)], idle_ms: u64) -> bool {
             last_busy = Some(*timestamp);
             continue;
         }
-        if let Some(busy) = last_busy {
-            if timestamp.saturating_sub(busy) >= idle_ms {
-                return true;
-            }
+        if let Some(busy) = last_busy
+            && timestamp.saturating_sub(busy) >= idle_ms
+        {
+            return true;
         }
     }
     // 全程无在途请求也算空闲。

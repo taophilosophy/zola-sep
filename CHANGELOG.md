@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### 工具链与依赖升级（2026-12-26）
+
+- 构建转 LLVM 原生（`x86_64-pc-windows-gnullvm`，llvm-mingw 20261215／clang 23.1.8，无 MSVC／GNU 工具链）；`rust-toolchain.toml` 补 `llvm-tools`；workspace 升级 edition 2024、resolver 3、rust-version 1.101，tokio／walkdir／similar／sha2 等依赖升级，修正 Rust 1.101 clippy 新 lint 与 edition 2024 匹配人体工学。
+
 ## [3.1.0] - 2026-12-26
 
 ### 新增与修复（2026-12-25 审计补遗）

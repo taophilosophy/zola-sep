@@ -10,8 +10,8 @@
 //! 日期不引入 `chrono`/`time`：这里只需要"比大小"和"是不是合法日期"，
 //! 用 Howard Hinnant 的 `days_from_civil` 二十行就够，少一个依赖少一份供应链面。
 
-use crate::format::Finding;
 use crate::Error;
+use crate::format::Finding;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -353,10 +353,10 @@ fn expires_text(value: &Value) -> Option<String> {
 
 /// 合成条目标识：优先显式 `id`，否则用最有辨识度的关键字段。
 fn derive_id(entry_table: &toml::Table, index: usize, kind: AllowlistKind) -> String {
-    if let Some(id) = entry_table.get("id").and_then(Value::as_str) {
-        if !id.trim().is_empty() {
-            return id.trim().to_string();
-        }
+    if let Some(id) = entry_table.get("id").and_then(Value::as_str)
+        && !id.trim().is_empty()
+    {
+        return id.trim().to_string();
     }
     let pick = |key: &str| {
         entry_table
@@ -433,9 +433,11 @@ expires  = 2027-03-01
         let list = parse_text(VALID, AllowlistKind::Browser, "2027-03-02");
         assert!(list.has_errors());
         assert_eq!(list.findings.len(), 1);
-        assert!(list.findings[0]
-            .message
-            .contains("已于 2027-03-01 过期，豁免失效"));
+        assert!(
+            list.findings[0]
+                .message
+                .contains("已于 2027-03-01 过期，豁免失效")
+        );
         assert!(list.valid_at(date("2027-03-02")).is_empty());
     }
 
@@ -490,10 +492,11 @@ expires = "2027-3-1"
 "#;
         let list = parse_text(text, AllowlistKind::Browser, "2026-12-12");
         assert!(list.has_errors());
-        assert!(list
-            .findings
-            .iter()
-            .any(|f| f.message.contains("不是合法日期 YYYY-MM-DD：2027-3-1")));
+        assert!(
+            list.findings
+                .iter()
+                .any(|f| f.message.contains("不是合法日期 YYYY-MM-DD：2027-3-1"))
+        );
     }
 
     #[test]

@@ -166,27 +166,29 @@ impl StaticServer {
             let state = Arc::clone(&state);
             let root = root.clone();
             let in_flight = Arc::clone(&in_flight);
-            workers.push(std::thread::spawn(move || loop {
-                if state.stop.load(Ordering::Relaxed) {
-                    break;
-                }
-                match server.recv_timeout(std::time::Duration::from_millis(100)) {
-                    Ok(Some(request)) => {
-                        // 背压闸门：名额用尽时就地处理（慢但不丢请求）。
-                        if in_flight.try_acquire() {
-                            let root = root.clone();
-                            let state = Arc::clone(&state);
-                            let in_flight = Arc::clone(&in_flight);
-                            std::thread::spawn(move || {
-                                handle(&root, &state, request);
-                                in_flight.release();
-                            });
-                        } else {
-                            handle(&root, &state, request);
-                        }
+            workers.push(std::thread::spawn(move || {
+                loop {
+                    if state.stop.load(Ordering::Relaxed) {
+                        break;
                     }
-                    Ok(None) => continue,
-                    Err(_) => break,
+                    match server.recv_timeout(std::time::Duration::from_millis(100)) {
+                        Ok(Some(request)) => {
+                            // 背压闸门：名额用尽时就地处理（慢但不丢请求）。
+                            if in_flight.try_acquire() {
+                                let root = root.clone();
+                                let state = Arc::clone(&state);
+                                let in_flight = Arc::clone(&in_flight);
+                                std::thread::spawn(move || {
+                                    handle(&root, &state, request);
+                                    in_flight.release();
+                                });
+                            } else {
+                                handle(&root, &state, request);
+                            }
+                        }
+                        Ok(None) => continue,
+                        Err(_) => break,
+                    }
                 }
             }));
         }
@@ -334,12 +336,10 @@ fn handle(root: &Path, state: &Arc<ServerState>, request: Request) {
         return;
     };
     let (content_type, is_fallback) = mime::content_type(&target.to_string_lossy());
-    if is_fallback {
-        if let Ok(mut guard) = state.mime_fallbacks.lock() {
-            let path = url.split(['?', '#']).next().unwrap_or("/").to_string();
-            if !guard.contains(&path) {
-                guard.push(path);
-            }
+    if is_fallback && let Ok(mut guard) = state.mime_fallbacks.lock() {
+        let path = url.split(['?', '#']).next().unwrap_or("/").to_string();
+        if !guard.contains(&path) {
+            guard.push(path);
         }
     }
 
@@ -622,9 +622,8 @@ mod tests {
         let mut handles = Vec::new();
         for index in 0..16 {
             handles.push(std::thread::spawn(move || {
-                let status = raw_get_status(port, "/small.css", None)
-                    .unwrap_or_else(|error| panic!("第 {index} 个正常 GET 失败：{error}"));
-                status
+                raw_get_status(port, "/small.css", None)
+                    .unwrap_or_else(|error| panic!("第 {index} 个正常 GET 失败：{error}"))
             }));
         }
         let started = std::time::Instant::now();

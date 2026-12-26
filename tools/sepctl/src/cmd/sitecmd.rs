@@ -136,11 +136,12 @@ fn build(
 
     let content_abs = root.join(content_out);
     let static_abs = root.join(static_out);
-    if let Some(site) = site {
-        if !root.join(site).is_file() && !site.is_file() {
-            eprintln!("error: 找不到站点配置 {}", site.display());
-            return EXIT_USAGE;
-        }
+    if let Some(site) = site
+        && !root.join(site).is_file()
+        && !site.is_file()
+    {
+        eprintln!("error: 找不到站点配置 {}", site.display());
+        return EXIT_USAGE;
     }
     if is_sep {
         let site_path = site
@@ -242,10 +243,8 @@ fn build(
         eprintln!("error: eager-first-image 失败：{error}");
         return EXIT_FAIL;
     }
-    if check {
-        if let Err(code) = run_checks(&root, &public, base_url) {
-            return code;
-        }
+    if check && let Err(code) = run_checks(&root, &public, base_url) {
+        return code;
     }
     println!("site build 完成：{}", public.display());
     EXIT_OK

@@ -195,10 +195,10 @@ pub fn expand(
 ) -> Vec<LoadTask> {
     let mut tasks = Vec::new();
     for page in pages {
-        if let Some(filter) = only {
-            if !matches_only(&page.route, filter) {
-                continue;
-            }
+        if let Some(filter) = only
+            && !matches_only(&page.route, filter)
+        {
+            continue;
         }
         for viewport in viewports {
             for theme in themes {
@@ -296,10 +296,10 @@ pub fn perf_tasks(pages: &[PageRoute], sample: usize) -> Vec<LoadTask> {
             chosen.push(page);
         }
     }
-    if let Some(home) = pages.iter().find(|page| page.route == "/") {
-        if !chosen.iter().any(|existing| existing.route == "/") {
-            chosen.insert(0, home);
-        }
+    if let Some(home) = pages.iter().find(|page| page.route == "/")
+        && !chosen.iter().any(|existing| existing.route == "/")
+    {
+        chosen.insert(0, home);
     }
     let mut tasks = Vec::new();
     for page in chosen {
@@ -653,11 +653,13 @@ mod tests {
         let routes: Vec<&str> = lines.iter().map(|page| page.route.as_str()).collect();
         assert_eq!(routes, vec!["/a/", "/b/"]);
         // 绝对 URL 落在 base_url 路径之外必须报错，而不是变成错误路由。
-        assert!(parse_urls(
-            "https://example.org/other/",
-            "https://example.org/zola-sep/"
-        )
-        .is_err());
+        assert!(
+            parse_urls(
+                "https://example.org/other/",
+                "https://example.org/zola-sep/"
+            )
+            .is_err()
+        );
     }
 
     #[test]

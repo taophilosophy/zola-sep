@@ -26,13 +26,13 @@ pub fn run(changelog: Option<&Path>, citation: Option<&Path>, format: OutputForm
             None
         }
     };
-    if let (Some(left), Some(right)) = (&changelog_version, &citation_version) {
-        if left != right {
-            reporter.push(Finding::error(
-                "version/mismatch",
-                format!("版本不一致：CHANGELOG 是 {left}，CITATION.cff 是 {right}"),
-            ));
-        }
+    if let (Some(left), Some(right)) = (&changelog_version, &citation_version)
+        && left != right
+    {
+        reporter.push(Finding::error(
+            "version/mismatch",
+            format!("版本不一致：CHANGELOG 是 {left}，CITATION.cff 是 {right}"),
+        ));
     }
     // finish() 会消费 reporter 并写 JSON，所以最终版本串必须在那之前取好；
     // 这里 clone 而不是 move，避免把 Option<String> 借走后又拿去序列化。
@@ -55,16 +55,16 @@ fn read_changelog(path: &Path) -> Result<String, String> {
         .map_err(|error| format!("读不到 {}：{error}", path.display()))?;
     for line in text.lines() {
         let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("## [") {
-            if let Some(end) = rest.find(']') {
-                let version = &rest[..end];
-                if version
-                    .chars()
-                    .next()
-                    .is_some_and(|first| first.is_ascii_digit())
-                {
-                    return Ok(version.to_string());
-                }
+        if let Some(rest) = trimmed.strip_prefix("## [")
+            && let Some(end) = rest.find(']')
+        {
+            let version = &rest[..end];
+            if version
+                .chars()
+                .next()
+                .is_some_and(|first| first.is_ascii_digit())
+            {
+                return Ok(version.to_string());
             }
         }
     }

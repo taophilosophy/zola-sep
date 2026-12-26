@@ -16,9 +16,9 @@
 //! `read_base_url` 里与 clap 重叠的部分；给每类检查补 `#[test]`。
 //! 判定口径、错误消息、告警/错误的输出顺序全部保持原样。
 
+use crate::Error;
 use crate::format::Finding;
 use crate::sitecheck::{contained_existing_file, percent_decode, safe_relative_path};
-use crate::Error;
 use scraper::{Html, Selector};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -215,28 +215,28 @@ fn audit_assets(options: &AuditOptions, document: &Html, page: &str, findings: &
         true,
     );
 
-    if options.expect_integrity {
-        if let Ok(selector) = Selector::parse("script[src], link[rel=stylesheet][href]") {
-            for element in document.select(&selector) {
-                let raw = element
-                    .value()
-                    .attr("src")
-                    .or_else(|| element.value().attr("href"))
-                    .unwrap_or_default()
-                    .trim();
-                if raw.is_empty() || raw.starts_with("data:") {
+    if options.expect_integrity
+        && let Ok(selector) = Selector::parse("script[src], link[rel=stylesheet][href]")
+    {
+        for element in document.select(&selector) {
+            let raw = element
+                .value()
+                .attr("src")
+                .or_else(|| element.value().attr("href"))
+                .unwrap_or_default()
+                .trim();
+            if raw.is_empty() || raw.starts_with("data:") {
+                continue;
+            }
+            if let Target::Local(path) = classify(options, raw) {
+                if is_zola_generated(&path) {
                     continue;
                 }
-                if let Target::Local(path) = classify(options, raw) {
-                    if is_zola_generated(&path) {
-                        continue;
-                    }
-                    if element.value().attr("integrity").is_none() {
-                        findings.push(Finding::error(
-                            "audit/missing-integrity",
-                            format!("{page}: 本地资源缺少 integrity：{raw}"),
-                        ));
-                    }
+                if element.value().attr("integrity").is_none() {
+                    findings.push(Finding::error(
+                        "audit/missing-integrity",
+                        format!("{page}: 本地资源缺少 integrity：{raw}"),
+                    ));
                 }
             }
         }
@@ -424,10 +424,10 @@ fn local_exists(options: &AuditOptions, root_canon: Option<&Path>, path: &str) -
 /// 是否属 Zola/Pagefind 生成物（无法带 SRI 的白名单）。
 fn is_zola_generated(path: &str) -> bool {
     let trimmed = path.trim_start_matches('/');
-    if let Some(name) = trimmed.rsplit('/').next() {
-        if ZOLA_GENERATED_ASSETS.contains(&name) {
-            return true;
-        }
+    if let Some(name) = trimmed.rsplit('/').next()
+        && ZOLA_GENERATED_ASSETS.contains(&name)
+    {
+        return true;
     }
     ZOLA_GENERATED_DIRS
         .iter()
@@ -488,13 +488,13 @@ mod tests {
         let mut ids = BTreeSet::new();
         if let Ok(selector) = Selector::parse("[id]") {
             for element in document.select(&selector) {
-                if let Some(id) = element.value().attr("id") {
-                    if !ids.insert(id.to_string()) {
-                        findings.push(Finding::error(
-                            "audit/duplicate-id",
-                            format!("page/index.html: id 重复：{id}"),
-                        ));
-                    }
+                if let Some(id) = element.value().attr("id")
+                    && !ids.insert(id.to_string())
+                {
+                    findings.push(Finding::error(
+                        "audit/duplicate-id",
+                        format!("page/index.html: id 重复：{id}"),
+                    ));
                 }
             }
         }

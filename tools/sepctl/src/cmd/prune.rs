@@ -119,13 +119,14 @@ pub fn run(
                 target_entry.label
             );
         }
-        if actually_delete && path.exists() {
-            if let Err(error) = std::fs::remove_dir_all(&path) {
-                reporter.error(
-                    format!("prune/remove:{}", target_entry.rel),
-                    format!("删除 {} 失败：{error}", path.display()),
-                );
-            }
+        if actually_delete
+            && path.exists()
+            && let Err(error) = std::fs::remove_dir_all(&path)
+        {
+            reporter.error(
+                format!("prune/remove:{}", target_entry.rel),
+                format!("删除 {} 失败：{error}", path.display()),
+            );
         }
     }
 

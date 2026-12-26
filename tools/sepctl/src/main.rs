@@ -16,7 +16,7 @@ mod cmd;
 mod proc;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use sepctl_core::exit::{to_exit_code, EXIT_INTERNAL, EXIT_USAGE};
+use sepctl_core::exit::{EXIT_INTERNAL, EXIT_USAGE, to_exit_code};
 use sepctl_core::format::OutputFormat;
 
 /// 全局输出格式。

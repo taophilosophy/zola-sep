@@ -14,7 +14,7 @@
 //! 采样必须**串行**：并发会让同一台机器的 CPU 争抢直接反映成 TBT 虚高，
 //! 那不是站点的性能，是测量方式的性能。
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// 判定 CLS 稳定所需的静默窗口（毫秒）。
 pub const IDLE_MS: u64 = 1000;

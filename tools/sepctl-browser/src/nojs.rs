@@ -257,9 +257,11 @@ mod tests {
     fn empty_code_block_is_caught() {
         let html = GOOD.replace("<pre><code>let x = 1;</code></pre>", "<pre></pre>");
         let failures = assertions(&html);
-        assert!(failures
-            .iter()
-            .any(|failure| failure.rule == "nojs/code_block"));
+        assert!(
+            failures
+                .iter()
+                .any(|failure| failure.rule == "nojs/code_block")
+        );
     }
 
     #[test]
@@ -269,9 +271,11 @@ mod tests {
             "",
         );
         let failures = assertions(&html);
-        assert!(failures
-            .iter()
-            .any(|failure| failure.rule == "nojs/footnotes"));
+        assert!(
+            failures
+                .iter()
+                .any(|failure| failure.rule == "nojs/footnotes")
+        );
     }
 
     #[test]

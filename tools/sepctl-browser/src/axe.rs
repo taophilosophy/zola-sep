@@ -9,7 +9,7 @@
 //! 3. **归一化去重按 `(rule, 第一个 target)`**：同一规则在 6 个视口重复出现只算 1 条，
 //!    报告里保留 `occurrences`。否则 allowlist 会被同一批违规灌成上千条。
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// PRD P0-02 的六个标签。
 pub const AXE_TAGS: &[&str] = &[

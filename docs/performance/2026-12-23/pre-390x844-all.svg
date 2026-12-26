@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="216" font-family="Consolas, monospace">
+<rect width="1320" height="216" fill="#faf6f3"/>
+<text x="6" y="16" font-size="12" fill="#222">聚合火焰图 · 390x844 · 8 次采样</text>
+<text x="6" y="32" font-size="11" fill="#555">busy 9613.2 ms（idle 23721.6 ms / program 8576.4 ms）</text>
+<rect x="6.0" y="62.0" width="1166.3" height="15.0" fill="hsl(317 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(program) — 总计 8576.4 ms（89.2%），自耗 8576.4 ms</title></rect>
+<text x="8.0" y="73.0" font-size="10" fill="#1b1b1b" pointer-events="none">(program)</text>
+<rect x="1172.9" y="62.0" width="29.9" height="15.0" fill="hsl(20 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ nav.js:248 — 总计 224.1 ms（2.3%），自耗 2.8 ms</title></rect>
+<rect x="1172.9" y="78.0" width="29.5" height="15.0" fill="hsl(18 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>scrollActiveIntoView @ nav.js:228 — 总计 221.4 ms（2.3%），自耗 221.4 ms</title></rect>
+<rect x="1203.4" y="62.0" width="20.4" height="15.0" fill="hsl(17 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ theme.js:1 — 总计 154.3 ms（1.6%），自耗 39.3 ms</title></rect>
+<rect x="1203.4" y="78.0" width="13.4" height="15.0" fill="hsl(13 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>updateTopState @ theme.js:73 — 总计 102.6 ms（1.1%），自耗 102.6 ms</title></rect>
+<rect x="1224.4" y="62.0" width="17.6" height="15.0" fill="hsl(348 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) — 总计 134.0 ms（1.4%），自耗 42.0 ms</title></rect>
+<rect x="1224.4" y="78.0" width="5.9" height="15.0" fill="hsl(48 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>scrollTo — 总计 47.5 ms（0.5%），自耗 47.5 ms</title></rect>
+<rect x="1230.9" y="78.0" width="4.2" height="15.0" fill="hsl(348 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) — 总计 35.6 ms（0.4%），自耗 22.6 ms</title></rect>
+<rect x="1230.9" y="94.0" width="0.5" height="15.0" fill="hsl(63 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>setTimeout — 总计 4.4 ms（0.0%），自耗 4.4 ms</title></rect>
+<rect x="1235.7" y="78.0" width="0.6" height="15.0" fill="hsl(63 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>setTimeout — 总计 8.8 ms（0.1%），自耗 8.8 ms</title></rect>
+<rect x="1242.6" y="62.0" width="12.4" height="15.0" fill="hsl(106 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ footnotes.js:91 — 总计 95.5 ms（1.0%），自耗 1.2 ms</title></rect>
+<rect x="1242.6" y="78.0" width="12.2" height="15.0" fill="hsl(133 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>k @ littlefoot.js:1 — 总计 94.3 ms（1.0%），自耗 5.6 ms</title></rect>
+<rect x="1242.6" y="94.0" width="10.5" height="15.0" fill="hsl(192 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>N @ littlefoot.js:1 — 总计 81.6 ms（0.8%），自耗 1.0 ms</title></rect>
+<rect x="1242.6" y="110.0" width="7.5" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ littlefoot.js:1 — 总计 59.7 ms（0.6%），自耗 9.4 ms</title></rect>
+<rect x="1242.6" y="126.0" width="2.2" height="15.0" fill="hsl(30 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>D @ littlefoot.js:1 — 总计 20.8 ms（0.2%），自耗 1.8 ms</title></rect>
+<rect x="1242.6" y="142.0" width="1.3" height="15.0" fill="hsl(30 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>D @ littlefoot.js:1 — 总计 14.2 ms（0.1%），自耗 0.0 ms</title></rect>
+<rect x="1242.6" y="158.0" width="1.3" height="15.0" fill="hsl(30 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>D @ littlefoot.js:1 — 总计 13.6 ms（0.1%），自耗 12.4 ms</title></rect>
+<rect x="1245.5" y="126.0" width="2.0" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>T @ littlefoot.js:1 — 总计 19.1 ms（0.2%），自耗 19.1 ms</title></rect>
+<rect x="1248.1" y="126.0" width="0.5" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ littlefoot.js:1 — 总计 6.6 ms（0.1%），自耗 5.5 ms</title></rect>
+<rect x="1250.8" y="110.0" width="2.2" height="15.0" fill="hsl(121 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>O @ littlefoot.js:1 — 总计 20.9 ms（0.2%），自耗 9.2 ms</title></rect>
+<rect x="1250.8" y="126.0" width="0.9" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>T @ littlefoot.js:1 — 总计 11.1 ms（0.1%），自耗 11.1 ms</title></rect>
+<rect x="1253.7" y="94.0" width="0.5" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ littlefoot.js:1 — 总计 7.1 ms（0.1%），自耗 5.4 ms</title></rect>
+<rect x="1255.6" y="62.0" width="10.5" height="15.0" fill="hsl(255 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ nav.js:1 — 总计 81.9 ms（0.9%），自耗 41.2 ms</title></rect>
+<rect x="1255.6" y="78.0" width="3.0" height="15.0" fill="hsl(37 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>markCurrent @ nav.js:197 — 总计 26.7 ms（0.3%），自耗 21.1 ms</title></rect>
+<rect x="1255.6" y="94.0" width="0.5" height="15.0" fill="hsl(347 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>canonicalPath @ nav.js:192 — 总计 5.0 ms（0.1%），自耗 4.5 ms</title></rect>
+<rect x="1259.3" y="78.0" width="0.5" height="15.0" fill="hsl(274 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>querySelectorAll — 总计 5.0 ms（0.1%），自耗 5.0 ms</title></rect>
+<rect x="1266.8" y="62.0" width="8.1" height="15.0" fill="hsl(295 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(garbage collector) — 总计 63.9 ms（0.7%），自耗 63.9 ms</title></rect>
+<rect x="1275.5" y="62.0" width="5.7" height="15.0" fill="hsl(279 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ footnotes.js:1 — 总计 46.7 ms（0.5%），自耗 10.7 ms</title></rect>
+<rect x="1275.5" y="78.0" width="3.7" height="15.0" fill="hsl(257 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ footnotes.js:29 — 总计 31.4 ms（0.3%），自耗 29.1 ms</title></rect>
+<rect x="1281.8" y="62.0" width="5.4" height="15.0" fill="hsl(13 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>updateTopState @ theme.js:73 — 总计 44.4 ms（0.5%），自耗 42.0 ms</title></rect>
+<rect x="1287.9" y="62.0" width="4.7" height="15.0" fill="hsl(338 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ search.js:1 — 总计 38.6 ms（0.4%），自耗 34.2 ms</title></rect>
+<rect x="1293.1" y="62.0" width="4.2" height="15.0" fill="hsl(142 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ theme-init.js:1 — 总计 35.4 ms（0.4%），自耗 0.0 ms</title></rect>
+<rect x="1293.1" y="78.0" width="4.2" height="15.0" fill="hsl(144 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ theme-init.js:3 — 总计 35.4 ms（0.4%），自耗 29.1 ms</title></rect>
+<rect x="1293.1" y="94.0" width="0.5" height="15.0" fill="hsl(321 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>syncHighlight @ theme-init.js:7 — 总计 5.0 ms（0.1%），自耗 3.3 ms</title></rect>
+<rect x="1297.9" y="62.0" width="3.1" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ littlefoot.js:1 — 总计 27.5 ms（0.3%），自耗 4.5 ms</title></rect>
+<rect x="1297.9" y="78.0" width="2.5" height="15.0" fill="hsl(207 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>repositionAll @ littlefoot.js:1 — 总计 22.4 ms（0.2%），自耗 0.6 ms</title></rect>
+<rect x="1297.9" y="94.0" width="2.4" height="15.0" fill="hsl(85 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>c @ littlefoot.js:1 — 总计 21.9 ms（0.2%），自耗 2.9 ms</title></rect>
+<rect x="1297.9" y="110.0" width="2.0" height="15.0" fill="hsl(22 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ littlefoot.js:1 — 总计 18.9 ms（0.2%），自耗 4.0 ms</title></rect>
+<rect x="1297.9" y="126.0" width="1.4" height="15.0" fill="hsl(134 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>reposition @ littlefoot.js:1 — 总计 14.9 ms（0.2%），自耗 1.1 ms</title></rect>
+<rect x="1297.9" y="142.0" width="1.3" height="15.0" fill="hsl(267 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>y @ littlefoot.js:1 — 总计 13.8 ms（0.1%），自耗 3.0 ms</title></rect>
+<rect x="1297.9" y="158.0" width="0.9" height="15.0" fill="hsl(311 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>contains — 总计 10.8 ms（0.1%），自耗 10.8 ms</title></rect>
+<rect x="1301.7" y="62.0" width="2.2" height="15.0" fill="hsl(209 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ catalog.js:1 — 总计 20.6 ms（0.2%），自耗 9.3 ms</title></rect>
+<rect x="1301.7" y="78.0" width="0.5" height="15.0" fill="hsl(53 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>storedMode @ catalog.js:47 — 总计 5.7 ms（0.1%），自耗 5.7 ms</title></rect>
+<rect x="1302.4" y="78.0" width="0.5" height="15.0" fill="hsl(273 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>setMode @ catalog.js:22 — 总计 4.5 ms（0.0%），自耗 3.3 ms</title></rect>
+<rect x="1304.5" y="62.0" width="2.2" height="15.0" fill="hsl(50 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ toc.js:1 — 总计 20.5 ms（0.2%），自耗 8.3 ms</title></rect>
+<rect x="1304.5" y="78.0" width="0.5" height="15.0" fill="hsl(246 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>createOutline @ toc.js:49 — 总计 8.4 ms（0.1%），自耗 4.0 ms</title></rect>
+<rect x="1307.3" y="62.0" width="1.2" height="15.0" fill="hsl(66 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>window.addEventListener.passive @ theme.js:82 — 总计 13.3 ms（0.1%），自耗 5.2 ms</title></rect>
+<rect x="1307.3" y="78.0" width="0.5" height="15.0" fill="hsl(312 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>requestAnimationFrame — 总计 8.1 ms（0.1%），自耗 8.1 ms</title></rect>
+<rect x="1309.1" y="62.0" width="0.7" height="15.0" fill="hsl(123 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ medium-zoom.min.js:1 — 总计 9.4 ms（0.1%），自耗 0.0 ms</title></rect>
+<rect x="1309.1" y="78.0" width="0.7" height="15.0" fill="hsl(124 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ medium-zoom.min.js:2 — 总计 9.4 ms（0.1%），自耗 2.7 ms</title></rect>
+<rect x="1309.1" y="94.0" width="0.5" height="15.0" fill="hsl(124 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ medium-zoom.min.js:2 — 总计 6.6 ms（0.1%），自耗 2.2 ms</title></rect>
+<rect x="1310.4" y="62.0" width="0.5" height="15.0" fill="hsl(26 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ toc.js:166 — 总计 8.4 ms（0.1%），自耗 3.8 ms</title></rect>
+<rect x="1310.4" y="78.0" width="0.5" height="15.0" fill="hsl(212 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>update @ toc.js:80 — 总计 4.6 ms（0.0%），自耗 4.6 ms</title></rect>
+<rect x="1311.5" y="62.0" width="0.5" height="15.0" fill="hsl(258 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>(anonymous) @ math.js:1 — 总计 7.8 ms（0.1%），自耗 7.2 ms</title></rect>
+<rect x="1312.6" y="62.0" width="0.5" height="15.0" fill="hsl(52 65% 62%)" stroke="#faf6f3" stroke-width="0.5"><title>PerformanceObserver.observe.type — 总计 4.5 ms（0.0%），自耗 4.5 ms</title></rect>
+</svg>

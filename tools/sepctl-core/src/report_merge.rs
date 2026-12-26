@@ -13,7 +13,7 @@
 //!
 //! 合并后的 `summary` 全部重算，不做加法：加法会把"重复的失败"算两遍。
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -199,12 +199,11 @@ pub fn merge(paths: &[std::path::PathBuf]) -> Result<Merged, String> {
                 .ok_or_else(|| format!("{id} 缺 viewport"))?;
             viewports.insert(viewport.to_string());
             if let Some(previous) = seen_viewports.insert(viewport.to_string(), shard_name.clone())
+                && previous != shard_name
             {
-                if previous != shard_name {
-                    return Err(format!(
-                        "视口 {viewport} 同时出现在两个分片（{previous} 与 {shard_name}），分片规则重叠"
-                    ));
-                }
+                return Err(format!(
+                    "视口 {viewport} 同时出现在两个分片（{previous} 与 {shard_name}），分片规则重叠"
+                ));
             }
             if page.get("failed") == Some(&json!(true)) {
                 shard_failed += 1;
@@ -297,10 +296,9 @@ pub fn recompute_summary(pages: &[Value], perf: &[Value]) -> Value {
         nojs += count(page, "nojs");
         layout += count(page, "layout");
         if let (Some(actual), Some(theme)) = (page["theme_actual"].as_str(), page["theme"].as_str())
+            && actual != theme
         {
-            if actual != theme {
-                theme_mismatch += 1;
-            }
+            theme_mismatch += 1;
         }
         axe[0] += page["axe"]["critical"].as_u64().unwrap_or(0) as usize;
         axe[1] += page["axe"]["serious"].as_u64().unwrap_or(0) as usize;

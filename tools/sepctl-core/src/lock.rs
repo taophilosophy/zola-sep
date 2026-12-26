@@ -13,8 +13,8 @@
 //! 加强的一处：`count` 也参与比对（原脚本写了 `count` 却从未校验，等于漏检——
 //! 少一个字体文件只要聚合值没被重算过就不会被发现）。
 
-use crate::format::Finding;
 use crate::Error;
+use crate::format::Finding;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -62,7 +62,10 @@ pub const GROUPS: &[Group] = &[
         version: "4.1.3",
         license: "Apache-2.0",
         source: "https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz",
-        patterns: &["static/mathjax/sre/require.mjs", "static/mathjax/sre/require.d.mts"],
+        patterns: &[
+            "static/mathjax/sre/require.mjs",
+            "static/mathjax/sre/require.d.mts",
+        ],
     },
     Group {
         name: "mathjax-mathmaps",
@@ -111,7 +114,10 @@ pub const GROUPS: &[Group] = &[
         version: "1.1.2",
         license: "MIT",
         source: "https://registry.npmjs.org/medium-zoom/-/medium-zoom-1.1.2.tgz",
-        patterns: &["static/js/medium-zoom.min.js", "static/js/medium-zoom.LICENSE.txt"],
+        patterns: &[
+            "static/js/medium-zoom.min.js",
+            "static/js/medium-zoom.LICENSE.txt",
+        ],
     },
     Group {
         name: "fonts-lxgwwenkaigb",
@@ -204,28 +210,28 @@ pub fn verify_with(root: &Path, lock_path: &Path) -> Result<LockReport, Error> {
         // 先查文件数，再查哈希。顺序反过来会让"删掉一个文件"报成
         // "哈希不符（期望 xxx，实际 e3b0c442…）"——空集合的哈希，读者根本
         // 看不出是少了文件还是内容变了。旧 Python 脚本两版都有这个毛病。
-        if let Some(expected) = entry.count {
-            if expected != files.len() {
-                let missing = missing_literals(root, group.patterns);
-                let detail = if missing.is_empty() {
-                    format!(
-                        "{} 文件数不符（期望 {expected}，实际 {}）",
-                        group.name,
-                        files.len()
-                    )
-                } else {
-                    format!(
-                        "{} 缺文件：{}（期望 {expected} 个，实际 {} 个）",
-                        group.name,
-                        missing.join("、"),
-                        files.len()
-                    )
-                };
-                report
-                    .findings
-                    .push(Finding::error(format!("lock/count:{}", group.name), detail));
-                continue;
-            }
+        if let Some(expected) = entry.count
+            && expected != files.len()
+        {
+            let missing = missing_literals(root, group.patterns);
+            let detail = if missing.is_empty() {
+                format!(
+                    "{} 文件数不符（期望 {expected}，实际 {}）",
+                    group.name,
+                    files.len()
+                )
+            } else {
+                format!(
+                    "{} 缺文件：{}（期望 {expected} 个，实际 {} 个）",
+                    group.name,
+                    missing.join("、"),
+                    files.len()
+                )
+            };
+            report
+                .findings
+                .push(Finding::error(format!("lock/count:{}", group.name), detail));
+            continue;
         }
         let actual = aggregate(root, &files)?;
         if entry.sha256 != actual {
@@ -267,10 +273,10 @@ pub fn parse_lock(text: &str) -> std::collections::BTreeMap<String, LockEntry> {
                 if let Some(value) = rest.split_once('=') {
                     entry.sha256 = value.1.trim().to_string();
                 }
-            } else if let Some(rest) = trimmed.strip_prefix("count") {
-                if let Some(value) = rest.split_once('=') {
-                    entry.count = value.1.trim().parse::<usize>().ok();
-                }
+            } else if let Some(rest) = trimmed.strip_prefix("count")
+                && let Some(value) = rest.split_once('=')
+            {
+                entry.count = value.1.trim().parse::<usize>().ok();
             }
         }
         if !entry.sha256.is_empty() || entry.count.is_some() {

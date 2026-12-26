@@ -26,8 +26,8 @@ pub mod ready;
 pub mod server;
 
 use collect::{
-    finalize, in_scope, is_ignored, is_mime_suspect, ConsoleEntry, LogEntry, NetworkSamples,
-    RawFailure, Verdict,
+    ConsoleEntry, LogEntry, NetworkSamples, RawFailure, Verdict, finalize, in_scope, is_ignored,
+    is_mime_suspect,
 };
 use matrix::{LoadTask, PageRoute, Theme, Viewport};
 
@@ -80,7 +80,7 @@ impl From<&str> for RunError {
         Self::Fail(message.to_string())
     }
 }
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
@@ -569,11 +569,10 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
                     if let Ok(evaluation) = page
                         .evaluate("[document.readyState, typeof window.sepSyncHighlight].join('|')")
                         .await
+                        && evaluation.value().and_then(Value::as_str) == Some("complete|function")
                     {
-                        if evaluation.value().and_then(Value::as_str) == Some("complete|function") {
-                            ready = true;
-                            break;
-                        }
+                        ready = true;
+                        break;
                     }
                     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                 }
@@ -856,13 +855,12 @@ async fn load_one(
     } else {
         "none"
     };
-    if task.perf {
-        if let Ok(params) = AddScriptToEvaluateOnNewDocumentParams::builder()
+    if task.perf
+        && let Ok(params) = AddScriptToEvaluateOnNewDocumentParams::builder()
             .source(perf::observer_script())
             .build()
-        {
-            let _ = page.execute(params).await;
-        }
+    {
+        let _ = page.execute(params).await;
     }
 
     // `--no-js`：在导航前关掉脚本执行。注意这也会禁掉 `Runtime.evaluate`，
@@ -972,10 +970,8 @@ async fn load_one(
                         == Some("NavigationEntryMarkedSkippable")
                     && value["details"]["genericIssueDetails"]["request"]["url"].as_str()
                         == Some("about:blank");
-                if !setup_artifact {
-                    if let Ok(mut guard) = sink.lock() {
-                        guard.push(value);
-                    }
+                if !setup_artifact && let Ok(mut guard) = sink.lock() {
+                    guard.push(value);
                 }
             }
         }));
@@ -1076,10 +1072,8 @@ async fn load_one(
                             let suspect = is_mime_suspect(&url, &mime_type);
                             let is_document =
                                 format!("{:?}", event.r#type).eq_ignore_ascii_case("Document");
-                            if is_document {
-                                if let Ok(mut guard) = doc_status.lock() {
-                                    *guard = Some(u16::try_from(status).unwrap_or(u16::MAX));
-                                }
+                            if is_document && let Ok(mut guard) = doc_status.lock() {
+                                *guard = Some(u16::try_from(status).unwrap_or(u16::MAX));
                             }
                             // **响应到达即视为本次请求的等待结束**：字体与 data: 资源
                             // 在部分 Chrome 版本不回 `loadingFinished`（实测 4 个 pending：
@@ -1224,15 +1218,15 @@ async fn load_one(
             if !options.no_js {
                 // L3 的返回值不只是"等到没等到"，它还带着末帧后的布局度量；
                 // 丢返回值等于把横向溢出的唯一证据扔掉（DoD #10）。
-                if let Ok(evaluation) = page.evaluate(ready::wait_script()).await {
-                    if let Some(value) = evaluation.value() {
-                        // 文档未完成解析时脚本不量布局（中间态不可判）；此时把跳过
-                        // 原因记入 layout_skipped，报告里可与「真的溢出」区分开。
-                        if let Some(reason) = layout::skipped_reason(value) {
-                            result.layout_skipped = Some(reason);
-                        } else if let Some(metrics) = layout::from_l3(value) {
-                            result.layout = layout::assertions(metrics);
-                        }
+                if let Ok(evaluation) = page.evaluate(ready::wait_script()).await
+                    && let Some(value) = evaluation.value()
+                {
+                    // 文档未完成解析时脚本不量布局（中间态不可判）；此时把跳过
+                    // 原因记入 layout_skipped，报告里可与「真的溢出」区分开。
+                    if let Some(reason) = layout::skipped_reason(value) {
+                        result.layout_skipped = Some(reason);
+                    } else if let Some(metrics) = layout::from_l3(value) {
+                        result.layout = layout::assertions(metrics);
                     }
                 }
             }
@@ -1241,34 +1235,33 @@ async fn load_one(
 
     // 主题断言：`theme-init.js` 若被 CSP 拦掉，静态 HTML 的 data-theme 仍是
     // 模板里的 "light"，但这里读到的会是 light——正是要抓的缺陷。
-    if !options.no_js && result.navigation_error.is_none() {
-        if let Ok(evaluation) = page
+    if !options.no_js
+        && result.navigation_error.is_none()
+        && let Ok(evaluation) = page
             .evaluate(
                 "[document.documentElement.dataset.theme || '', document.readyState].join('|')",
             )
             .await
-        {
-            if let Ok(actual) = evaluation.into_value::<String>() {
-                if let Some((theme, state)) = actual.split_once('|') {
-                    if !theme.is_empty() {
-                        result.theme_actual = Some(theme.to_string());
-                    }
-                    if !state.is_empty() {
-                        result.ready_state = Some(state.to_string());
-                    }
-                }
-            }
+        && let Ok(actual) = evaluation.into_value::<String>()
+        && let Some((theme, state)) = actual.split_once('|')
+    {
+        if !theme.is_empty() {
+            result.theme_actual = Some(theme.to_string());
+        }
+        if !state.is_empty() {
+            result.ready_state = Some(state.to_string());
         }
     }
 
     // 性能采集：观测器已在文档解析前注入，这里读回并等 CLS 稳定窗口。
     // 采样页不跑 axe：653 KB 的注入本身会污染 TBT/LCP。
-    if task.perf && !options.no_js && result.navigation_error.is_none() {
-        if let Ok(evaluation) = page.evaluate(perf::collect_script()).await {
-            if let Some(value) = evaluation.value() {
-                result.perf = perf::parse(value, throttle);
-            }
-        }
+    if task.perf
+        && !options.no_js
+        && result.navigation_error.is_none()
+        && let Ok(evaluation) = page.evaluate(perf::collect_script()).await
+        && let Some(value) = evaluation.value()
+    {
+        result.perf = perf::parse(value, throttle);
     }
 
     // 火焰图：在等待窗口后滚动整页（覆盖 toc/theme 滚动处理与懒加载），
@@ -1301,28 +1294,30 @@ async fn load_one(
     }
 
     // axe：导航与就绪判定都完成后跑（它要的是稳定后的 DOM）。
-    if options_axe.is_some() && !options.no_js && !task.perf && result.navigation_error.is_none() {
-        if let Ok(evaluation) = page.evaluate(axe::run_script()).await {
-            if let Some(value) = evaluation.value() {
-                if value["ok"].as_bool().unwrap_or(false) {
-                    result.axe_ran = true;
-                    if let Some(items) = value["violations"].as_array() {
-                        let all = axe::normalize(items);
-                        // allowlist 只按规则 id 抑制；被抑制的条数照样记进报告，
-                        // 否则"豁免"会变成看不见的静默通过。
-                        let (allowed, kept): (Vec<_>, Vec<_>) = all
-                            .into_iter()
-                            .partition(|item| options.allow_rules.contains(&item.rule));
-                        result.axe_allowed = allowed.iter().map(|item| item.occurrences).sum();
-                        result.axe = kept;
-                    }
-                } else {
-                    result.navigation_error = Some(format!(
-                        "axe 未能运行：{}",
-                        value["reason"].as_str().unwrap_or("unknown")
-                    ));
-                }
+    if options_axe.is_some()
+        && !options.no_js
+        && !task.perf
+        && result.navigation_error.is_none()
+        && let Ok(evaluation) = page.evaluate(axe::run_script()).await
+        && let Some(value) = evaluation.value()
+    {
+        if value["ok"].as_bool().unwrap_or(false) {
+            result.axe_ran = true;
+            if let Some(items) = value["violations"].as_array() {
+                let all = axe::normalize(items);
+                // allowlist 只按规则 id 抑制；被抑制的条数照样记进报告，
+                // 否则"豁免"会变成看不见的静默通过。
+                let (allowed, kept): (Vec<_>, Vec<_>) = all
+                    .into_iter()
+                    .partition(|item| options.allow_rules.contains(&item.rule));
+                result.axe_allowed = allowed.iter().map(|item| item.occurrences).sum();
+                result.axe = kept;
             }
+        } else {
+            result.navigation_error = Some(format!(
+                "axe 未能运行：{}",
+                value["reason"].as_str().unwrap_or("unknown")
+            ));
         }
     }
 

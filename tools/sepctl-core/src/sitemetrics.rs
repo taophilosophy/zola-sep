@@ -13,8 +13,8 @@
 //! 因此 `run` 的输出路径由调用方经 `out` 显式给出，**默认不写任何文件**；
 //! 同时拒绝落在 `public/` 内的输出路径，防止再次把指标带进公开面。
 
-use flate2::write::GzEncoder;
 use flate2::Compression;
+use flate2::write::GzEncoder;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -318,11 +318,11 @@ pub fn run(
 
     let json = metrics_json(&metrics);
     if let Some(path) = out {
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent)
-                    .map_err(|e| format!("创建输出目录失败 {}: {e}", parent.display()))?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("创建输出目录失败 {}: {e}", parent.display()))?;
         }
         fs::write(path, json.as_bytes())
             .map_err(|e| format!("写入 {} 失败: {e}", path.display()))?;
@@ -559,13 +559,15 @@ mod tests {
         assert!(err.contains("拒绝"), "{err}");
         assert!(!public.join("metrics.json").exists());
         // 子目录同样拒绝（部署会连同子路径一起公开）。
-        assert!(run(
-            &public,
-            &theme,
-            &budgets,
-            Some(&public.join("sub").join("metrics.json"))
-        )
-        .is_err());
+        assert!(
+            run(
+                &public,
+                &theme,
+                &budgets,
+                Some(&public.join("sub").join("metrics.json"))
+            )
+            .is_err()
+        );
         let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
     }
 }
