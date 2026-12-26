@@ -35,6 +35,7 @@
 //! | E13 | `csp_extra` 含双引号、反斜杠或控制字符 |
 //! | E14 | `sidebar_source` 不是安全相对路径（拒 `..`、反斜杠、空白、控制字符） |
 //! | E15 | `preset` 名不在 `[A-Za-z0-9_-]` 或缺少 `static/sep-i18n/presets/<preset>/{zh,en}.toml` |
+//! | E16 | `docs/reference.md` 的扩展契约段（block／component 清单）与模板不一致（含缺标记） |
 
 use crate::Error;
 use crate::format::Finding;
@@ -104,6 +105,114 @@ pub const README_ALLOW: &[&str] = &[];
 /// "页面 → 父分区 → 站点 [extra.sep] 三级覆盖"的唯一实现点。它必须是动态的，
 /// 否则每个键都要抄一遍三级覆盖。登记在这里等于"我们知道它动态，且只有它动态"。
 pub const DYNAMIC_ALLOW: &[&str] = &["components/setting.html"];
+
+/// 扩展契约段在 `docs/reference.md` 里的起止标记（specs/086 T-19）。
+///
+/// 段内内容由 `render_extension_contract` 生成：手改会被 E16 判红，
+/// 重新生成用 `sepctl theme-contract --update-extension-contract`。
+pub const EXT_CONTRACT_START: &str = "<!-- extension-contract:start -->";
+pub const EXT_CONTRACT_END: &str = "<!-- extension-contract:end -->";
+
+/// 扩展契约文档的相对路径（相对仓库根）。
+pub const EXT_CONTRACT_DOC: &str = "content/docs/reference.md";
+
+/// 从模板单元里抽出 `{% block name %}` 清单：名称 → 定义所在模板（posix、去重、排序）。
+#[must_use]
+pub fn collect_blocks(units: &[Unit]) -> BTreeMap<String, Vec<String>> {
+    collect_named(units, UnitKind::Block, block_re())
+}
+
+/// 从模板单元里抽出 `{% component name(...) %}` 清单：名称 → 定义所在模板。
+///
+/// 注意：`{{< sep.xxx />}}` 调用点是 `UnitKind::Component`，但**定义**是
+/// `{% component … %}`（`UnitKind::Block`）；这里只看定义，正则也要求 `component` 后
+/// 紧跟名字与 `(`，所以不会把调用点算进来。
+#[must_use]
+pub fn collect_components(units: &[Unit]) -> BTreeMap<String, Vec<String>> {
+    collect_named(units, UnitKind::Block, component_re())
+}
+
+fn collect_named(
+    units: &[Unit],
+    kind: UnitKind,
+    re: &Regex,
+) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for unit in units.iter().filter(|unit| unit.kind == kind) {
+        let Some(name) = re
+            .captures(&unit.body)
+            .and_then(|captures| captures.get(1))
+            .map(|matched| matched.as_str().to_string())
+        else {
+            continue;
+        };
+        let files = out.entry(name).or_default();
+        if !files.contains(&unit.file) {
+            files.push(unit.file.clone());
+        }
+    }
+    for files in out.values_mut() {
+        files.sort();
+    }
+    out
+}
+
+/// 渲染扩展契约段（markdown 表格：block／component 清单）。
+///
+/// 顺序取 `BTreeMap` 的键序（稳定）；「定义位置」用反引号包路径，避免文档里的相对链接
+/// 在别处被 linkcheck 当成待检链接。整段包在 `{% raw %}` 里：说明文字会写到
+/// `{{< … />}}` 字面量，不包住的话 Zola 会把文档当模板求值而报"组件调用缺名字"。
+#[must_use]
+pub fn render_extension_contract(
+    blocks: &BTreeMap<String, Vec<String>>,
+    components: &BTreeMap<String, Vec<String>>,
+) -> String {
+    let mut out = String::new();
+    out.push_str("{% raw %}\n");
+    out.push_str("**block**（子模板可用 `{{ super() }}` 保留父内容）：\n\n");
+    out.push_str("| block | 定义位置 |\n| ---- | ---- |\n");
+    for (name, files) in blocks {
+        out.push_str(&format!(
+            "| `{}` | {} |\n",
+            name,
+            files.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join("、")
+        ));
+    }
+    out.push_str("\n**component**（Tera 2 组件，模板内以组件调用语法 `{{< … />}}` 使用）：\n\n");
+    out.push_str("| 组件 | 定义位置 |\n| ---- | ---- |\n");
+    for (name, files) in components {
+        out.push_str(&format!(
+            "| `{}` | {} |\n",
+            name,
+            files.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join("、")
+        ));
+    }
+    out.push_str("{% endraw %}\n");
+    out
+}
+
+/// 在文档文本里定位扩展契约段；缺任一标记返回 `None`。
+#[must_use]
+pub fn extension_contract_section(text: &str) -> Option<&str> {
+    let start = text.find(EXT_CONTRACT_START)? + EXT_CONTRACT_START.len();
+    let rest = &text[start..];
+    let end = rest.find(EXT_CONTRACT_END)?;
+    Some(&rest[..end])
+}
+
+fn block_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"\{%-?\s*block\s+([A-Za-z0-9_]+)").expect("block 正则必须可编译")
+    })
+}
+
+fn component_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"\{%-?\s*component\s+([A-Za-z0-9_.-]+)\s*\(").expect("component 正则必须可编译")
+    })
+}
 
 /// 一段结构单元。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -696,7 +805,86 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
     let root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
     check_option_values(&sep, "theme.toml", root, &mut report);
 
+    // ── E16 扩展契约段（block／component 清单） ─────────────────────────────
+    let doc_path = root.join(EXT_CONTRACT_DOC);
+    if doc_path.is_file() {
+        let doc = std::fs::read_to_string(&doc_path)
+            .map_err(|error| Error::io(&doc_path, error))?;
+        let expected = render_extension_contract(
+            &collect_blocks(&units),
+            &collect_components(&units),
+        );
+        match extension_contract_section(&doc) {
+            None => report.findings.push(Finding::error(
+                "theme-contract/E16:missing".to_string(),
+                format!(
+                    "E16 {EXT_CONTRACT_DOC} 缺少扩展契约标记（{EXT_CONTRACT_START} … {EXT_CONTRACT_END}）"
+                ),
+            )),
+            Some(section) if normalize_section(section) != normalize_section(&expected) => {
+                report.findings.push(
+                    Finding::error(
+                        "theme-contract/E16:drift".to_string(),
+                        format!("E16 {EXT_CONTRACT_DOC} 的扩展契约段与模板不一致（block／component 清单已漂移）"),
+                    )
+                    .with_hint("重新生成：sepctl theme-contract --update-extension-contract"),
+                );
+            }
+            Some(_) => {}
+        }
+    }
+
     Ok(report)
+}
+
+/// 段内容比较前的归一：去掉首尾空行与行尾空白（生成器与手改的换行差异不算漂移）。
+fn normalize_section(text: &str) -> String {
+    text.lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_string()
+}
+
+/// 用当前模板重写 `docs/reference.md` 的扩展契约段（`--update-extension-contract`）。
+///
+/// 只替换两个标记之间的内容，标记外一字不动；缺任一标记即报错（不整段生成），
+/// 避免在没有锚点的文档里"顺手"插入一大段生成内容。
+pub fn update_extension_contract(root: &Path, templates_dir: &Path) -> Result<String, Error> {
+    let doc_path = root.join(EXT_CONTRACT_DOC);
+    let doc = std::fs::read_to_string(&doc_path).map_err(|error| Error::io(&doc_path, error))?;
+    if extension_contract_section(&doc).is_none() {
+        return Err(Error::Other(format!(
+            "{EXT_CONTRACT_DOC} 缺少扩展契约标记（{EXT_CONTRACT_START} … {EXT_CONTRACT_END}）"
+        )));
+    }
+    let mut units: Vec<Unit> = Vec::new();
+    for entry in WalkDir::new(templates_dir).sort_by_file_name() {
+        let entry = entry.map_err(|error| Error::Other(format!("遍历 templates 失败：{error}")))?;
+        if entry.file_type().is_file()
+            && entry
+                .path()
+                .extension()
+                .is_some_and(|extension| extension == "html")
+        {
+            let label = relative_posix(templates_dir, entry.path());
+            let body = std::fs::read_to_string(entry.path())
+                .map_err(|error| Error::io(entry.path(), error))?;
+            units.extend(scan_template(&label, &body));
+        }
+    }
+    let rendered = render_extension_contract(
+        &collect_blocks(&units),
+        &collect_components(&units),
+    );
+    let start = doc.find(EXT_CONTRACT_START).expect("已确认含开始标记") + EXT_CONTRACT_START.len();
+    let rest = &doc[start..];
+    let end = rest.find(EXT_CONTRACT_END).expect("已确认含结束标记");
+    let replacement = format!("\n{rendered}\n");
+    let updated = format!("{}{}{}", &doc[..start], replacement, &rest[end..]);
+    std::fs::write(&doc_path, updated).map_err(|error| Error::io(&doc_path, error))?;
+    Ok(format!("已更新 {EXT_CONTRACT_DOC} 的扩展契约段"))
 }
 
 // ── 结构扫描 ─────────────────────────────────────────────────────────────────────
@@ -1019,6 +1207,32 @@ fn relative_posix(root: &Path, path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extension_contract_lists_blocks_and_components() {
+        let text = "{% block content %}{% endblock content %}\n{% block head_extra %}{% endblock head_extra %}\n{% component sep.setting(key: string, fallback: string) %}{% endcomponent %}\n{{<sep.setting key=\"math\" fallback=\"false\" />}}\n{% component badge(text: string) %}{% endcomponent %}\n";
+        let units = scan_template("t.html", text);
+        let blocks = collect_blocks(&units);
+        assert!(blocks.contains_key("content"), "{blocks:?}");
+        assert!(blocks.contains_key("head_extra"), "{blocks:?}");
+        let components = collect_components(&units);
+        assert!(components.contains_key("sep.setting"), "{components:?}");
+        assert!(components.contains_key("badge"), "{components:?}");
+        // 调用点 `{{<sep.setting …/>}}` 不是定义，不能把组件算成"在别的文件定义"。
+        assert_eq!(components["sep.setting"], vec!["t.html".to_string()]);
+        let rendered = render_extension_contract(&blocks, &components);
+        assert!(rendered.contains("{% raw %}"), "生成段落必须包 raw：{rendered}");
+        assert!(rendered.contains("| `content` | `t.html` |"), "{rendered}");
+        assert!(rendered.contains("| `badge` | `t.html` |"), "{rendered}");
+    }
+
+    #[test]
+    fn extension_contract_section_is_detected_and_normalized() {
+        let doc = format!("前言\n{EXT_CONTRACT_START}\n| a | b |\n{EXT_CONTRACT_END}\n后记");
+        let section = extension_contract_section(&doc).expect("应命中标记");
+        assert_eq!(normalize_section(section), "| a | b |");
+        assert!(extension_contract_section("没有标记").is_none());
+    }
 
     #[test]
     fn scanner_drops_comments_and_outputs_keeps_blocks() {

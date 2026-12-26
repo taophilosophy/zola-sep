@@ -461,16 +461,55 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 内容构建器与主题之间的 DOM 钩子（数学公式隔离、文献标记、`data-pagefind-body`、TOC 分组 key 本地化）见 [contracts/hooks.md](https://github.com/taophilosophy/zola-sep/blob/main/contracts/hooks.md)。
 
 Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同名文件即可覆盖。
-优先用 `base.html` 提供的 block，而不是复制整份骨架：
+优先用 `base.html` 提供的 block，而不是复制整份骨架。下面的清单由
+`sepctl theme-contract` 从模板生成（手改会让 E16 判红；重新生成用
+`sepctl theme-contract --update-extension-contract`）：
 
-| block | 位置 |
+<!-- extension-contract:start -->
+{% raw %}
+**block**（子模板可用 `{{ super() }}` 保留父内容）：
+
+| block | 定义位置 |
 | ---- | ---- |
-| `head_start` | `<head>` 最前，放站点自有前置 meta；主题 CSP 由 `partials/csp.html` 在其前输出 |
-| `head_extra` | 主题 head 之后、分析脚本之前，追加 meta/CSS/脚本 |
-| `content_before` / `content_after` | 正文前后 |
-| `body_end` | 页脚之后、脚本之前 |
-| `toc` | 右栏大纲 |
-| `scripts` | 全站脚本之后 |
+| `body_end` | `base.html` |
+| `content` | `404.html`、`authors.html`、`base-bare.html`、`base.html`、`index.html`、`page.html`、`section.html` |
+| `content_after` | `base.html` |
+| `content_before` | `base.html` |
+| `head_extra` | `404.html`、`base-bare.html`、`base.html` |
+| `head_start` | `base-bare.html`、`base.html` |
+| `scripts` | `base-bare.html`、`base.html` |
+| `title` | `404.html`、`base-bare.html` |
+| `toc` | `base.html` |
+
+**component**（Tera 2 组件，模板内以组件调用语法 `{{< … />}}` 使用）：
+
+| 组件 | 定义位置 |
+| ---- | ---- |
+| `badge` | `components/content.html` |
+| `figure` | `components/content.html` |
+| `image` | `components/content.html` |
+| `sep.default` | `partials/sep-defaults.html` |
+| `sep.href` | `components/util.html` |
+| `sep.menu_items` | `components/nav.html` |
+| `sep.nav_active` | `components/util.html` |
+| `sep.nav_bar` | `components/nav.html` |
+| `sep.nav_href` | `components/util.html` |
+| `sep.nav_label` | `components/util.html` |
+| `sep.nav_screen` | `components/nav.html` |
+| `sep.not_found` | `components/error.html` |
+| `sep.rel_path` | `components/util.html` |
+| `sep.setting` | `components/setting.html` |
+| `sep.sidebar` | `components/sidebar.html` |
+| `sep.sidebar_data` | `components/sidebar-data.html` |
+| `sep.sidebar_data_group` | `components/sidebar-data.html` |
+| `sep.sidebar_data_has` | `components/sidebar-data.html` |
+| `sep.sidebar_data_items` | `components/sidebar-data.html` |
+| `sep.sidebar_href` | `components/sidebar-data.html` |
+| `sep.sidebar_items` | `components/sidebar.html` |
+| `toc_items` | `components/toc.html` |
+{% endraw %}
+
+<!-- extension-contract:end -->
 
 子模板覆盖时可用 `{% raw %}{{ super() }}{% endraw %}` 保留父内容。改样式优先在站点加 `static/css/site.css`
 并在覆盖后的 `templates/partials/head.html` 里引入，不要直接改主题子模块。
@@ -499,6 +538,7 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 | 链接器与复现 | `tools/.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang`、`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm` |
 | 搜索 | Pagefind **1.6.0** extended（SHA-256 钉值由 `sepctl vendor-pins --check` 守） |
 | 产物 | 零 Node／零 Python 依赖：只依赖 `cargo`、`zola`、`pagefind`、`git`（Windows 另需 llvm-mingw 的 `bin` 在 `PATH`） |
+| CI 附加巡检 | `assets-pins.yml`（每周一查 `THIRD-PARTY.lock` 上游版本，有新版开 issue；只通知，不阻断）；`pins.yml`（每周一核 action 钉版↔上游 tag） |
 
 Windows 本地准备：
 

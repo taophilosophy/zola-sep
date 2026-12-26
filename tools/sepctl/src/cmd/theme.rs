@@ -1,6 +1,7 @@
-//! `theme-contract`：`theme.toml` ⇄ `templates/` ⇄ `README.md` 一致性（P0-05）。
+//! `theme-contract`：`theme.toml` ⇄ `templates/` ⇄ `README.md` 一致性（P0-05），
+//! guest 扩展契约段（block／component 清单，E16）也在这里生成／校验。
 //!
-//! 判定全在 `sepctl_core::theme_contract`；这里只打 E01–E08 的首跑结果与末行。
+//! 判定全在 `sepctl_core::theme_contract`；这里只打 E01–E16 的首跑结果与末行。
 
 use sepctl_core::format::{OutputFormat, Reporter};
 use sepctl_core::theme_contract::{self, Paths};
@@ -17,6 +18,8 @@ pub struct Overrides {
     pub templates: Option<PathBuf>,
     /// `--readme`
     pub readme: Option<PathBuf>,
+    /// `--update-extension-contract`
+    pub update_extension_contract: bool,
 }
 
 impl Overrides {
@@ -41,6 +44,17 @@ impl Overrides {
 /// 不存在的路径也能 exit 0——校验的是默认文件，绿的是"你没指定"。
 pub fn run(overrides: Overrides, format: OutputFormat) -> u8 {
     let paths = overrides.resolve();
+    // 生成模式：只重写文档里的扩展契约段，随后照常跑一遍校验（生成后应当全绿）。
+    if overrides.update_extension_contract {
+        let root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
+        match theme_contract::update_extension_contract(root, &paths.templates) {
+            Ok(message) => println!("{message}"),
+            Err(error) => {
+                eprintln!("error: {error}");
+                return error.exit_code();
+            }
+        }
+    }
     let report = match theme_contract::check_paths(&paths) {
         Ok(report) => report,
         Err(error) => {

@@ -207,6 +207,9 @@ enum Command {
         /// README 路径。
         #[arg(long)]
         readme: Option<std::path::PathBuf>,
+        /// 用当前模板重写 docs/reference.md 的扩展契约段（block／component 清单）。
+        #[arg(long = "update-extension-contract")]
+        update_extension_contract: bool,
     },
 
     /// 安装侧验收：临时站点里装主题并构建两次（P0-06）。
@@ -617,11 +620,13 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             theme,
             templates,
             readme,
+            update_extension_contract,
         } => cmd::theme::run(
             cmd::theme::Overrides {
                 theme,
                 templates,
                 readme,
+                update_extension_contract,
             },
             format,
         ),
