@@ -216,8 +216,10 @@ fn json_mode_reports_numbers() {
     assert_eq!(value["warnings"], serde_json::json!(0));
 }
 
-/// 仓库真实内容也要能过（等价性基线：65 个键、57 个引用、0 warn）。
-/// T08 新增 breadcrumbs 键并立即被 partials/breadcrumbs.html 引用，两个数同步 +1。
+/// 仓库真实内容也要能过（等价性基线：52 个键、60 个引用、0 warn）。
+/// 计数随 T-15（新增 `authors_index`／`authors_summary`／`authors_empty`）与
+/// T-16（删除 `alert_*` 五键）变动；改词典或模板引用时两个数必须同步手改——
+/// 这条断言的意义就是"键集变化必须被显式看见"。
 #[test]
 fn repository_corpus_passes() {
     // 集成测试的 cwd 是 package 目录（tools/sepctl），仓库根要往上两级。
@@ -236,7 +238,7 @@ fn repository_corpus_passes() {
     );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim_end(),
-        "i18n 校验通过：51 个核心键 + 10 个预设键，模板引用 59 个"
+        "i18n 校验通过：52 个核心键 + 10 个预设键，模板引用 60 个"
     );
 }
 
