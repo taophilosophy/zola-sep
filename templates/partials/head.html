@@ -6,10 +6,11 @@
 {% endif %}
 {% if site_license_url %}<link rel="license" href="{{ site_license_url }}">
 {% endif %}
-{# 抓取策略：`[extra].noindex` 与构建器写入的 `[extra].stub`（仅标题、尚无正文的占位词条）
-   一律 noindex, follow——薄内容页不该进索引，但保留链接传递。404 由自身模板输出。
-   其余页面显式输出 index, follow（与 noindex 同处一源，避免依赖默认行为）。 #}
-{% if fm.noindex or fm.stub %}<meta name="robots" content="noindex, follow">{% else %}<meta name="robots" content="index, follow">{% endif %}
+{# 抓取策略：`[extra].noindex`、构建器写入的 `[extra].stub`（仅标题、尚无正文的占位词条）
+   与 hidden（原生 `hidden = true` 或旧写法 `[extra].hidden`，见 base.html 的 is_hidden）
+   一律 noindex, follow——不进索引但保留链接传递；Pagefind 也认这条 meta（实测跳过整页）。
+   其余页面显式输出 index, follow（与 noindex 同处一源，避免依赖默认行为）。404 由自身模板输出。 #}
+{% if fm.noindex or fm.stub or is_hidden %}<meta name="robots" content="noindex, follow">{% else %}<meta name="robots" content="index, follow">{% endif %}
 {% set trs = [] %}
 {% if page is defined and page.translations is defined %}{% set trs = page.translations %}{% elif section is defined and section.translations is defined %}{% set trs = section.translations %}{% endif %}
 {# 自引用 hreflang：只输出「其它语言」的 alternate 不构成完整的 hreflang 声明

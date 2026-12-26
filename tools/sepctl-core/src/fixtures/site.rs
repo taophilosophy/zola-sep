@@ -505,6 +505,171 @@ let y = 2;
 ```
 ";
 
+// ── F19：配置 fail-fast（T-14：未知 preset／非法 outline／csp_extra 含引号） ──
+
+/// 合法基线：三个阶段各自覆盖 `zola.toml`，每次只写错一个键。
+pub const F19_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Config Failfast Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+/// 未知 preset → base.html throw。
+pub const F19_ZOLA_PRESET: &str = "\
+base_url = \"https://example.com/\"
+title = \"Config Failfast Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+preset = \"bogus\"
+";
+
+/// 非法 outline（字符串且不是 "deep"）→ base.html throw。
+pub const F19_ZOLA_OUTLINE: &str = "\
+base_url = \"https://example.com/\"
+title = \"Config Failfast Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+outline = \"wide\"
+";
+
+/// csp_extra 含双引号（TOML 转义后值里有 `"`）→ base.html throw。
+pub const F19_ZOLA_CSP: &str = "\
+base_url = \"https://example.com/\"
+title = \"Config Failfast Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+csp_extra = \"script-src 'self' \\\"https://example.com\\\"\"
+";
+
+pub const F19_PAGE: &str = "+++\ntitle = \"Page\"\n+++\n## 小节\n\n正文。\n";
+
+// ── F20：backlinks 与 reading_time（T-11／T-12） ─────────────────────────────
+
+/// 预设 sep-cn：backlinks／reading_time 取 "auto" → 开启（theme.toml 默认）。
+pub const F20_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Backlinks Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+preset = \"sep-cn\"
+";
+
+/// 显式关闭两个开关。
+pub const F20_ZOLA_OFF: &str = "\
+base_url = \"https://example.com/\"
+title = \"Backlinks Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+preset = \"sep-cn\"
+backlinks = false
+reading_time = false
+";
+
+/// 打开 backlinks 并把上限压到 1（beta 有 alpha／gamma 两个引用 → 截断并提示）。
+pub const F20_ZOLA_LIMIT: &str = "\
+base_url = \"https://example.com/\"
+title = \"Backlinks Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+preset = \"sep-cn\"
+backlinks = true
+backlinks_limit = 1
+reading_time = false
+";
+
+pub const F20_ALPHA: &str = "\
++++
+title = \"Alpha Page\"
++++
+参见 [Beta 页](@/beta.md)。
+";
+
+pub const F20_GAMMA: &str = "\
++++
+title = \"Gamma Page\"
++++
+参见 [Beta 页](@/beta.md)。
+";
+
+pub const F20_BETA: &str = "\
++++
+title = \"Beta Page\"
++++
+贝塔正文。
+";
+
+// ── F21：hidden 双读与 noindex（T-10） ───────────────────────────────────────
+
+pub const F21_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Hidden Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+generate_sitemap = true
+";
+
+pub const F21_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
+
+pub const F21_NORMAL: &str = "+++\ntitle = \"Normal Entry\"\n+++\n正文。\n";
+
+/// 原生 hidden（Zola 0.23 起）：渲染但不进 section 列表／sitemap／search。
+pub const F21_NATIVE_HIDDEN: &str = "\
++++
+title = \"Native Hidden\"
+hidden = true
++++
+正文。
+";
+
+/// 旧写法 [extra].hidden：模板双读，行为与原生 hidden 对齐。
+pub const F21_EXTRA_HIDDEN: &str = "\
++++
+title = \"Extra Hidden\"
+[extra]
+hidden = true
++++
+正文。
+";
+
+/// noindex：可访问、仍在 section 列表，但不进 sitemap 与 search。
+pub const F21_NOINDEX: &str = "\
++++
+title = \"Noindex Entry\"
+[extra]
+noindex = true
++++
+正文。
+";
+
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。

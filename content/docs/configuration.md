@@ -113,13 +113,26 @@ labels = { zh = "仓库", en = "Repo" }
 [参考手册](@/docs/reference.md) 的配置表同步列出）；常用键：`preset`、`nav_mode`、`toc_per_doc`、
 `outline`、`sidebar`、`aside`、`site_title`、`breadcrumbs`、`catalog_switch`、`footer_meta`、
 `edit_link`、`last_updated`、`og_image`、`sidebar_source`、`math`、`lightbox`、`copy_code`、
-`integrity`、`pagefind`、`csp`、`allowed_schemes`、`search_result_limit`、`search_max_pages`、
-`csp_extra`、`i18n.<lang>`。
+`integrity`、`pagefind`、`backlinks`、`backlinks_limit`、`reading_time`、`csp`、
+`allowed_schemes`、`search_result_limit`、`search_max_pages`、`csp_extra`、`i18n.<lang>`。
 逐页/逐分区覆盖用页面 front matter `[extra]`（如 `sidebar = false`、`outline = [2, 4]`、
 `math = false`、`edit_link = false`），优先级：页面 → 父分区 → `[extra.sep]` → 内置默认。
 
 完整说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界、工具链与开发命令等）
 在[参考手册](@/docs/reference.md)。
+
+## 3.2 变更（行为差异）
+
+迁移步骤见 `MIGRATION-3.2.md`；影响配置与产物的三处：
+
+- **配置 fail-fast**：未知 `preset`、非法 `outline`（不是 `false`／数字／`[min,max]`／
+  `"deep"`）、`csp_extra` 含双引号或换行会让构建直接失败并点名键名，不再静默回退。
+- **`hidden` 双读与索引**：原生 `hidden = true` 与旧写法 `[extra].hidden = true` 等价，
+  都不进分区列表／侧栏／sitemap；隐藏页与 `noindex`／`stub` 页统一 `noindex, follow`
+  且不送 Pagefind（无 `data-pagefind-body`）。`[extra].hidden` 保留到 4.0。
+- **两个新块的默认值**：`backlinks` 与 `reading_time` 默认 `"auto"`——`preset = "sep-cn"`
+  的站点默认开启（标题下阅读时长、文末「被以下条目引用」），通用站点默认关闭；显式
+  `false`／`true` 覆盖。
 
 ## 3.1 变更（行为差异）
 

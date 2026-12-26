@@ -1175,3 +1175,36 @@ html[lang="en"] .sep-search input[type="search"] {
 .z-l-6 {
   color: var(--sep-code-comment);
 }
+
+/* 被引用区块与阅读时长（specs/086 T-11／T-12）。 */
+.sep-entry-reading {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  color: var(--sep-text-muted);
+}
+
+.sep-backlinks {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--sep-hairline);
+}
+
+.sep-backlinks-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.sep-backlinks-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.sep-backlinks-list li {
+  margin: 0.25rem 0;
+}
+
+.sep-backlinks-more {
+  margin: 0.5rem 0 0;
+  font-size: 0.86rem;
+  color: var(--sep-text-muted);
+}

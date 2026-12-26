@@ -89,6 +89,10 @@ lightbox = true
 copy_code = true
 integrity = true
 pagefind = true
+# "auto" = 跟随预设（演示站 preset = "sep-cn"，故开启）；显式 false/true 覆盖
+backlinks = "auto"
+backlinks_limit = 50
+reading_time = "auto"
 
 # 安全：演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
 csp = true

@@ -20,6 +20,13 @@
   {# 译文首页的相对路径带语言后缀（_index.en.md），不能只认 _index.md。 #}
   {%- if section.relative_path == "_index.md" or section.relative_path is starting_with(pat="_index.") %}{% set is_home = true %}{% endif -%}
 {%- endif -%}
+{#- 原生 hidden 双读（specs/086 T-10）：Zola 0.23 的 `hidden` 是原生 front matter，
+   旧写法 `[extra].hidden` 保留到 4.0；两者在模板里归一成 is_hidden，
+   由 head（noindex）、page/section（不送 Pagefind）与 sitemap 共同消费。 -#}
+{%- set is_hidden = false -%}
+{%- if page is defined and page.hidden %}{%- set is_hidden = true -%}{%- endif -%}
+{%- if section is defined and section.hidden %}{%- set is_hidden = true -%}{%- endif -%}
+{%- if fm.hidden %}{%- set is_hidden = true -%}{%- endif -%}
 {%- set sep_cfg = config.extra.sep | default(value={}) -%}
 {# 模板侧默认值：**全部**来自 partials/sep-defaults.html 的单点（ARCH §6.2.1）。
    为什么在这里捕获：Tera 的 include 是单向的，被包含模板里 set 的变量带不出来，
@@ -43,6 +50,19 @@
 {# 预设：页面模板按同一规则计算一次；这里在 base 顶层也捕获，供预设词典层使用。 #}
 {%- set preset_default %}{{<sep.default key="preset" />}}{% endset -%}
 {%- set preset = sep_cfg.preset | default(value=preset_default) -%}
+{# 配置 fail-fast（specs/086 T-14）：写错值不再静默回退——未知 preset、非法 outline、
+   csp_extra 含双引号或换行，一律 throw（构建失败并给出键名）。 #}
+{%- if preset != "" and preset != "sep-cn" -%}
+  {{ throw(message="[extra.sep] unknown preset: " ~ preset) }}
+{%- endif -%}
+{%- set csp_extra_val = sep_cfg.csp_extra | default(value="") -%}
+{%- if csp_extra_val is string and (csp_extra_val is containing(pat='"') or csp_extra_val is containing(pat="\n") or csp_extra_val is containing(pat="\r")) -%}
+  {{ throw(message="[extra.sep] csp_extra must not contain double quotes or line breaks") }}
+{%- endif -%}
+{#- 配置层 outline 在任何页面（含首页／无大纲页）都校验，避免写错值被静默跳过。 -#}
+{%- if sep_cfg.outline is defined and not (sep_cfg.outline is array or sep_cfg.outline == "deep" or sep_cfg.outline == false or sep_cfg.outline is number) -%}
+  {{ throw(message="[extra.sep] invalid outline (expect false | number | [min,max] | \"deep\")") }}
+{%- endif -%}
 {# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。
    math / lightbox / copy_code 走 components/setting.html 的同一套顺序。 #}
 {%- set fm_parent = {} -%}
@@ -91,6 +111,9 @@
   {%- if sep_cfg.outline is defined %}{% set outline = sep_cfg.outline %}{% endif -%}
   {%- if fm_parent.outline is defined %}{% set outline = fm_parent.outline %}{% endif -%}
   {%- if fm.outline is defined %}{% set outline = fm.outline %}{% endif -%}
+  {%- if not (outline is array or outline == "deep" or outline == false or outline is number) -%}
+    {{ throw(message="[extra.sep] invalid outline (expect false | number | [min,max] | \"deep\")") }}
+  {%- endif -%}
   {%- if outline is array and outline | length > 0 -%}
     {%- set outline_min = outline[0] -%}
     {%- set outline_max = outline[0] -%}

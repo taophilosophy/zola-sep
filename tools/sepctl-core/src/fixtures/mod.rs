@@ -82,6 +82,8 @@ pub enum Assert {
     SiteRejects(&'static str),
     /// 二选一：构建失败，**或** `public/` 干净。对齐 bash 的 `if build_ok` 分支。
     BuildFailsOrTreeClean(&'static str),
+    /// 构建必须失败，且 stderr 含指定子串（配置 fail-fast 的负向夹具，T-14）。
+    BuildFailsWith(&'static str),
 }
 
 /// 带编号的断言（编号写进结构体，失败信息里带上它，便于对着用例表定位）。
@@ -880,6 +882,224 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F19：配置 fail-fast（T-14）。三个阶段各写错一个键，构建必须失败且 stderr 点名。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F19",
+        name: "config-failfast",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F19_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F19_PAGE),
+        ],
+        phases: &[
+            phase!(
+                &[text("zola.toml", site::F19_ZOLA_PRESET)],
+                true,
+                [a(
+                    "F19-①",
+                    Assert::BuildFailsWith("unknown preset")
+                )]
+            ),
+            phase!(
+                &[text("zola.toml", site::F19_ZOLA_OUTLINE)],
+                true,
+                [a(
+                    "F19-②",
+                    Assert::BuildFailsWith("invalid outline")
+                )]
+            ),
+            phase!(
+                &[text("zola.toml", site::F19_ZOLA_CSP)],
+                true,
+                [a("F19-③", Assert::BuildFailsWith("csp_extra"))]
+            ),
+        ],
+    },
+    // F20：backlinks 与 reading_time（T-11／T-12）。预设 sep-cn 下 auto 开启；
+    // 显式 false 关闭；backlinks_limit 截断并提示「其余 N 条略」。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F20",
+        name: "backlinks-reading",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F20_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/alpha.md", site::F20_ALPHA),
+            text("content/gamma.md", site::F20_GAMMA),
+            text("content/beta.md", site::F20_BETA),
+        ],
+        phases: &[
+            phase!(
+                &[],
+                true,
+                [
+                    a(
+                        "F20-①",
+                        Assert::Contains("public/beta/index.html", "class=\"sep-backlinks\"")
+                    ),
+                    a(
+                        "F20-②",
+                        Assert::Contains("public/beta/index.html", ">Alpha Page</a>")
+                    ),
+                    a(
+                        "F20-③",
+                        Assert::Contains("public/beta/index.html", ">Gamma Page</a>")
+                    ),
+                    a(
+                        "F20-④",
+                        Assert::NotContains("public/beta/index.html", "sep-backlinks-more")
+                    ),
+                    a(
+                        "F20-⑤",
+                        Assert::Contains("public/beta/index.html", "sep-entry-reading\">约 ")
+                    ),
+                    a(
+                        "F20-⑥",
+                        Assert::NotContains("public/alpha/index.html", "class=\"sep-backlinks\"")
+                    ),
+                ]
+            ),
+            phase!(
+                &[text("zola.toml", site::F20_ZOLA_OFF)],
+                true,
+                [
+                    a(
+                        "F20-⑦",
+                        Assert::NotContains("public/beta/index.html", "class=\"sep-backlinks\"")
+                    ),
+                    a(
+                        "F20-⑧",
+                        Assert::NotContains("public/beta/index.html", "sep-entry-reading")
+                    ),
+                ]
+            ),
+            phase!(
+                &[text("zola.toml", site::F20_ZOLA_LIMIT)],
+                true,
+                [
+                    a(
+                        "F20-⑨",
+                        Assert::Contains("public/beta/index.html", "其余 1 条略")
+                    ),
+                    a(
+                        "F20-⑩",
+                        Assert::Contains("public/beta/index.html", ">Alpha Page</a>")
+                    ),
+                    // 翻页器（doc-footer）也会出现 Gamma Page 的链接，所以判定串带上
+                    // 被引用列表的 `<li>` 结构，只看「被引用」区块有没有被截掉。
+                    a(
+                        "F20-⑪",
+                        Assert::NotContains(
+                            "public/beta/index.html",
+                            "<li><a href=\"https://example.com/gamma/\">Gamma Page</a></li>"
+                        )
+                    ),
+                ]
+            ),
+        ],
+    },
+    // F21：hidden 双读与 noindex（T-10）。三类页在 section 列表／sitemap／search 的差异。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F21",
+        name: "hidden-noindex",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F21_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/sec/_index.md", site::F21_SECTION),
+            text("content/sec/normal.md", site::F21_NORMAL),
+            text("content/sec/native-hidden.md", site::F21_NATIVE_HIDDEN),
+            text("content/sec/extra-hidden.md", site::F21_EXTRA_HIDDEN),
+            text("content/sec/noindex.md", site::F21_NOINDEX),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F21-①",
+                    Assert::FileExists("public/sec/native-hidden/index.html")
+                ),
+                a(
+                    "F21-②",
+                    Assert::FileExists("public/sec/extra-hidden/index.html")
+                ),
+                a(
+                    "F21-③",
+                    Assert::Contains("public/sec/index.html", "Normal Entry")
+                ),
+                a(
+                    "F21-④",
+                    Assert::NotContains("public/sec/index.html", "Native Hidden")
+                ),
+                a(
+                    "F21-⑤",
+                    Assert::NotContains("public/sec/index.html", "Extra Hidden")
+                ),
+                a(
+                    "F21-⑥",
+                    Assert::Contains("public/sec/index.html", "Noindex Entry")
+                ),
+                a(
+                    "F21-⑦",
+                    Assert::Contains("public/sitemap.xml", "https://example.com/sec/normal/")
+                ),
+                a(
+                    "F21-⑧",
+                    Assert::NotContains("public/sitemap.xml", "https://example.com/sec/native-hidden/")
+                ),
+                a(
+                    "F21-⑨",
+                    Assert::NotContains("public/sitemap.xml", "https://example.com/sec/extra-hidden/")
+                ),
+                a(
+                    "F21-⑩",
+                    Assert::NotContains("public/sitemap.xml", "https://example.com/sec/noindex/")
+                ),
+                a(
+                    "F21-⑪",
+                    Assert::Contains("public/sec/normal/index.html", "data-pagefind-body")
+                ),
+                a(
+                    "F21-⑫",
+                    Assert::NotContains("public/sec/native-hidden/index.html", "data-pagefind-body")
+                ),
+                a(
+                    "F21-⑬",
+                    Assert::NotContains("public/sec/extra-hidden/index.html", "data-pagefind-body")
+                ),
+                a(
+                    "F21-⑭",
+                    Assert::NotContains("public/sec/noindex/index.html", "data-pagefind-body")
+                ),
+                a(
+                    "F21-⑮",
+                    Assert::Contains(
+                        "public/sec/native-hidden/index.html",
+                        "name=\"robots\" content=\"noindex, follow\""
+                    )
+                ),
+                a(
+                    "F21-⑯",
+                    Assert::Contains(
+                        "public/sec/extra-hidden/index.html",
+                        "name=\"robots\" content=\"noindex, follow\""
+                    )
+                ),
+                a(
+                    "F21-⑰",
+                    Assert::Contains(
+                        "public/sec/normal/index.html",
+                        "name=\"robots\" content=\"index, follow\""
+                    )
+                ),
+            ]
+        )],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -965,17 +1185,30 @@ pub fn apply_phase(site: &Path, phase: &Phase) -> Result<(), crate::Error> {
     write_all(site, phase.writes)
 }
 
-/// 评估一个阶段的断言。
+/// 评估一个阶段的断言（不带构建输出）。
 ///
-/// `build_failed` 由调用方传入：只有 `Assert::BuildFailsOrTreeClean` 会用到它。
+/// `build_failed` 由调用方传入：只有 `Assert::BuildFailsOrTreeClean` 与
+/// `Assert::BuildFailsWith` 会用到它；后者需要 stderr，请用 [`evaluate_with_output`]。
 #[must_use]
 pub fn evaluate(site: &Path, phase: &Phase, build_failed: bool) -> PhaseOutcome {
+    evaluate_with_output(site, phase, build_failed, "")
+}
+
+/// 评估一个阶段的断言，并带上构建失败时的 stderr（供 `Assert::BuildFailsWith` 核对消息）。
+#[must_use]
+pub fn evaluate_with_output(
+    site: &Path,
+    phase: &Phase,
+    build_failed: bool,
+    build_stderr: &str,
+) -> PhaseOutcome {
     let mut outcome = PhaseOutcome {
         build_failed,
         findings: Vec::new(),
     };
     for assertion in phase.assertions {
-        if let Some(message) = check_assertion(site, assertion, build_failed) {
+        if let Some(message) = check_assertion_with_output(site, assertion, build_failed, build_stderr)
+        {
             outcome.findings.push(Finding::error(
                 format!("fixtures/{}", assertion.code),
                 format!("{}：{message}", assertion.code),
@@ -985,9 +1218,20 @@ pub fn evaluate(site: &Path, phase: &Phase, build_failed: bool) -> PhaseOutcome 
     outcome
 }
 
-/// 单条断言的判定；通过返回 `None`，失败返回人读原因。
+/// 单条断言的判定（不带构建输出）；通过返回 `None`，失败返回人读原因。
 #[must_use]
 pub fn check_assertion(site: &Path, assertion: &Assertion, build_failed: bool) -> Option<String> {
+    check_assertion_with_output(site, assertion, build_failed, "")
+}
+
+/// 单条断言的判定，带构建 stderr；通过返回 `None`，失败返回人读原因。
+#[must_use]
+pub fn check_assertion_with_output(
+    site: &Path,
+    assertion: &Assertion,
+    build_failed: bool,
+    build_stderr: &str,
+) -> Option<String> {
     match assertion.check {
         Assert::FileExists(rel) => {
             let path = site.join(rel);
@@ -1036,6 +1280,18 @@ pub fn check_assertion(site: &Path, assertion: &Assertion, build_failed: bool) -
             }
             tree_hit(&site.join("public"), needle)
                 .map(|hit| format!("构建未失败，且产物里出现了 {needle:?}：{hit}"))
+        }
+        Assert::BuildFailsWith(needle) => {
+            if !build_failed {
+                Some(format!("构建应当失败（期望 stderr 含 {needle:?}），实际成功"))
+            } else if build_stderr.contains(needle) {
+                None
+            } else {
+                Some(format!(
+                    "构建失败但 stderr 不含 {needle:?}（stderr 末尾：{}）",
+                    build_stderr.lines().rev().take(3).collect::<Vec<_>>().join(" / ")
+                ))
+            }
         }
     }
 }
@@ -1161,15 +1417,19 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// 16 个 case 照样全绿，等于这两个默认值没有门禁。
 /// 3.1 补遗再加 **F16「sitemap 过滤」**（+1 case / +6 断言 / +1 build）：noindex/
 /// stub 页面必须从 sitemap 排除，同时仍渲染并带 `noindex, follow`。
-pub const FIXTURES_CASE_COUNT: usize = 20;
+/// 086 任务（W1/W2）加 **F17「head 元数据」**（11 断言）与 **F18「代码块属性」**（3 断言）；
+/// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
+/// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
+/// （17 断言 / 1 build）。
+pub const FIXTURES_CASE_COUNT: usize = 23;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 73;
+pub const FIXTURES_ASSERTION_COUNT: usize = 104;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 20;
+pub const TOTAL_BUILD_COUNT: usize = 27;
 
 #[cfg(test)]
 mod tests {

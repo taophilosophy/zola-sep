@@ -1,0 +1,30 @@
+{# 被引用列表（specs/086 T-11）：`page.backlinks` 由 Zola 0.23 计算（{permalink, title?}，
+   按 permalink 排序）；空数组不输出。取值 true／false／"auto"（默认 auto：跟随预设，
+   sep-cn 开、通用站关）；最多列 backlinks_limit 条（默认 50），超出给「其余 N 条略」。
+   Tera 2 没有 slice 过滤器，截断用 loop.index 与 int 过滤器的 backlinks_limit 比较。 #}
+{% set backlinks_default %}{{<sep.default key="backlinks" />}}{% endset %}
+{% set backlinks_limit_default %}{{<sep.default key="backlinks_limit" />}}{% endset %}
+{% set backlinks_raw = sep_cfg.backlinks | default(value=(backlinks_default | trim)) %}
+{% set backlinks_s %}{{ backlinks_raw }}{% endset %}
+{% set backlinks_s = backlinks_s | trim %}
+{% set backlinks_on = backlinks_s == "true" %}
+{% if backlinks_s == "auto" %}{% set backlinks_on = (preset == "sep-cn") %}{% endif %}
+{% set backlinks_limit = sep_cfg.backlinks_limit | default(value=(backlinks_limit_default | trim)) | int %}
+{% if backlinks_on and page is defined and page.backlinks is defined and page.backlinks | length > 0 %}
+<section class="sep-backlinks" aria-labelledby="sep-backlinks-title">
+  <h2 class="sep-backlinks-title" id="sep-backlinks-title">{{ i18n.backlinks }}</h2>
+  <ul class="sep-backlinks-list">
+    {% for b in page.backlinks %}
+    {% if loop.index <= backlinks_limit %}
+    <li><a href="{{ <sep.href href={b.permalink} /> }}">{% if b.title %}{{ b.title }}{% else %}{{ b.permalink }}{% endif %}</a></li>
+    {% endif %}
+    {% endfor %}
+  </ul>
+  {% set backlinks_total = page.backlinks | length %}
+  {% if backlinks_total > backlinks_limit %}
+  {% set backlinks_rest = backlinks_total - backlinks_limit %}
+  {% set backlinks_rest_s %}{{ backlinks_rest }}{% endset %}
+  <p class="sep-backlinks-more">{{ i18n.backlinks_more | replace(from="$NUMBER", to=backlinks_rest_s) }}</p>
+  {% endif %}
+</section>
+{% endif %}

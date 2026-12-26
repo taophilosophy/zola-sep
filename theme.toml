@@ -77,6 +77,15 @@ catalog_switch = true
 # 同上：模板早已读取，此处补声明。
 footer_meta = true
 
+# 「被以下条目引用」区块（Zola 0.23 的 page.backlinks；空则不输出）。
+# 取值 true／false／"auto"；"auto"（默认）跟随预设：sep-cn 开、通用站关。
+backlinks = "auto"
+# 「被以下条目引用」最多列几条；超出部分只给「其余 N 条略」。
+backlinks_limit = 50
+# 阅读时长（Zola 的 page.reading_time，按语言语速算）。
+# 取值 true／false／"auto"；"auto"（默认）跟随预设：sep-cn 开、通用站关。
+reading_time = "auto"
+
 # 界面文案覆盖 ----------------------------------------------------------------
 # [extra.sep.i18n.<lang>] 是词典之上的最高优先层，用户不必新建 i18n/ 文件
 # 也能在 zola.toml 里改文案；键必须是 static/sep-i18n/*.toml 的已知键。

@@ -126,15 +126,19 @@ pub fn run_suite(
                 eprintln!("error: {error}");
                 return error.exit_code();
             }
-            let tolerable = phase
-                .assertions
-                .iter()
-                .any(|assertion| matches!(assertion.check, Assert::BuildFailsOrTreeClean(_)));
+            let tolerable = phase.assertions.iter().any(|assertion| {
+                matches!(
+                    assertion.check,
+                    Assert::BuildFailsOrTreeClean(_) | Assert::BuildFailsWith(_)
+                )
+            });
             let mut build_failed = false;
+            let mut build_stderr = String::new();
             if phase.build {
                 match proc::run_with_timeout(&site, &zola, &["build".to_string()], BUILD_TIMEOUT) {
                     Ok(output) if !output.success() => {
                         build_failed = true;
+                        build_stderr = output.stderr.clone();
                         if !tolerable {
                             findings.push(Finding::error(
                                 format!("fixtures/{}-build", case.id),
@@ -156,7 +160,9 @@ pub fn run_suite(
                     }
                 }
             }
-            findings.extend(fixtures::evaluate(&site, phase, build_failed).findings);
+            findings.extend(
+                fixtures::evaluate_with_output(&site, phase, build_failed, &build_stderr).findings,
+            );
         }
         outcomes.push(CaseOutcome {
             id: case.id,
@@ -224,8 +230,8 @@ fn suite_name(suite: Suite) -> &'static str {
 
 const _: () = {
     // 编译期提醒：期望值与 core 必须同源，改一处忘另一处会在这里红。
-    assert!(fixtures::FIXTURES_CASE_COUNT == 20);
-    assert!(fixtures::FIXTURES_ASSERTION_COUNT == 73);
+    assert!(fixtures::FIXTURES_CASE_COUNT == 23);
+    assert!(fixtures::FIXTURES_ASSERTION_COUNT == 104);
     assert!(fixtures::JSONLD_ASSERTION_COUNT == 4);
     assert!(EXIT_SKIPPED == 3 && EXIT_INTERNAL == 4);
 };

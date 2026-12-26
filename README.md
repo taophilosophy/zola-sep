@@ -122,6 +122,9 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].breadcrumbs` | 布尔 | `true` | 面包屑 |
 | `[extra.sep].catalog_switch` | 布尔 | `true` | 有第二套目录时显示原版/分类切换 |
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚 GitHub/反馈/许可信息 |
+| `[extra.sep].backlinks` | 布尔/字符串 | `"auto"` | 「被以下条目引用」区块（`page.backlinks`，空则不输出）；`"auto"` 跟随预设（sep-cn 开） |
+| `[extra.sep].backlinks_limit` | 整数 | `50` | 被引用列表最多列几条；超出给「其余 N 条略」 |
+| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 阅读时长（`page.reading_time`）；`"auto"` 跟随预设（sep-cn 开） |
 | `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别；`false` 关闭 |
 | `[extra.sep].sidebar` | 布尔 | `true` | 左栏目录 |
 | `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏大纲；`"left"` 放左侧 |
@@ -147,7 +150,7 @@ labels = { zh = "首页", en = "Home" }
 - [快速开始](content/docs/quickstart.md)、[配置参考](content/docs/configuration.md)、
   [部署](content/docs/deployment.md)、[GitBook 布局](content/docs/gitbook.md)、
   [参考手册](content/docs/reference.md)
-- [迁移与兼容](MIGRATION-3.0.md)、[兼容矩阵](COMPATIBILITY.md)
+- [迁移与兼容](MIGRATION-3.2.md)（[3.0 迁移](MIGRATION-3.0.md)）、[兼容矩阵](COMPATIBILITY.md)
 - 契约：[内容钩子](contracts/hooks.md)、[主题选项与默认值](theme.toml)
 - 安全：[SECURITY.md](SECURITY.md)、[标准基线](content/docs/standards.md)
 

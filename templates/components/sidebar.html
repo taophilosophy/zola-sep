@@ -19,7 +19,7 @@
   {%- for sub in s.subsections -%}
     {%- set child = get_section(path=sub, lang=lang, allow_missing=true) -%}
     {%- if not (child is map) -%}{%- set child = get_section(path=sub, lang=config.default_language) -%}{%- endif -%}
-    {%- if not child.extra?.hidden -%}
+    {%- if not (child.hidden or child.extra?.hidden) -%}
       {%- set there = "/" ~ (child.path | trim_start(pat="/") | trim_end(pat="/")) -%}
       {%- set is_ancestor = there != "/" and here is starting_with(pat=there ~ "/") -%}
       {%- set is_current = here == there -%}
@@ -42,7 +42,7 @@
     {%- endif -%}
   {%- endfor -%}
   {%- for p in s.pages -%}
-    {%- if not p.extra?.hidden -%}
+    {%- if not (p.hidden or p.extra?.hidden) -%}
       {%- set there = "/" ~ (p.path | trim_start(pat="/") | trim_end(pat="/")) -%}
       <li class="sep-nav-page{% if here == there %} is-active{% endif %}"><a href="{{ <sep.href href={p.permalink} /> }}"{% if here == there %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
     {%- endif -%}

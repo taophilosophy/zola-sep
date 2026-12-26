@@ -1,0 +1,79 @@
+# MIGRATION 3.2：从 3.0.x／3.1.x 升级
+
+| 项 | 值 |
+| --- | --- |
+| 目标版本 | 3.2.0 |
+| 日期 | 2026-12-26 |
+| 适用 | 使用 3.0.x–3.1.x 的站点与 CI |
+
+3.2.0 是**语义对齐 + 严格校验**：模板补齐 Zola 0.23 已提供但主题未消费的原生字段
+（`hidden`、`page.backlinks`、`page.reading_time`），并把写错的 `[extra.sep]` 配置从
+「静默回退」改为「构建失败」。
+
+## 1. 破坏性变更
+
+### 1.1 配置 fail-fast：写错即构建失败（specs/086 T-14）
+
+以下三种配置错误此前会被静默忽略或回退默认值，3.2 起 `base.html` 顶层直接 `throw`，
+`zola build` 非零退出并在 stderr 给出键名：
+
+| 配置 | 3.1 及以前 | 3.2 起 |
+| --- | --- | --- |
+| `[extra.sep].preset` 不是 `""` 或 `"sep-cn"` | 静默当作未启用预设 | 构建失败：`[extra.sep] unknown preset: <值>` |
+| `[extra.sep].outline`／页面 `[extra].outline` 不是 `false`／数字／`[min, max]`／`"deep"` | 回退 `[2, 3]` | 构建失败：`[extra.sep] invalid outline (expect false \| number \| [min,max] \| "deep")` |
+| `csp_extra` 含双引号、换行或回车 | 可能破坏 meta 属性／CSP | 构建失败：`[extra.sep] csp_extra must not contain double quotes or line breaks` |
+
+**不设逃生阀**（裁定：立即 throw）。修复方式：
+
+```toml
+[extra.sep]
+preset = "sep-cn"        # 或删掉该键（默认 ""）
+outline = [2, 3]         # 或 false / 2 / "deep"
+csp_extra = ""           # 需要追加指令时只写单引号与空格
+```
+
+### 1.2 `hidden` 双读与索引行为（specs/086 T-10）
+
+- 主题同时识别 Zola 0.23 的原生 `hidden = true`（页面／分区 front matter）与旧写法
+  `[extra].hidden = true`，两者归一为「隐藏」：不出现在分区列表与侧栏目录、不进
+  sitemap（原生 hidden 由 Zola 排除，`[extra].hidden` 由主题 `sitemap.xml` 排除）。
+- **旧写法 `[extra].hidden` 保留到 4.0**，4.0 移除；新内容与构建器一律写原生
+  `hidden = true`。
+- 隐藏页与 `[extra].noindex = true`／`[extra].stub = true` 的页面现在统一输出
+  `<meta name="robots" content="noindex, follow">`，且不再带 `data-pagefind-body`
+  （改为 `data-pagefind-ignore`）。Pagefind 会跳过 noindex 页面（实测），因此这些页面
+  从此**不进搜索索引**；3.1 及以前它们仍会被 Pagefind 收录。
+- `noindex`／`stub` 页仍出现在分区列表与侧栏目录（可访问、可导航，只是不索引）；
+  `hidden` 页不出现在列表与目录（但 URL 仍渲染可达）。
+- 若站点希望某页被搜索收录，请不要给它 `hidden`／`noindex`／`stub`。
+
+### 1.3 默认开启的两个新块（预设站点可见变化）
+
+`[extra.sep].backlinks` 与 `[extra.sep].reading_time` 默认值都是 `"auto"`：通用站点
+关闭，`preset = "sep-cn"` 的站点默认开启。升级到 3.2 后，SEP 预设站点的词条页会在
+标题下出现阅读时长、文末出现「被以下条目引用」区块（有入链时）。不需要时显式写
+`false`：
+
+```toml
+[extra.sep]
+backlinks = false
+reading_time = false
+```
+
+## 2. 新增能力（非破坏）
+
+- **被引用区块**（T-11）：`backlinks`（`true`／`false`／`"auto"`，默认 `"auto"`）与
+  `backlinks_limit`（整数，默认 `50`）；读 Zola 0.23 的 `page.backlinks`，空则不输出，
+  超出上限显示「其余 N 条略」（i18n 键 `backlinks_more`）。
+- **阅读时长**（T-12）：`reading_time`（`true`／`false`／`"auto"`，默认 `"auto"`）；
+  读 `page.reading_time`，文案取 i18n 键 `reading_time`（`$NUMBER` 占位，中文「约 N 分钟」）。
+- 两个开关的 `"auto"` 都表示「跟随预设」：`sep-cn` 开、通用站关；显式 `true`／`false`
+  可覆盖任一预设。
+
+## 3. 升级检查清单
+
+1. 全局搜索 `preset =`、`outline =`、`csp_extra =`，确认没有 3.2 会拒绝的取值。
+2. 把 `[extra].hidden = true` 改为原生 `hidden = true`（旧写法仍可用，4.0 移除）。
+3. 确认隐藏页／noindex 页不再需要被 Pagefind 收录；需要则去掉对应标记。
+4. 预设站点如不需要新块，显式写 `backlinks = false`／`reading_time = false`。
+5. 复跑：`sepctl theme-contract`、`sepctl i18n`、`sepctl fixtures`、`sepctl gates`。

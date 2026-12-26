@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-26，specs/086 T-10～T-14；目标版本 3.2.0）
+
+- **配置 fail-fast（T-14，行为变更）**：`base.html` 顶层对未知 `preset`、非法 `outline`、`csp_extra` 含双引号／换行一律 `throw`（构建失败并点名键名），不再静默回退；迁移见 `MIGRATION-3.2.md` §1.1。
+- **原生 `hidden` 双读（T-10，行为变更）**：`section.html`／`sidebar.html` 过滤 `p.hidden or p.extra?.hidden`；`base.html` 归一 `is_hidden`；隐藏页与 `noindex`／`stub` 页统一 `noindex, follow` 且不送 Pagefind（无 `data-pagefind-body`）；`sitemap.xml` 同时排除 `[extra].hidden`。`[extra].hidden` 保留到 4.0，新写用原生 `hidden = true`。
+- **被引用区块（T-11）**：新增 `[extra.sep].backlinks`（`true`／`false`／`"auto"`，默认 `"auto"`：预设 `sep-cn` 开、通用站关）与 `backlinks_limit`（默认 50）；`partials/backlinks.html` 读 `page.backlinks`，空则不输出，超出显示「其余 N 条略」（i18n 键 `backlinks_more`）。
+- **阅读时长（T-12）**：新增 `[extra.sep].reading_time`（`true`／`false`／`"auto"`，默认 `"auto"`）；`page.html` 标题下输出 `page.reading_time`，文案 `reading_time`（`$NUMBER` 占位）。
+- **测试与文档**：新增 F19（配置 fail-fast，3 阶段／3 断言）／F20（backlinks＋reading_time，3 阶段／11 断言）／F21（hidden 双读与 noindex，17 断言）夹具，夹具总数 23 用例／104 断言／27 次构建；`theme_contract.rs` schema 白名单补三键；README／`docs/configuration.md`／`docs/reference.md` 同步；新增 `MIGRATION-3.2.md`。
+
 ### 变更与加固（2026-12-26，specs/086 T-06～T-09）
 
 - **`zola serve` 不输出 meta CSP**：Zola 热重载注入内联脚本并连 WebSocket，与 `script-src 'self'`／`connect-src 'self'` 冲突；构建产物 CSP 不变（T-06）。

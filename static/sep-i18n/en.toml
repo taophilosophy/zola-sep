@@ -49,3 +49,7 @@ copy_code_label = "Copy code"
 copied_label = "Copied"
 breadcrumbs = "Breadcrumb"
 git_hub = "GitHub"
+
+backlinks = "Referenced by"
+backlinks_more = "and $NUMBER more"
+reading_time = "$NUMBER min read"

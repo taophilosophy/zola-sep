@@ -33,7 +33,8 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
 | 站点身份 | 推荐写在 `zola.toml` 的 `[extra.sep.site]`；兼容根目录 `site.toml`/`sep-site.toml`。提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；缺失时退 `config.title` / `config.description` |
 | 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言 |
-| 抓取与 sitemap | `templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub` 与 `[extra].noindex = true` 的页面；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
+| 抓取与 sitemap | 原生 `hidden = true` 与旧写法 `[extra].hidden = true` 双读（不进分区列表／侧栏／sitemap，`[extra].hidden` 保留到 4.0）；`templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub`、`[extra].noindex`、`[extra].hidden` 的页面；隐藏页与 noindex／stub 页不送 Pagefind（无 `data-pagefind-body`，Pagefind 也认 `noindex` meta）；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
+| 配置 fail-fast | `base.html` 顶层对未知 `preset`、非法 `outline`、`csp_extra` 含双引号／换行直接 `throw`（构建失败并点名键名），不设逃生阀；见 `MIGRATION-3.2.md` |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
 | 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭；围栏写 `copy=false` 时输出 `data-copy="false"`，脚本跳过该块）；语言标签读 `data-lang`、文件名条读 `data-name`（`name=mod.rs`），均需站点开 `[markdown.highlighting] data_attr_position = "pre"` 才挂在 `<pre>` 上 |
@@ -48,6 +49,8 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 正文组件 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图各自取尺寸；`figure` 支持块形式 body 图注 |
 | 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标 |
 | 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
+| 被引用 | 文末「被以下条目引用」区块读 Zola 0.23 的 `page.backlinks`（空则不输出）；`backlinks` 取 `true`／`false`／`"auto"`（默认跟随预设），`backlinks_limit` 默认 50，超出显示「其余 N 条略」 |
+| 阅读时长 | 标题下输出 `page.reading_time`（按语言语速）；`reading_time` 取 `true`／`false`／`"auto"`（默认跟随预设），文案 `reading_time` 用 `$NUMBER` 占位 |
 | 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 自动分索引；结果列表 `aria-live="polite"`，↑↓ 选择、回车打开、Esc 关闭 |
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
 | 原生多语言 | 依赖 Zola `[languages]`；侧栏/导航/搜索按当前语言取内容，缺译文的导航项与分区回退默认语言；`<html dir>` 由 `text_direction()` 输出，RTL 语言开箱可用 |
@@ -295,6 +298,9 @@ labels = { zh = "分类目录" }
 | `[extra.sep].breadcrumbs` | 布尔 | `true` | 面包屑（由 `page.ancestors` 生成）；逐页 `[extra].breadcrumbs = false` 关闭 |
 | `[extra.sep].catalog_switch` | 布尔 | `true` | 侧栏存在第二套目录数据（`toc.catalog.<doc_key>`）时显示"原版/分类"切换按钮 |
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚附加信息（GitHub／问题反馈／许可）；`false` 只留 tagline |
+| `[extra.sep].backlinks` | 布尔/字符串 | `"auto"` | 文末「被以下条目引用」区块（Zola 0.23 的 `page.backlinks`，空则不输出）；`true` 开、`false` 关、`"auto"` 跟随预设（`sep-cn` 开、通用站关） |
+| `[extra.sep].backlinks_limit` | 整数 | `50` | 被引用列表最多列几条；超出部分只显示「其余 N 条略」（i18n 键 `backlinks_more`） |
+| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 标题下阅读时长（`page.reading_time`，按语言语速；i18n 键 `reading_time`，`$NUMBER` 占位）；`"auto"` 跟随预设 |
 | `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别：`false`、数字、`[min, max]` 或 `"deep"`；逐页 `[extra].outline` 优先 |
 | `[extra.sep].sidebar` | 布尔 | `true` | 全站关闭左栏目录；逐页 `[extra].sidebar = false` 关闭单页 |
 | `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏页内大纲；`"left"` 放到正文左侧，`false` 关闭 |
@@ -411,8 +417,11 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 | `last_updated` | `false` | 隐藏更新时间 |
 | `page_class` | 字符串 | 追加到 `<body>` 的类名 |
 | `image` | URL 或 `static/` 路径 | 本页分享卡片图 |
+| `hidden` | `true` | 隐藏页：仍渲染可达，但不进分区列表／侧栏／sitemap，且 `noindex`；旧写法 `[extra].hidden` 等价（保留到 4.0） |
+| `noindex` | `true` | 不进 sitemap 与 Pagefind，`noindex, follow`；仍留在分区列表／侧栏（可访问可导航） |
 
 分区可在 `_index.md` 的 `[extra]` 用 `sidebar = "open"` / `"closed"` 控制该分组在侧栏里的默认展开/折叠。
+原生 `hidden = true` 可写在页面或分区的 front matter（不是 `[extra]`）；分区 hidden 时其子页同样视为隐藏。
 
 ## 正文约定与组件
 
