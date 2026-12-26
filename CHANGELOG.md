@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### 变更与加固（2026-12-26，specs/086 T-06～T-09）
+
+- **`zola serve` 不输出 meta CSP**：Zola 热重载注入内联脚本并连 WebSocket，与 `script-src 'self'`／`connect-src 'self'` 冲突；构建产物 CSP 不变（T-06）。
+- **链接豁免单一事实源**：`sepctl linkcheck` 同时读站点 `zola.toml` 的 `[link_checker]` `skip_prefixes`／`skip_anchor_prefixes`（与 `zola check` 同口径）；精确「页|链接」豁免仍走 `tools/linkcheck-ignore.txt`（T-08）。
+- **Zola 版本断言**：`vendor-pins` 增加 `theme.toml min_version` ↔ workflow／action 中 Zola 版本钉值（`zola@X`、`ZOLA_VERSION`、`zola-version` 默认值）一致性检查（T-09）。
+- **文档**：`docs/reference.md` 补 CSP serve 行为、链接豁免两类来源、命令清单同步。
+
 ### 新增（2026-12-26，specs/086 T-02～T-05）
 
 - **站点图标组与主题色**：`[extra.sep.site]` 新增可选键 `favicon`／`icon_svg`／`apple_touch_icon`／`manifest`／`theme_color`（单值或 `{light,dark}`）；`head-assets.html` 仅在有值时输出对应 `<link>`／`<meta name="theme-color">`，缺省零输出（T-02）。

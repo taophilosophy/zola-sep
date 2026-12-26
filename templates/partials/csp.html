@@ -5,8 +5,11 @@
    MathJax 运行时会用 blob: worker 与 data: 字体，故 worker-src 保留 blob:、font-src 保留 data:；
    同时 MathJax 会写内联样式，style-src 保留 'unsafe-inline'。
    启用 GA 时自动追加 googletagmanager 与 google-analytics 源；GA 由自托管 analytics.js
-   加载，没有内联脚本，因此不需要 'unsafe-inline' 或哈希。 #}
-{%- if sep_cfg.csp -%}
+   加载，没有内联脚本，因此不需要 'unsafe-inline' 或哈希。
+   本地 `zola serve` 不输出：Zola 会注入内联 script（window.LiveReloadOptions）并连 WebSocket
+   （components/site/src/lib.rs），与 script-src 'self'／connect-src 'self' 冲突，热重载会失效；
+   浏览器测试以构建产物为准（sepctl browser --build）。 #}
+{%- if sep_cfg.csp and config.mode != "serve" -%}
 {%- set ga_on = false -%}
 {%- if site is defined -%}
   {%- set analytics = site.analytics | default(value={}) -%}

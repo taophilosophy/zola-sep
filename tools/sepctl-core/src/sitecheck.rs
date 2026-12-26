@@ -250,6 +250,37 @@ pub fn linkcheck(root: &Path, ignore_path: &Path) -> Result<LinkcheckReport, Str
     linkcheck_with_base(root, ignore_path, None)
 }
 
+/// 读站点配置的 `[link_checker]` 跳过表（与 `zola check` 共用同一份配置，单一事实源）：
+/// 返回 `(skip_prefixes, skip_anchor_prefixes)`；配置文件按 `zola.toml` → `config.toml` 解析。
+/// 精确到「页|链接」的豁免仍走 `tools/linkcheck-ignore.txt`（带原因注释）。
+#[must_use]
+pub fn link_checker_skips(config_root: &Path) -> (Vec<String>, Vec<String>) {
+    for name in ["zola.toml", "config.toml"] {
+        let path = config_root.join(name);
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(value) = toml::from_str::<toml::Value>(&text) else {
+            continue;
+        };
+        let Some(lc) = value.get("link_checker") else {
+            continue;
+        };
+        let get = |key: &str| -> Vec<String> {
+            lc.get(key)
+                .and_then(toml::Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        return (get("skip_prefixes"), get("skip_anchor_prefixes"));
+    }
+    (Vec::new(), Vec::new())
+}
+
 /// 带可选 `base_url` 的 linkcheck：站点部署在子路径时，站内根相对链接与同源绝对
 /// 链接必须带 base 路径前缀（否则浏览器会解析到域名根而 404），校验前把前缀剥掉
 /// 再映射到 `public/` 文件系统。
@@ -257,6 +288,18 @@ pub fn linkcheck_with_base(
     root: &Path,
     ignore_path: &Path,
     base_url: Option<&str>,
+) -> Result<LinkcheckReport, String> {
+    linkcheck_full(root, ignore_path, base_url, &[], &[])
+}
+
+/// 完整版 linkcheck：额外应用站点 `[link_checker]` 的 `skip_prefixes`／
+/// `skip_anchor_prefixes`（与 `zola check` 同口径；由 `link_checker_skips` 读出）。
+pub fn linkcheck_full(
+    root: &Path,
+    ignore_path: &Path,
+    base_url: Option<&str>,
+    skip_prefixes: &[String],
+    skip_anchor_prefixes: &[String],
 ) -> Result<LinkcheckReport, String> {
     let (base_host, base_path) = base_parts(base_url);
     let mut ignored: HashSet<(String, String)> = HashSet::new();
@@ -290,6 +333,16 @@ pub fn linkcheck_with_base(
             fs::read_to_string(page).map_err(|e| format!("读取失败 {}: {e}", page.display()))?;
         for link in attr_values(&text, &["href", "src"]) {
             let raw = link.trim().to_string();
+            if skip_prefixes.iter().any(|p| raw.starts_with(p.as_str())) {
+                continue;
+            }
+            if raw.starts_with('#')
+                && skip_anchor_prefixes
+                    .iter()
+                    .any(|p| raw.starts_with(p.as_str()))
+            {
+                continue;
+            }
             if raw.is_empty() || raw.starts_with('#') {
                 if raw.starts_with('#') && raw.len() > 1 {
                     checked += 1;
@@ -940,6 +993,60 @@ mod tests {
                 .iter()
                 .any(|(_, raw, _)| raw.contains("outside.html")),
             "Windows 反斜杠逃逸必须被拦为断链：{:?}",
+            report.broken
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    /// `[link_checker] skip_prefixes` 与 `zola check` 同口径：从 zola.toml 读出并生效，
+    /// 未命中前缀的断链照常报出（T-08）。
+    #[test]
+    fn link_checker_skips_are_read_and_applied() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|delta| delta.as_nanos())
+            .unwrap_or(0);
+        let base = std::env::temp_dir().join(format!(
+            "sepctl-linkcheck-skips-{}-{stamp}",
+            std::process::id()
+        ));
+        let root = base.join("root");
+        fs::create_dir_all(&root).expect("建站点根");
+        fs::write(
+            root.join("zola.toml"),
+            "base_url = \"https://example.com/\"\n[link_checker]\nskip_prefixes = [\"https://dead.example/\"]\n",
+        )
+        .expect("写配置");
+        fs::write(
+            root.join("index.html"),
+            "<a href=\"https://dead.example/x\">x</a><a href=\"/missing/\">m</a>",
+        )
+        .expect("写页面");
+        let (prefixes, anchors) = link_checker_skips(&root);
+        assert_eq!(prefixes, vec!["https://dead.example/".to_string()]);
+        assert!(anchors.is_empty());
+        let report = linkcheck_full(
+            &root,
+            &base.join("ignore.txt"),
+            Some("https://example.com/"),
+            &prefixes,
+            &anchors,
+        )
+        .expect("linkcheck");
+        assert!(
+            report
+                .broken
+                .iter()
+                .all(|(_, raw, _)| !raw.contains("dead.example")),
+            "skip_prefixes 未生效：{:?}",
+            report.broken
+        );
+        assert!(
+            report
+                .broken
+                .iter()
+                .any(|(_, raw, _)| raw.contains("/missing/")),
+            "未命中前缀的断链必须照常报出：{:?}",
             report.broken
         );
         let _ = fs::remove_dir_all(&base);

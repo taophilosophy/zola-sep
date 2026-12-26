@@ -242,7 +242,77 @@ pub fn check(root: &Path) -> Result<PinReport, Error> {
         }
     }
 
+    // ④ Zola 版本钉值必须与 theme.toml 的 min_version 一致（T-09）。
+    check_min_version(root, &paths, &mut report);
+
     Ok(report)
+}
+
+/// `theme.toml` 的 `min_version` ↔ CI 安装的 Zola 版本（T-09）：
+/// 扫 workflow/action 里的 `zola@<X>`（taiki-e install-action）、`ZOLA_VERSION: "<X>"`
+/// 与 `zola-version:` 输入的 `default: "<X>"`，任一与 `min_version` 不一致即 error。
+fn check_min_version(root: &Path, paths: &[PathBuf], report: &mut PinReport) {
+    let Ok(theme_text) = std::fs::read_to_string(root.join("theme.toml")) else {
+        return;
+    };
+    let Some(min) = theme_text.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix("min_version")?.trim();
+        let value = rest.strip_prefix('=')?.trim().trim_matches('"');
+        (!value.is_empty()).then(|| value.to_string())
+    }) else {
+        return;
+    };
+    let zola_at = Regex::new(r"zola@([0-9]+\.[0-9]+\.[0-9]+)").expect("regex");
+    let env_ver = Regex::new(r#"ZOLA_VERSION:\s*"([0-9]+\.[0-9]+\.[0-9]+)""#).expect("regex");
+    let mut seen = 0usize;
+    for path in paths {
+        let label = relative_posix(root, path);
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let mut found: Vec<String> = Vec::new();
+        for caps in zola_at.captures_iter(&text) {
+            found.push(caps[1].to_string());
+        }
+        for caps in env_ver.captures_iter(&text) {
+            found.push(caps[1].to_string());
+        }
+        let lines: Vec<&str> = text.lines().collect();
+        for (index, line) in lines.iter().enumerate() {
+            if line.trim() != "zola-version:" {
+                continue;
+            }
+            for follow in lines.iter().skip(index + 1).take(8) {
+                if let Some(value) = follow.trim().strip_prefix("default:") {
+                    let value = value.trim().trim_matches('"');
+                    if value.contains('.') {
+                        found.push(value.to_string());
+                    }
+                    break;
+                }
+            }
+        }
+        for version in found {
+            seen += 1;
+            if version != min {
+                report.findings.push(
+                    Finding::error(
+                        format!("vendor-pins/zola-version:{label}"),
+                        format!(
+                            "{label} 钉的 Zola 版本 {version} 与 theme.toml min_version {min} 不一致"
+                        ),
+                    )
+                    .at_path(&label),
+                );
+            }
+        }
+    }
+    if seen == 0 {
+        report.findings.push(Finding::error(
+            "vendor-pins/zola-version-missing",
+            "没有在 workflow/action 里找到任何 Zola 版本钉值；min_version 守卫空转".to_string(),
+        ));
+    }
 }
 
 /// 扫一段 workflow/action 文本。

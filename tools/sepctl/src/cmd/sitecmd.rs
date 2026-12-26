@@ -257,7 +257,17 @@ fn run_checks(root: &Path, public: &Path, base_override: Option<&str>) -> Result
     let base_url = base_override
         .map(str::to_string)
         .or_else(|| site_base_url(root));
-    match sepctl_core::sitecheck::linkcheck_with_base(public, &ignore, base_url.as_deref()) {
+    // 站点 `[link_checker]` 的 skip_prefixes／skip_anchor_prefixes 与 zola check 共用
+    // 同一份配置（单一事实源）；精确「页|链接」豁免仍在 tools/linkcheck-ignore.txt。
+    let (skip_prefixes, skip_anchor_prefixes) =
+        sepctl_core::sitecheck::link_checker_skips(root);
+    match sepctl_core::sitecheck::linkcheck_full(
+        public,
+        &ignore,
+        base_url.as_deref(),
+        &skip_prefixes,
+        &skip_anchor_prefixes,
+    ) {
         Ok(report) => {
             println!(
                 "linkcheck: pages={} links={} broken={} ignored={}",

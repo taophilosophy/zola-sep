@@ -391,6 +391,9 @@ ID 格式不合法时整段不输出，未配置时不向 Google 发任何请求
 `https://www.googletagmanager.com` 与 `*.google-analytics.com` / `*.analytics.google.com`；
 GA 由自托管脚本加载，没有内联脚本，因此 CSP 不需要 `'unsafe-inline'` 或内联哈希。
 CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 meta。
+本地 `zola serve`（`config.mode == "serve"`）**不输出** meta CSP：Zola 热重载会注入内联
+`<script>` 并连 WebSocket，与 `script-src 'self'`／`connect-src 'self'` 冲突；浏览器级测试以
+构建产物为准（`sepctl browser --build`）。
 
 ## 页面开关（页面级 front matter）
 
@@ -509,10 +512,10 @@ $S check-site zola.toml          # 站点身份契约（[extra.sep.site] 优先�
 $S i18n                          # 核心+预设词典键集与模板引用
 $S eager-first-image public      # 每页正文首图 loading=lazy → eager（幂等）
 $S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言（path 支持 HTML 页与 sitemap.xml 等文本产物）
-$S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查
+$S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查（同时应用站点 zola.toml [link_checker] 的 skip_prefixes）
 $S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml --out reports/metrics.json  # 站点内容级体积指标（禁止写进 public/）
 $S snapshot                      # 结构片段快照（--update 重写）
-$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap 等 18 个用例
+$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 20 个用例
 $S jsonld                        # JSON-LD 转义
 $S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源
 $S install-check                 # 临时站点装主题并构建两次（安装侧验收）
@@ -521,10 +524,17 @@ $S version-check                 # CHANGELOG / CITATION / tag 三处版本一致
 $S audit public --expect-integrity
 $S lock                          # 第三方产物完整性
 $S budgets                       # 产物体积预算
-$S vendor-pins --check           # pagefind 版本/钉值一致性
+$S vendor-pins --check           # pagefind 版本/钉值一致性与 Zola 版本 ↔ theme.toml min_version 断言
 $S gates --leg linux --run --except browser   # 一次跑完整条文本门禁链
 $S gates --leg windows --run --except browser # Windows 腿（gnullvm + llvm-mingw）
 ```
+
+链接检查的两类豁免（单一事实源）：
+
+- **前缀类**（如已知失效域名）写在站点 `zola.toml` 的 `[link_checker]` `skip_prefixes` /
+  `skip_anchor_prefixes`：`zola check` 与 `sepctl linkcheck` 读同一份配置，不另设副本。
+- **精确条目**（某页某条链接，须写原因）写在 `tools/linkcheck-ignore.txt`（`page_url|raw` + 注释），
+  仅 `sepctl linkcheck` 使用。
 
 浏览器级测试（CSP、MathJax 可访问名、Pagefind、横向溢出、6 视口 × 深浅主题、axe）在 Rust 里：
 
