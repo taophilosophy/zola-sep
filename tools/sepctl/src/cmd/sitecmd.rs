@@ -599,6 +599,74 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// T-21：`ignored_static` 能挡住 `static/` 里的构建期数据，且 `load_data` 仍读得到。
+    ///
+    /// 这条钉的是实测出来的两件事（zola 0.23.6）：
+    /// * `ignored_static` 按**完整路径**匹配，必须写 `**/toc.*.json`；
+    /// * `load_data` 的搜索顺序是 **static 优先于 content**——因此 T-21 把数据
+    ///   主写到 `static/` 后，模板里 `load_data(path="toc.zh.json")` 不用改。
+    #[test]
+    fn ignored_static_hides_toc_data_but_load_data_still_reads_it() {
+        if !zola_on_path() {
+            eprintln!("跳过：PATH 里没有 zola（真构建用例只在装了 Zola 0.23.6 的环境跑）");
+            return;
+        }
+        let root = scratch("ignored-static");
+        fs::create_dir_all(root.join("content")).expect("建 content");
+        fs::create_dir_all(root.join("static/sub")).expect("建 static");
+        fs::create_dir_all(root.join("templates")).expect("建 templates");
+        fs::write(
+            root.join("zola.toml"),
+            "base_url = \"https://example.org/\"\ntitle = \"T\"\nignored_static = [\"**/toc.*.json\", \"**/toc.json\", \"**/sidebar*.json\"]\n",
+        )
+        .expect("写配置");
+        fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"Home\"\n+++\n正文\n",
+        )
+        .expect("写首页");
+        // 站点侧的 toc 数据（模拟构建器主写到 static/）。
+        fs::write(root.join("static/toc.zh.json"), "{\"from\":\"static\"}\n").expect("写 static toc");
+        fs::write(root.join("static/toc.doc.a.zh.json"), "{\"from\":\"static\"}\n")
+            .expect("写 static doc toc");
+        // 嵌套层同样要被挡（实证裸 glob 命不中它）。
+        fs::write(root.join("static/sub/toc.zh.json"), "{\"from\":\"nested\"}\n")
+            .expect("写嵌套 toc");
+        // 普通静态资源不能被误伤。
+        fs::write(root.join("static/keep.css"), "a{}\n").expect("写 keep.css");
+        fs::write(
+            root.join("templates/index.html"),
+            "<!DOCTYPE html><html><body>TOC={{ load_data(path=\"toc.zh.json\") | json_encode() }}</body></html>\n",
+        )
+        .expect("写模板");
+
+        let status = Command::new("zola")
+            .arg("build")
+            .current_dir(&root)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .expect("运行 zola build");
+        assert!(status.success(), "zola build 失败：{status:?}");
+
+        let public = root.join("public");
+        // ① 三份 toc 数据都不进产物。
+        for name in ["toc.zh.json", "toc.doc.a.zh.json", "sub/toc.zh.json"] {
+            assert!(
+                !public.join(name).exists(),
+                "ignored_static 未挡住 {name}（必须用 **/ 前缀）"
+            );
+        }
+        // ② 普通静态资源仍然复制。
+        assert!(public.join("keep.css").is_file(), "静态资源被误伤");
+        // ③ load_data 仍读得到（static 优先）。
+        let html = fs::read_to_string(public.join("index.html")).expect("读产物首页");
+        assert!(
+            html.contains("from") && html.contains("static"),
+            "load_data 没从 static 读到 toc 数据：{html}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// 真跑一次最小 `zola build` + 别名页：脚手架落盘后，别名产物必须带
     /// `noindex` 与 `canonical`（替换 Zola 内置的裸跳转模板）。
     #[test]

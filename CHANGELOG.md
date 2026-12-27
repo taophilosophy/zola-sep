@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-### 变更与新增（2026-12-27，specs/086 T-20；目标版本 3.2.0）
+### 变更与新增（2026-12-27，specs/086 T-20～T-21；目标版本 3.2.0）
 
 - **404 搜索入口（T-20）**：`base-bare.html` 在 `[extra.sep].pagefind = true` 时补搜索弹窗、`search.js` 与 `<meta name="sep-base">`（脚本靠它定位 Pagefind 索引）；`404.html` 在 404 数字下输出搜索按钮（复用顶栏 `data-search-open` 约定，`search.js` 文档级绑定，无需额外脚本）。`pagefind` 关闭时三样一律不输出——没有索引可搜，按钮只会是坏入口。新增 F25 夹具（2 阶段／7 断言）。
-- **测试与文档**：夹具总数 27 用例／143 断言／35 次构建；`docs/reference.md` 补 404 搜索入口与 `pagefind` 的联动说明。
+- **构建期数据迁 `static/`（T-21）**：`sepctl site build` 把 `toc.<lang>.json`／`toc.doc.<卷>.<lang>.json`／`toc.catalog.<卷>.<lang>.json` 主写到站点 `static/`，同时仍写一份到 `content/` 作过渡。模板无需改动——实测 Zola 0.23.6 的 `load_data` 搜索顺序是 **static 优先于 content**。站点 `zola.toml` 需同时配 `ignored_static = ["**/toc.*.json", "**/toc.json", "**/sidebar*.json"]` 与既有的 `ignored_content`；两者都按**完整路径**匹配，必须带 `**/`（实测裸 `toc.*.json` 命不中带点号的完整名与嵌套文件）。新增真构建用例：`ignored_static` 挡住三份 TOC 数据、不误伤 `keep.css`、`load_data` 仍从 static 读到。
+- **测试与文档**：夹具总数 27 用例／143 断言／35 次构建；`docs/reference.md`、`docs/configuration.md`、`MIGRATION-3.2.md`（新增 §2 末条与检查清单第 5 项）同步。
 
 ### 变更与新增（2026-12-26，specs/086 T-10～T-14；目标版本 3.2.0）
 

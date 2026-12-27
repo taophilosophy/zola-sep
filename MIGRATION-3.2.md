@@ -94,6 +94,20 @@ reading_time = false
   `content/authors.md`；主题 `templates/authors.html` 渲染 A–Z 单页（26 节锚点齐全）。
   不启 taxonomy、不建 per-author URL。`authors.json` 是构建期数据，需在站点
   `zola.toml` 的 `ignored_content` 加 `**/authors.json`（`sepctl site build` 也会清理）。
+- **构建期数据迁 `static/`**（T-21）：`sepctl site build` 现在把 `toc.<lang>.json`、
+  `toc.doc.<卷>.<lang>.json`、`toc.catalog.<卷>.<lang>.json` 写到站点 `static/`
+  （**同时**仍写一份到 `content/` 作过渡）。迁移原因：`content/` 是内容树，构建期数据
+  混在里面只能靠 `ignored_content` 挡，且容易与真实内容页混淆；`static/` 用
+  `ignored_static` 精确排除更干净。**模板无需改动**——实测 Zola 0.23.6 的 `load_data`
+  搜索顺序是 **static 优先于 content**，`load_data(path="toc.zh.json")` 自动命中新位置。
+  站点若尚未配置 `ignored_static`，请在 `zola.toml` 补：
+
+  ```toml
+  ignored_static = ["**/toc.*.json", "**/toc.json", "**/sidebar*.json"]
+  ```
+
+  必须带 `**/`：实测 `ignored_static` 与 `ignored_content` 一样按**完整路径**匹配，
+  裸 `toc.*.json` 只命中根层字面名，命不中嵌套文件。
 
 ## 3. 升级检查清单
 
@@ -101,4 +115,6 @@ reading_time = false
 2. 把 `[extra].hidden = true` 改为原生 `hidden = true`（旧写法仍可用，4.0 移除）。
 3. 确认隐藏页／noindex 页不再需要被 Pagefind 收录；需要则去掉对应标记。
 4. 预设站点如不需要新块，显式写 `backlinks = false`／`reading_time = false`。
-5. 复跑：`sepctl theme-contract`、`sepctl i18n`、`sepctl fixtures`、`sepctl gates`。
+5. 站点 `zola.toml` 补 `ignored_static`（见 §2 最后一条），否则 `static/` 里的
+   TOC JSON 会被原样复制进产物。
+6. 复跑：`sepctl theme-contract`、`sepctl i18n`、`sepctl fixtures`、`sepctl gates`。

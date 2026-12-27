@@ -153,10 +153,32 @@ fn read_title(path: &Path) -> Option<String> {
 
 /// 为某语言生成全部卷的两套目录并写盘。
 ///
+/// 一次 `write_all` 的两个写出目录（specs/086 T-21）。
+///
+/// 为什么打包成结构体：这两个目录必须**成对**出现（主路径 `static/` 与过渡
+/// 双写的 `content/`），分开当事务参数既容易传反，也会把参数个数顶到 clippy 上限。
+#[derive(Debug, Clone, Copy)]
+pub struct TocDirs<'a> {
+    /// 内容树（`content/`）：过渡双写目标。
+    pub content: &'a Path,
+    /// 站点静态目录（`static/`）：TOC JSON 的主写出目标（`load_data` 优先读这里）。
+    pub data: &'a Path,
+}
+
+/// 为某语言生成全部卷的两套目录并写盘。
+///
 /// `summary_markdown`：zh 用 `docs/zh/SUMMARY.md`；en 没有独立 SUMMARY 时传 None
 /// （英文侧按标题排序，分类目录同样可用 mu-lu-s 的分组）。
+///
+/// 写出位置见 `TocDirs`：主路径是站点 `static/`（specs/086 T-21）。
+/// 为什么迁到 `static/`：`content/` 是"内容树"，构建期数据混在里面要靠
+/// `ignored_content` 挡着不进产物，且容易与真实内容页混淆；`static/` 天然是
+/// "原样复制"目录，用 `ignored_static` 精确排除即可。实测（zola 0.23.6）：
+/// `load_data` 的搜索顺序是 **static 优先于 content**，所以模板里的
+/// `load_data(path="toc.zh.json")` 完全不用改；`ignored_static` 按**完整相对路径**
+/// 匹配，`**/toc.*.json` 同时覆盖根层与嵌套层。
 pub fn write_all(
-    out: &Path,
+    dirs: TocDirs<'_>,
     lang: &str,
     volumes: &Volumes,
     roots: &[PageRef],
@@ -197,7 +219,7 @@ pub fn write_all(
             .iter()
             .find(|g| g.title.is_empty() && !g.children.is_empty())
             .cloned();
-        write_toc(out, &format!("toc.{lang}.json"), &global)?;
+        write_toc(dirs, &format!("toc.{lang}.json"), &global)?;
     }
     for (volume, pages) in volumes {
         if pages.is_empty() {
@@ -213,7 +235,11 @@ pub fn write_all(
         if let Some(pre) = &preamble {
             summary_toc.groups.insert(0, pre.clone());
         }
-        write_toc(out, &format!("toc.doc.{volume}.{lang}.json"), &summary_toc)?;
+        write_toc(
+            dirs,
+            &format!("toc.doc.{volume}.{lang}.json"),
+            &summary_toc,
+        )?;
         report_total.missing_pages += report.missing_pages;
         report_total.aliases_resolved += report.aliases_resolved;
         report_total.aliases_ambiguous += report.aliases_ambiguous;
@@ -222,7 +248,7 @@ pub fn write_all(
 
         let (catalog_toc, report) = toc::build_catalog_toc(volume, catalog_markdown, pages);
         write_toc(
-            out,
+            dirs,
             &format!("toc.catalog.{volume}.{lang}.json"),
             &catalog_toc,
         )?;
@@ -241,9 +267,22 @@ pub fn write_all(
     Ok(())
 }
 
-fn write_toc(out: &Path, name: &str, toc: &Toc) -> Result<(), String> {
-    let path = out.join(name);
-    fs::write(&path, toc::to_json(toc)).map_err(|e| format!("写 {} 失败: {e}", path.display()))
+fn write_toc(dirs: TocDirs<'_>, name: &str, toc: &Toc) -> Result<(), String> {
+    let body = toc::to_json(toc);
+    // 主路径：static/（`load_data` 优先读这里，且用 `ignored_static` 精确排除）。
+    // 目录可能还没建（`copy_assets` 在这之后才跑），所以先按需创建。
+    fs::create_dir_all(dirs.data)
+        .map_err(|e| format!("建目录 {} 失败: {e}", dirs.data.display()))?;
+    let primary = dirs.data.join(name);
+    fs::write(&primary, &body).map_err(|e| format!("写 {} 失败: {e}", primary.display()))?;
+    // 过渡双写：旧站点仍可能把数据目录指到 content/（`--content-out`），
+    // `ignored_content` 的 `**/toc.*.json` 继续兜住它。等所有站点都切到
+    // static/ 后删掉这一份（迁移说明见 MIGRATION-3.2.md）。
+    let legacy = dirs.content.join(name);
+    if legacy != primary {
+        fs::write(&legacy, &body).map_err(|e| format!("写 {} 失败: {e}", legacy.display()))?;
+    }
+    Ok(())
 }
 
 /// 分类目录页（`mu-lu-s`）自己的侧栏目录：正文 H1 分类 → 页内锚点。
@@ -253,13 +292,20 @@ fn write_toc(out: &Path, name: &str, toc: &Toc) -> Result<(), String> {
 /// `toc.doc.<doc_key>.<lang>.json`：主题按文档目录直出，条目链接为
 /// `#<页内锚点>`，随页面滚动高亮当前分类。正文没有 H1 时不写文件，回退
 /// 主题原有的全站目录。
-pub fn write_catalog_page_toc(out: &Path, lang: &str, doc_key: &str) -> Result<(), String> {
+/// `content_dir` 是**读** Markdown 的目录（要解析 `mu-lu-s.md` 的 H1），
+/// `data_out` 是**写** TOC JSON 的目录（站点 `static/`，T-21）。
+pub fn write_catalog_page_toc(
+    content_dir: &Path,
+    data_out: &Path,
+    lang: &str,
+    doc_key: &str,
+) -> Result<(), String> {
     let file = if lang == DEFAULT_LANGUAGE {
         format!("{doc_key}.md")
     } else {
         format!("{doc_key}.{lang}.md")
     };
-    let path = out.join(&file);
+    let path = content_dir.join(&file);
     if !path.is_file() {
         return Ok(());
     }
@@ -280,7 +326,11 @@ pub fn write_catalog_page_toc(out: &Path, lang: &str, doc_key: &str) -> Result<(
             ..toc::Node::default()
         }],
     };
-    write_toc(out, &format!("toc.doc.{doc_key}.{lang}.json"), &toc)
+    write_toc(
+        TocDirs { content: content_dir, data: data_out },
+        &format!("toc.doc.{doc_key}.{lang}.json"),
+        &toc,
+    )
 }
 
 /// 去掉构建器自己写的 TOML front matter。
@@ -409,18 +459,22 @@ mod tests {
     #[test]
     fn catalog_page_toc_round_trips() {
         let dir = std::env::temp_dir().join(format!("sep-cat-page-{}", std::process::id()));
+        let data = dir.join("static");
         fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&data).unwrap();
         fs::write(
             dir.join("mu-lu-s.md"),
             "+++\ntitle = \"分类目录\"\n+++\n\n# 前言 {#前言}\n\n* [术语表](x.md)\n",
         )
         .unwrap();
-        write_catalog_page_toc(&dir, "zh", "mu-lu-s").unwrap();
-        let raw = fs::read_to_string(dir.join("toc.doc.mu-lu-s.zh.json")).unwrap();
+        // T-21：读 Markdown 在 content/（这里就用 dir），写 TOC 在 static/。
+        write_catalog_page_toc(&dir, &data, "zh", "mu-lu-s").unwrap();        let raw = fs::read_to_string(data.join("toc.doc.mu-lu-s.zh.json")).unwrap();
         let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(value["title"], "分类目录");
         assert_eq!(value["groups"][0]["children"][0]["href"], "#前言");
         assert_eq!(value["groups"][0]["children"][0]["key"], "mu-lu-s#前言");
+        // 过渡双写：content/ 侧也有一份（旧站点仍可能读这里）。
+        assert!(dir.join("toc.doc.mu-lu-s.zh.json").is_file());
         fs::remove_dir_all(&dir).ok();
     }
 }

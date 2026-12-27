@@ -163,10 +163,12 @@ labels = { zh = "仓库", en = "Repo" }
 - **`outline_level` 已移除**：3.0 只认 `[extra.sep].outline` 与页面／父分区
   `[extra].outline`；旧键不再被读取，大纲回退默认 `[2, 3]`。
 - **构建期数据不进产物**：`zola.toml` 写
-  `ignored_content = ["**/toc.*.json", "**/sidebar*.json"]`（必须带 `**/`：Zola 以完整
-  路径匹配 glob，裸 `toc.*.json` 命不中 `content/` 下文件）。`sepctl site build` 在
-  `zola build` 后、Pagefind 前还会再清理一遍（双保险），所以用 `zola build` 直出的站点
-  需自己配置这一行。
+  `ignored_content = ["**/toc.*.json", "**/sidebar*.json"]`，`static/` 侧另写
+  `ignored_static = ["**/toc.*.json", "**/toc.json", "**/sidebar*.json"]`（两处都必须
+  带 `**/`：Zola 以完整路径匹配 glob，裸 `toc.*.json` 命不中带点号的完整文件名）。
+  3.2 起 `sepctl site build` 把 TOC JSON 主写到站点 `static/`（`load_data` 优先读这里），
+  同时仍写一份到 `content/` 作过渡，因此两行都要配。`sepctl site build` 在 `zola build`
+  后、Pagefind 前还会再清理一遍（第三层保险），所以用 `zola build` 直出的站点需自己配置这两行。
 - **体积指标出产物**：`sepctl site-metrics` 写 `--out`（默认 `reports/metrics.json`），
   拒绝把输出放进 `public/`；此前默认写 `<public>/metrics.json` 会公开内部指标。
 - **抓取策略**：`[extra].noindex = true` 或构建器写入的 `[extra].stub`（正文恰为一行的

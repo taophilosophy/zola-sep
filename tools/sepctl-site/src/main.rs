@@ -1477,7 +1477,7 @@ fn walk_dir(
 ///
 /// 输入是刚写出的 content/，所以页面集合与产物一致；未列入任一目录的页面
 /// 由 toc.rs 收进卷末「未列入目录的页面」分组，不会从侧栏消失。
-fn write_toc_files(docs: &Path, out: &Path, _static_dir: &Path) -> Result<(), String> {
+fn write_toc_files(docs: &Path, out: &Path, static_dir: &Path) -> Result<(), String> {
     let summary_path = docs.join("zh").join("SUMMARY.md");
     let summary_markdown = read_text_checked(&summary_path, "SUMMARY").ok();
     let catalog_path = docs.join("zh").join("mu-lu-s.md");
@@ -1489,7 +1489,7 @@ fn write_toc_files(docs: &Path, out: &Path, _static_dir: &Path) -> Result<(), St
 
     let (zh, zh_roots) = toc_build::collect_pages(out, "zh")?;
     toc_build::write_all(
-        out,
+        toc_build::TocDirs { content: out, data: static_dir },
         "zh",
         &zh,
         &zh_roots,
@@ -1498,11 +1498,11 @@ fn write_toc_files(docs: &Path, out: &Path, _static_dir: &Path) -> Result<(), St
         &aliases,
     )?;
     // 分类目录页跨全部卷，按卷目录没有它的位置：按正文 H1 分类生成它自己的
-    // per-doc 目录（锚点直达页内各分类）。
-    toc_build::write_catalog_page_toc(out, "zh", "mu-lu-s")?;
+    // per-doc 目录（锚点直达页内各分类）。读 Markdown 在 content/，写数据在 static/。
+    toc_build::write_catalog_page_toc(out, static_dir, "zh", "mu-lu-s")?;
     let (en, en_roots) = toc_build::collect_pages(out, "en")?;
     toc_build::write_all(
-        out,
+        toc_build::TocDirs { content: out, data: static_dir },
         "en",
         &en,
         &en_roots,

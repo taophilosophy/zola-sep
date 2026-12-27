@@ -36,7 +36,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 抓取与 sitemap | 原生 `hidden = true` 与旧写法 `[extra].hidden = true` 双读（不进分区列表／侧栏／sitemap，`[extra].hidden` 保留到 4.0）；`templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub`、`[extra].noindex`、`[extra].hidden` 的页面；隐藏页与 noindex／stub 页不送 Pagefind（无 `data-pagefind-body`，Pagefind 也认 `noindex` meta）；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
 | 配置 fail-fast | `base.html` 顶层对未知 `preset`、非法 `outline`、`csp_extra` 含双引号／换行直接 `throw`（构建失败并点名键名），不设逃生阀；见 `MIGRATION-3.2.md` |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
-| 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变 |
+| 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变。TOC JSON（`toc.<lang>.json`／`toc.doc.…`／`toc.catalog.…`）由 `sepctl site build` 主写到站点 `static/`（`load_data` 的搜索顺序是 static 优先于 content），同时双写一份到 `content/` 作过渡；两处分别靠 `ignored_static` 与 `ignored_content` 排除，两者都须带 `**/`——Zola 以完整路径匹配 glob |
 | 代码块 | 每个 `<pre>` 追加复制按钮（`copy_code`，可逐页/分区关闭；围栏写 `copy=false` 时输出 `data-copy="false"`，脚本跳过该块）；语言标签读 `data-lang`、文件名条读 `data-name`（`name=mod.rs`），均需站点开 `[markdown.highlighting] data_attr_position = "pre"` 才挂在 `<pre>` 上 |
 | 图片缩放 | medium-zoom 1.1.2（MIT）；链接图片与 `data-no-zoom` 不接管，`prefers-reduced-motion` 时不启用；`lightbox` 可逐页/分区关闭 |
 | 资源完整性 | 本地 CSS/JS 输出 sha384 SRI（`integrity` 开关）；与 CSP、cachebust 并存 |
