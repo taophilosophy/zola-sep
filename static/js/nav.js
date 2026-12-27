@@ -34,24 +34,59 @@ document.addEventListener('keydown', (event) => {
 /* ———— 顶栏下拉：鼠标悬停即展开；悬停展开后的首次点击不把它收起 ———— */
 const flyouts = Array.from(document.querySelectorAll('.sep-topnav .sep-flyout'));
 
+// 鼠标从触发文字移进面板时，两者之间有 1.25rem 的间隙（面板贴在顶栏中线下方）。
+// 指针一旦落在间隙里，「离开 details」就已经触发，面板随即收起，子项永远点不到。
+// 修法：收起走一个短暂延时，期间指针回到 details 就取消；判定「离开」仍然是
+// 离开整个 details（含展开的面板），所以不引入「点外面不关」的新毛病。
+const FLYOUT_CLOSE_DELAY_MS = 160;
+
 for (const flyout of flyouts) {
+  let closeTimer = 0;
+  const cancelClose = () => {
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = 0;
+    }
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer = window.setTimeout(() => {
+      closeTimer = 0;
+      if (!flyout.dataset.hover) return;
+      flyout.dataset.hover = '';
+      flyout.open = false;
+    }, FLYOUT_CLOSE_DELAY_MS);
+  };
+
   flyout.addEventListener('pointerenter', (event) => {
     if (event.pointerType !== 'mouse') return;
+    cancelClose();
     for (const other of flyouts) other.dataset.hover = '';
     flyout.dataset.hover = '1';
     flyout.open = true;
   });
   flyout.addEventListener('pointerleave', (event) => {
     if (event.pointerType !== 'mouse' || !flyout.dataset.hover) return;
-    flyout.dataset.hover = '';
-    flyout.open = false;
+    scheduleClose();
   });
+  // 键盘操作不经过指针：聚焦到面板内任何一项都视为「还在里面」，取消收起的倒计时。
+  flyout.addEventListener('focusin', cancelClose);
   flyout.addEventListener('click', (event) => {
-    // 悬停已展开时，这次点击的意图是“保持打开”，抵消 details 默认的切换
-    if (!flyout.dataset.hover || !flyout.querySelector('summary')?.contains(event.target)) return;
+    // 悬停已展开时，这次点击的意图是“保持打开”，抵消 details 默认的切换；
+    // 点在子项链接上则照常跳转（子项本身就是这次交互的目的）。
+    if (!flyout.dataset.hover) return;
+    if (!flyout.querySelector('summary')?.contains(event.target)) return;
     flyout.dataset.hover = '';
     event.preventDefault();
   });
+}
+
+/* ———— 顶栏分组：子项命中时整组高亮（含当前页在面板里时按钮保持选中） ———— */
+// 只改渲染期 class 不够：子项「是否命中」由模板算（sep.nav_active），这里补的是
+// 展开态下让分组按钮本身也带选中样式，读者才知道「我在这个分组里」。
+for (const flyout of flyouts) {
+  const activeItem = flyout.querySelector('.sep-flyout-menu a.is-active');
+  if (activeItem) flyout.classList.add('is-active');
 }
 
 /* ———— 侧栏抽屉（<60rem）：打开侧栏的按钮、遮罩、Esc ———— */

@@ -348,7 +348,8 @@ fn write_authors(out: &Path, index: &AuthorIndex) -> Result<(), String> {
     let json_path = out.join("authors.json");
     fs::write(&json_path, serde_json::to_string(&json).map_err(|e| e.to_string())?)
         .map_err(|e| format!("写 {} 失败: {e}", json_path.display()))?;
-    let md = "+++\ntitle = \"作者列表\"\ntemplate = \"authors.html\"\npath = \"authors\"\nweight = 999999\n\n[extra]\nlang = \"zh\"\nsource = \"authors\"\n+++\n";
+    // 作者页同样是登记表（无章节结构），不显示左侧目录（2026-12-27 裁定 2.4）。
+    let md = "+++\ntitle = \"作者列表\"\ntemplate = \"authors.html\"\npath = \"authors\"\nweight = 999999\n\n[extra]\nsidebar = false\nlang = \"zh\"\nsource = \"authors\"\n+++\n";
     let md_path = out.join("authors.md");
     fs::write(&md_path, md).map_err(|e| format!("写 {} 失败: {e}", md_path.display()))?;
     Ok(())
@@ -1400,6 +1401,16 @@ fn walk_dir(
         s.push_str("\n[extra]\n");
         s.push_str(&format!("lang = {}\n", toml_string(lang)));
         s.push_str(&format!("source = {}\n", toml_string(&full_rel)));
+        // 登记表类页面（人名表／术语表／作者列表）不显示左侧目录（2026-12-27 裁定 2.4）：
+        // 它们没有章节结构，读者要的是按字母序扫一遍条目；侧栏那一列「A–Z 分组」
+        // 只占宽度、不给导航。判定用去掉 `.md` 的路径（如 `shu-yu-biao`）而不是标题，
+        // 标题会随译法变动，页面身份不该跟着变。
+        if lang == "zh" {
+            let page_key = rel_str.strip_suffix(".md").unwrap_or(&rel_str);
+            if SIDEBAR_OFF_PAGES.contains(&page_key) {
+                s.push_str("sidebar = false\n");
+            }
+        }
         // 占位骨架：按内容仓 `rules/01` 的约定，未翻译词条只有一行 H1（连空行都没有）。
         // 这类页面在站上对读者是空的，且会让 1800+ 条薄页进入 sitemap；主题据 `stub`
         // 输出 `noindex, follow`（head.html），保留链接传递但不索引。
@@ -1563,6 +1574,14 @@ const PUBLIC_ALLOWLIST: &[&str] = &["favicon.ico", "logo.svg", "og-cover.png"];
 /// 中文页在根深度解析到 `/symbols/`，英文页在 `/en/<letter>/<slug>/` 解析到
 /// `/en/symbols/`，因此同一份目录复制到两处。
 const PUBLIC_DIRS: &[&str] = &["symbols"];
+
+/// 不显示左侧目录的登记表页（相对 `zh/` 的无扩展名路径）。
+///
+/// 这三页的共同点：**没有章节结构**，正文是几千行两列／六列的登记表。
+/// 侧栏那一列（原版目录的 A–Z 分组、分类目录的哲学分类）对它们毫无导航价值，
+/// 只占掉 17rem 宽度；关掉之后表格能拿到完整版心（2026-12-27 裁定 2.4）。
+/// 判定用路径而非标题：标题随译法变，页面身份不该跟着变。
+const SIDEBAR_OFF_PAGES: &[&str] = &["ren-ming-biao", "shu-yu-biao"];
 
 fn copy_public(docs: &Path, static_dir: &Path) -> Result<(), String> {
     let public = docs.join("public");

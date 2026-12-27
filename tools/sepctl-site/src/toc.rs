@@ -348,7 +348,11 @@ pub fn clean_title(text: &str) -> String {
 }
 
 /// 分类目录提取结果：`[(分组路径, [(标题, href)])]`。
-pub type CatalogGroups = Vec<(Vec<String>, Vec<(String, String)>)>;
+///
+/// 分组路径里的每一项是 `(显示标题, 页内锚点)`：mu-lu-s 的标题写成
+/// `# 西方哲学史 {#西方哲学史}`，锚点用于让侧栏分组标题可点击（跳到同样的
+/// 分类位置），没有显式锚点时退化为按标题本身。
+pub type CatalogGroups = Vec<(Vec<(String, String)>, Vec<(String, String)>)>;
 
 /// 从 mu-lu-s 提取「页面 → 分组路径」映射。
 ///
@@ -356,12 +360,21 @@ pub type CatalogGroups = Vec<(Vec<String>, Vec<(String, String)>)>;
 /// 只收有 `.md` 链接的条目；别名行（mu-lu-s 目前没有）按 SUMMARY 同样处理。
 pub fn catalog_groups(markdown: &str) -> CatalogGroups {
     let mut out: CatalogGroups = Vec::new();
-    let mut stack: Vec<(usize, String)> = Vec::new();
+    let mut stack: Vec<(usize, (String, String))> = Vec::new();
     for line in markdown.lines() {
         let trimmed = line.trim_end_matches('\r');
         let hashes = trimmed.chars().take_while(|c| *c == '#').count();
         if (1..=6).contains(&hashes) && trimmed.chars().nth(hashes) == Some(' ') {
-            let title = clean_title(trimmed[hashes..].trim());
+            let raw = trimmed[hashes..].trim();
+            // 标题可带显式锚点 `{#name}`：它同时是侧栏分组的跳转目标。
+            let (title_text, anchor) = match (raw.find("{#"), raw.rfind('}')) {
+                (Some(start), Some(end)) if end > start + 2 => {
+                    let anchor = raw[start + 2..end].trim().to_string();
+                    (raw[..start].trim(), anchor)
+                }
+                _ => (raw, String::new()),
+            };
+            let title = clean_title(title_text);
             if title.is_empty() {
                 continue;
             }
@@ -372,7 +385,7 @@ pub fn catalog_groups(markdown: &str) -> CatalogGroups {
                     break;
                 }
             }
-            stack.push((hashes, title));
+            stack.push((hashes, (title, anchor)));
             let path = stack.iter().map(|(_, t)| t.clone()).collect();
             out.push((path, Vec::new()));
             continue;
@@ -595,24 +608,13 @@ pub fn build_summary_toc(
         groups.push(group);
     }
 
-    // 兜底：本卷存在但两份目录都没列的页面（补充材料等）。
-    // 全站目录跨全部卷，不产生"未列入"组（否则会把所有卷页重复列一遍）。
-    let mut extra: Vec<&PageRef> = if book.is_empty() {
-        Vec::new()
-    } else {
-        pages.iter().filter(|p| !listed.contains(&p.key)).collect()
-    };
-    if !extra.is_empty() {
-        extra.sort_by(|a, b| a.key.cmp(&b.key));
-        let children: Vec<Node> = extra.iter().map(|p| p.node()).collect();
-        groups.push(Node {
-            title: String::new(),
-            key: Some("extra_entries".to_string()),
-            collapsed: true,
-            children,
-            ..Node::default()
-        });
-        report.extra_pages = extra.len();
+    // 不再兜底未列入 SUMMARY 的页面（2026-12-27 用户裁定，2.4）：
+    // 侧栏只列目录里确实有的条目。原来的 `extra_entries` 折叠组会把「补充材料」
+    // 一类页面收进侧栏末尾，读者在卷页看到一长串「— supplement（补充材料）」，
+    // 既不像目录也不像索引。`report.extra_pages` 仍如实计数（构建报告要能看出
+    // 有多少页面没进目录），只是不再渲染。
+    if !book.is_empty() {
+        report.extra_pages = pages.iter().filter(|p| !listed.contains(&p.key)).count();
     }
 
     let _ = (lang, &page_by_href);
@@ -642,12 +644,19 @@ pub fn build_catalog_toc(
     let mut roots: Vec<Node> = Vec::new();
     for (path, items) in outline {
         let mut slot: &mut Vec<Node> = &mut roots;
-        for title in &path {
+        for (title, anchor) in &path {
             let position = match slot.iter().position(|n| &n.title == title) {
                 Some(index) => index,
                 None => {
+                    // 分组标题本身就是 mu-lu-s 的 H1/H2/H3 锚点：给它 href，
+                    // 侧栏才可点击（原来只有 <span>，读者点不动，2.2）。
+                    // 锚点是中文时直接写进 `#` 之后即可——Zola 的 `safe` slugify
+                    // 保留中文字符，浏览器也会原样匹配（司法解释见 toc_build 的
+                    // catalog_h1_items，同一套 `{#…}` 约定）。
+                    let target = if anchor.is_empty() { title } else { anchor };
                     slot.push(Node {
                         title: title.clone(),
+                        href: Some(format!("#{target}")),
                         ..Node::default()
                     });
                     slot.len() - 1
@@ -679,19 +688,9 @@ pub fn build_catalog_toc(
         }
     }
 
-    let mut extra: Vec<&PageRef> = pages.iter().filter(|p| !listed.contains(&p.key)).collect();
-    if !extra.is_empty() {
-        extra.sort_by(|a, b| a.key.cmp(&b.key));
-        let children: Vec<Node> = extra.iter().map(|p| p.node()).collect();
-        roots.push(Node {
-            title: String::new(),
-            key: Some("extra_entries".to_string()),
-            collapsed: true,
-            children,
-            ..Node::default()
-        });
-        report.extra_pages = extra.len();
-    }
+    // 分类目录同样不兜底未列入 mu-lu-s 的页面（2.4）：两条目录口径一致，
+    // 读者切换「原版目录／分类目录」时不该一边有、一边没有同一批页面。
+    report.extra_pages = pages.iter().filter(|p| !listed.contains(&p.key)).count();
 
     drop_empty_groups(&mut roots);
     let mut toc = Toc {
@@ -837,12 +836,20 @@ mod tests {
         assert_eq!(toc.groups[0].title, "A");
         assert_eq!(toc.groups[0].children.len(), 3);
         assert_eq!(report.aliases_resolved, 1);
-        // 兜底分组收纳未列出的 gamma
-        let last = toc.groups.last().unwrap();
-        assert_eq!(last.key.as_deref(), Some("extra_entries"));
-        assert!(last.title.is_empty());
-        assert_eq!(last.children.len(), 1);
-        assert_eq!(last.children[0].key.as_deref(), Some("a/gamma"));
+        // 未列入 SUMMARY 的 gamma **不再**出现在侧栏（2026-12-27 裁定 2.4）：
+        // 原来的 extra_entries 兜底组已移除，读者在卷页看到的应当只有目录条目。
+        // 但构建报告仍如实计数，运维能看出「有多少页面没进目录」。
+        assert!(
+            !toc.groups.iter().any(|g| g.key.as_deref() == Some("extra_entries")),
+            "兜底分组必须已移除"
+        );
+        assert_eq!(report.extra_pages, 1, "未列入目录的页面数仍要计数");
+        assert!(
+            !toc.groups
+                .iter()
+                .any(|g| g.children.iter().any(|c| c.key.as_deref() == Some("a/gamma"))),
+            "gamma 不该出现在任何分组里"
+        );
     }
 
     #[test]

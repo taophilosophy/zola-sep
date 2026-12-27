@@ -34,7 +34,35 @@ cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- gates --leg lin
 
 全部通过后再提交。CI 会复跑同一组门禁。
 
-## 模板与配置约定
+## 目录结构约定
+
+### 根目录纪律（白名单制）
+
+仓库根目录只放**发布面复用的固定文件**，不承担任何「按日期产生的记录」。白名单如下，
+新增条目必须先改本节并在提交信息里写明理由（`sepctl check-site` 会校验这份清单）：
+
+- 开源与治理固定件：`README.md`、`LICENSE`、`NOTICE`、`CHANGELOG.md`、`CONTRIBUTING.md`、
+  `SECURITY.md`、`GOVERNANCE.md`、`CODE_OF_CONDUCT.md`、`CITATION.cff`、`COMPATIBILITY.md`
+- Zola 与主题运行必需：`theme.toml`、`zola.toml`
+- 工具与合规数据：`REUSE.toml`、`THIRD-PARTY.lock`、`budgets.toml`
+- 画廊要求：`screenshot.png`（官方要求 2000×1000）
+- 版本迁移：`MIGRATION-<版本>.md`（每个破坏性版本一份，只追加）
+- 点文件：`.gitattributes`、`.gitignore`、`.sonarcloud.properties`
+
+**根目录允许的目录**：`.github`、`content`、`contracts`、`docs`、`static`、`templates`、
+`tests`、`tools`（以及已忽略的 `public`、`reports`、`themes`、`script` 与任意点目录）。
+这份清单由 `sepctl root-dir` 机器校验（门禁 `root-dir`），与本节逐字对应。
+
+**禁止**在根目录新建的内容：
+
+| 类型 | 正确落点 |
+| ---- | ---- |
+| 按日期产生的审计／复盘／性能记录（`SECURITY-AUDIT-YYYY-MM-DD.md`、`*-audit-*.md` 等） | `docs/<分类>/`（如 `docs/security/`） |
+| 临时日志与调试产物（`*.log`、火焰图、采样 JSON） | `reports/`（已在 `.gitignore`）或 `docs/performance/<日期>/` |
+| 设计稿、任务清单、执行记录 | `docs/` 下的分类子目录 |
+| 脚本与一次性工具 | `tools/`（Rust）或 `script/`（本地临时，不入库） |
+
+### 其他约定
 
 - 行为默认值只写在 `theme.toml` 的 `[extra.sep]`；站点只写覆盖键。
 - 核心模板不得出现 SEP 词条语义（作者、版次、pubinfo、`ScholarlyArticle`）；

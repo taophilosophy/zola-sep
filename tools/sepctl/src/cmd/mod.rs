@@ -19,6 +19,7 @@ pub mod merge;
 pub mod metrics;
 pub mod prune;
 pub mod reuse;
+pub mod root_dir;
 pub mod site;
 pub mod sitecheck;
 pub mod sitecmd;

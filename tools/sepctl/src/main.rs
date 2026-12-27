@@ -85,6 +85,13 @@ enum Command {
         root: Option<std::path::PathBuf>,
     },
 
+    /// 仓库根目录白名单：按日期产生的审计／日志不许堆在根目录（规则见 CONTRIBUTING.md）
+    RootDir {
+        /// 仓库根；默认当前目录。
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+    },
+
     /// 校验 site.toml 契约（原 scripts/check-site.py）。
     CheckSite {
         /// 站点身份文件；默认 site.toml（缺失时回退 sep-site.toml）。
@@ -537,6 +544,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         Command::Site { command } => cmd::sitecmd::run(command, format),
         Command::AssetsSync { root } => cmd::assets_sync::run(root.as_deref(), format),
         Command::GalleryCheck { root } => cmd::gallery::run(root.as_deref(), format),
+        Command::RootDir { root } => cmd::root_dir::run(root.as_deref(), format),
         Command::CheckSite { file } => cmd::site::run(&file, format),
         Command::EagerFirstImage { dir } => cmd::sitecheck::run_eager(&dir, format),
         Command::Smoke { dir, cases } => cmd::sitecheck::run_smoke(&dir, &cases, format),

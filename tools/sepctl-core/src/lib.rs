@@ -13,6 +13,7 @@
 //!   weights  ← 新增：开关 → 页面下载量（从模板的 `_enabled` 条件推导归属）
 //!   languages← 新增：`config.languages` 每种语言都要有 `*.<code>.md`（Zola 的空壳页守卫）
 //!   gallery  ← 新增：官方主题画廊的收录条件自检（README、截图尺寸、theme.toml 必需字段）
+//!   root_dir ← 新增：仓库根目录白名单（按日期产生的散件不许堆在根目录）
 
 pub mod allowlist;
 pub mod assets;
@@ -28,6 +29,7 @@ pub mod lock;
 pub mod metrics;
 pub mod mime;
 pub mod report_merge;
+pub mod root_dir;
 pub mod site;
 pub mod sitecheck;
 pub mod sitemetrics;

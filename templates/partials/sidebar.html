@@ -82,7 +82,9 @@
   {% endif %}
   {% if summary_data %}
   <div class="sep-sidebar-panel" data-catalog-panel="summary">
-    {{<sep.sidebar_data groups={summary_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" />}}
+    {# /summary/ 自己就是全站目录：序言组（分类目录／版权说明／术语表等）在这页
+       正是「A 上方那堆标题」，整组跳过（2026-12-27 裁定 2.7）；其它页面保留，
+       否则术语表／人名表就失去侧栏入口。 #}{{<sep.sidebar_data groups={summary_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" skip_preamble={current_key == "summary"} />}}
   </div>
   {% endif %}
   {% if catalog_data %}

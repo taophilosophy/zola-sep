@@ -131,7 +131,7 @@ impl Gate {
 /// `assets-sync`（模板／CSS 引用的静态资源存在性）；19 是 T-32 加的 `gallery-check`
 /// （官方画廊收录条件）。
 /// 增减门禁时这条常量与 `tools/gates.toml` 头部注释必须一起改，`gates --verify` 会守。
-pub const EXPECTED_GATE_COUNT: usize = 19;
+pub const EXPECTED_GATE_COUNT: usize = 20;
 
 /// 允许作为 `run[0]` 的可执行文件。
 ///

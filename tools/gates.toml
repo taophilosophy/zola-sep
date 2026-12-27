@@ -10,8 +10,8 @@
 # 安全边界：本文件与 `.github/workflows/*` 同属 PR 可控文件。因此 matrix 只携带
 # 已校验的 `id` 与 `timeout_min`，执行命令固定、参数经 env 传入；真正把清单关进
 # 笼子的是 `sepctl gates --verify` 的自检（plan 作业与 `--run` 前都会执行）：
-#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 19；16 是
-#      `no-legacy-scripts`，17 是 `clippy`，18 是 `assets-sync`，19 是 `gallery-check`，
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 20；16 是
+#      `no-legacy-scripts`，17 是 `clippy`，18 是 `assets-sync`，19 是 `gallery-check`，20 是 `root-dir`，
 #      常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
 #      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本；
@@ -168,6 +168,20 @@ run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", 
 legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"
+
+# ── 仓库根目录白名单（三腿） ─────────────────────────────────────────────────────
+# 守什么：根目录的文件必须逐字命中白名单（`MIGRATION-<版本>.md` 按前缀放行），
+# 目录必须落在允许集内。规则的人读版本在 `CONTRIBUTING.md`「根目录纪律」，
+# 机器镜像在 `sepctl_core::root_dir::WHITELIST_FILES` —— 两处要一起改。
+# 为什么常开：审计报告、调试日志、一次性脚本都会"暂时"落在根目录，而这件事
+# 没有任何自然反馈——`ls` 不会报警，读者只会觉得这仓很乱。
+[[gate]]
+id = "root-dir"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "root-dir"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "none"
+desc = "仓库根目录白名单（散件归 docs/ 或 reports/）"
 
 # ── 浏览器腿（唯一一条 linux 独有） ───────────────────────────────────────────────
 # 为什么 Windows 不跑：产物跨平台一致性由 `manifest-compare` 证明，渲染结果与 OS 无关；

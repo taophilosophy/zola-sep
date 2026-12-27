@@ -2,6 +2,48 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-27，演示站可用性＋根目录治理）
+
+- **演示首页补导览**：`content/_index.md` 原来只有一段描述，`/` 打开后正文只有两行字，
+  远低于主题演示站应有的信息量。改为完整导览：定位、三套演示站的差别（`/demo/`
+  SEP 预设、`/manual/` 手写目录、`/generic/` 零数据）、九项能力表（版式／目录／下拉／
+  搜索／数学／代码块／图片／无障碍／安全）与四个入口链接。
+- **顶栏下拉点不到子项**：`.sep-flyout` 是 `position: relative`，面板原用
+  `top: calc(var(--sep-header-h) / 2 + 1.25rem)`，与触发文字之间留出约 1.25rem 空隙。
+  鼠标从按钮移向面板必然穿过空隙 → `pointerleave` 立即收起面板 → 子项永远点不到
+  （2026-12-27 实测）。修法三件：`top: 100%` + `margin-top: 0.35rem` 让命中区连续、
+  `.sep-flyout[open]::after` 把这段空隙变成 details 自身的命中区、`nav.js` 的收起改为
+  160 ms 延时（期间指针回来即取消，键盘 `focusin` 也取消）。另补：子项命中时整组按钮
+  带 `.is-active`（原来只有模板算的 `sep-flyout.is-active`，展开态下看不出「我在这一组」）。
+- **仓库根目录白名单（新增门禁 `root-dir`，门禁总数 19→20）**：根目录曾堆着 5 份
+  `SECURITY-AUDIT-*.md` 与一个 `debug.log`。新增 `sepctl_core::root_dir`：根目录**文件**
+  逐字命中白名单（`MIGRATION-<版本>.md` 按前缀放行），**目录**落在允许集内；
+  规则的人读版本写进 `CONTRIBUTING.md` 的「根目录纪律」，机器镜像在 `WHITELIST_FILES`
+  ——两处必须一起改。既有散件按新规则归位：5 份安全审计移入 `docs/security/`，
+  `debug.log` 删除（`*.log` 本就在 `.gitignore`）；`docs/README.md` 同步新路径与收纳约定。
+  负向实测：造一个 `AUDIT-2026-12-27.md` → `error: 根目录出现未列入白名单的文件 …`、
+  exit 1；删除后全绿。
+
+### 修复（2026-12-27，086 全量复核发现的两处回归）
+
+- **暗色代码注释色对比度（T-36 连带）**：`hl_lines` 示例里的 Rust 注释在暗色主题下只有
+  **2.76:1**（github-dark 的 `.z-d-3 #6A737D` 落在高亮行底色 `.z-d-hl #2B3036` 上），
+  axe `color-contrast` 判 serious，`/demo/components/` 的 6 个 dark 视口全部加载失败
+  （本地与 CI 双向复现；删掉 T-36 新增示例即恢复 0 失败，说明确由该示例引入）。
+  修法：`tokens.css` 的暗色 `--sep-code-comment` 从 `#8b949e` 提到 `#9ba6b2`
+  （高亮底 5.38:1、代码底 7.17:1、行内代码底 6.52:1，三处都过 AA）；
+  `components.css` 把 `.z-d-3` 与 `.z-l-6` **一并**映射到该令牌——此前只覆盖浅色
+  `.z-l-6`，暗色靠「后加载」偶然取胜，换个顺序就失守。复核后 browser smoke 456 次加载 0 失败。
+- **开关体积表随检出行尾漂移（E17 在 CI 连红三次的根因）**：`weights` 直接拿
+  `fs::metadata().len()` 与原始字节算 gzip，于是体积**取决于检出时的行尾**：
+  `.gitattributes` 是 `* text=auto eol=lf`，blob 一律 LF，但 Windows 工作树被写成 CRLF 时
+  `git status` 仍显示干净（git 算哈希前先归一化）。实测 `components.css` 工作树 32 981 B／
+  blob 31 750 B，差正好是 1 231 个 CRLF；表里记的 454.5 KB 因此虚高 1.2 KB，干净检出
+  算回 451.7 KB → E17 在 CI 上必红、本地却「通过」，两侧都不该依赖检出行尾。
+  修法：`sitemetrics::read_uniform` 对**文本资产**（按扩展名）归一 CRLF→LF 后再计数，
+  二进制（字体等）原样返回（gzip 前改字节会毁字体）；`weights` 与 `gzip_size` 都走它。
+  实测：CRLF 污染的工作树与干净 LF worktree 的 `theme-contract` 同为 33 模板、双双通过。
+
 ### 变更与新增（2026-12-27，specs/086 T-36／R-19；目标版本 3.2.0）
 
 - **行号与高亮行（T-36／R-19）**：`static/css/components.css` 给 `.giallo-ln` 补三件事——`user-select: none`（复制代码时行号不跟着进剪贴板）、右侧一道 hairline（行号与代码之间有可见的界）、颜色取 `--sep-text-muted`（与正文次要文字同色）。**不重造行号**：实测 Zola 0.23.6 的 giallo 已原生输出 `<span aria-hidden="true" class="giallo-ln"> 98</span>`，且**自带前导空格按位数补齐**（`linenostart=98` 输出 `" 98"`／`" 99"`／`"100"`，右缘天然对齐）——再做 `text-align: right` 会与空格补齐互相打架，故显式不做。`hl_lines` 的 `.z-l-hl` 背景由 giallo 提供，主题不加 `display: block`（`<pre>` 里 `.giallo-l` 之间的换行符会因此各多占一行空行，实测）。`docs/reference.md` 补用法与两条注意：行号随行横向滚动（长行时滚出视野，属预期）、`hl_lines` 按**块内序号**数（`linenostart=98` 时高亮第 3 行显示为 100）。新增 **F28 夹具**（6 断言／1 构建）断言行号 span、`aria-hidden`、`linenostart` 补空格、三位数不截断、`hl_lines` 类名、无 `linenos` 的块不带行号。

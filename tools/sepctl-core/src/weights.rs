@@ -29,7 +29,7 @@
 
 use crate::Error;
 use crate::format::Finding;
-use crate::sitemetrics::gzip_size;
+use crate::sitemetrics::gzip_bytes;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -164,8 +164,11 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
             };
             insert(&owner, &mut rows);
             let resolved = static_dir.join(raw.replace('/', std::path::MAIN_SEPARATOR_STR));
-            let bytes = match std::fs::metadata(&resolved) {
-                Ok(meta) => meta.len(),
+            // 体积与 gzip 都从**归一化换行后**的内容算：检出时的行尾状态（LF／CRLF）
+            // 不该改变表里的数字，否则同一提交在不同机器上量出两个值，E17 必红
+            // （见 sitemetrics::read_uniform 的注释）。
+            let data = match crate::sitemetrics::read_uniform(&resolved) {
+                Ok(data) => data,
                 Err(_) => {
                     report.findings.push(
                         Finding::error(
@@ -178,7 +181,8 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
                     continue;
                 }
             };
-            let gzip = gzip_size(&resolved).map_err(Error::Other)?;
+            let bytes = data.len() as u64;
+            let gzip = gzip_bytes(&data).map_err(Error::Other)?;
             let row = rows.get_mut(&owner).expect("已插入");
             if raw.starts_with("js/") {
                 row.js.add(&raw, bytes, gzip);

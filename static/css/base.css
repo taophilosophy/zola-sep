@@ -163,10 +163,24 @@ pre code {
   background: transparent;
 }
 
+/* 表格按内容宽度收缩、并在正文列里居中：`width: max-content` 会让每个单元格按
+   单行内容展开，六列的长表（如术语表）因此永远排成一条不折行的宽线，读者只能
+   横向拖：单元格里的中文段落与长依据句全都挤压在 1 行里（2026-12-27 复核，2.1）。
+   这里不写 `width`（表格默认就是 shrink-to-fit）＋ `max-width: 100%`：
+   短表按内容宽度居中，长表顶到列宽后由 `overflow-wrap` 在单元格内折行。 */
 table {
-  width: 100%;
+  max-width: 100%;
   border-collapse: collapse;
+  table-layout: auto;
   font-size: 0.95em;
+  margin-inline: auto;
+}
+
+/* 单元格内容允许在词边界换行：`overflow-wrap` 让超长的连续串（URL、长英文术语）
+   也能断行，而不是把整列撑宽。 */
+th,
+td {
+  overflow-wrap: anywhere;
 }
 
 /* JS 在 theme.js 里给正文表格包一层横向滚动容器：桌面宽表也不再撑破页面。
@@ -177,11 +191,13 @@ table {
   -webkit-overflow-scrolling: touch;
 }
 
-/* 让表格按内容固有宽度展开（至少占满容器），由容器横向滚动；
-   否则 width:100% 会把宽表压回容器宽，单元格内容互相挤压。 */
-.sep-table-wrap > table {
-  width: max-content;
-  min-width: 100%;
+/* 包装层里的表格**不再**追求最大内容宽（原写法 width: max-content 会把列压成
+   不折行的单行，见上）。只在窄屏允许按内容放宽，以便滚动查看密集短列。 */
+@media (max-width: 59.99rem) {
+  .sep-table-wrap > table {
+    width: max-content;
+    min-width: 100%;
+  }
 }
 
 /* MathJax 4 给 SVG 容器写了 min-width=公式宽度，max-width 压不下去；

@@ -71,8 +71,12 @@
   color: #f9f5f3;
 }
 
+/* 贴顶（滚动到页首、顶栏叠在深色 hero 上）时必须同时改 color：
+   原来只改 border-color，快捷键文字仍是 --sep-ink-muted 的深棕/浅灰，
+   落在 --sep-band 的绛红底上只有 1.14:1（浅色）——等于看不见（2026-12-27 实测）。 */
 :is(html.sep-at-top, .sep-at-top) .sep-search-shortcut {
   border-color: rgba(255, 255, 255, 0.38);
+  color: #f9f5f3;
 }
 
 /* 顶栏栅格（FreeBSD-ask：只覆写侧栏宽与版心宽两个变量，其余位置都由它们推导）：
@@ -221,7 +225,10 @@ html[data-theme="dark"] .sep-brand-logo.dark {
   padding: 2px 5px;
   border: 1px solid var(--sep-hairline);
   border-radius: 4px;
-  color: var(--sep-ink-faint);
+  /* 取 --sep-ink-muted 而不是 --sep-ink-faint：快捷键提示是**功能信息**，
+     读者要靠它知道怎么唤出搜索。faint 在浅色按钮底上 5.19:1（刚过 4.5），
+     深色 4.13:1 **不达标**；muted 两套分别是 6.78 / 7.34（2026-12-27 实测）。 */
+  color: var(--sep-ink-muted);
   font-size: 0.72rem;
 }
 
@@ -766,6 +773,13 @@ body.layout-page .sep-entry {
     max-width: 80vw;
     width: 80vw;
   }
+}
+
+/* 首页正文来自 section.content，主标题是正文里的 `<h1>` 而不是 .sep-entry-title。
+   只在首页居中它（2026-12-27 用户要求 2.6），词条页 H1 保持左对齐——
+   那里 H1 上面还有面包屑与版本信息，居中会打断阅读起点。 */
+body.is-home .sep-home .sep-entry-body > h1 {
+  text-align: center;
 }
 
 /* ———————————————————————————————— 侧栏 ———————————————————————————————— */

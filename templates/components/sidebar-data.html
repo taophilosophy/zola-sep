@@ -9,11 +9,19 @@
    逐项比较 key / path（1.x 兼容）。scope 用于分区首页（键 a/_index）：
    该目录下的任一条目都算活跃，使所属卷在卷首页展开。 #}
 
-{% component sep.sidebar_data(groups: array, current: string, scope: string = "", label: string = "", expand_all: bool = false, book: string = "", uid: string = "", @lang, @i18n, @config) %}
+{% component sep.sidebar_data(groups: array, current: string, scope: string = "", label: string = "", expand_all: bool = false, book: string = "", uid: string = "", skip_preamble: bool = false, @lang, @i18n, @config) %}
   <nav class="sep-sidebar-nav" id="sep-sidebar-nav{% if uid %}-{{ uid }}{% endif %}" aria-label="{{ label }}" tabindex="-1" data-label-collapse="{{ i18n.collapse_section }}" data-label-expand="{{ i18n.expand_section }}"{% if book %} data-book="{{ book }}"{% endif %}>
     <ul class="sep-nav">
       {%- for group in groups -%}
+        {# 序言组 = 无标题、无 key 的顶层分组（分类目录／版权说明／术语表等根条目）。
+           在 /summary/ 上它正是「A 上方那堆标题」（2026-12-27 裁定 2.7）：
+           该页自身就是全站目录，再列一遍入口只会把 A–Z 推下去一屏。
+           用条件包裹而不是 `continue`：Tera 2 的 for 里没有验证过 continue 语义，
+           条件包裹在任何实现下都确定。 #}
+        {%- set is_preamble = group.key is not defined and group.title == "" -%}
+        {%- if not (skip_preamble and is_preamble) -%}
         {{<sep.sidebar_data_group group={group} current={current} scope={scope} level={0} expand_all={expand_all} uid_prefix={uid ~ "-" if uid else ""} />}}
+        {%- endif -%}
       {%- endfor -%}
     </ul>
   </nav>

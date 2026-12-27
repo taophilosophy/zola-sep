@@ -188,8 +188,11 @@ pub fn write_all(
 ) -> Result<(), String> {
     let mut report_total = BuildReport::default();
     // 先建全站目录：SUMMARY 第一个 `##` 之前的条目（结构上无卷属）组成前言组，
-    // 供根页回退，并注入每卷目录首位（术语表/人名表等处处可达）。
-    let mut preamble: Option<toc::Node> = None;
+    // 供根页与 /summary/ 作为入口（术语表／人名表等在此可达）。
+    //
+    // **只用于根页**：卷目录不注入该组。2026-12-27 用户裁定（2.3／2.7）——前言组
+    // （分类目录／版权说明／术语表／人名表等）在卷页上就是「A 上方那堆标题」，
+    // 读者在词条页看到它们会误以为它们属于本卷。
     let summary = summary_markdown.unwrap_or("");
     let all: Vec<PageRef> = volumes
         .values()
@@ -201,7 +204,7 @@ pub fn write_all(
         let (mut global, _) = toc::build_summary_toc("", lang, summary, &all, aliases);
         global.book = String::new();
         // 只保留当前语言真实存在的页面节点：英文侧没有术语表/关于等中文页，
-        // 不能让它们以无链接标题的形式混进每卷侧栏。
+        // 不能让它们以无链接标题的形式混进目录。
         let lang_keys: BTreeSet<&str> = all.iter().map(|p| p.key.as_str()).collect();
         for group in &mut global.groups {
             if group.title.is_empty() {
@@ -214,11 +217,6 @@ pub fn write_all(
         global
             .groups
             .retain(|g| !g.title.is_empty() || !g.children.is_empty());
-        preamble = global
-            .groups
-            .iter()
-            .find(|g| g.title.is_empty() && !g.children.is_empty())
-            .cloned();
         write_toc(dirs, &format!("toc.{lang}.json"), &global)?;
     }
     for (volume, pages) in volumes {
@@ -230,11 +228,9 @@ pub fn write_all(
         if !safe_volume(volume) {
             return Err(format!("不安全的卷目录名: {volume}"));
         }
-        let (mut summary_toc, report) =
+        let (summary_toc, report) =
             toc::build_summary_toc(volume, lang, summary, pages, aliases);
-        if let Some(pre) = &preamble {
-            summary_toc.groups.insert(0, pre.clone());
-        }
+        // 前言组不注入卷目录：它在卷页上就是「A 上方那堆标题」（2.3／2.7 裁定）。
         write_toc(
             dirs,
             &format!("toc.doc.{volume}.{lang}.json"),
@@ -346,6 +342,10 @@ fn strip_staged_front_matter(text: &str) -> &str {
 }
 
 /// 收集正文 H1 分类（跳过代码块），每个标题取显式锚点或按标题 slug 兜底。
+///
+/// `PREAMBLE_HEADINGS` 里的标题（前言／关于）**不进侧栏**（2026-12-27 用户裁定，2.8）：
+/// 它们是版式说明而不是分类，留在侧栏最上面会让读者以为「前言」也是哲学分类；
+/// 内容本身仍留在正文里（首页另有入口）。
 fn catalog_h1_items(body: &str, doc_key: &str) -> Vec<toc::Node> {
     let mut items = Vec::new();
     let mut in_fence = false;
@@ -362,7 +362,7 @@ fn catalog_h1_items(body: &str, doc_key: &str) -> Vec<toc::Node> {
             continue;
         };
         let (title, explicit) = split_heading_anchor(rest);
-        if title.is_empty() {
+        if title.is_empty() || PREAMBLE_HEADINGS.contains(&title.trim()) {
             continue;
         }
         let anchor = match explicit {
@@ -383,6 +383,9 @@ fn catalog_h1_items(body: &str, doc_key: &str) -> Vec<toc::Node> {
     }
     items
 }
+
+/// 不进分类目录侧栏的 H1：版式性标题（不是哲学分类）。
+const PREAMBLE_HEADINGS: &[&str] = &["前言", "关于"];
 
 /// 标题 → (文字, 显式锚点)；识别构建器注入的尾部 `{#id}`。
 fn split_heading_anchor(text: &str) -> (&str, Option<&str>) {
@@ -439,13 +442,23 @@ mod tests {
 
     #[test]
     fn catalog_page_items_are_h1_anchors() {
-        let body = "* [日志](qian-yan/a.md)\n\n# 前言 {#前言}\n\n* [术语表](shu-yu-biao.md)\n\n## 不是 H1\n\n# 关于 {#关于}\n";
+        let body = "* [日志](qian-yan/a.md)\n\n# 西方哲学史 {#西方哲学史}\n\n* [术语表](shu-yu-biao.md)\n\n## 不是 H1\n\n# 价值理论 {#价值理论}\n";
         let items = catalog_h1_items(body, "mu-lu-s");
         let titles: Vec<_> = items.iter().map(|n| n.title.as_str()).collect();
-        assert_eq!(titles, ["前言", "关于"]);
-        assert_eq!(items[0].href.as_deref(), Some("#前言"));
-        assert_eq!(items[0].key.as_deref(), Some("mu-lu-s#前言"));
-        assert_eq!(items[1].keys, ["mu-lu-s#关于"]);
+        assert_eq!(titles, ["西方哲学史", "价值理论"]);
+        assert_eq!(items[0].href.as_deref(), Some("#西方哲学史"));
+        assert_eq!(items[0].key.as_deref(), Some("mu-lu-s#西方哲学史"));
+        assert_eq!(items[1].keys, ["mu-lu-s#价值理论"]);
+    }
+
+    /// 前言／关于不进分类目录侧栏（2026-12-27 裁定 2.8）：它们是版式说明，
+    /// 不是哲学分类；留在侧栏最上面会让读者以为「前言」也是一个分类。
+    #[test]
+    fn catalog_page_items_skip_preamble_headings() {
+        let body = "# 前言 {#前言}\n\n* [x](x.md)\n\n# 关于 {#关于}\n\n# 西方哲学史 {#西方哲学史}\n";
+        let items = catalog_h1_items(body, "mu-lu-s");
+        let titles: Vec<_> = items.iter().map(|n| n.title.as_str()).collect();
+        assert_eq!(titles, ["西方哲学史"], "前言与关于必须被排除");
     }
 
     #[test]
@@ -464,15 +477,16 @@ mod tests {
         fs::create_dir_all(&data).unwrap();
         fs::write(
             dir.join("mu-lu-s.md"),
-            "+++\ntitle = \"分类目录\"\n+++\n\n# 前言 {#前言}\n\n* [术语表](x.md)\n",
+            "+++\ntitle = \"分类目录\"\n+++\n\n# 西方哲学史 {#西方哲学史}\n\n* [术语表](x.md)\n",
         )
         .unwrap();
         // T-21：读 Markdown 在 content/（这里就用 dir），写 TOC 在 static/。
-        write_catalog_page_toc(&dir, &data, "zh", "mu-lu-s").unwrap();        let raw = fs::read_to_string(data.join("toc.doc.mu-lu-s.zh.json")).unwrap();
+        write_catalog_page_toc(&dir, &data, "zh", "mu-lu-s").unwrap();
+        let raw = fs::read_to_string(data.join("toc.doc.mu-lu-s.zh.json")).unwrap();
         let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(value["title"], "分类目录");
-        assert_eq!(value["groups"][0]["children"][0]["href"], "#前言");
-        assert_eq!(value["groups"][0]["children"][0]["key"], "mu-lu-s#前言");
+        assert_eq!(value["groups"][0]["children"][0]["href"], "#西方哲学史");
+        assert_eq!(value["groups"][0]["children"][0]["key"], "mu-lu-s#西方哲学史");
         // 过渡双写：content/ 侧也有一份（旧站点仍可能读这里）。
         assert!(dir.join("toc.doc.mu-lu-s.zh.json").is_file());
         fs::remove_dir_all(&dir).ok();

@@ -77,18 +77,53 @@ fn percentille(mut values: Vec<u64>, ratio: f64) -> u64 {
     values[index]
 }
 
+/// 读一个文件并把换行统一成 LF。
+///
+/// 为什么必须归一：`weights` 拿字节数当体积，`gzip_size` 拿字节流算 gzip，
+/// 两者都受**检出时的行尾状态**影响。仓库里 `.gitattributes` 是
+/// `* text=auto eol=lf`，blob 一律 LF；但 Windows 上工作树可能被别的工具写成
+/// CRLF，此时 `git status` 仍是干净的（git 在算哈希前先归一化），体积却每行
+/// 多 1 B。实测：`static/css/components.css` 工作树 32981 B／blob 31750 B，
+/// 差别正好是 1231 个 CRLF；表里的 454.5 KB 因此虚高 1.2 KB，干净检出算回
+/// 451.7 KB，E17 在 CI 上连红三次，本地却「通过」——两侧都不该依赖检出行尾。
+///
+/// 只对文本资产归一：字体等二进制文件原样返回，不能碰（gzip 前改字节会毁字体）。
+pub fn read_uniform(path: &Path) -> Result<Vec<u8>, String> {
+    let data = fs::read(path).map_err(|e| format!("读取失败 {}: {e}", path.display()))?;
+    if is_text_asset(path) && data.contains(&b'\r') {
+        return Ok(data
+            .split(|byte| *byte == b'\n')
+            .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
+            .collect::<Vec<&[u8]>>()
+            .join(&b'\n'));
+    }
+    Ok(data)
+}
+
+/// 按扩展名判断是否文本资产（归一换行只对它们有意义）。
+fn is_text_asset(path: &Path) -> bool {
+    const TEXT: &[&str] = &[
+        "css", "js", "toml", "json", "xml", "xsl", "html", "md", "txt", "svg", "map",
+    ];
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| TEXT.contains(&ext.to_ascii_lowercase().as_str()))
+}
+
+/// 一段字节 gzip 后的大小（best 级别）。
+pub fn gzip_bytes(data: &[u8]) -> Result<u64, String> {
+    let mut enc = GzEncoder::new(Vec::new(), Compression::best());
+    enc.write_all(data).map_err(|e| format!("gzip 失败: {e}"))?;
+    let out = enc.finish().map_err(|e| format!("gzip 失败: {e}"))?;
+    Ok(out.len() as u64)
+}
+
 /// 单文件 gzip 后的大小（best 级别）。
 ///
 /// 公开给 `weights` 复用：开关体积表与站点指标用同一把尺子，否则两张表对不上。
+/// 输入先过 [`read_uniform`]，所以同一份资产在 LF 与 CRLF 检出的机器上量出同值。
 pub fn gzip_size(path: &Path) -> Result<u64, String> {
-    let data = fs::read(path).map_err(|e| format!("读取失败 {}: {e}", path.display()))?;
-    let mut enc = GzEncoder::new(Vec::new(), Compression::best());
-    enc.write_all(&data)
-        .map_err(|e| format!("gzip 失败 {}: {e}", path.display()))?;
-    let out = enc
-        .finish()
-        .map_err(|e| format!("gzip 失败 {}: {e}", path.display()))?;
-    Ok(out.len() as u64)
+    gzip_bytes(&read_uniform(path)?)
 }
 
 /// 递归遍历全部文件；遇符号链接即报错（产物中出现符号链接属异常）。
@@ -487,6 +522,53 @@ mod tests {
         assert_eq!(limits[0].0, "public_mb");
         assert_eq!(limits[0].1, 900.0);
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn read_uniform_strips_cr_from_text_assets_only() {
+        // 回归背景：2026-12-27 三次 CI 连红在 E17——`.gitattributes` 是
+        // `* text=auto eol=lf`，blob 全是 LF，但 Windows 工作树被写成 CRLF 时
+        // `git status` 仍干净（git 算哈希前先归一化），于是包子里的体积每行虚高 1 B。
+        // 体积与 gzip 必须只看**归一化后**的内容，否则同一提交在两台机器上量出两个值。
+        let dir = std::env::temp_dir().join(format!(
+            "sepctl-uniform-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        fs::create_dir_all(&dir).expect("建临时目录");
+
+        let text = dir.join("a.css");
+        fs::write(&text, "a{}\r\nb{}\r\n").expect("写 CRLF css");
+        let normalized = read_uniform(&text).expect("读 css");
+
+        // 三件事一起断言：内容归一、归一后是纯 LF、字节数差正好等于 CR 个数。
+        assert_eq!(normalized, b"a{}\nb{}\n", "文本资产必须把 CRLF 归一成 LF");
+        assert!(!normalized.contains(&b'\r'), "归一后不该再有 CR");
+        let raw = fs::read(&text).expect("读原始字节");
+        assert_eq!(raw.len() - normalized.len(), 2, "两个 CRLF 各少 1 B");
+
+        // 二进制资产原样返回：gzip 前改字体字节会毁文件。
+        let binary = dir.join("a.woff2");
+        fs::write(&binary, [0x00_u8, 0x0D, 0x0A, 0xFF]).expect("写伪字体");
+        assert_eq!(
+            read_uniform(&binary).expect("读二进制"),
+            vec![0x00, 0x0D, 0x0A, 0xFF],
+            "非文本资产不能碰字节"
+        );
+
+        // gzip 也走同一条路径：CRLF 与 LF 的同一内容必须压出同长。
+        let lf = dir.join("b.css");
+        fs::write(&lf, "a{}\nb{}\n").expect("写 LF css");
+        assert_eq!(
+            gzip_size(&text).expect("gzip CRLF"),
+            gzip_size(&lf).expect("gzip LF"),
+            "gzip 长度不该随检出时的行尾改变"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// 造一个最小站点产物 + 主题 + 预算表。

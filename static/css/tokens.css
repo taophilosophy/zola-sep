@@ -120,10 +120,13 @@ html[data-theme="dark"] {
   --sep-hairline-strong: #4a3b34;
 
   /* 暗色同样把 Zola 的冷蓝黑代码块拉回暖色系，避免和暖棕底色打架。
-     github-dark 的注释 token 在暖底上仍过阈值，这里只做兜底同值。 */
+     注释色不能照抄 github-dark 的 #6A737D：它在高亮行的底色（giallo 的
+     .z-d-hl #2B3036）上只有 2.76:1，axe color-contrast 直接判 serious
+     （2026-12-27 全量复核实测，`hl_lines` 行里带注释的代码块 6 个视口全红）。
+     取 #9BA6B2：在高亮底 5.38:1、代码底 7.17:1、行内代码底 6.52:1，三处都过 AA。 */
   --sep-code-bg: #1d1714;
   --sep-code-inline-bg: #262019;
-  --sep-code-comment: #8b949e;
+  --sep-code-comment: #9ba6b2;
 
   --sep-band: #4a0d0d;
   --sep-link-hover: #f0a5a3;

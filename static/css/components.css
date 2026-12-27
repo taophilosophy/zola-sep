@@ -140,12 +140,17 @@ html[data-theme="dark"] .sep-btn-primary {
 
 /* ———————————————————————————————— 导航下拉 ———————————————————————————————— */
 
-/* 面板贴在触发文字下方；顶栏在页面贴顶时透明，面板自身始终实底 */
+/* 面板紧贴触发文字下缘。原写法是 `top: calc(var(--sep-header-h) / 2 + 1.25rem)`，
+   `.sep-flyout` 又是 `position: relative`，于是按钮与面板之间留出约 1.25rem 的
+   空隙；鼠标从按钮移向子项必须穿过它，pointerleave 立即把面板收起，子项永远
+   点不到（2026-12-27 复核实测）。改成 `top: 100%` 让命中区连续，视觉间距由
+   `padding-top` 与 `border-radius` 提供。nav.js 另有 160 ms 收起延时兜底。 */
 .sep-flyout-menu {
   position: absolute;
-  top: calc(var(--sep-header-h) / 2 + 1.25rem);
+  top: 100%;
   inset-inline-end: 0;
   z-index: 70;
+  margin-top: 0.35rem;
   min-width: 8rem;
   max-height: calc(100vh - var(--sep-header-h));
   padding: 0.75rem;
@@ -155,6 +160,16 @@ html[data-theme="dark"] .sep-btn-primary {
   box-shadow: var(--sep-shadow-lg);
   overflow-y: auto;
   white-space: nowrap;
+}
+
+/* 把 `margin-top: 0.35rem` 的那段空隙变成 details 自己的命中区：
+   `::after` 是 details 的子级，指针落在它上面不算「离开」，面板不会因此收起。 */
+.sep-flyout[open]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 0.35rem;
 }
 
 .sep-menu,
@@ -1239,8 +1254,18 @@ html[lang="en"] .sep-search input[type="search"] {
   color: var(--sep-text);
 }
 
-/* github 系浅色的注释 token 在纯白上才刚过 4.5:1，暖底上会掉档。 */
-.z-l-6 {
+/* github 系注释 token 在纯白上才刚过 4.5:1，暖底上会掉档（浅色 #66707B、暗色
+   #6A737D 都如此）。明暗两个注释 token 一并映射到 --sep-code-comment。
+
+   两个必须一起改的理由（2026-12-27 复核实测）：
+   ① giallo 会把**同一个** span 同时挂上 `z-l-6 z-d-3`（明暗两套 token 名并存，
+      实际取哪套由 CSS 顺序决定）。只覆盖 `.z-l-6` 时暗色靠「后加载」偶然取胜，
+      换个打包顺序就失守。
+   ② 选择器必须比 giallo 自己的 `.z-l-6` 更强，否则在 `hl_lines` 行上
+      （底色 .z-d-hl #2B3036，比代码底更亮）会被压回 4.32:1 → axe 判 serious。
+      这里用 `.giallo .z-l-6` 两级特异性，稳定压过 giallo 的单类规则。 */
+.giallo .z-l-6,
+.giallo .z-d-3 {
   color: var(--sep-code-comment);
 }
 
