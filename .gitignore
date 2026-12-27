@@ -21,6 +21,10 @@ reports/
 # 落 static/processed_images/ 与 public/processed_images/，都不入库。
 static/processed_images/
 
+# `sepctl site build` 自动补的别名页脚手架（ensure_alias_template）：本仓是主题仓库，
+# 这文件属于**站点侧**的覆盖文件，由每次 site build 写出来，不该入库。
+templates/internal/
+
 # 助手工作区记忆与本地会话状态（不属于项目源码）
 .workbuddy/
 .mimosa/

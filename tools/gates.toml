@@ -10,8 +10,9 @@
 # 安全边界：本文件与 `.github/workflows/*` 同属 PR 可控文件。因此 matrix 只携带
 # 已校验的 `id` 与 `timeout_min`，执行命令固定、参数经 env 传入；真正把清单关进
 # 笼子的是 `sepctl gates --verify` 的自检（plan 作业与 `--run` 前都会执行）：
-#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 18；16 是
-#      `no-legacy-scripts`，17 是 `clippy`，18 是 `assets-sync`，常量与此处注释要一起改）；
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 19；16 是
+#      `no-legacy-scripts`，17 是 `clippy`，18 是 `assets-sync`，19 是 `gallery-check`，
+#      常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
 #      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本；
 #   3. gate id 只允许 `[a-z0-9-]+`；`run` 的任何 token 都不得含 shell 元字符
@@ -111,6 +112,16 @@ needs_artifact = "none"
 [[gate]]
 id = "assets-sync"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "assets-sync"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "none"
+
+# 官方主题画廊的收录条件（specs/086 T-32）：README、2000×1000 截图、theme.toml 必需字段、
+# 站点配置二选一。任一不过，主题会**静默**从 getzola/themes 画廊消失（本仓 CI 仍全绿），
+# 所以既要进三腿门禁，也要在 release.yml 的发版前置里跑一遍。
+[[gate]]
+id = "gallery-check"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "gallery-check"]
 legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"

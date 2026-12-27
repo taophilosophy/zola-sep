@@ -903,6 +903,60 @@ pub const fn f26_assets() -> [Write; 2] {
     ]
 }
 
+// ── F27：正文组件的 markdown-safe 约束（specs/086 T-30） ──────────────────────
+
+pub const F27_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Markdown Safe Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+";
+
+/// 五种调用形态一次覆盖：多行参数、行首缩进、顶格多行、列表内 4 空格缩进、
+/// 行内调用。判据是**输出仍是 HTML 而不是代码块**——组件先求值再进 markdown，
+/// 若输出带空行或 4 空格缩进，CommonMark 会把它当缩进代码块（serene 的注释点）。
+/// 更关键的是列表内 4 空格：那正好是列表续行的合法缩进，组件输出若把
+/// `<figure>` 顶到行首，会被降级成 `<pre><code>`。
+pub const F27_PAGE: &str = "\
++++
+title = \"调用形态\"
++++
+
+段落一。
+
+{{<figure
+  src=\"pic.png\"
+  alt=\"多行参数\"
+  caption=\"多行 caption\" />}}
+
+  {{<badge text=\"行首缩进\" />}}
+
+{{<image
+src=\"pic.png\"
+alt=\"顶格多行\"
+/>}}
+
+1. 列表第一步：
+
+    {{<figure src=\"pic.png\" alt=\"列表内的图\" caption=\"列表内 caption\" />}}
+
+    说明文字。
+
+2. 列表第二步，行内 {{<badge text=\"行内\" />}} 之后还有文字。
+
+3. 列表第三步：
+
+    {{<image src=\"pic.png\" alt=\"列表内多尺寸\" widths={[16, 32]} />}}
+";
+
+/// F27 的 `static/pic.png`（复用 F26 的 64×32 纯色 PNG）。
+#[must_use]
+pub const fn f27_assets() -> [Write; 1] {
+    [bytes("static/pic.png", F26_PNG)]
+}
+
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。

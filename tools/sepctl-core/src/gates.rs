@@ -128,9 +128,10 @@ impl Gate {
 ///
 /// 14 → 15 是 T-PF 加的 `vendor-pins`（钉值守卫）；16 是 T19 加的 `no-legacy-scripts`；
 /// 17 是加的 `clippy`（Rust lint 门禁，三腿同跑）；18 是 specs/086 T-27 加的
-/// `assets-sync`（模板／CSS 引用的静态资源存在性）。
+/// `assets-sync`（模板／CSS 引用的静态资源存在性）；19 是 T-32 加的 `gallery-check`
+/// （官方画廊收录条件）。
 /// 增减门禁时这条常量与 `tools/gates.toml` 头部注释必须一起改，`gates --verify` 会守。
-pub const EXPECTED_GATE_COUNT: usize = 18;
+pub const EXPECTED_GATE_COUNT: usize = 19;
 
 /// 允许作为 `run[0]` 的可执行文件。
 ///

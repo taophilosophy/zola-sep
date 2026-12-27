@@ -46,6 +46,9 @@ pub enum SiteCommand {
         /// 构建后运行站内链接检查和可选部署烟雾断言。
         #[arg(long)]
         check: bool,
+        /// 跳过「config.languages 每种语言都要有内容」检查（临时调试用）。
+        #[arg(long = "skip-language-check")]
+        skip_language_check: bool,
     },
     /// 生成最小站点配置与 GitHub Pages 工作流。
     Init {
@@ -71,6 +74,7 @@ pub fn run(command: SiteCommand, _format: OutputFormat) -> u8 {
             base_url,
             skip_pagefind,
             check,
+            skip_language_check,
         } => build(
             &root,
             source.as_deref(),
@@ -81,6 +85,7 @@ pub fn run(command: SiteCommand, _format: OutputFormat) -> u8 {
             base_url.as_deref(),
             skip_pagefind,
             check,
+            skip_language_check,
         ),
         SiteCommand::Init { root, force } => init(&root, force),
     }
@@ -97,6 +102,7 @@ fn build(
     base_url: Option<&str>,
     skip_pagefind: bool,
     check: bool,
+    skip_language_check: bool,
 ) -> u8 {
     let root = match fs::canonicalize(root) {
         Ok(path) if path.is_dir() => path,
@@ -176,6 +182,22 @@ fn build(
     } else if !root.join("content").is_dir() {
         eprintln!("error: 既不是 GitBook/SEP-CN 内容布局，也没有 content/ 目录");
         return EXIT_USAGE;
+    }
+
+    // 语言完整性（specs/086 T-35）：Zola 对"声明了语言但没有该语言文件"不会失败，
+    // 而是给该语言生成一份空壳页（实测：`/ar/index.html` 的 h1 为空）。空壳页
+    // 在 CI 里完全看不出来，所以在这里先点名。
+    if !skip_language_check {
+        match check_language_completeness(&root) {
+            Ok(0) => {}
+            Ok(empty) => {
+                eprintln!("error: config 声明了 {empty} 种没有内容的语言（详见上）");
+                return EXIT_FAIL;
+            }
+            Err(error) => {
+                eprintln!("warn: 语言完整性检查未执行：{error}");
+            }
+        }
     }
 
     // Zola 的内部模板（如 `internal/alias.html`）按精确名注册，主题前缀覆盖对它
@@ -308,6 +330,44 @@ fn run_checks(root: &Path, public: &Path, base_override: Option<&str>) -> Result
         }
     }
     Ok(())
+}
+
+/// 语言完整性：返回「声明了但没有内容的语言」个数（0 即通过）；诊断打到 stderr。
+///
+/// 读站点 `zola.toml`（缺失时回退 `config.toml`）。两者都没有时什么也不做——
+/// 那是 `zola build` 自己会报的错。
+fn check_language_completeness(root: &Path) -> Result<usize, String> {
+    let config_path = ["zola.toml", "config.toml"]
+        .iter()
+        .map(|name| root.join(name))
+        .find(|path| path.is_file());
+    let Some(config_path) = config_path else {
+        return Ok(0);
+    };
+    let text = fs::read_to_string(&config_path)
+        .map_err(|error| format!("读不到 {}：{error}", config_path.display()))?;
+    let config: toml::Value = toml::from_str(&text)
+        .map_err(|error| format!("{} 不是合法 TOML：{error}", config_path.display()))?;
+    let report = sepctl_core::languages::check(root, &config)
+        .map_err(|error| format!("语言完整性检查失败：{error}"))?;
+    for finding in &report.findings {
+        match finding.level {
+            sepctl_core::format::Level::Error => eprintln!("error: {}", finding.message),
+            sepctl_core::format::Level::Warn => eprintln!("warn: {}", finding.message),
+        }
+    }
+    if !report.has_errors() {
+        println!(
+            "languages: {} 种语言 / {} 个 Markdown 文件，全部有内容",
+            report.declared.len(),
+            report.files
+        );
+    }
+    Ok(if report.has_errors() {
+        report.findings.len()
+    } else {
+        0
+    })
 }
 
 /// 从站点配置里读 `base_url`（zola.toml 优先，其次旧 site.toml/sep-site.toml）。

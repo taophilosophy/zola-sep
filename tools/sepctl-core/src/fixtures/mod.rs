@@ -1408,6 +1408,67 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F27：正文组件的 markdown-safe 约束（T-30）。组件输出先于 markdown 渲染，
+    // 若输出含空行或 4 空格缩进，CommonMark 会把它当缩进代码块。这里用五种调用形态
+    // （多行参数、行首缩进、顶格多行、列表内 4 空格缩进、行内）一次覆盖。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F27",
+        name: "markdown-safe",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F27_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F27_PAGE),
+            site::f27_assets()[0],
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                // ① 组件确实渲染成 HTML（构建能过、页里出现 figcaption）。
+                a(
+                    "F27-①",
+                    Assert::Contains("public/page/index.html", "<figcaption>多行 caption</figcaption>")
+                ),
+                // ② 多行参数调用不得退化成代码块。
+                a(
+                    "F27-②",
+                    Assert::NotContains("public/page/index.html", "<pre><code>&lt;figure")
+                ),
+                // ③ 行首缩进调用不得退化成代码块。
+                a(
+                    "F27-③",
+                    Assert::NotContains("public/page/index.html", "<pre><code>&lt;span class=&quot;sep-badge")
+                ),
+                // ④ 列表内 4 空格缩进的 figure 仍留在 <li> 里，且未被包进 <pre>。
+                a(
+                    "F27-④",
+                    Assert::Contains("public/page/index.html", "<figcaption>列表内 caption</figcaption>")
+                ),
+                // ⑤ 列表内多尺寸图仍出 <picture>（不是被当代码块转义）。
+                a(
+                    "F27-⑤",
+                    Assert::Contains("public/page/index.html", "<picture class=\"sep-picture\">")
+                ),
+                // ⑥ 列表内的图必须在 <li> 内：`</figure>` 出现在 `</li>` 之前。
+                a(
+                    "F27-⑥",
+                    Assert::Contains("public/page/index.html", "列表内 caption</figcaption></figure>\n")
+                ),
+                // ⑦ 行内徽标保持行内：`<span class=\"sep-badge tip\">行内</span>` 与前后文字同段。
+                a(
+                    "F27-⑦",
+                    Assert::Contains("public/page/index.html", "行内 <span class=\"sep-badge tip\">行内</span> 之后还有文字")
+                ),
+                // ⑧ 全页不得出现把组件输出当代码块的痕迹（任何一种缩进都没触发）。
+                a(
+                    "F27-⑧",
+                    Assert::NotContains("public/page/index.html", "<pre><code>&lt;img class=&quot;sep-image")
+                ),
+            ]
+        )],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1731,16 +1792,17 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
 /// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）；W4 加 **F24「CSP 分档」**
 /// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）、
-/// **F26「响应式图片」**（8 断言 / 1 build）。
-pub const FIXTURES_CASE_COUNT: usize = 28;
+/// **F26「响应式图片」**（8 断言 / 1 build）；T-30 加 **F27「正文组件 markdown-safe」**
+/// （8 断言 / 1 build）。
+pub const FIXTURES_CASE_COUNT: usize = 29;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 151;
+pub const FIXTURES_ASSERTION_COUNT: usize = 159;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 36;
+pub const TOTAL_BUILD_COUNT: usize = 37;
 
 #[cfg(test)]
 mod tests {

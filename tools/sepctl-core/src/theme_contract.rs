@@ -37,6 +37,7 @@
 //! | E15 | `preset` 名不在 `[A-Za-z0-9_-]` 或缺少 `static/sep-i18n/presets/<preset>/{zh,en}.toml` |
 //! | E16 | `docs/reference.md` 的扩展契约段（block／component 清单）与模板不一致（含缺标记） |
 //! | E17 | `docs/reference.md` 的开关体积表与当前模板／`static/` 实测不一致（手改即红） |
+//! | E18 | 模板里把 `@/…` 字面量当 `get_url` 的路径（该文件缺失时 0.23.6 直接构建失败） |
 
 use crate::Error;
 use crate::format::Finding;
@@ -560,10 +561,15 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
     }
 
     let mut units: Vec<Unit> = Vec::new();
+    // E18 要在**原始文本**上查：`get_url(path="@/…")` 通常写在 `{{ … }}` 输出表达式里，
+    // 而 `scan_template` 会把输出表达式整段丢弃（那对"配置读取"分析是对的，对
+    // "模板里有没有这串字面量"就不对了——第一版挂在 units 上，负向实测没变红）。
+    let mut raw_templates: Vec<(String, String)> = Vec::new();
     for file in &files {
         let label = relative_posix(templates_dir, file);
         let body = std::fs::read_to_string(file).map_err(|error| Error::io(file, error))?;
         units.extend(scan_template(&label, &body));
+        raw_templates.push((label, body));
     }
 
     let defaults_path = templates_dir.join("partials").join("sep-defaults.html");
@@ -867,7 +873,51 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
         }
     }
 
+    // ── E18 `@/` 字面量（specs/086 T-34） ─────────────────────────────────
+    // Zola 的 `@/` 是"站内页引用"：写死在模板里时，只要目标内容文件不存在，
+    // 0.23.6 就**直接构建失败**（duckquill 就是这样挂在 `@/blog/_index.ar.md` 上的）。
+    // 主题不该对宿主的 content/ 有硬编码依赖——那等于要求每个站点都长成演示站。
+    // 例外：`@/` 出现在**数据处理**里（`item.path | trim_start(pat="@/")`）是正常的，
+    // 那是把构建器写入的引用串去掉前缀，不是引用本身，故只查 `get_url`/`get_hash` 的
+    // `path=` 实参与 `[extra.*]` 的链接字面量之外的形式——这里只查前者（后者在数据里，
+    // 由站点为自己的内容负责）。
+    for (label, body) in &raw_templates {
+        if let Some((line, raw)) = at_literal_path(body) {
+            report.findings.push(
+                Finding::error(
+                    format!("theme-contract/E18:{label}:{line}"),
+                    format!(
+                        "E18 {label}:{line} 把 `{raw}` 当 get_url／get_hash 的路径：`@/` 是站内页引用，目标文件缺失时 0.23.6 会直接构建失败；模板不该硬编码宿主站点的内容路径"
+                    ),
+                )
+                .at_path(label)
+                .at_line(line as u32)
+                .with_hint("改用 get_url(path=…) 指向 static/ 资源，或由站点在覆盖模板里写 `@/`"),
+            );
+        }
+    }
+
     Ok(report)
+}
+
+/// 模板单元里是否出现 `get_url(path="@/…")`／`get_hash(path="@/…")`。
+///
+/// 只认这一种形状（含单双引号）：`path=item.path` 这类动态实参无法静态判定，
+/// 而 `trim_start(pat="@/")` 这种**数据处理**里的 `@/` 也不是引用，都不在此列。
+fn at_literal_path(body: &str) -> Option<(usize, String)> {
+    let captures = at_path_re().captures(body)?;
+    let whole = captures.get(0)?;
+    let raw = captures.get(1).or_else(|| captures.get(2))?;
+    let line = body[..whole.start()].lines().count().max(1);
+    Some((line, raw.as_str().to_string()))
+}
+
+fn at_path_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"(?:get_url|get_hash)\s*\(\s*path\s*=\s*(?:'|")(@/[^'"]*)(?:'|")"#)
+            .expect("@/ 字面量正则必须可编译")
+    })
 }
 
 /// 段内容比较前的归一：去掉首尾空行与行尾空白（生成器与手改的换行差异不算漂移）。
@@ -1319,6 +1369,17 @@ mod tests {
         let units = scan_template("t.html", text);
         assert!(is_dynamic_access(&units[0].body));
         assert!(!is_dynamic_access("{% set v = sep_cfg.math %}"));
+    }
+
+    #[test]
+    fn at_literal_path_detects_get_url_and_ignores_trim_start() {
+        // 真引用：`@/` 当 get_url 的路径（目标缺失时 0.23.6 直接构建失败）。
+        let hit = at_literal_path(r#"{{ get_url(path="@/blog/_index.md") }}"#);
+        assert_eq!(hit, Some((1, "@/blog/_index.md".to_string())));
+        // 数据处理里的 `@/` 不是引用（本仓 sidebar-data.html 就有 4 处这种写法）。
+        assert!(at_literal_path(r#"{{ item.path | trim_start(pat="@/") }}"#).is_none());
+        // 动态实参无法静态判定，不报。
+        assert!(at_literal_path("{{ get_url(path=item.path) }}").is_none());
     }
 
     #[test]

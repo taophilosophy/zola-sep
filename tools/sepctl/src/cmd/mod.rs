@@ -10,6 +10,7 @@ pub mod browser;
 pub mod docs;
 pub mod fixtures;
 pub mod gates;
+pub mod gallery;
 pub mod i18n;
 pub mod install;
 pub mod links;

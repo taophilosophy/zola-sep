@@ -59,6 +59,14 @@ jobs:
               exit 1
             fi
           done
+          # 画廊合规（specs/086 T-32）：官方画廊的四项硬检查，任一不过主题会**静默**
+          # 从画廊消失（本仓 CI 仍全绿）。发版是唯一必然会跑的时刻，所以放在这里。
+          # 用 Rust 工具而不是 shell 片段：尺寸读 PNG 的 IHDR、theme.toml 字段读 TOML，
+          # 都比 grep 可靠；且与 `sepctl gallery-check` 本地跑的是同一份判定。
+          if [ ! -f tools/Cargo.toml ]; then
+            echo "error: 缺少 tools/Cargo.toml，无法运行画廊合规检查" >&2
+            exit 1
+          fi
           if [ -n "${VERSION_INPUT}" ]; then
             tag="v${VERSION_INPUT#v}"
             if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
@@ -78,6 +86,12 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "major=${major}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: 画廊合规检查
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gallery-check
 
       # Release body 与 CHANGELOG 同源（specs/086 T-26）：从 CHANGELOG.md 里抽
       # `## [<version>]`（或旧写法 `## <version> —`）段落的正文，缺段落即失败。

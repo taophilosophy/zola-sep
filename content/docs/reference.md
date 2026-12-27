@@ -481,6 +481,24 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 - 组件属性：`image`/`figure` 支持少量透传属性（`fetchpriority`、`sizes`、`role`、`aria-label` 等）；
   `zoom={false}` 退出图片缩放（输出 `data-no-zoom`）；
   `figure` 的块形式 body 会作为 HTML 图注输出，调用方需确保内容可信。
+- **组件的 markdown-safe 约束**（调用方须知，非主题缺陷）：
+
+  组件调用**先于 Markdown 求值**：`{% raw %}{{<figure … />}}{% endraw %}` 的输出会作为正文的一部分交给
+  CommonMark 解析，而不是像普通 shortcode 那样在渲染后才拼进 HTML。由此有两条实测结论
+  （specs/086 T-30，夹具 F27）：
+
+  1. **行首缩进 ≤3 空格安全，4 空格起行会变代码块**。实测这些写法都正常渲染：
+     多行参数调用（参数行缩进不影响）、调用行首缩进 2 空格、列表项内 4 空格续行
+     （那是列表续行的合法缩进，输出留在 `<li>` 里）、句中行内调用。真正会坏的是
+     把调用放在**顶格的 4 空格缩进块**里——那等于自己写了一个缩进代码块。
+  2. **围栏代码块里的组件调用照样求值**。实测 ```` ```markdown ```` 里写
+     `{% raw %}{{<badge … />}}{% endraw %}`，页面上显示的是**求值后**的 `<span class="sep-badge">` 源码，
+     而不是调用语法本身。要展示调用语法，必须用 `{% raw %}…{% endraw %}` 包住
+     （本文档的示例就是这么写的）。
+
+  对主题二次开发者的要求是另一半：**组件自身输出的第一行不得是空行，也不得带 4 空格
+  缩进**——否则组件会在调用处凭空造出一个代码块。本主题的组件都用
+  `{% raw %}{%- … -%}{% endraw %}` 掐掉了这些空白，新增组件时照此处理。
 
 ## 覆盖与扩展
 
@@ -554,6 +572,32 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 - 提示块标题为静态 CSS 文案（`components.css`：`:lang(zh)` 中文，默认英文兜底）；
   `math = false` 时 CSP 的 `style-src` 只有 `'self'`，`math = true` 才带 `'unsafe-inline'`。
 
+## 从旧版本迁移：0.23 常见错
+
+下面八类是真机普查的失败原因（32 款画廊主题在 0.23.6 上逐款构建，14 款失败，见
+specs/086 §10.2）。它们的共同点是**报错信息不指向真原因**，所以按"症状 → 真因 → 改法"排。
+
+| 症状（zola 报错摘录） | 真因 | 改法 |
+| ---- | ---- | ---- |
+| `unknown field generate_feed` | 0.19 起改名，0.23 已移除旧键 | `generate_feed` → `generate_feeds`（站点顶层与每个 `[languages.*]` 都要） |
+| `unknown field generate_rss` | 同上，RSS 并入 feed | `generate_rss` → `generate_feeds`；模板名用 `atom.xml`／`rss.xml` |
+| `unknown field highlight_code` | 0.22 起高亮配置迁进 `[markdown.highlighting]` | 顶层 `highlight_code`／`highlight_theme` → `[markdown.highlighting]` 的 `style`／`light_theme`／`dark_theme` |
+| `unknown field extra_syntaxes_and_themes` | 0.22 改名 | → `extra_grammars`／`extra_themes`（本主题用 giallo，通常不需要） |
+| `error: Unknown filter filter` | Tera 2 移除了 `filter` 过滤器 | 改用 `{% raw %}{% if %}{% endraw %}`／`selectattr`；本主题不依赖该过滤器 |
+| `Found string but expected identifier` | Tera 2 的测试函数要求**命名参数** | `is starting_with("/")` → `is starting_with(pat="/")`；`ending_with` 同理 |
+| `could not resolve URL for link @/…` | `@/` 指向的内容文件不存在（常见于"配了 7 种语言、只写默认语言内容"） | 补齐该语言文件，或删掉该 `[languages.*]`；本主题的 `site build` 会**先**报「语言没有内容」（见 `languages:` 行） |
+| `load_data: … doesn't exist` | `load_data` 的路径基准是**站点根**，不是模板所在目录 | 路径按站点根写（`toc.zh.json` 而非 `../toc.zh.json`）；`static/` 侧的文件也能被 `load_data` 读到（且优先于 `content/`） |
+
+两条与本主题直接相关的补充：
+
+- **`@/` 只用于内容内部链接**：它能让 Zola 计算 `page.backlinks`。写成 `/a/b/` 或
+  `../b.md` 的普通站内链接**不会**产生反链——实测（3 页最小站点）只有 `@/b.md` 出现在
+  `page.backlinks` 里。若你需要反链，链接就得用 `@/` 写法。
+- **Zola 的多语言只认文件名后缀**：`a.en.md`，不是 `content/en/a.md`，也不是
+  front matter 里的 `lang`（实测：后者不影响渲染语言）。声明了语言却没有对应文件时，
+  Zola **不会失败**，而是给该语言生成一份 `<h1>` 为空的空壳页——`sepctl site build`
+  的语言完整性检查就是为挡这个而加的。
+
 ## 工具链与版本
 
 | 项 | 值 |
@@ -597,8 +641,9 @@ $S site-metrics --public public --theme themes/zola-sep --budgets tests/site-bud
 $S snapshot                      # 结构片段快照（--update 重写）
 $S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 20 个用例
 $S jsonld                        # JSON-LD 转义
-$S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源（含 E16 扩展契约、E17 开关体积表）
+$S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源（含 E16 扩展契约、E17 开关体积表、E18 @/ 字面量）
 $S assets-sync                   # 模板与 CSS 引用的静态资源存在性（get_url 不报错，故需旁证）
+$S gallery-check                 # 官方画廊收录条件（README、2000×1000 截图、theme.toml 必需字段）
 $S weights                       # 开关 → 页面下载量表（--update-docs 写回本文件的标记段）
 $S install-check                 # 临时站点装主题并构建两次（安装侧验收）
 $S docs                          # 文档与门禁清单一致性检查

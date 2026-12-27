@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-27，specs/086 T-30～T-35；目标版本 3.2.0）
+
+- **正文组件的 markdown-safe 约束（T-30）**：`docs/reference.md`「正文约定」写明两条实测结论——① 行首缩进 ≤3 空格安全、顶格 4 空格起行会退化成缩进代码块（内容仍先求值，只是以源码形式展示）；② **围栏代码块里的组件调用照样求值**，要展示调用语法必须用 `{% raw %}` 包住。新增 F27 夹具（8 断言／1 构建）覆盖多行参数、行首缩进、列表内 4 空格续行、句中行内五种形态。
+- **语言完整性断言（T-35）**：`sepctl site build` 在 `zola build` **之前**校验 `config.languages` 每种语言都有内容。**按实测纠正任务书因果**：Zola 0.23.6 对"声明了语言但没有该语言文件"**不会失败**，而是给该语言生成一份 `<h1>` 为空的空壳页（实测 `/ar/index.html`）；duckquill 的 `@/` 失败是同一病根的另一副面孔。判定口径也按实测：Zola 只认**文件名后缀**（`a.en.md`），`content/<code>/` 目录与 front matter 的 `lang` 都**不**参与语言归属。新增 `sepctl-core::languages`（5 单测）＋集成到 `site build`（`--skip-language-check` 可临时跳过）。演示站实测 2 种语言／37 个文件全有内容。
+- **画廊合规自检（T-32）**：新增 `sepctl gallery-check` 与同名门禁（门禁总数 19），并接进 `release.yml` 的发版前置。四项对齐官方 `generate_docs.py`：README 非空、`screenshot.png` **恰好 2000×1000**（直接读 PNG 的 IHDR，不引图像库）、`theme.toml` 必需字段（name／description／license／homepage／min_version）、`zola.toml`／`config.toml` 二选一。负向实测：截图改成 1600×900 → `error: screenshot.png 是 1600×900，官方要求 2000×1000（2:1）`、exit 1；缺失截图同样红。
+- **`@/` 字面量检查（T-34）**：`sepctl theme-contract` 新增 **E18**——模板里 `get_url(path="@/…")`／`get_hash` 即红（`@/` 指向的内容文件缺失时 0.23.6 直接构建失败，duckquill 就是这样挂的），并给出替代写法。**必修的一处**：第一版挂在 `scan_template` 的单元上，而 `{{ … }}` 输出表达式会被该扫描器整段丢弃，负向实测**没变红**；改为在原始模板文本上查。当前模板 6 处 `@/` 全是 `trim_start(pat="@/")` 的数据处理，不误报；负向实测精确报 `partials/analytics.html:31`。
+- **「0.23 迁移常见错」对照表（T-33）**：`docs/reference.md` 新增一节，按「症状 → 真因 → 改法」列出八类真机失败（`generate_feed`／`generate_rss`／`highlight_code`／`extra_syntaxes_and_themes`／Tera 2 的 `filter` 与命名参数测试函数／`@/` 严格校验／`load_data` 路径基准），另补两条与本主题直接相关的实测：反链只认 `@/` 写法、多语言只认文件名后缀。
+- **T-31（backlinks 加权）不实施**：实测证明本站**没有数据基础**——`page.backlinks` 只由 `@/` 链接产生（最小站点三页实测：`@/b.md` 有反链，`/b/` 与 `../b.md` 都没有）；而 SEP-CN 的 2,275 篇正文（>5 KB）里 2,031 篇共 34,010 条站内链接，**全部**是构建器重写后的 `/zh/…`／`/en/…` 绝对 URL，`@/` 计数为 0。加权之前先得有反链，本题条件不成立（详见 docs/reference.md 的迁移对照表两条补充）。
+- **测试与文档**：`sepctl-core` 新增 `languages`／`gallery` 两模块共 9 条单测；夹具 29 用例／159 断言／37 次构建；门禁 18 → 19（`gallery-check`）；`templates/internal/`（`site build` 的别名页脚手架）入 `.gitignore`。
+
 ### 变更与新增（2026-12-27，specs/086 T-26～T-29；目标版本 3.2.0）
 
 - **Release notes 取自 CHANGELOG（T-26）**：`.github/workflows/release.yml` 不再用 `gh release create --generate-notes`，改为从 `CHANGELOG.md` 抽该版本段落（`## [x.y.z]` 与旧写法 `## x.y.z —` 都认）作 release body；段落不存在或没有任何列表项即让发布作业失败——发一个没有文档的版本是无意义动作。已存在的 Release 就地 `gh release edit --notes-file`，补发的 CHANGELOG 修正能同步上页。不用 git-cliff：本仓直接推 main、单行中文提交，工具没有落点。
