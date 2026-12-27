@@ -9,8 +9,11 @@
 //!   gates    ← 新增：tools/gates.toml 的解析与腿比对
 //!   allowlist← 新增：tests/*/allowlist.toml 的解析与到期校验（T12 的依赖）
 //!   vendor_pins← 新增：workflow/action 里第三方钉值的一致性守卫
+//!   assets   ← 新增：模板与 CSS 里引用的静态资源是否真实存在（get_url 不会报错）
+//!   weights  ← 新增：开关 → 页面下载量（从模板的 `_enabled` 条件推导归属）
 
 pub mod allowlist;
+pub mod assets;
 pub mod audit;
 pub mod exit;
 pub mod fixtures;
@@ -27,5 +30,6 @@ pub mod sitemetrics;
 pub mod snapshot;
 pub mod theme_contract;
 pub mod vendor_pins;
+pub mod weights;
 
 pub use exit::Error;

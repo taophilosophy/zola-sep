@@ -62,6 +62,28 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 内置资源 | MathJax **4.1.3** `tex-svg.js`＋SRE（语音/盲文）＋自托管 `@mathjax/mathjax-newcm-font@4.1.3` 字形分片（`static/mathjax/fonts/`，`loader.paths.fonts` 指本地，零 CDN）、霞鹜文楷 GB／等宽 GB、Source Sans Pro（均为 unicode-range 子集）、littlefoot 全部在 `static/`，不依赖 CDN |
 | 字体 | 简体中文正文与界面用霞鹜文楷 GB，代码等宽用霞鹜文楷等宽 GB；英文正文与界面用 SEP 同款 Source Sans Pro |
 
+### 每开关体积
+
+关掉某个开关能省下多少下载量，下表给的是**该开关控制的那几个文件**的体积（原始 / gzip）。
+表由 `sepctl weights` 从模板里的 `{% raw %}{% if <开关>_enabled %}`{% endraw %} 结构与
+`static/` 的实际文件读出来，手改会被 `theme-contract` 的 E17 判红；重生成用
+`sepctl weights --update-docs`。
+
+口径说明：只算**每个页面都会加载的脚本与样式**。MathJax 的 `tex-svg.js` 与字形分片由
+`math.js` 在页面真有公式时才加载，不进这张表（它们的体积见 `budgets.toml` 的 `mathjax_mb`
+与「内置资源」一行的说明）。
+
+<!-- switch-weights:start -->
+| 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |
+| ---- | ---- | ---- | ---- |
+| **基础**（不可关） | 72.9 / 30.2 | 451.8 / 137.7 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
+| `math` | 16.4 / 7.2 | 0.0 / 0.0 | `js/math.js` |
+| `lightbox` | 19.9 / 7.8 | 0.0 / 0.0 | `js/medium-zoom.min.js`、`js/zoom.js` |
+| `copy_code` | 4.6 / 2.3 | 0.0 / 0.0 | `js/copy-code.js` |
+| `pagefind` | 30.7 / 10.8 | 0.0 / 0.0 | `js/search.js` |
+
+<!-- switch-weights:end -->
+
 ## 目录结构
 
 ```text
@@ -575,7 +597,9 @@ $S site-metrics --public public --theme themes/zola-sep --budgets tests/site-bud
 $S snapshot                      # 结构片段快照（--update 重写）
 $S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 20 个用例
 $S jsonld                        # JSON-LD 转义
-$S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源
+$S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源（含 E16 扩展契约、E17 开关体积表）
+$S assets-sync                   # 模板与 CSS 引用的静态资源存在性（get_url 不报错，故需旁证）
+$S weights                       # 开关 → 页面下载量表（--update-docs 写回本文件的标记段）
 $S install-check                 # 临时站点装主题并构建两次（安装侧验收）
 $S docs                          # 文档与门禁清单一致性检查
 $S version-check                 # CHANGELOG / CITATION / tag 三处版本一致
@@ -587,6 +611,35 @@ $S gates --leg linux --run --except browser   # 一次跑完整条文本门禁�
 $S gates --leg windows --run --except browser # Windows 腿（gnullvm + llvm-mingw）
 $S visual                                     # 视觉回归＋性能预算（只报告，需 --features browser）
 ```
+
+### 本地预览（`zola serve`）
+
+主题不做打包，没有「未压缩脚本」这回事：`static/js`、`static/css` 就是源文件，改动直接
+刷新即可。需要留意的是 `zola serve` 与 `zola build` 的**两处行为差异**：
+
+```sh
+zola serve                       # 默认：HTML 只在内存里，不落 public/；改文件自动重建刷新
+zola serve --store-html          # 同时把 HTML 写进 public/，可与 zola build 的产物逐字节比对
+zola serve --fast                # 只重建改动的那一页／分区（大站改单页时明显更快）
+zola serve --drafts              # 把 draft = true 的页也渲染出来
+zola serve -O                    # 起服务后打开默认浏览器
+zola serve --extra-watch-path …  # 额外监听一个目录（主题在子模块外时改主题也能触发重建）
+zola serve -p 1112 -u http://127.0.0.1:1112/   # 换端口时 base_url 要一起换
+```
+
+> **没有 `--watch`**：0.23.6 的 `zola serve` 默认就监听文件变化（帮助里没有独立开关），
+> 带 `--watch` 会直接报 `error: unexpected argument '--watch' found`（实测）。
+> 同理也没有「未压缩／压缩」两档——主题的 CSS 与 JS 就是源文件本身，无打包步骤。
+> 需要排除某一批文件时用 `--extra-watch-path` 反选，或调大 `-d`（默认 1000 ms）的防抖。
+
+| 差异 | `zola build` | `zola serve` |
+| ---- | ---- | ---- |
+| CSP | 输出 `<meta http-equiv="Content-Security-Policy">` | **不输出**——热重载要注入内联脚本并连 WebSocket，与 `script-src 'self'`／`connect-src 'self'` 冲突（specs/086 T-06） |
+| 产物 | 全站写进 `public/` | 默认只写静态资源，HTML 留在内存（`--store-html` 才落盘） |
+
+排查「build 与线上不一致」时用 `--store-html` 再比产物：两次构建应当逐字节相同
+（模板不调用 `now()`，见「可复现构建」一行）。排查「样式或脚本没生效」时先看 CSP
+控制台——那是 serve 的预期差异，不是主题缺陷。
 
 链接检查的两类豁免（单一事实源）：
 

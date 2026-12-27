@@ -36,6 +36,7 @@
 //! | E14 | `sidebar_source` 不是安全相对路径（拒 `..`、反斜杠、空白、控制字符） |
 //! | E15 | `preset` 名不在 `[A-Za-z0-9_-]` 或缺少 `static/sep-i18n/presets/<preset>/{zh,en}.toml` |
 //! | E16 | `docs/reference.md` 的扩展契约段（block／component 清单）与模板不一致（含缺标记） |
+//! | E17 | `docs/reference.md` 的开关体积表与当前模板／`static/` 实测不一致（手改即红） |
 
 use crate::Error;
 use crate::format::Finding;
@@ -828,6 +829,38 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
                         format!("E16 {EXT_CONTRACT_DOC} 的扩展契约段与模板不一致（block／component 清单已漂移）"),
                     )
                     .with_hint("重新生成：sepctl theme-contract --update-extension-contract"),
+                );
+            }
+            Some(_) => {}
+        }
+    }
+
+    // ── E17 开关体积表（specs/086 T-28） ───────────────────────────────────
+    // 表里的数字来自模板的真实结构与 static/ 的真实体积；手改文档必然漂移，
+    // 且漂移后没有任何页面会坏，所以必须由门禁守住。
+    if doc_path.is_file() {
+        let doc = std::fs::read_to_string(&doc_path)
+            .map_err(|error| Error::io(&doc_path, error))?;
+        let measured = crate::weights::measure(root)?;
+        let expected = crate::weights::render_table(&measured);
+        match crate::weights::weights_section(&doc) {
+            None => report.findings.push(Finding::error(
+                "theme-contract/E17:missing".to_string(),
+                format!(
+                    "E17 {EXT_CONTRACT_DOC} 缺少开关体积表标记（{} … {}）",
+                    crate::weights::WEIGHTS_START,
+                    crate::weights::WEIGHTS_END
+                ),
+            )),
+            Some(section) if normalize_section(section) != normalize_section(&expected) => {
+                report.findings.push(
+                    Finding::error(
+                        "theme-contract/E17:drift".to_string(),
+                        format!(
+                            "E17 {EXT_CONTRACT_DOC} 的开关体积表与当前模板／static 不一致（数字或文件清单已漂移）"
+                        ),
+                    )
+                    .with_hint("重新生成：sepctl weights --update-docs"),
                 );
             }
             Some(_) => {}

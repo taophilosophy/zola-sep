@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-27，specs/086 T-26～T-29；目标版本 3.2.0）
+
+- **Release notes 取自 CHANGELOG（T-26）**：`.github/workflows/release.yml` 不再用 `gh release create --generate-notes`，改为从 `CHANGELOG.md` 抽该版本段落（`## [x.y.z]` 与旧写法 `## x.y.z —` 都认）作 release body；段落不存在或没有任何列表项即让发布作业失败——发一个没有文档的版本是无意义动作。已存在的 Release 就地 `gh release edit --notes-file`，补发的 CHANGELOG 修正能同步上页。不用 git-cliff：本仓直接推 main、单行中文提交，工具没有落点。
+- **`sepctl assets-sync`（T-27）**：新增子命令与同名门禁（三腿同跑，门禁总数 18）。检查模板里**字面量**的 `get_url`／`get_hash` 引用与 `static/css` 里的相对 `url()` 是否都命中真实文件。**为什么需要它**：Zola 0.23.6 的 `get_url(path="不存在")` 不报错，构建成功、产物里是一条 404 链接（实测），而 `get_hash` 才会硬失败；于是删一个静态文件、改一次文件名，构建照样绿、页面样式全丢。负向实测：把 `static/sitemap.xsl` 移走后精确报出 `templates/sitemap.xml:14`、exit 1。不扫 `static/js`：那里的地址是运行期 URL（含构建后才生成的 `pagefind/pagefind.js`），照模板规则扫只会假红。
+- **每开关体积表（T-28）**：新增 `sepctl weights`（`--update-docs` 写回 `docs/reference.md` 的 `switch-weights` 标记段）。归属**从模板结构推导**而非手写映射：`{% if math_enabled %}…get_url('js/math.js')…{% endif %}` 这一行就是"`math` 控制 `math.js`"的唯一出处；条件栈跨行且可嵌套，`{% if integrity_attr_on %}` 这类只决定属性的条件按透明处理。出现未登记的开关键即报错（新开关忘登记会让整组资产从表里消失）。数字实测：基础 JS 72.9 KB／gzip 30.2 KB、CSS 451.8／137.7；`math` 16.4／7.2；`lightbox` 19.9／7.8（含 `zoom.js`）；`copy_code` 4.6／2.3；`pagefind` 30.7／10.8。`theme-contract` 新增 E17：文档里的表与当前模板／`static` 实测不一致即红（手改负向已验）。
+- **`zola serve` 用法（T-29）**：`docs/reference.md` 补「本地预览」小节，写明 `--store-html`（HTML 落盘，可与 `zola build` 逐字节比对）、`--fast`、`--drafts`、`-O`、`--extra-watch-path`、`-p`／`-u`，并列出 serve 与 build 的两处行为差异（**不输出 meta CSP**：热重载要内联脚本与 WebSocket；默认不写 HTML）。**按实测纠正任务书原文**：0.23.6 **没有** `--watch`（带它会 `error: unexpected argument`），默认已监听文件变化。
+- **测试与文档**：`sepctl-core` 新增 `assets`／`weights` 两个模块共 13 条单测；门禁清单 17 → 18（`assets-sync`）；`docs/reference.md` 工具链命令同步，`theme-contract` 说明补 E16／E17。
+
 ### 变更与新增（2026-12-27，specs/086 T-20～T-25；目标版本 3.2.0）
 
 - **404 搜索入口（T-20）**：`base-bare.html` 在 `[extra.sep].pagefind = true` 时补搜索弹窗、`search.js` 与 `<meta name="sep-base">`（脚本靠它定位 Pagefind 索引）；`404.html` 在 404 数字下输出搜索按钮（复用顶栏 `data-search-open` 约定，`search.js` 文档级绑定，无需额外脚本）。`pagefind` 关闭时三样一律不输出——没有索引可搜，按钮只会是坏入口。新增 F25 夹具（2 阶段／7 断言）。

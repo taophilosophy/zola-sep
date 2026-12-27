@@ -77,7 +77,10 @@ fn percentille(mut values: Vec<u64>, ratio: f64) -> u64 {
     values[index]
 }
 
-fn gzip_size(path: &Path) -> Result<u64, String> {
+/// 单文件 gzip 后的大小（best 级别）。
+///
+/// 公开给 `weights` 复用：开关体积表与站点指标用同一把尺子，否则两张表对不上。
+pub fn gzip_size(path: &Path) -> Result<u64, String> {
     let data = fs::read(path).map_err(|e| format!("读取失败 {}: {e}", path.display()))?;
     let mut enc = GzEncoder::new(Vec::new(), Compression::best());
     enc.write_all(&data)

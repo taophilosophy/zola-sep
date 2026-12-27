@@ -3,6 +3,9 @@ name: Release
 # 发布主题版本并维护移动主版本标签 `v3`：
 #   * 推送 `v*` 标签（如 v3.0.0）或 workflow_dispatch 传入版本号触发；
 #   * 校验注册物（可复用工作流 + 复合 action）在位；
+#   * Release body 取自 `CHANGELOG.md` 里该版本的段落（specs/086 T-26），
+#     不再用 `--generate-notes`——那样 Release 与 CHANGELOG 是两份叙事，
+#     迟早互相矛盾；CHANGELOG 缺该版本段即失败（发布一个没有文档的版本是无意义动作）。
 #   * 创建/更新 GitHub Release，并把 `v3` 指到本次发布提交——
 #     站点仓库以 `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3`
 #     引用，升级到新的 3.x 版本无需改工作流。
@@ -74,6 +77,54 @@ jobs:
           major="v${version%%.*}"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "major=${major}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # Release body 与 CHANGELOG 同源（specs/086 T-26）：从 CHANGELOG.md 里抽
+      # `## [<version>]`（或旧写法 `## <version> —`）段落的正文，缺段落即失败。
+      # 抽取逻辑放在这里而不是 `sepctl`：发布作业只为这件事装一整套 Rust 工具链
+      # 是净负担（构建 3 分钟换 15 行 awk），而 CHANGELOG 的标题格式由本仓自己定。
+      # 不用 `--generate-notes`：那会把提交标题再叙述一遍，释放说明与 CHANGELOG
+      # 变成两份迟早互相矛盾的文本。
+      - name: 从 CHANGELOG 抽取本版段落
+        id: notes
+        shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          notes="${RUNNER_TEMP}/release-notes.md"
+          awk -v ver="${VERSION}" '
+            # `## ` 之后的第一个记号即版本：去掉等宽方括号后精确比对，
+            # 兼容 `## [3.2.0] - 2026-12-27` 与旧写法 `## 1.2.3 — 2026-12-11`。
+            function heading_version(line,   token) {
+              sub(/^##[ \t]/, "", line)
+              token = line
+              sub(/[ \t].*/, "", token)
+              gsub(/\[|\]/, "", token)
+              return token
+            }
+            /^## / {
+              if (started) exit
+              if (heading_version($0) == ver) { started = 1 }
+              next
+            }
+            started { print }
+          ' CHANGELOG.md > "${notes}"
+
+          # 空段落等于「发了一个没有文档的版本」：宁可让发布作业红，也不要
+          # Release 页上出现一条空 body。
+          if ! grep -q '[^[:space:]]' "${notes}"; then
+            echo "error: CHANGELOG.md 找不到 ${VERSION} 的段落（## [${VERSION}]）；先补 CHANGELOG 再发版" >&2
+            exit 1
+          fi
+          # 与本仓 CHANGELOG 体例对齐：段落正文必须以列表项起手（### 小标题后仍需 - 项）。
+          if ! grep -q '^[-*] ' "${notes}"; then
+            echo "error: ${VERSION} 的 CHANGELOG 段落没有任何列表项，检查是否只写了小标题" >&2
+            exit 1
+          fi
+          echo "已抽取 ${VERSION} 的 CHANGELOG 段落：$(wc -l < "${notes}") 行"
+          echo "notes=${notes}" >> "$GITHUB_OUTPUT"
 
       - name: 推进主版本标签并发布 Release
         shell: bash
@@ -82,11 +133,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.meta.outputs.tag }}
           MAJOR: ${{ steps.meta.outputs.major }}
+          NOTES: ${{ steps.notes.outputs.notes }}
         run: |
           set -euo pipefail
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git tag -f "${MAJOR}" "${TAG}^{commit}"
           git push -f "${remote}" "refs/tags/${MAJOR}"
           echo "主版本标签 ${MAJOR} -> $(git rev-parse --short "${TAG}^{commit}")"
-          gh release view "${TAG}" >/dev/null 2>&1 \
-            || gh release create "${TAG}" --title "${TAG}" --generate-notes
+          # 已存在的 Release 就地改 notes，让补发的 CHANGELOG 修正也能同步上页。
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --notes-file "${NOTES}"
+            echo "Release ${TAG} 已存在：body 已按 CHANGELOG 更新"
+          else
+            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES}"
+          fi

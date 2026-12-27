@@ -57,10 +57,27 @@ struct Cli {
     command: Command,
 }
 
-/// 18 个子命令（ARCH §2.2）。
+/// sepctl 的子命令（ARCH §2.2 起，新增项见各分支注释）。
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// 静态资源同步：模板与 CSS 引用的文件必须在 static/ 里存在（get_url 不报错，故需旁证）
+    AssetsSync {
+        /// 仓库根；默认当前目录。
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+    },
+
+    /// 开关 → 页面下载量表（数据来自模板的 `_enabled` 条件，非手写）
+    Weights {
+        /// 把表写回 content/docs/reference.md 的标记段（改文档用）。
+        #[arg(long = "update-docs")]
+        update_docs: bool,
+        /// 仓库根；默认当前目录。
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+    },
+
     /// 校验 site.toml 契约（原 scripts/check-site.py）。
     CheckSite {
         /// 站点身份文件；默认 site.toml（缺失时回退 sep-site.toml）。
@@ -511,6 +528,7 @@ fn run_cli() -> u8 {
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
         Command::Site { command } => cmd::sitecmd::run(command, format),
+        Command::AssetsSync { root } => cmd::assets_sync::run(root.as_deref(), format),
         Command::CheckSite { file } => cmd::site::run(&file, format),
         Command::EagerFirstImage { dir } => cmd::sitecheck::run_eager(&dir, format),
         Command::Smoke { dir, cases } => cmd::sitecheck::run_smoke(&dir, &cases, format),
@@ -738,6 +756,9 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             changelog,
             citation,
         } => cmd::version::run(changelog.as_deref(), citation.as_deref(), format),
+        Command::Weights { update_docs, root } => {
+            cmd::weights::run(update_docs, root.as_deref(), format)
+        }
     }
 }
 

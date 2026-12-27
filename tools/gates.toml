@@ -10,8 +10,8 @@
 # 安全边界：本文件与 `.github/workflows/*` 同属 PR 可控文件。因此 matrix 只携带
 # 已校验的 `id` 与 `timeout_min`，执行命令固定、参数经 env 传入；真正把清单关进
 # 笼子的是 `sepctl gates --verify` 的自检（plan 作业与 `--run` 前都会执行）：
-#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 17；16 是
-#      `no-legacy-scripts`，17 是 `clippy`，常量与此处注释要一起改）；
+#   1. 条数必须等于 `sepctl_core::gates::EXPECTED_GATE_COUNT`（现在 18；16 是
+#      `no-legacy-scripts`，17 是 `clippy`，18 是 `assets-sync`，常量与此处注释要一起改）；
 #   2. 每条必须有 `timeout_min`，且 `run[0]` 必须在 {cargo, zola, pagefind, git, rustup} 内，
 #      且 `run` 的任何位置都不得出现 python/bash/node/bun —— 防止有人偷偷塞回旧脚本；
 #   3. gate id 只允许 `[a-z0-9-]+`；`run` 的任何 token 都不得含 shell 元字符
@@ -98,6 +98,19 @@ needs_artifact = "public"
 [[gate]]
 id = "theme-contract"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "theme-contract"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "none"
+
+# 模板与 CSS 引用的静态资源必须真实存在（specs/086 T-27）。
+# 为什么需要旁证：`get_url(path="不存在")` 在 Zola 0.23.6 上**不会报错**（实测：
+# 构建成功、产物里是一条 404 链接），而 `get_hash` 才会硬失败。所以删掉一个
+# static/ 文件、或改一次文件名，构建照样绿、页面样式全丢。
+# 只扫模板（字面量 `path='…'`）与 static/css 的 `url()`；`static/js` 的地址是运行期
+# URL（含构建后才生成的 `pagefind/pagefind.js`），照模板规则扫只会假红。
+[[gate]]
+id = "assets-sync"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "assets-sync"]
 legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"
