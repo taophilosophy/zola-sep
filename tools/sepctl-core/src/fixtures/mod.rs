@@ -1370,6 +1370,44 @@ pub const CASES: &[CaseSpec] = &[
             ),
         ],
     },
+    // F26：响应式图片（T-22）。传 widths 的位图出 <picture>＋srcset＋WebP；
+    // 不传 widths 的位图仍是单图（默认关闭，3.1 行为不变）；传 widths 的 SVG
+    // 必须回落单图——`resize_image` 对 SVG 会硬失败，构建能过本身就是断言。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F26",
+        name: "responsive-image",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F26_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F26_PAGE),
+            site::f26_assets()[0],
+            site::f26_assets()[1],
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a("F26-①", Assert::Contains("public/page/index.html", "<picture")),
+                a("F26-②", Assert::Contains("public/page/index.html", "srcset=")),
+                a("F26-③", Assert::Contains("public/page/index.html", "image/webp")),
+                a("F26-④", Assert::Contains("public/page/index.html", " 16w")),
+                a("F26-⑤", Assert::Contains("public/page/index.html", " 32w")),
+                // SVG 走单图分支：不能出现它为源的 processed 路径。
+                a("F26-⑥", Assert::Contains("public/page/index.html", "pic.svg")),
+                a(
+                    "F26-⑦",
+                    Assert::NotContains("public/page/index.html", "alt=\"矢量图\" srcset")
+                ),
+                // 默认关闭：不传 widths 的那张仍是裸 <img>（没有 srcset）。
+                a(
+                    "F26-⑧",
+                    Assert::Contains("public/page/index.html", "alt=\"单图\" width")
+                ),
+            ]
+        )],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1692,16 +1730,17 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
 /// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
 /// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）；W4 加 **F24「CSP 分档」**
-/// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）。
-pub const FIXTURES_CASE_COUNT: usize = 27;
+/// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）、
+/// **F26「响应式图片」**（8 断言 / 1 build）。
+pub const FIXTURES_CASE_COUNT: usize = 28;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 143;
+pub const FIXTURES_ASSERTION_COUNT: usize = 151;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 35;
+pub const TOTAL_BUILD_COUNT: usize = 36;
 
 #[cfg(test)]
 mod tests {

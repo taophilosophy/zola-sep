@@ -643,6 +643,18 @@ html[data-theme="dark"] .sep-btn-primary {
   height: auto;
 }
 
+/* 响应式图片容器（specs/086 T-22）：<picture> 默认是行内元素，
+   会让图片与行内基线对齐并可能撑出多余空白。这里显式给块级与自适应宽度，
+   保证与裸 <img> 的排版完全一致（否则启用 widths 后版面会变）。 */
+.sep-picture {
+  display: block;
+  max-width: 100%;
+}
+
+.sep-picture > img {
+  max-width: 100%;
+}
+
 /* 深浅色双图：两张都输出，按当前主题只显示一张（深浅色双图的做法）。
    正文里直接写 <img class="dark"> / <img class="light"> 也适用。 */
 html[data-theme="light"] .sep-entry-body img.dark,

@@ -9,22 +9,88 @@
 {# 图片：用 Zola 的 get_image_metadata 补 width/height，避免加载时跳动。
    只给 src 出一张图；同时给 dark 与 light 出深浅色两张，由主题样式择一显示。
    深浅两张各自读 metadata（尺寸可以不同）。...attrs 透传少量合法属性。
-   zoom = false 输出 data-no-zoom，zoom.js 不接管该图。 #}
-{% component image(src: string, alt: string = "", dark: string = "", light: string = "", lazy: bool = true, zoom: bool = true, ...attrs) -%}
+   zoom = false 输出 data-no-zoom，zoom.js 不接管该图。
+
+   响应式（specs/086 T-22）：`widths=[480, 960, 1440]` 时用 `resize_image` 生成多尺寸
+   并输出 `srcset`；`format="webp"` 同时给 WebP 候选。**默认关闭**（`widths` 为空即单图，
+   与 3.1 行为一致），因为多尺寸 × 数千图会显著拉长构建并放大磁盘。
+   两条硬约束（实测 zola 0.23.6）：
+   * `resize_image` 只吃位图，对 SVG／远端 URL 会**直接让构建失败**（
+     `Failed to read image`），因此先按扩展名与 `http(s)` 前缀筛掉，筛掉的走单图分支；
+   * `resize_image` 的返回是 map（`url`／`static_path`／`width`／`height`），
+     故 `srcset` 用它的 `url` 字段拼，不能把整个 map 当串插值。 #}
+{% component image(src: string, alt: string = "", dark: string = "", light: string = "", lazy: bool = true, zoom: bool = true, widths: array = [], format: string = "", ...attrs) -%}
+  {#- 位图判定：只有本地 static 路径且扩展名是位图时才做多尺寸。
+      `resize_image` 对 SVG 会硬失败（实测），远端 URL 也不在它的搜索范围。 -#}
+  {%- set bitmap_exts = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"] -%}
+  {%- set remote = src is starting_with(pat="http") or src is starting_with(pat="//") -%}
+  {# Tera 2：`for` 块内的 `set` 不跨轮次保留，必须 `set_global` 才能累计。 #}
+  {%- set_global is_bitmap = false -%}
+  {%- if not remote and widths | length > 0 -%}
+    {%- for ext in bitmap_exts -%}
+      {%- if src is ending_with(pat=ext) -%}{%- set_global is_bitmap = true -%}{%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
   {%- set zoom_attr = "" -%}
   {%- if not zoom -%}{%- set zoom_attr = " data-no-zoom" -%}{%- endif -%}
+  {# 透传属性（白名单）：同样必须 set_global，否则循环里拼的串会丢。 #}
+  {%- set_global pass_attrs = "" -%}
+  {%- for k, v in attrs -%}
+    {%- if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] -%}
+      {%- set_global pass_attrs %}{{ pass_attrs }} {{ k }}="{{ v }}"{% endset -%}
+    {%- endif -%}
+  {%- endfor -%}
   {%- if dark and light -%}
     {%- set dmeta = get_image_metadata(path=dark, allow_missing=true) -%}
     {%- set lmeta = get_image_metadata(path=light, allow_missing=true) -%}
-    <img class="sep-image dark" src="{% if dark is starting_with(pat="http") or dark is starting_with(pat="//") %}{{ dark }}{% else %}{{ get_url(path=dark) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{{ zoom_attr }}><img class="sep-image light" src="{% if light is starting_with(pat="http") or light is starting_with(pat="//") %}{{ light }}{% else %}{{ get_url(path=light) }}{% endif %}" alt="{{ alt }}"{% if lmeta %} width="{{ lmeta.width }}" height="{{ lmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{{ zoom_attr }}>
+    <img class="sep-image dark" src="{% if dark is starting_with(pat="http") or dark is starting_with(pat="//") %}{{ dark }}{% else %}{{ get_url(path=dark) }}{% endif %}" alt="{{ alt }}"{% if dmeta %} width="{{ dmeta.width }}" height="{{ dmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{{ pass_attrs }}{{ zoom_attr }}><img class="sep-image light" src="{% if light is starting_with(pat="http") or light is starting_with(pat="//") %}{{ light }}{% else %}{{ get_url(path=light) }}{% endif %}" alt="{{ alt }}"{% if lmeta %} width="{{ lmeta.width }}" height="{{ lmeta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{{ pass_attrs }}{{ zoom_attr }}>
+  {%- elif is_bitmap -%}
+    {#- 多尺寸分支：跳过超过原图宽度的档位（不放大），逐档 resize。
+        Tera 2 没有 `concat` 过滤器，故有效档位用「拼接串」累计，
+        空串即没有可用档位（原图比所有档位都窄）。 -#}
+    {%- set meta = get_image_metadata(path=src, allow_missing=true) -%}
+    {%- set src_url = get_url(path=src) -%}
+    {%- set use_webp = format | lower == "webp" -%}
+    {%- set_global wlist = "" -%}
+    {%- set_global webp_set = "" -%}
+    {%- set_global plain_set = "" -%}
+    {%- set_global last_w = 0 -%}
+    {%- if meta -%}
+      {%- for w in widths -%}
+        {%- if w <= meta.width -%}
+          {%- if use_webp -%}
+            {%- set r = resize_image(path=src, width=w, op="fit_width", format="webp") -%}
+            {%- set_global webp_set %}{{ webp_set }}{% if last_w != 0 %}, {% endif %}{{ r.url }} {{ r.width }}w{% endset -%}
+          {%- endif -%}
+          {# 每一档都真做一次 resize：`srcset` 的 `w` 描述符必须等于该文件的**实际**
+             像素宽度，拿原图冒充小档会让浏览器在小屏下取到超大文件（等于没做响应式）。 #}
+          {%- set r = resize_image(path=src, width=w, op="fit_width") -%}
+          {%- set_global plain_set %}{{ plain_set }}{% if last_w != 0 %}, {% endif %}{{ r.url }} {{ r.width }}w{% endset -%}
+          {%- set_global wlist %}{{ wlist }}{{ w }},{% endset -%}
+          {%- set_global last_w = w -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+    {%- if wlist != "" -%}
+      <picture class="sep-picture">
+        {%- if use_webp %}
+        <source type="image/webp" srcset="{{ webp_set }}">
+        {%- endif %}
+        <img class="sep-image" src="{{ src_url }}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %} srcset="{{ plain_set }}" sizes="(max-width: 48rem) 100vw, {{ last_w }}px"{% if lazy %} loading="lazy" decoding="async"{% endif %}{{ pass_attrs }}{{ zoom_attr }}>
+      </picture>
+    {%- else -%}
+      <img class="sep-image" src="{{ src_url }}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{{ pass_attrs }}{{ zoom_attr }}>
+    {%- endif -%}
   {%- else -%}
     {%- set meta = get_image_metadata(path=src, allow_missing=true) -%}
-    <img class="sep-image" src="{% if src is starting_with(pat="http") or src is starting_with(pat="//") %}{{ src }}{% else %}{{ get_url(path=src) }}{% endif %}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{% for k, v in attrs %}{% if k in ["fetchpriority", "sizes", "referrerpolicy", "crossorigin", "role", "aria-label", "aria-hidden"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{{ zoom_attr }}>
+    <img class="sep-image" src="{% if src is starting_with(pat="http") or src is starting_with(pat="//") %}{{ src }}{% else %}{{ get_url(path=src) }}{% endif %}" alt="{{ alt }}"{% if meta %} width="{{ meta.width }}" height="{{ meta.height }}"{% endif %}{% if lazy %} loading="lazy" decoding="async"{% endif %}{{ pass_attrs }}{{ zoom_attr }}>
   {%- endif -%}
 {%- endcomponent image %}
 
 {# 带说明的图：caption 写入 figcaption；块形式调用时 body 作为 HTML 图注。
-   注意：body 用 | safe 输出，调用方需确保内容可信。 #}
-{% component figure(src: string, alt: string = "", caption: string = "", dark: string = "", light: string = "", zoom: bool = true, ...attrs) -%}
-<figure class="sep-figure"{% for k, v in attrs %}{% if k in ["id", "role", "aria-label", "aria-labelledby"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>{{<image src={src} alt={alt} dark={dark} light={light} zoom={zoom} />}}{% if caption %}<figcaption>{{ caption }}</figcaption>{% elif body is defined %}<figcaption>{{ body | safe }}</figcaption>{% endif %}</figure>
+   注意：body 用 | safe 输出，调用方需确保内容可信。
+   `widths` / `format` 透传给 `image`（specs/086 T-22）：大图建议
+   `widths={[480, 960, 1440]} format="webp"`。默认空＝单图，行为与 3.1 一致。 #}
+{% component figure(src: string, alt: string = "", caption: string = "", dark: string = "", light: string = "", zoom: bool = true, widths: array = [], format: string = "", ...attrs) -%}
+<figure class="sep-figure"{% for k, v in attrs %}{% if k in ["id", "role", "aria-label", "aria-labelledby"] %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>{{<image src={src} alt={alt} dark={dark} light={light} zoom={zoom} widths={widths} format={format} />}}{% if caption %}<figcaption>{{ caption }}</figcaption>{% elif body is defined %}<figcaption>{{ body | safe }}</figcaption>{% endif %}</figure>
 {%- endcomponent figure %}

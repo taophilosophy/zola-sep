@@ -47,6 +47,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 页内大纲 | `page.toc` 按 `[min, max]` 级过滤（默认 2–3）；右栏跟随滚动高亮，当前项滚入视野并带 `aria-current="location"` |
 | 提示块 | Zola `[markdown] github_alerts = true` 解析 `> [!NOTE]` 等；主题给出与提示块容器等价的外观；标题文案为静态 CSS（`:lang(zh)` 中文，默认英文兜底，其它语言回退英文），不再输出内联 `<style>` |
 | 正文组件 | `badge`、`image`、`figure` 三个 Tera 组件；图片宽高由 `get_image_metadata` 读取，深浅色双图各自取尺寸；`figure` 支持块形式 body 图注 |
+| 响应式图片 | `image`／`figure` 支持 `widths={[480, 960, 1440]}` 与 `format="webp"`：逐档 `resize_image` 输出 `srcset`，WebP 另给 `<source>`（外层 `<picture>`）。**默认关闭**（不传 `widths` 即单图，行为与 3.1 一致）；超过原图宽度的档位自动跳过；SVG 与远端 URL 一律走单图——`resize_image` 对它们会**直接让构建失败**（实测）。多尺寸 × 大量图会显著拉长构建并放大磁盘，按需启用 |
 | 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标 |
 | 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
 | 被引用 | 文末「被以下条目引用」区块读 Zola 0.23 的 `page.backlinks`（空则不输出）；`backlinks` 取 `true`／`false`／`"auto"`（默认跟随预设），`backlinks_limit` 默认 50，超出显示「其余 N 条略」 |
@@ -440,6 +441,9 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 {% raw %}{{<figure src="assets/pic.png" alt="说明" caption="图注写入 figcaption" />}}{% endraw %}
 
 {% raw %}{{<image src="assets/light.png" alt="说明" dark="assets/dark.png" light="assets/light.png" />}}{% endraw %}
+
+大图启用响应式（多尺寸＋WebP；数组参数必须用 {…} 表达式语法）：
+{% raw %}{{<figure src="assets/pic.png" alt="说明" caption="图注" widths={[480, 960, 1440]} format="webp" />}}{% endraw %}
 ```
 
 - 正文外链由站点配置的 `external_links_class` 自动加类名并显示图标。
