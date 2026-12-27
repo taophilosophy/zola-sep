@@ -358,6 +358,11 @@ pub type CatalogGroups = Vec<(Vec<(String, String)>, Vec<(String, String)>)>;
 ///
 /// 分类目录用 `#`/`##`/`###`/`####`/`#####` 表示层级，每个标题后跟条目。
 /// 只收有 `.md` 链接的条目；别名行（mu-lu-s 目前没有）按 SUMMARY 同样处理。
+///
+/// 分组路径第二项是**页内锚点**：没有显式 `{#id}` 时必须用与 Zola 相同的
+/// slug 规则（`main::heading_slug`）换算，否则「科学、逻辑与数学」会写成
+/// `#科学、逻辑与数学` 而页面实际的 `id=` 是 `科学逻辑与数学`——前者在
+/// 全站 7,396 页 × 每个分组上都不存在（CI linkcheck 实测 9,440 条）。
 pub fn catalog_groups(markdown: &str) -> CatalogGroups {
     let mut out: CatalogGroups = Vec::new();
     let mut stack: Vec<(usize, (String, String))> = Vec::new();
@@ -378,6 +383,11 @@ pub fn catalog_groups(markdown: &str) -> CatalogGroups {
             if title.is_empty() {
                 continue;
             }
+            let anchor = if anchor.is_empty() {
+                crate::heading_slug(&title)
+            } else {
+                anchor
+            };
             while let Some((level, _)) = stack.last() {
                 if *level >= hashes {
                     stack.pop();
@@ -653,20 +663,19 @@ pub fn build_catalog_toc(
             let position = match slot.iter().position(|n| &n.title == title) {
                 Some(index) => index,
                 None => {
-                    // 分组标题本身就是 mu-lu-s 的 H1/H2/H3 锚点：给它 href，
-                    // 侧栏才可点击（原来只有 <span>，读者点不动，2.2）。
-                    // 锚点是中文时直接写进 `#` 之后即可——Zola 的 `safe` slugify
-                    // 保留中文字符，浏览器也会原样匹配（司法解释见 toc_build 的
-                    // catalog_h1_items，同一套 `{#…}` 约定）。
+                    // 分组标题对应 mu-lu-s 的一个标题锚点：给它 href，侧栏才可点击
+                    // （原来只有 <span>，读者点不动，2.2）。
+                    //
+                    // 锚点已在 `catalog_groups` 里按 Zola 的 slug 规则换算完毕
+                    // （显式 `{#id}` 优先，否则 `heading_slug(标题)`）。
                     //
                     // **必须带页面路径**：同一份分类目录会渲染在**所有**卷页上，
                     // 而 `#西方哲学史` 这类锚点只存在于分类目录页内。只写
                     // 纯 `#` 时，词条页上的分组链接指向本页不存在的锚点
                     // （linkcheck 实测 116,058 条「锚点不存在」）。
-                    let target = if anchor.is_empty() { title } else { anchor };
                     slot.push(Node {
                         title: title.clone(),
-                        href: Some(format!("/{catalog_page}/#{target}")),
+                        href: Some(format!("/{catalog_page}/#{anchor}")),
                         ..Node::default()
                     });
                     slot.len() - 1
@@ -955,6 +964,25 @@ mod tests {
         let catalog = "# 史\n\n## 古\n\n* [阿尔法](a/alpha.md)\n";
         let (toc, _) = build_catalog_toc("a", "mu-lu-s", catalog, &pages());
         assert!(toc.groups[0].keys.contains(&"a/alpha".to_string()));
+    }
+
+    /// 分组锚点必须按 Zola 的 slug 规则换算：标题里的顿号、破折号、空格都会被
+    /// 折叠成 `-` 或删除。直接拿标题原文当锚点，在页面 `id=` 上并不存在
+    /// （CI linkcheck 实测 9,440 条「锚点不存在」，2026-12-28）。
+    #[test]
+    fn catalog_group_anchor_uses_zola_slug() {
+        let catalog = "# 科学、逻辑与数学\n\n## 13—14 世纪\n\n* [阿尔法](a/alpha.md)\n";
+        let (toc, _) = build_catalog_toc("a", "mu-lu-s", catalog, &pages());
+        assert_eq!(
+            toc.groups[0].href.as_deref(),
+            Some("/mu-lu-s/#科学逻辑与数学"),
+            "顿号必须被 slug 掉"
+        );
+        assert_eq!(
+            toc.groups[0].children[0].href.as_deref(),
+            Some("/mu-lu-s/#1314-世纪"),
+            "破折号与空格必须折叠成 -"
+        );
     }
 
     #[test]
