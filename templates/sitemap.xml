@@ -5,7 +5,13 @@
     `hidden = true` 由 Zola 自身排除，render=false 同样）。`SitemapEntry.extra` 原样携带
     front matter 的 `extra`（site/src/sitemap.rs）。调换条件或漏掉任一键都会让页面继续
     出现在 sitemap（2026-12-25 审计残留项）。`extra` 缺失/为 null 时按“正常页面”收录；
-    保留 <lastmod> 与内置模板同形。 -#}
+    保留 <lastmod> 与内置模板同形。
+
+    specs/086 T-25：加一条 `<?xml-stylesheet?>` 指向 `static/sitemap.xsl`，
+    浏览器直接打开 sitemap.xml 时渲染成表格而不是一棵裸 XML 树。
+    样式表处理指令只影响**浏览器展示**，爬虫与校验器读的仍是同一份 XML——
+    若站点不想暴露它，删掉这一行即可（其余内容不变）。 -#}
+<?xml-stylesheet type="text/xsl" href="{{ get_url(path='sitemap.xsl') }}"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     {%- for sitemap_entry in entries %}
     {%- set skip = false %}

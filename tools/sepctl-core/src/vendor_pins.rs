@@ -155,6 +155,35 @@ pub fn check(root: &Path) -> Result<PinReport, Error> {
         return Ok(report);
     }
 
+    // ⓪ 可复现构建（specs/086 T-24）：模板里一旦出现 `now()`，产物就会带构建时刻，
+    // 同提交两次构建不再逐字节一致。这条与钉值守卫同属"同一输入必须同一输出"，
+    // 所以挂在这里；扫的是 templates/ 下的全部模板（含 partials／components）。
+    let templates = root.join("templates");
+    if templates.is_dir() {
+        match scan_now_calls(&templates) {
+            Ok(hits) => {
+                for (file, line) in hits {
+                    report.findings.push(
+                        Finding::error(
+                            format!("vendor-pins/reproducible:{file}:{line}"),
+                            format!(
+                                "{file}:{line} 调用了 Tera 的 now()：时间戳进产物后，同一提交重复构建的哈希会漂移，可复现构建不成立。改用页面/分区自身的时间字段，或由构建器写入固定值"
+                            ),
+                        )
+                        .at_path(&file)
+                        .at_line(line),
+                    );
+                }
+            }
+            Err(error) => {
+                report.findings.push(Finding::error(
+                    "vendor-pins/reproducible:scan",
+                    format!("扫描 templates/ 失败：{error}"),
+                ));
+            }
+        }
+    }
+
     // ① 版本唯一
     match versions.len() {
         0 => report.findings.push(Finding::error(
@@ -465,6 +494,47 @@ fn relative_posix(root: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
+/// 在 `templates/` 下找 `now()` 调用，返回（相对 posix 路径, 行号）。
+///
+/// 只认字面 `now()`：Tera 里它是唯一的内建"取当前时刻"入口，且必须带括号调用。
+/// 顺带跳过注释行（`{# … #}` 与 `<!-- … -->`），否则解释"不要用 now()"的注释自己会红。
+fn scan_now_calls(templates: &Path) -> Result<Vec<(String, u32)>, String> {
+    let mut hits = Vec::new();
+    let mut stack = vec![templates.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let entries = std::fs::read_dir(&dir)
+            .map_err(|error| format!("读 {} 失败: {error}", dir.display()))?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|ext| ext.to_str()) != Some("html") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path)
+                .map_err(|error| format!("读 {} 失败: {error}", path.display()))?;
+            let label = path
+                .strip_prefix(templates)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            for (index, line) in text.lines().enumerate() {
+                let trimmed = line.trim_start();
+                if trimmed.starts_with("{#") || trimmed.starts_with("<!--") {
+                    continue;
+                }
+                if line.contains("now()") {
+                    hits.push((format!("templates/{label}"), (index + 1) as u32));
+                }
+            }
+        }
+    }
+    hits.sort();
+    Ok(hits)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -524,6 +594,31 @@ runs:
         assert_eq!(scanned.action_calls, vec![10]);
         assert!(scanned.bad_bindings.is_empty());
         assert!(scanned.tool_lines.is_empty());
+    }
+
+    /// T-24：模板里的 `now()` 必须被抓出来；只解释它的注释不该误报。
+    #[test]
+    fn now_calls_are_flagged_but_comments_are_not() {
+        let dir = std::env::temp_dir().join(format!("sep-now-{}", std::process::id()));
+        let nested = dir.join("partials");
+        std::fs::create_dir_all(&nested).expect("建目录");
+        std::fs::write(
+            dir.join("page.html"),
+            "{# 不要写 now()：时间戳进产物会破坏可复现性 #}\n<html>{{ now() }}</html>\n",
+        )
+        .expect("写模板");
+        std::fs::write(nested.join("foot.html"), "<p>{{ now() | date }}</p>\n").expect("写子模板");
+        // 非 .html 文件不参与（比如说明文档）。
+        std::fs::write(dir.join("notes.md"), "now() 只是举例\n").expect("写 md");
+
+        let hits = scan_now_calls(&dir).expect("扫描");
+        let files: Vec<&str> = hits.iter().map(|(file, _)| file.as_str()).collect();
+        assert_eq!(
+            files,
+            vec!["templates/page.html", "templates/partials/foot.html"],
+            "{hits:?}"
+        );
+        assert_eq!(hits[0].1, 2, "注释行不该命中，报的是第 2 行");        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

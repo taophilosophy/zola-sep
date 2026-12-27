@@ -33,7 +33,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 顶栏 | 品牌居侧栏列中线，品牌链接按当前语言回首页；搜索起于正文列盒左缘；导航贴右；动作组（语言/深浅色/GitHub）压角，≥90rem 让出右栏中线 |
 | 站点身份 | 推荐写在 `zola.toml` 的 `[extra.sep.site]`；兼容根目录 `site.toml`/`sep-site.toml`。提供品牌、副标题、导航、仓库、编辑入口与分享图；本地化字段按语言取值；缺失时退 `config.title` / `config.description` |
 | 404 | Zola 0.23.6 只生成根 404.html；`base-bare.html` 骨架复用同一套样式，页面静态列出全部配置语言；`pagefind` 开启时 404 额外输出搜索按钮（`data-search-open`）、搜索弹窗与 `search.js`，并补 `<meta name="sep-base">` 让脚本定位索引，关闭时这三样一律不出现 |
-| 抓取与 sitemap | 原生 `hidden = true` 与旧写法 `[extra].hidden = true` 双读（不进分区列表／侧栏／sitemap，`[extra].hidden` 保留到 4.0）；`templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub`、`[extra].noindex`、`[extra].hidden` 的页面；隐藏页与 noindex／stub 页不送 Pagefind（无 `data-pagefind-body`，Pagefind 也认 `noindex` meta）；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物 |
+| 抓取与 sitemap | 原生 `hidden = true` 与旧写法 `[extra].hidden = true` 双读（不进分区列表／侧栏／sitemap，`[extra].hidden` 保留到 4.0）；`templates/sitemap.xml` 按与 `head.html` 相同判据排除 `[extra].stub`、`[extra].noindex`、`[extra].hidden` 的页面；隐藏页与 noindex／stub 页不送 Pagefind（无 `data-pagefind-body`，Pagefind 也认 `noindex` meta）；`sepctl smoke` 的 `path` 可直接指向 `sitemap.xml` 等文本产物。浏览器直接打开 `sitemap.xml` 时按 `static/sitemap.xsl` 渲染成表格（`<?xml-stylesheet?>` 只影响展示，爬虫读的仍是原始 XML；不想要就删那一行） |
 | 配置 fail-fast | `base.html` 顶层对未知 `preset`、非法 `outline`、`csp_extra` 含双引号／换行直接 `throw`（构建失败并点名键名），不设逃生阀；见 `MIGRATION-3.2.md` |
 | 侧栏分组折叠 | 当前页所在分组及祖先自动展开；`[extra] sidebar = "open"/"closed"` 控制其它分组；折叠状态记入 sessionStorage，同一标签页内翻页保持 |
 | 侧栏数据 | `sidebar.<lang>.json` → `sidebar.json` 优先于 section 树：保留目录顺序、逐语言标题、外部链接与默认折叠；由构建器从类 `SUMMARY.md` 目录生成，缺失时行为不变。TOC JSON（`toc.<lang>.json`／`toc.doc.…`／`toc.catalog.…`）由 `sepctl site build` 主写到站点 `static/`（`load_data` 的搜索顺序是 static 优先于 content），同时双写一份到 `content/` 作过渡；两处分别靠 `ignored_static` 与 `ignored_content` 排除，两者都须带 `**/`——Zola 以完整路径匹配 glob |
@@ -542,6 +542,7 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 | 链接器与复现 | `tools/.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang`、`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm` |
 | 搜索 | Pagefind **1.6.0** extended（SHA-256 钉值由 `sepctl vendor-pins --check` 守） |
 | 产物 | 零 Node／零 Python 依赖：只依赖 `cargo`、`zola`、`pagefind`、`git`（Windows 另需 llvm-mingw 的 `bin` 在 `PATH`） |
+| 可复现构建 | 模板**不调用** `Tera` 的 `now()`（`grep -R "now()" templates/` 为空），产物里没有构建时间戳；配合 `SOURCE_DATE_EPOCH` 与 `minify_html` 的确定性规则，**同一提交两次构建逐字节一致**（实测：整树文件 SHA-256 汇总哈希相同） |
 | CI 附加巡检 | `assets-pins.yml`（每周一查 `THIRD-PARTY.lock` 上游版本，有新版开 issue；只通知，不阻断）；`pins.yml`（每周一核 action 钉版↔上游 tag）；`visual.yml`（每周一跑视觉回归＋性能预算，只报告） |
 
 Windows 本地准备：

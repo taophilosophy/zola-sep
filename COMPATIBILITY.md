@@ -6,6 +6,23 @@
 | < 0.23.6 | 不支持 | 主题使用 Tera 2 的组件语法（`{% component %}`）、`get_hash`、`load_data` 与 `[markdown.highlighting]` 的 class 模式，旧版无法求值。 |
 | > 0.23.6 | 追踪中 | 每周 compat 作业用**最新版** Zola 构建并做站内链接检查；失败自动开 issue，不阻断 PR。 |
 
+## 主题版本 ↔ Zola 版本
+
+| 主题版本 | 需要的最低 Zola | 支持窗口 | 相对上一版的 Zola 依赖变化 |
+| --- | --- | --- | --- |
+| 3.2.x（当前，Unreleased） | 0.23.6 | 现行维护版 | 新增：`resize_image`（T-22 响应式图片）、`ignored_static`（T-21）；行为变更见 `MIGRATION-3.2.md` |
+| 3.1.x | 0.23.6 | 仍可用，只接安全修复 | `[markdown.highlighting]` class 模式、`get_hash`、原生 `hidden`、`page.backlinks`／`reading_time` |
+| 3.0.x | 0.23.6 | 已停止功能更新 | Tera 2 组件语法（`{% component %}`）、`load_data` |
+| 2.x | 0.19.x–0.22.x | 已停止维护 | 无 Tera 2 组件；`zola.toml` 用 `site.toml`／`sep-site.toml` 声明站点身份 |
+| 1.x | 0.19.x 及更早 | 归档 | 早期 GitBook 布局适配 |
+
+- 上表的「最低 Zola」与 `theme.toml` 的 `min_version` 必须一致；`sepctl vendor-pins --check`
+  会断言 `min_version` 与 CI 里钉的 `zola@X` 相符，二者任一改动都会红。
+- 3.2 是当前维护版；3.1 及更早只接安全修复。跨大版本升级请先读对应的 `MIGRATION-*.md`
+  （3.0、3.2），再跑 `sepctl fixtures` 与 `sepctl gates`。
+- 主题**不**承诺在低于 `min_version` 的 Zola 上可构建：模板用了该版本才有的过滤器与
+  组件作用域语义，低版本会直接求值失败，不是"降级可用"。
+
 | 项 | 值 |
 | --- | --- |
 | `theme.toml` 的 `min_version` | 0.23.6 |
