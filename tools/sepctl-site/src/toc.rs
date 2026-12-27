@@ -630,8 +630,13 @@ pub fn build_summary_toc(
 }
 
 /// 由分类目录生成某卷的 TOC：分组来自 mu-lu-s 的标题层级。
+///
+/// `catalog_page`：分类目录页的内容键（zh 通常是 `mu-lu-s`）。分组节点的 href
+/// 必须指向该页的页内锚点——同一份目录会渲染在所有卷页上，纯 `#锚点` 会指向
+/// 本页不存在的位置（linkcheck 实测 116,058 条）。
 pub fn build_catalog_toc(
     book: &str,
+    catalog_page: &str,
     catalog_markdown: &str,
     pages: &[PageRef],
 ) -> (Toc, BuildReport) {
@@ -653,10 +658,15 @@ pub fn build_catalog_toc(
                     // 锚点是中文时直接写进 `#` 之后即可——Zola 的 `safe` slugify
                     // 保留中文字符，浏览器也会原样匹配（司法解释见 toc_build 的
                     // catalog_h1_items，同一套 `{#…}` 约定）。
+                    //
+                    // **必须带页面路径**：同一份分类目录会渲染在**所有**卷页上，
+                    // 而 `#西方哲学史` 这类锚点只存在于分类目录页内。只写
+                    // 纯 `#` 时，词条页上的分组链接指向本页不存在的锚点
+                    // （linkcheck 实测 116,058 条「锚点不存在」）。
                     let target = if anchor.is_empty() { title } else { anchor };
                     slot.push(Node {
                         title: title.clone(),
-                        href: Some(format!("#{target}")),
+                        href: Some(format!("/{catalog_page}/#{target}")),
                         ..Node::default()
                     });
                     slot.len() - 1
@@ -926,8 +936,15 @@ mod tests {
     #[test]
     fn catalog_nesting() {
         let catalog = "# 西方哲学史\n\n## 古代哲学\n\n### 早期希腊\n\n* [阿尔法](a/alpha.md)\n";
-        let (toc, _) = build_catalog_toc("a", catalog, &pages());
+        let (toc, _) = build_catalog_toc("a", "mu-lu-s", catalog, &pages());
         assert_eq!(toc.groups[0].title, "西方哲学史");
+        // 分组 href 必须带分类目录页路径：同一份目录渲染在所有卷页上，
+        // 纯 `#锚点` 会指向本页不存在的位置（2026-12-28 linkcheck 实测）。
+        assert_eq!(
+            toc.groups[0].href.as_deref(),
+            Some("/mu-lu-s/#西方哲学史"),
+            "分组链接要能跨页跳到分类目录"
+        );
         assert_eq!(toc.groups[0].children[0].title, "古代哲学");
         let leaf = &toc.groups[0].children[0].children[0].children[0];
         assert_eq!(leaf.key.as_deref(), Some("a/alpha"));
@@ -936,7 +953,7 @@ mod tests {
     #[test]
     fn keys_include_descendants() {
         let catalog = "# 史\n\n## 古\n\n* [阿尔法](a/alpha.md)\n";
-        let (toc, _) = build_catalog_toc("a", catalog, &pages());
+        let (toc, _) = build_catalog_toc("a", "mu-lu-s", catalog, &pages());
         assert!(toc.groups[0].keys.contains(&"a/alpha".to_string()));
     }
 

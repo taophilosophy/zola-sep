@@ -242,7 +242,8 @@ pub fn write_all(
         report_total.aliases_unresolved += report.aliases_unresolved;
         report_total.extra_pages += report.extra_pages;
 
-        let (catalog_toc, report) = toc::build_catalog_toc(volume, catalog_markdown, pages);
+        let (catalog_toc, report) =
+            toc::build_catalog_toc(volume, "mu-lu-s", catalog_markdown, pages);
         write_toc(
             dirs,
             &format!("toc.catalog.{volume}.{lang}.json"),
