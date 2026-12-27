@@ -76,7 +76,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 <!-- switch-weights:start -->
 | 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |
 | ---- | ---- | ---- | ---- |
-| **基础**（不可关） | 72.9 / 30.2 | 451.8 / 137.7 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
+| **基础**（不可关） | 72.9 / 30.2 | 454.5 / 138.9 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
 | `math` | 16.4 / 7.2 | 0.0 / 0.0 | `js/math.js` |
 | `lightbox` | 19.9 / 7.8 | 0.0 / 0.0 | `js/medium-zoom.min.js`、`js/zoom.js` |
 | `copy_code` | 4.6 / 2.3 | 0.0 / 0.0 | `js/copy-code.js` |
@@ -478,6 +478,21 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
   ````
   语言标签与文件名条依赖站点在 `[markdown.highlighting]` 设 `data_attr_position = "pre"`
   （演示站 `zola.toml` 已设）；未设时属性落在 `<code>` 上，复制按钮仍按块工作，但标签不显示。
+- **行号与高亮行**（`linenos`／`linenostart`／`hl_lines`，specs/086 T-36）：
+
+  Zola 0.23.6 的 giallo 在 `linenos` 时**已原生输出行号**——每行是
+  `<span class="giallo-l"><span aria-hidden="true" class="giallo-ln"> 98</span>…</span>`，
+  且**自带前导空格补齐宽度**（实测 `linenostart=98` 输出 `" 98"`／`" 99"`／`"100"`，右缘对齐）。
+  主题侧不重造行号，只补三件事：`user-select: none`（复制代码时行号不跟着进剪贴板）、
+  右侧一道 hairline（行号与代码之间有可见的界）、行号颜色取 `--sep-text-muted`（与正文次要文字同色）。
+  行号由 giallo 标了 `aria-hidden="true"`，读屏不念。
+
+  两条使用注意：
+
+  1. **行号随行横向滚动**：行号是行内元素，长行横向滚动时它随行一起滚出视野（不是固定在左侧）。
+     需要"行号固定"的阅读体验应把该块放进 `<div>` 里自行改造，主题不做这件事。
+  2. **`hl_lines` 的行号与 `linenostart` 无关**：`hl_lines=3` 指的是**块内第 3 行**，
+     在 `linenostart=98` 的块里高亮的显示行号是 100（实测）。改这两项时按"块内序号"数。
 - 组件属性：`image`/`figure` 支持少量透传属性（`fetchpriority`、`sizes`、`role`、`aria-label` 等）；
   `zoom={false}` 退出图片缩放（输出 `data-no-zoom`）；
   `figure` 的块形式 body 会作为 HTML 图注输出，调用方需确保内容可信。

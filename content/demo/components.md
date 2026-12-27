@@ -50,3 +50,35 @@ Zola 的 `[markdown] github_alerts = true` 让解析器识别 GitHub 式提示�
 深浅色双图（两张都输出，按当前主题只显一张）：
 
 {{<image src="demo-pattern.svg" alt="示例图案" dark="demo-pattern.svg" light="demo-pattern.svg" />}}
+
+## 代码块：行号与高亮
+
+`linenos` 由 giallo 原生输出行号（`<span class="giallo-ln">`，自带前导空格按位数补齐），
+主题只补样式（复制时不带走行号、右侧一道细线、颜色取次要文字色）：
+
+```rust,linenos,hl_lines=3
+fn first() {}
+fn second() {}
+fn third() {}  // 这一行被 hl_lines=3 高亮
+fn fourth() {}
+```
+
+`linenostart` 从指定行号起算：
+
+```rust,linenos,linenostart=98
+let a = 1;
+let b = 2;
+```
+
+三位数行号不换行、也不被截断：
+
+```rust,linenos
+let very_long_line = some_function_with_a_very_long_name(argument_one, argument_two, argument_three, argument_four);
+```
+
+无 `linenos` 的块没有行号（对照组）：
+
+```rust
+fn plain() {}
+```
+

@@ -1469,6 +1469,56 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
+    // F28：行号与高亮行（T-36／R-19）。Zola 0.23.6 的 giallo **已原生输出**行号与高亮
+    // 类名，主题只补样式（user-select:none、右侧 hairline、颜色取 tokens）。这里断言
+    // 输出结构，防的是"某天升级 Zola／改 giallo 主题后行号悄悄消失而没人发现"。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F28",
+        name: "linenos",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F28_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F28_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                // ① 行号 span 存在。
+                a(
+                    "F28-①",
+                    Assert::Contains("public/page/index.html", "class=\"giallo-ln\"")
+                ),
+                // ② 行号带 aria-hidden（读屏不念）。
+                a(
+                    "F28-②",
+                    Assert::Contains("public/page/index.html", "aria-hidden=\"true\" class=\"giallo-ln\"")
+                ),
+                // ③ `linenostart=98` 生效：出现补空格后的 " 98"。
+                a(
+                    "F28-③",
+                    Assert::Contains("public/page/index.html", "class=\"giallo-ln\"> 98</span>")
+                ),
+                // ④ 高位行号不被空格补齐截断：出现 "100"。
+                a(
+                    "F28-④",
+                    Assert::Contains("public/page/index.html", "class=\"giallo-ln\">100</span>")
+                ),
+                // ⑤ `hl_lines=3` 生效：高亮类名挂在整行 span 上。
+                a(
+                    "F28-⑤",
+                    Assert::Contains("public/page/index.html", "class=\"giallo-l z-l-hl z-d-hl\"")
+                ),
+                // ⑥ 无 `linenos` 的块**不带**行号（对照组）。
+                a(
+                    "F28-⑥",
+                    Assert::NotContains("public/page/index.html", "class=\"giallo-ln\">1</span><span>fn</span><span> plain")
+                ),
+            ]
+        )],
+    },
 ];
 
 /// 某子命令下的全部用例。
@@ -1793,16 +1843,16 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）；W4 加 **F24「CSP 分档」**
 /// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）、
 /// **F26「响应式图片」**（8 断言 / 1 build）；T-30 加 **F27「正文组件 markdown-safe」**
-/// （8 断言 / 1 build）。
-pub const FIXTURES_CASE_COUNT: usize = 29;
+/// （8 断言 / 1 build）；T-36 加 **F28「行号与高亮行」**（6 断言 / 1 build）。
+pub const FIXTURES_CASE_COUNT: usize = 30;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 159;
+pub const FIXTURES_ASSERTION_COUNT: usize = 165;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 37;
+pub const TOTAL_BUILD_COUNT: usize = 38;
 
 #[cfg(test)]
 mod tests {

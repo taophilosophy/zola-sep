@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-27，specs/086 T-36／R-19；目标版本 3.2.0）
+
+- **行号与高亮行（T-36／R-19）**：`static/css/components.css` 给 `.giallo-ln` 补三件事——`user-select: none`（复制代码时行号不跟着进剪贴板）、右侧一道 hairline（行号与代码之间有可见的界）、颜色取 `--sep-text-muted`（与正文次要文字同色）。**不重造行号**：实测 Zola 0.23.6 的 giallo 已原生输出 `<span aria-hidden="true" class="giallo-ln"> 98</span>`，且**自带前导空格按位数补齐**（`linenostart=98` 输出 `" 98"`／`" 99"`／`"100"`，右缘天然对齐）——再做 `text-align: right` 会与空格补齐互相打架，故显式不做。`hl_lines` 的 `.z-l-hl` 背景由 giallo 提供，主题不加 `display: block`（`<pre>` 里 `.giallo-l` 之间的换行符会因此各多占一行空行，实测）。`docs/reference.md` 补用法与两条注意：行号随行横向滚动（长行时滚出视野，属预期）、`hl_lines` 按**块内序号**数（`linenostart=98` 时高亮第 3 行显示为 100）。新增 **F28 夹具**（6 断言／1 构建）断言行号 span、`aria-hidden`、`linenostart` 补空格、三位数不截断、`hl_lines` 类名、无 `linenos` 的块不带行号。
+
 ### 变更与新增（2026-12-27，specs/086 T-30～T-35；目标版本 3.2.0）
 
 - **正文组件的 markdown-safe 约束（T-30）**：`docs/reference.md`「正文约定」写明两条实测结论——① 行首缩进 ≤3 空格安全、顶格 4 空格起行会退化成缩进代码块（内容仍先求值，只是以源码形式展示）；② **围栏代码块里的组件调用照样求值**，要展示调用语法必须用 `{% raw %}` 包住。新增 F27 夹具（8 断言／1 构建）覆盖多行参数、行首缩进、列表内 4 空格续行、句中行内五种形态。

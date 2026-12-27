@@ -1157,6 +1157,27 @@ html[lang="en"] .sep-search input[type="search"] {
   content: attr(data-lang) " · " attr(data-name);
 }
 
+/* 行号（specs/086 T-36／R-19）。Zola 0.23.6 的 giallo 在 `linenos` 时**已经**输出行号
+   ——每行是 `<span class="giallo-l"><span aria-hidden="true" class="giallo-ln"> 98</span>…</span>`，
+   且**已用前导空格补齐宽度**（实测 `linenostart=98` 输出 `" 98"`／`" 99"`／`"100"`）。
+   所以主题侧不造行号、也不做右对齐（再做一次会与空格补齐互相打架），只做三件事：
+   * `user-select: none`：复制代码时不该把行号一起带走——粘到编辑器里全是数字；
+   * 右侧一道 hairline：行号与代码之间要有可见的界，不能靠空白暗示；
+   * 用主题的 `--sep-text-muted` 而不是 giallo 自带的 `#88929D`：深浅两套都满足
+     对比度，且与正文里其它次要文字同色。
+   `aria-hidden="true"` 由 giallo 自己给，读屏不会念行号，不必重复。
+   不加 `display: block`：`<pre>` 里 `.giallo-l` 之间是换行符，改 block 会让它们
+   各多占一行空行（实测）。行号在行内呈现，长行横向滚动时随行滚出视野，属预期。 */
+.sep-entry-body pre .giallo-ln {
+  padding-right: 0.6ch;
+  border-right: 1px solid var(--sep-hairline);
+  margin-right: 0.9ch;
+  color: var(--sep-text-muted);
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* 面包屑：正文容器顶部、h1 之前（templates/partials/breadcrumbs.html）。
    窄屏策略选**折行**而不是省略号截断：面包屑唯一的用处是"告诉用户在哪一层、
    怎么回去"，把上级节点截成 "…" 正好抹掉这个用处；分区名通常只有几个字，

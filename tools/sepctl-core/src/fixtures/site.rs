@@ -903,6 +903,49 @@ pub const fn f26_assets() -> [Write; 2] {
     ]
 }
 
+// ── F28：行号与高亮行（specs/086 T-36／R-19） ─────────────────────────────────
+
+/// 站点侧必须显式开 `data_attr_position = "pre"`（演示站的写法），并开 class 式高亮。
+pub const F28_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Linenos Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[markdown.highlighting]
+style = \"class\"
+light_theme = \"github-light-high-contrast\"
+dark_theme = \"github-dark\"
+data_attr_position = \"pre\"
+";
+
+/// 三块：纯行号、`linenostart` 偏移＋高亮、无行号对照。
+/// 判据是 giallo 的**输出结构**（`giallo-ln` span 与 `z-l-hl` 类），
+/// 不是主题样式——样式由 `components.css` 的 `.giallo-ln` 规则承担，视觉由
+/// `sepctl visual` 的截图基线覆盖。
+pub const F28_PAGE: &str = "\
++++
+title = \"行号页\"
++++
+
+```rust,linenos
+fn short() {}
+```
+
+```rust,linenos,linenostart=98,hl_lines=3
+fn a() {}
+fn b() {}
+fn c() {}
+fn d() {}
+```
+
+```rust
+fn plain() {}
+```
+";
+
 // ── F27：正文组件的 markdown-safe 约束（specs/086 T-30） ──────────────────────
 
 pub const F27_ZOLA: &str = "\
