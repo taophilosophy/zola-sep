@@ -178,7 +178,7 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                     );
                     new_baselines += 1;
                 } else {
-                    match std::fs::read(&base_path)
+                    match tokio::fs::read(&base_path).await
                         .map_err(|error| format!("读基线失败：{error}"))
                         .and_then(|bytes| visual::decode_png(&bytes))
                     {

@@ -62,7 +62,7 @@ jobs:
               npm:*)
                 pkg=${chk#npm:}
                 enc=${pkg//\//%2f}
-                latest=$(curl -fsSL --max-time 20 "https://registry.npmjs.org/${enc}/latest" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
+                latest=$(curl -fsSL --max-time 20 --proto =https "https://registry.npmjs.org/${enc}/latest" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
                 ;;
               github-release:*)
                 repo=${chk#github-release:}

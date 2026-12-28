@@ -228,7 +228,9 @@ function initGroups(host, prune = true) {
 
 /* 统一尾斜杠后比较路径；首页的 / 与 /en/ 都可命中。 */
 function canonicalPath(value) {
-  const path = value.replace(/\/+$/, '');
+  let end = value.length;
+  while (end > 0 && value.slice(end - 1, end) === '/') end -= 1;
+  const path = value.slice(0, end);
   return path === '' ? '/' : path;
 }
 
