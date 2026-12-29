@@ -71,6 +71,17 @@ jobs:
           pagefind-version: ${{ env.PAGEFIND_VERSION }}
           pagefind-sha256: ${{ env.PAGEFIND_SHA256 }}
 
+      - name: 记录构建 SHA（线上可溯源）
+        shell: bash
+        env:
+          SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          REF: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          printf '{"sha":"%s","ref":"%s","event":"%s"}\n' "${SHA}" "${REF}" "${EVENT}" > public/build-info.json
+          cat public/build-info.json
+
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
