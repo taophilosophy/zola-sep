@@ -104,16 +104,16 @@
   {%- set toc_source = section.toc -%}
 {%- endif -%}
 {%- set has_outline_source = toc_source | length > 0 -%}
-{# 侧栏：layout = "page"、sidebar = false 与首页关闭（首页只做入口，不显示目录）。
+{# 侧栏：layout = "page" / "wide"、sidebar = false 与首页关闭（首页只做入口，不显示目录）。
    非首页的正文页默认显示目录，由 partials/sidebar.html 选择数据源。 #}
 {%- set has_sidebar = false -%}
-{%- if (sep_cfg.sidebar | default(value=(sidebar_default | trim == "true"))) and layout != "page" and not is_home -%}
+{%- if (sep_cfg.sidebar | default(value=(sidebar_default | trim == "true"))) and layout != "page" and layout != "wide" and not is_home -%}
   {%- if fm.sidebar | default(value=true) %}{% set has_sidebar = true %}{% endif -%}
 {%- endif -%}
-{# 右栏：首页与 layout = "page" 没有；aside 可为 true / false / "left"。 #}
+{# 右栏：首页与 layout = "page" / "wide" 没有；aside 可为 true / false / "left"。 #}
 {%- set has_aside = false -%}
 {%- set aside_left = false -%}
-{%- if not is_home and layout != "page" -%}
+{%- if not is_home and layout != "page" and layout != "wide" -%}
   {%- set want_aside = fm.aside | default(value=sep_cfg.aside | default(value=(aside_default | trim == "true"))) -%}
   {%- if want_aside != false -%}
     {%- set has_aside = true -%}
@@ -123,7 +123,7 @@
 {# 大纲级别：false 关闭；数字 N 只取 N 级；[2, 4] 取区间；"deep" 取 2–6 级。 #}
 {%- set outline_min = 2 -%}
 {%- set outline_max = 3 -%}
-{%- if layout == "page" or not has_outline_source -%}
+{%- if layout == "page" or layout == "wide" or not has_outline_source -%}
   {%- set outline_max = 0 -%}
 {%- else -%}
   {# 优先级由低到高：主题配置 outline，父分区同名键，页面同名键。
@@ -302,7 +302,7 @@
   {# 分析脚本放在 head_extra 之后：第三方脚本受前置 CSP 约束。 #}
   {% include "partials/analytics.html" %}
 </head>
-<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ i18n.footnote_back | default(value='') }}">
+<body class="sep-body{% if has_sidebar %} has-sidebar{% endif %}{% if has_aside %} has-aside{% endif %}{% if aside_left %} aside-left{% endif %}{% if is_home %} is-home{% endif %}{% if layout == 'page' %} layout-page{% endif %}{% if layout == 'wide' %} layout-wide{% endif %}{% if fm.page_class is defined and fm.page_class %} {{ fm.page_class }}{% endif %}" data-footnote-back="{{ i18n.footnote_back | default(value='') }}">
   <a class="sep-skip" href="#sep-main">{{ i18n.skip }}</a>
   {% if has_navbar %}{% include "partials/header.html" %}{% endif %}
 

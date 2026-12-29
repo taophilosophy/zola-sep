@@ -76,7 +76,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 <!-- switch-weights:start -->
 | 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |
 | ---- | ---- | ---- | ---- |
-| **基础**（不可关） | 76.2 / 31.7 | 458.6 / 142.1 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
+| **基础**（不可关） | 76.2 / 31.7 | 459.1 / 142.3 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
 | `math` | 16.1 / 7.2 | 0.0 / 0.0 | `js/math.js` |
 | `lightbox` | 19.9 / 7.8 | 0.0 / 0.0 | `js/medium-zoom.min.js`、`js/zoom.js` |
 | `copy_code` | 4.6 / 2.3 | 0.0 / 0.0 | `js/copy-code.js` |
@@ -433,7 +433,7 @@ CSP 由主题在 `<head>` 最前输出；`head_start` 仍可用于其它前置 m
 
 | 键 | 取值 | 说明 |
 | ---- | ---- | ---- |
-| `layout` | `"doc"`（默认）／`"page"` | `page`：无侧栏、无右栏、无文末区 |
+| `layout` | `"doc"`（默认）／`"page"`／`"wide"` | `page`：无侧栏、无右栏、无文末区；`wide`：无侧栏、无右栏、无页内大纲，正文列与首页同宽（≥48rem 为 80vw） |
 | `navbar` | `false` | 隐藏顶栏与本地导航条 |
 | `sidebar` | `false` | 隐藏侧栏 |
 | `aside` | `true`／`false`／`"left"` | 右栏（或左栏）大纲 |

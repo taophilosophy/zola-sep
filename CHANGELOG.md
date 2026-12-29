@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 变更与新增（2026-12-29，登记表页宽版布局）
+
+- **新增页面布局 `layout = "wide"`**：与首页同宽、同样无侧栏无右栏的宽版正文——`base.html` 把 `wide` 排除在侧栏／右栏／大纲之外，body 输出 `layout-wide`；`layout.css` 把 `layout-wide` 与 `is-home` 一起排除在窄列（43rem）规则外，并在 ≥48rem 时把 `.sep-entry` 设成 `width: 80vw; max-width: 80vw` 居中。`layout = "doc"`／`"page"` 行为不变。
+- **术语表／人名表／作者三页用宽版布局**：`sepctl site build` 暂存 `zh/shu-yu-biao.md`、`zh/ren-ming-biao.md` 与生成的 `authors.md` 时写入 `layout = "wide"`（同时保留 `sidebar = false` 作为旧主题的兼容回退）。此前三页关掉侧栏后仍落进无侧栏文档页的 43rem 窄列（1440px 实测 688px），六列表格被挤成逐字换行；现在正文列 80vw（1440px 为 1152px），与首页完全一致，右侧 A–Z「本页目录」一并移除。
+- **测试与文档**：新增 F29「宽版布局」夹具（4 断言）并给 F23 补 `layout-wide` 断言；`docs/reference.md` 页面开关表补 `wide`；演示站「逐页开关」中英文同步；夹具计数 30／165／38 → 31／170／39。
+
 ### 变更与新增（2026-12-27，演示站可用性＋根目录治理）
 
 - **演示首页补导览**：`content/_index.md` 原来只有一段描述，`/` 打开后正文只有两行字，

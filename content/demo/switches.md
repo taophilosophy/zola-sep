@@ -28,4 +28,4 @@ last_updated = false
 - `outline`：`false` 关闭；`2` 只取二级；`[2, 4]` 取区间；`"deep"` 取 2–6 级。
 - `aside`：`true` / `false` / `"left"`。
 - `prev` / `next`：`false` 隐藏；字符串只换文案；`{ text, link, target }` 整个自定义。
-- `layout`：`"page"` 去掉侧栏、右栏与文末区（见“整页布局”一页）。
+- `layout`：`"page"` 去掉侧栏、右栏与文末区（见“整页布局”一页）；`"wide"` 去掉侧栏、右栏与页内大纲，正文列与首页同宽（80vw）。

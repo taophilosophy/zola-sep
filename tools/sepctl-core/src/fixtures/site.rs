@@ -746,6 +746,8 @@ path = \"authors\"
 weight = 999999
 
 [extra]
+layout = \"wide\"
+sidebar = false
 lang = \"zh\"
 source = \"authors\"
 +++
@@ -944,6 +946,22 @@ fn d() {}
 ```rust
 fn plain() {}
 ```
+";
+
+// ── F29：宽版布局 layout = "wide"（2026-12-29） ──────────────────────────────
+
+/// 页面有二级标题（能产生大纲），但 `layout = "wide"` 必须让侧栏、右栏大纲一并关闭，
+/// 正文列与首页同宽 80vw（CSS 由 layout.css 的 `body.layout-wide .sep-entry` 承担）。
+pub const F29_PAGE: &str = "\
++++
+title = \"宽版页\"
+[extra]
+layout = \"wide\"
++++
+
+## 小节
+
+正文。
 ";
 
 // ── F27：正文组件的 markdown-safe 约束（specs/086 T-30） ──────────────────────

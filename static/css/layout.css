@@ -668,14 +668,14 @@ html.has-local-nav {
 
 /* 没有侧栏的文档页：窄版心居中（旧站 47rem／49rem 列宽） */
 @media (min-width: 60rem) {
-  body:not(.has-sidebar):not(.is-home):not(.layout-page) .sep-layout {
+  body:not(.has-sidebar):not(.is-home):not(.layout-page):not(.layout-wide) .sep-layout {
     display: flex;
     justify-content: center;
     max-width: 62rem;
     margin-inline: auto;
   }
 
-  body:not(.has-sidebar):not(.is-home):not(.layout-page) .sep-main {
+  body:not(.has-sidebar):not(.is-home):not(.layout-page):not(.layout-wide) .sep-main {
     max-width: 47rem;
   }
 }
@@ -698,11 +698,11 @@ html.has-local-nav {
 }
 
 @media (min-width: 90rem) {
-  body:not(.has-sidebar):not(.is-home):not(.layout-page) .sep-layout {
+  body:not(.has-sidebar):not(.is-home):not(.layout-page):not(.layout-wide) .sep-layout {
     max-width: 69rem;
   }
 
-  body:not(.has-sidebar):not(.is-home):not(.layout-page) .sep-main {
+  body:not(.has-sidebar):not(.is-home):not(.layout-page):not(.layout-wide) .sep-main {
     max-width: 49rem;
   }
 }
@@ -767,9 +767,12 @@ body.layout-page .sep-entry {
   max-width: none;
 }
 
-/* 首页内容列加宽到视口的 80%（用户 2026-12-09 要求）；窄屏仍用满宽。 */
+/* 首页与宽版布局（layout = "wide"，登记表页用）的内容列加宽到视口的 80%
+   （用户 2026-12-09／2026-12-29 要求）；窄屏仍用满宽。宽版无侧栏、无右栏，
+   与首页共用同一条 80vw 宽度，视觉上同宽。 */
 @media (min-width: 48rem) {
-  body.is-home .sep-entry.sep-home {
+  body.is-home .sep-entry.sep-home,
+  body.layout-wide .sep-entry {
     max-width: 80vw;
     width: 80vw;
   }

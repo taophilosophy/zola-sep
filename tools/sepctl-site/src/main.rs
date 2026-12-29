@@ -348,8 +348,9 @@ fn write_authors(out: &Path, index: &AuthorIndex) -> Result<(), String> {
     let json_path = out.join("authors.json");
     fs::write(&json_path, serde_json::to_string(&json).map_err(|e| e.to_string())?)
         .map_err(|e| format!("写 {} 失败: {e}", json_path.display()))?;
-    // 作者页同样是登记表（无章节结构），不显示左侧目录（2026-12-27 裁定 2.4）。
-    let md = "+++\ntitle = \"作者列表\"\ntemplate = \"authors.html\"\npath = \"authors\"\nweight = 999999\n\n[extra]\nsidebar = false\nlang = \"zh\"\nsource = \"authors\"\n+++\n";
+    // 作者页同样是登记表（无章节结构）：不显示左侧目录（2026-12-27 裁定 2.4），
+    // 宽版正文与首页同宽 80vw（2026-12-29 裁定）。
+    let md = "+++\ntitle = \"作者列表\"\ntemplate = \"authors.html\"\npath = \"authors\"\nweight = 999999\n\n[extra]\nlayout = \"wide\"\nsidebar = false\nlang = \"zh\"\nsource = \"authors\"\n+++\n";
     let md_path = out.join("authors.md");
     fs::write(&md_path, md).map_err(|e| format!("写 {} 失败: {e}", md_path.display()))?;
     Ok(())
@@ -1401,13 +1402,16 @@ fn walk_dir(
         s.push_str("\n[extra]\n");
         s.push_str(&format!("lang = {}\n", toml_string(lang)));
         s.push_str(&format!("source = {}\n", toml_string(&full_rel)));
-        // 登记表类页面（人名表／术语表／作者列表）不显示左侧目录（2026-12-27 裁定 2.4）：
-        // 它们没有章节结构，读者要的是按字母序扫一遍条目；侧栏那一列「A–Z 分组」
-        // 只占宽度、不给导航。判定用去掉 `.md` 的路径（如 `shu-yu-biao`）而不是标题，
-        // 标题会随译法变动，页面身份不该跟着变。
+        // 登记表类页面（人名表／术语表／作者列表）用宽版布局（layout = "wide"）：
+        // 不显示左侧目录（2026-12-27 裁定 2.4：它们没有章节结构，侧栏只占宽度、
+        // 不给导航），正文列与首页同宽 80vw（2026-12-29 裁定）；`sidebar = false`
+        // 保留作为旧主题的兼容回退（旧主题不认 wide 时会忽略它并仍关侧栏）。
+        // 判定用去掉 `.md` 的路径（如 `shu-yu-biao`）而不是标题，标题会随译法
+        // 变动，页面身份不该跟着变。
         if lang == "zh" {
             let page_key = rel_str.strip_suffix(".md").unwrap_or(&rel_str);
-            if SIDEBAR_OFF_PAGES.contains(&page_key) {
+            if WIDE_PAGES.contains(&page_key) {
+                s.push_str("layout = \"wide\"\n");
                 s.push_str("sidebar = false\n");
             }
         }
@@ -1575,13 +1579,15 @@ const PUBLIC_ALLOWLIST: &[&str] = &["favicon.ico", "logo.svg", "og-cover.png"];
 /// `/en/symbols/`，因此同一份目录复制到两处。
 const PUBLIC_DIRS: &[&str] = &["symbols"];
 
-/// 不显示左侧目录的登记表页（相对 `zh/` 的无扩展名路径）。
+/// 用宽版布局的登记表页（相对 `zh/` 的无扩展名路径）。
 ///
 /// 这三页的共同点：**没有章节结构**，正文是几千行两列／六列的登记表。
 /// 侧栏那一列（原版目录的 A–Z 分组、分类目录的哲学分类）对它们毫无导航价值，
 /// 只占掉 17rem 宽度；关掉之后表格能拿到完整版心（2026-12-27 裁定 2.4）。
+/// 2026-12-29 追加：三页再加 `layout = "wide"`，正文列与首页同宽 80vw、无右栏
+/// 大纲（同上文「登记表没有章节结构」；窄列 43rem 会把六列表格挤成逐字换行）。
 /// 判定用路径而非标题：标题随译法变，页面身份不该跟着变。
-const SIDEBAR_OFF_PAGES: &[&str] = &["ren-ming-biao", "shu-yu-biao"];
+const WIDE_PAGES: &[&str] = &["ren-ming-biao", "shu-yu-biao"];
 
 fn copy_public(docs: &Path, static_dir: &Path) -> Result<(), String> {
     let public = docs.join("public");
@@ -4122,6 +4128,18 @@ mod tests {
         let a = groups.iter().find(|g| g["letter"] == "A").unwrap();
         assert_eq!(a["authors"][0]["name"], "Peter Aczel");
         assert!(a["authors"][0]["zh"].is_null(), "只有英文括注时不带中文名");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_authors_uses_wide_layout() {
+        let dir = std::env::temp_dir().join(format!("sep-authors-wide-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        write_authors(&dir, &AuthorIndex::default()).unwrap();
+        let md = fs::read_to_string(dir.join("authors.md")).unwrap();
+        assert!(md.contains("layout = \"wide\"\n"), "作者页必须走宽版布局：{md}");
+        assert!(md.contains("sidebar = false\n"), "保留旧主题回退：{md}");
         let _ = fs::remove_dir_all(&dir);
     }
 }

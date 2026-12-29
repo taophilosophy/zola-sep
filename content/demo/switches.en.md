@@ -25,4 +25,4 @@ Body text, heading anchors, footnotes and search results are unaffected.
 - `outline`: `false`, `2`, `[2, 4]` or `"deep"`.
 - `aside`: `true`, `false` or `"left"`.
 - `prev` / `next`: `false`, a string to override the label, or `{ text, link, target }`.
-- `layout`: `"page"` drops the sidebar, aside and footer (see the layout page).
+- `layout`: `"page"` drops the sidebar, aside and footer (see the layout page); `"wide"` drops the sidebar, aside and outline, and widens the content column to the homepage's 80vw.

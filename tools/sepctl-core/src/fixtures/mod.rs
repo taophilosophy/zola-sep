@@ -1234,6 +1234,11 @@ pub const CASES: &[CaseSpec] = &[
                         "F23-⑩",
                         Assert::NotContains("public/authors/index.html", "sep-authors-empty")
                     ),
+                    // 作者页按登记表口径走宽版布局：body 带 layout-wide，无侧栏/右栏类。
+                    a(
+                        "F23-⑪",
+                        Assert::Contains("public/authors/index.html", "class=\"sep-body layout-wide\"")
+                    ),
                 ]
             ),
             phase!(
@@ -1241,11 +1246,11 @@ pub const CASES: &[CaseSpec] = &[
                 true,
                 [
                     a(
-                        "F23-⑪",
+                        "F23-⑫",
                         Assert::Contains("public/authors/index.html", "暂无作者数据。")
                     ),
                     a(
-                        "F23-⑫",
+                        "F23-⑬",
                         Assert::NotContains("public/authors/index.html", "id=\"letter-A\"")
                     ),
                 ]
@@ -1515,6 +1520,46 @@ pub const CASES: &[CaseSpec] = &[
                 a(
                     "F28-⑥",
                     Assert::NotContains("public/page/index.html", "class=\"giallo-ln\">1</span><span>fn</span><span> plain")
+                ),
+            ]
+        )],
+    },
+    // F29：宽版布局 layout = "wide"（2026-12-29）。页面有二级标题且主题默认开侧栏、右栏，
+    // 但 wide 必须把它们一并关掉：body 只有 sep-body layout-wide 两个类，
+    // 侧栏与大纲（含窄屏本地导航的本页目录）都不输出，CSS 再把正文列拉到与首页同宽 80vw。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F29",
+        name: "layout-wide",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F15_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F29_PAGE),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                // ① body 精确带 layout-wide，且不再带 has-sidebar／has-aside。
+                a(
+                    "F29-①",
+                    Assert::Contains("public/page/index.html", "class=\"sep-body layout-wide\"")
+                ),
+                // ② 左侧栏不输出。
+                a(
+                    "F29-②",
+                    Assert::NotContains("public/page/index.html", "sep-sidebar")
+                ),
+                // ③ 右栏页内大纲不输出（页面确有 `## 小节` 可生成大纲）。
+                a(
+                    "F29-③",
+                    Assert::NotContains("public/page/index.html", "sep-toc")
+                ),
+                // ④ 窄屏本地导航也不出现「本页目录」下拉（has_outline 必须随 wide 关闭）。
+                a(
+                    "F29-④",
+                    Assert::NotContains("public/page/index.html", "sep-outline")
                 ),
             ]
         )],
@@ -1840,19 +1885,20 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
 /// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
 /// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
-/// **F23「作者单页」**（2 阶段 / 12 断言 / 2 build）；W4 加 **F24「CSP 分档」**
+/// **F23「作者单页」**（2 阶段 / 13 断言 / 2 build）；W4 加 **F24「CSP 分档」**
 /// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）、
 /// **F26「响应式图片」**（8 断言 / 1 build）；T-30 加 **F27「正文组件 markdown-safe」**
-/// （8 断言 / 1 build）；T-36 加 **F28「行号与高亮行」**（6 断言 / 1 build）。
-pub const FIXTURES_CASE_COUNT: usize = 30;
+/// （8 断言 / 1 build）；T-36 加 **F28「行号与高亮行」**（6 断言 / 1 build）；
+/// 2026-12-29 加 **F29「宽版布局」**（4 断言 / 1 build）。
+pub const FIXTURES_CASE_COUNT: usize = 31;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 165;
+pub const FIXTURES_ASSERTION_COUNT: usize = 170;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 38;
+pub const TOTAL_BUILD_COUNT: usize = 39;
 
 #[cfg(test)]
 mod tests {
