@@ -39,7 +39,11 @@ pub fn run(update_docs: bool, root: Option<&Path>, format: OutputFormat) -> u8 {
     if format == OutputFormat::Human && !update_docs {
         print!("{table}");
     }
-    let ok_line = format!("开关体积表：{} 行（基础 + {} 个开关）", report.rows.len(), report.rows.len().saturating_sub(1));
+    let ok_line = format!(
+        "开关体积表：{} 行（基础 + {} 个开关）",
+        report.rows.len(),
+        report.rows.len().saturating_sub(1)
+    );
     let fail_line = format!("\n开关体积表失败：{} 项", reporter.error_count());
     reporter.finish(
         &ok_line,
@@ -70,12 +74,13 @@ fn update_doc(root: &Path, table: &str) -> Result<String, String> {
             weights::WEIGHTS_END
         ));
     }
-    let start = doc.find(weights::WEIGHTS_START).expect("已确认含开始标记")
-        + weights::WEIGHTS_START.len();
+    let start =
+        doc.find(weights::WEIGHTS_START).expect("已确认含开始标记") + weights::WEIGHTS_START.len();
     let rest = &doc[start..];
     let end = rest.find(weights::WEIGHTS_END).expect("已确认含结束标记");
     let replacement = format!("\n{table}\n");
     let updated = format!("{}{}{}", &doc[..start], replacement, &rest[end..]);
-    std::fs::write(&path, updated).map_err(|error| format!("写 {} 失败：{error}", path.display()))?;
+    std::fs::write(&path, updated)
+        .map_err(|error| format!("写 {} 失败：{error}", path.display()))?;
     Ok(format!("已更新 {} 的开关体积表", path.display()))
 }

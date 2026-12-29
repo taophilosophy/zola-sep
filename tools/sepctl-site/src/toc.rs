@@ -859,14 +859,17 @@ mod tests {
         // 原来的 extra_entries 兜底组已移除，读者在卷页看到的应当只有目录条目。
         // 但构建报告仍如实计数，运维能看出「有多少页面没进目录」。
         assert!(
-            !toc.groups.iter().any(|g| g.key.as_deref() == Some("extra_entries")),
+            !toc.groups
+                .iter()
+                .any(|g| g.key.as_deref() == Some("extra_entries")),
             "兜底分组必须已移除"
         );
         assert_eq!(report.extra_pages, 1, "未列入目录的页面数仍要计数");
         assert!(
-            !toc.groups
+            !toc.groups.iter().any(|g| g
+                .children
                 .iter()
-                .any(|g| g.children.iter().any(|c| c.key.as_deref() == Some("a/gamma"))),
+                .any(|c| c.key.as_deref() == Some("a/gamma"))),
             "gamma 不该出现在任何分组里"
         );
     }

@@ -618,7 +618,8 @@ runs:
             vec!["templates/page.html", "templates/partials/foot.html"],
             "{hits:?}"
         );
-        assert_eq!(hits[0].1, 2, "注释行不该命中，报的是第 2 行");        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(hits[0].1, 2, "注释行不该命中，报的是第 2 行");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -281,8 +281,7 @@ fn run_checks(root: &Path, public: &Path, base_override: Option<&str>) -> Result
         .or_else(|| site_base_url(root));
     // 站点 `[link_checker]` 的 skip_prefixes／skip_anchor_prefixes 与 zola check 共用
     // 同一份配置（单一事实源）；精确「页|链接」豁免仍在 tools/linkcheck-ignore.txt。
-    let (skip_prefixes, skip_anchor_prefixes) =
-        sepctl_core::sitecheck::link_checker_skips(root);
+    let (skip_prefixes, skip_anchor_prefixes) = sepctl_core::sitecheck::link_checker_skips(root);
     match sepctl_core::sitecheck::linkcheck_full(
         public,
         &ignore,
@@ -686,12 +685,19 @@ mod tests {
         )
         .expect("写首页");
         // 站点侧的 toc 数据（模拟构建器主写到 static/）。
-        fs::write(root.join("static/toc.zh.json"), "{\"from\":\"static\"}\n").expect("写 static toc");
-        fs::write(root.join("static/toc.doc.a.zh.json"), "{\"from\":\"static\"}\n")
-            .expect("写 static doc toc");
+        fs::write(root.join("static/toc.zh.json"), "{\"from\":\"static\"}\n")
+            .expect("写 static toc");
+        fs::write(
+            root.join("static/toc.doc.a.zh.json"),
+            "{\"from\":\"static\"}\n",
+        )
+        .expect("写 static doc toc");
         // 嵌套层同样要被挡（实证裸 glob 命不中它）。
-        fs::write(root.join("static/sub/toc.zh.json"), "{\"from\":\"nested\"}\n")
-            .expect("写嵌套 toc");
+        fs::write(
+            root.join("static/sub/toc.zh.json"),
+            "{\"from\":\"nested\"}\n",
+        )
+        .expect("写嵌套 toc");
         // 普通静态资源不能被误伤。
         fs::write(root.join("static/keep.css"), "a{}\n").expect("写 keep.css");
         fs::write(

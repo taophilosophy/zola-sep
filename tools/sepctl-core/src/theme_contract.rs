@@ -134,11 +134,7 @@ pub fn collect_components(units: &[Unit]) -> BTreeMap<String, Vec<String>> {
     collect_named(units, UnitKind::Block, component_re())
 }
 
-fn collect_named(
-    units: &[Unit],
-    kind: UnitKind,
-    re: &Regex,
-) -> BTreeMap<String, Vec<String>> {
+fn collect_named(units: &[Unit], kind: UnitKind, re: &Regex) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in units.iter().filter(|unit| unit.kind == kind) {
         let Some(name) = re
@@ -177,7 +173,11 @@ pub fn render_extension_contract(
         out.push_str(&format!(
             "| `{}` | {} |\n",
             name,
-            files.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join("、")
+            files
+                .iter()
+                .map(|f| format!("`{f}`"))
+                .collect::<Vec<_>>()
+                .join("、")
         ));
     }
     out.push_str("\n**component**（Tera 2 组件，模板内以组件调用语法 `{{< … />}}` 使用）：\n\n");
@@ -186,7 +186,11 @@ pub fn render_extension_contract(
         out.push_str(&format!(
             "| `{}` | {} |\n",
             name,
-            files.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join("、")
+            files
+                .iter()
+                .map(|f| format!("`{f}`"))
+                .collect::<Vec<_>>()
+                .join("、")
         ));
     }
     out.push_str("{% endraw %}\n");
@@ -204,9 +208,7 @@ pub fn extension_contract_section(text: &str) -> Option<&str> {
 
 fn block_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"\{%-?\s*block\s+([A-Za-z0-9_]+)").expect("block 正则必须可编译")
-    })
+    RE.get_or_init(|| Regex::new(r"\{%-?\s*block\s+([A-Za-z0-9_]+)").expect("block 正则必须可编译"))
 }
 
 fn component_re() -> &'static Regex {
@@ -815,12 +817,10 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
     // ── E16 扩展契约段（block／component 清单） ─────────────────────────────
     let doc_path = root.join(EXT_CONTRACT_DOC);
     if doc_path.is_file() {
-        let doc = std::fs::read_to_string(&doc_path)
-            .map_err(|error| Error::io(&doc_path, error))?;
-        let expected = render_extension_contract(
-            &collect_blocks(&units),
-            &collect_components(&units),
-        );
+        let doc =
+            std::fs::read_to_string(&doc_path).map_err(|error| Error::io(&doc_path, error))?;
+        let expected =
+            render_extension_contract(&collect_blocks(&units), &collect_components(&units));
         match extension_contract_section(&doc) {
             None => report.findings.push(Finding::error(
                 "theme-contract/E16:missing".to_string(),
@@ -845,8 +845,8 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
     // 表里的数字来自模板的真实结构与 static/ 的真实体积；手改文档必然漂移，
     // 且漂移后没有任何页面会坏，所以必须由门禁守住。
     if doc_path.is_file() {
-        let doc = std::fs::read_to_string(&doc_path)
-            .map_err(|error| Error::io(&doc_path, error))?;
+        let doc =
+            std::fs::read_to_string(&doc_path).map_err(|error| Error::io(&doc_path, error))?;
         let measured = crate::weights::measure(root)?;
         let expected = crate::weights::render_table(&measured);
         match crate::weights::weights_section(&doc) {
@@ -957,10 +957,7 @@ pub fn update_extension_contract(root: &Path, templates_dir: &Path) -> Result<St
             units.extend(scan_template(&label, &body));
         }
     }
-    let rendered = render_extension_contract(
-        &collect_blocks(&units),
-        &collect_components(&units),
-    );
+    let rendered = render_extension_contract(&collect_blocks(&units), &collect_components(&units));
     let start = doc.find(EXT_CONTRACT_START).expect("已确认含开始标记") + EXT_CONTRACT_START.len();
     let rest = &doc[start..];
     let end = rest.find(EXT_CONTRACT_END).expect("已确认含结束标记");
@@ -1304,7 +1301,10 @@ mod tests {
         // 调用点 `{{<sep.setting …/>}}` 不是定义，不能把组件算成"在别的文件定义"。
         assert_eq!(components["sep.setting"], vec!["t.html".to_string()]);
         let rendered = render_extension_contract(&blocks, &components);
-        assert!(rendered.contains("{% raw %}"), "生成段落必须包 raw：{rendered}");
+        assert!(
+            rendered.contains("{% raw %}"),
+            "生成段落必须包 raw：{rendered}"
+        );
         assert!(rendered.contains("| `content` | `t.html` |"), "{rendered}");
         assert!(rendered.contains("| `badge` | `t.html` |"), "{rendered}");
     }

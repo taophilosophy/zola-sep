@@ -601,7 +601,10 @@ timeout_min = 1
         );
         // 条数不等于 EXPECTED_GATE_COUNT 也必须报出来（不写死数字：门禁会增删）。
         let expected = format!("门禁条数为 2，应为 {EXPECTED_GATE_COUNT}");
-        assert!(messages.iter().any(|m| m.contains(&expected)), "{messages:?}");
+        assert!(
+            messages.iter().any(|m| m.contains(&expected)),
+            "{messages:?}"
+        );
     }
 
     #[test]

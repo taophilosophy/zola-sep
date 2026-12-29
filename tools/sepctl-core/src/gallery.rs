@@ -48,7 +48,8 @@ impl Report {
 }
 
 /// `theme.toml` 的必需字段（官方 `generate_docs.py` 的判据）。
-pub const REQUIRED_THEME_KEYS: &[&str] = &["name", "description", "license", "homepage", "min_version"];
+pub const REQUIRED_THEME_KEYS: &[&str] =
+    &["name", "description", "license", "homepage", "min_version"];
 
 /// 建议但非必需的字段（缺了画廊页会显得空）。
 pub const SUGGESTED_THEME_KEYS: &[&str] = &["tags", "demo"];
@@ -101,8 +102,8 @@ pub fn check(root: &Path) -> Result<Report, Error> {
     let theme_path = root.join("theme.toml");
     match std::fs::read_to_string(&theme_path) {
         Ok(text) => {
-            let value: toml::Value = toml::from_str(&text)
-                .map_err(|error| Error::parse(theme_path.display(), error))?;
+            let value: toml::Value =
+                toml::from_str(&text).map_err(|error| Error::parse(theme_path.display(), error))?;
             let table = value.as_table();
             for key in REQUIRED_THEME_KEYS {
                 let present = table.is_some_and(|table| {
@@ -278,7 +279,11 @@ mod tests {
         let root = scratch("keys");
         std::fs::write(root.join("README.md"), "# T\n").expect("写");
         std::fs::write(root.join("zola.toml"), "").expect("写");
-        std::fs::write(root.join("theme.toml"), "name = \"T\"\ndescription = \"\"\n").expect("写");
+        std::fs::write(
+            root.join("theme.toml"),
+            "name = \"T\"\ndescription = \"\"\n",
+        )
+        .expect("写");
         let report = check(&root).expect("检查");
         let codes: Vec<&str> = report
             .findings
@@ -287,15 +292,21 @@ mod tests {
             .collect();
         // description 为空串＝缺失；license／homepage／min_version 缺失。
         assert!(
-            codes.iter().any(|code| code == &"gallery/theme-key:description"),
+            codes
+                .iter()
+                .any(|code| code == &"gallery/theme-key:description"),
             "{codes:?}"
         );
         assert!(
-            codes.iter().any(|code| code == &"gallery/theme-key:license"),
+            codes
+                .iter()
+                .any(|code| code == &"gallery/theme-key:license"),
             "{codes:?}"
         );
         assert!(
-            codes.iter().any(|code| code == &"gallery/theme-key:min_version"),
+            codes
+                .iter()
+                .any(|code| code == &"gallery/theme-key:min_version"),
             "{codes:?}"
         );
         let _ = std::fs::remove_dir_all(&root);

@@ -13,9 +13,9 @@
 
 #[cfg(not(feature = "browser"))]
 use sepctl_core::exit::EXIT_USAGE as _UNUSED_EXIT_USAGE;
-use sepctl_core::format::OutputFormat;
 #[cfg(feature = "browser")]
 use sepctl_core::exit::{EXIT_FAIL, EXIT_INTERNAL, EXIT_OK, EXIT_SKIPPED, EXIT_USAGE};
+use sepctl_core::format::OutputFormat;
 use std::path::PathBuf;
 
 /// `visual` 的全部参数。
@@ -81,7 +81,10 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     // 临时构建目录必须活到函数结束（drop 会删目录，截图就没了）。
     let mut built_dir: Option<tempfile::TempDir> = None;
     let root = if args.no_build {
-        let root = args.public.clone().unwrap_or_else(|| PathBuf::from("public"));
+        let root = args
+            .public
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("public"));
         if !root.is_dir() {
             eprintln!("error: {} 不是目录；先跑 zola build", root.display());
             return EXIT_FAIL;
@@ -143,7 +146,10 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         .baseline_dir
         .clone()
         .unwrap_or_else(visualrun::default_baseline_dir);
-    let out_dir = args.out_dir.clone().unwrap_or_else(visualrun::default_out_dir);
+    let out_dir = args
+        .out_dir
+        .clone()
+        .unwrap_or_else(visualrun::default_out_dir);
     let options = visualrun::VisualOptions {
         root,
         port: args.port,
@@ -160,7 +166,10 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         budgets,
     };
 
-    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
         Ok(runtime) => runtime,
         Err(error) => {
             eprintln!("error: 建 tokio 运行时失败：{error}");

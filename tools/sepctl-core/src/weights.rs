@@ -218,7 +218,9 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
 #[must_use]
 pub fn render_table(report: &Report) -> String {
     let mut out = String::new();
-    out.push_str("| 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |\n");
+    out.push_str(
+        "| 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |\n",
+    );
     out.push_str("| ---- | ---- | ---- | ---- |\n");
     for row in &report.rows {
         let label = if row.name == "base" {
@@ -329,9 +331,7 @@ pub fn references_with_switch(text: &str) -> Vec<(usize, String, Option<String>)
         if tag.starts_with("{% endif") || tag.starts_with("{%- endif") {
             events.push((token.start(), Event::Close));
         } else if let Some(captures) = condition_re().captures(tag) {
-            let variable = captures
-                .get(1)
-                .map(|matched| matched.as_str().to_string());
+            let variable = captures.get(1).map(|matched| matched.as_str().to_string());
             events.push((token.start(), Event::Open(variable)));
         }
     }
@@ -564,9 +564,6 @@ mod tests {
     #[test]
     fn section_markers_are_locatable() {
         let text = format!("前言\n{WEIGHTS_START}\n| a |\n{WEIGHTS_END}\n后记\n");
-        assert_eq!(
-            weights_section(&text).map(str::trim),
-            Some("| a |")
-        );
+        assert_eq!(weights_section(&text).map(str::trim), Some("| a |"));
     }
 }

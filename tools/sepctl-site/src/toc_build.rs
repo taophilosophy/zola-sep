@@ -228,14 +228,9 @@ pub fn write_all(
         if !safe_volume(volume) {
             return Err(format!("不安全的卷目录名: {volume}"));
         }
-        let (summary_toc, report) =
-            toc::build_summary_toc(volume, lang, summary, pages, aliases);
+        let (summary_toc, report) = toc::build_summary_toc(volume, lang, summary, pages, aliases);
         // 前言组不注入卷目录：它在卷页上就是「A 上方那堆标题」（2.3／2.7 裁定）。
-        write_toc(
-            dirs,
-            &format!("toc.doc.{volume}.{lang}.json"),
-            &summary_toc,
-        )?;
+        write_toc(dirs, &format!("toc.doc.{volume}.{lang}.json"), &summary_toc)?;
         report_total.missing_pages += report.missing_pages;
         report_total.aliases_resolved += report.aliases_resolved;
         report_total.aliases_ambiguous += report.aliases_ambiguous;
@@ -324,7 +319,10 @@ pub fn write_catalog_page_toc(
         }],
     };
     write_toc(
-        TocDirs { content: content_dir, data: data_out },
+        TocDirs {
+            content: content_dir,
+            data: data_out,
+        },
         &format!("toc.doc.{doc_key}.{lang}.json"),
         &toc,
     )
@@ -456,7 +454,8 @@ mod tests {
     /// 不是哲学分类；留在侧栏最上面会让读者以为「前言」也是一个分类。
     #[test]
     fn catalog_page_items_skip_preamble_headings() {
-        let body = "# 前言 {#前言}\n\n* [x](x.md)\n\n# 关于 {#关于}\n\n# 西方哲学史 {#西方哲学史}\n";
+        let body =
+            "# 前言 {#前言}\n\n* [x](x.md)\n\n# 关于 {#关于}\n\n# 西方哲学史 {#西方哲学史}\n";
         let items = catalog_h1_items(body, "mu-lu-s");
         let titles: Vec<_> = items.iter().map(|n| n.title.as_str()).collect();
         assert_eq!(titles, ["西方哲学史"], "前言与关于必须被排除");
@@ -487,7 +486,10 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(value["title"], "分类目录");
         assert_eq!(value["groups"][0]["children"][0]["href"], "#西方哲学史");
-        assert_eq!(value["groups"][0]["children"][0]["key"], "mu-lu-s#西方哲学史");
+        assert_eq!(
+            value["groups"][0]["children"][0]["key"],
+            "mu-lu-s#西方哲学史"
+        );
         // 过渡双写：content/ 侧也有一份（旧站点仍可能读这里）。
         assert!(dir.join("toc.doc.mu-lu-s.zh.json").is_file());
         fs::remove_dir_all(&dir).ok();

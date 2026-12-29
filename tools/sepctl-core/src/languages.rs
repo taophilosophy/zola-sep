@@ -178,7 +178,11 @@ mod tests {
     #[test]
     fn every_declared_language_needs_a_suffixed_file() {
         let root = scratch("missing");
-        std::fs::write(root.join("content/_index.md"), "+++\ntitle = \"首页\"\n+++\n").expect("写");
+        std::fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"首页\"\n+++\n",
+        )
+        .expect("写");
         let report = check(&root, &config(&["en", "ar"])).expect("检查");
         assert!(report.has_errors());
         let codes: Vec<&str> = report
@@ -202,9 +206,16 @@ mod tests {
     #[test]
     fn language_suffix_counts_as_content() {
         let root = scratch("suffix");
-        std::fs::write(root.join("content/_index.md"), "+++\ntitle = \"首页\"\n+++\n").expect("写");
-        std::fs::write(root.join("content/_index.en.md"), "+++\ntitle = \"Home\"\n+++\n")
-            .expect("写 en");
+        std::fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"首页\"\n+++\n",
+        )
+        .expect("写");
+        std::fs::write(
+            root.join("content/_index.en.md"),
+            "+++\ntitle = \"Home\"\n+++\n",
+        )
+        .expect("写 en");
         let report = check(&root, &config(&["en"])).expect("检查");
         assert!(!report.has_errors(), "{:?}", report.findings);
         assert_eq!(report.covered, vec!["en", "zh"]);
@@ -215,7 +226,11 @@ mod tests {
     fn front_matter_lang_does_not_count() {
         // 实测结论：Zola 的语言归属只看文件名后缀，front matter 的 `lang` 是站点自用元数据。
         let root = scratch("frontmatter");
-        std::fs::write(root.join("content/_index.md"), "+++\ntitle = \"首页\"\n+++\n").expect("写");
+        std::fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"首页\"\n+++\n",
+        )
+        .expect("写");
         std::fs::write(
             root.join("content/a.md"),
             "+++\ntitle = \"A\"\nlang = \"en\"\n+++\n",
@@ -237,7 +252,11 @@ mod tests {
     fn language_directory_does_not_count() {
         // 实测结论：`content/<code>/` 是内容分区，不是语言约定。
         let root = scratch("dir");
-        std::fs::write(root.join("content/_index.md"), "+++\ntitle = \"首页\"\n+++\n").expect("写");
+        std::fs::write(
+            root.join("content/_index.md"),
+            "+++\ntitle = \"首页\"\n+++\n",
+        )
+        .expect("写");
         std::fs::create_dir_all(root.join("content/ar")).expect("建 ar");
         std::fs::write(root.join("content/ar/a.md"), "+++\ntitle = \"أ\"\n+++\n").expect("写");
         let report = check(&root, &config(&["ar"])).expect("检查");
@@ -262,6 +281,9 @@ mod tests {
         assert_eq!(language_suffix("a.md", &declared), None);
         // `notes.v2.md` 的 `v2` 不是声明语言，不能被当成语言。
         assert_eq!(language_suffix("notes.v2.md", &declared), None);
-        assert_eq!(language_suffix("_index.zh.md", &declared), Some("zh".to_string()));
+        assert_eq!(
+            language_suffix("_index.zh.md", &declared),
+            Some("zh".to_string())
+        );
     }
 }

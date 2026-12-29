@@ -304,7 +304,11 @@ pub fn decode_png(bytes: &[u8]) -> Result<Bitmap, String> {
         }
         previous.copy_from_slice(&current);
     }
-    Ok(Bitmap { width, height, pixels })
+    Ok(Bitmap {
+        width,
+        height,
+        pixels,
+    })
 }
 
 /// 反滤波（PNG 规范 9.2：None/Sub/Up/Average/Paeth）。
@@ -528,12 +532,20 @@ mod tests {
         for _ in 0..width * height {
             pixels.extend_from_slice(&rgba);
         }
-        Bitmap { width, height, pixels }
+        Bitmap {
+            width,
+            height,
+            pixels,
+        }
     }
 
     #[test]
     fn budgets_flag_only_exceeded_items() {
-        let budgets = Budgets { lcp_ms: Some(2000.0), cls: Some(0.1), tbt_ms: Some(200.0) };
+        let budgets = Budgets {
+            lcp_ms: Some(2000.0),
+            cls: Some(0.1),
+            tbt_ms: Some(200.0),
+        };
         assert!(budgets.check(Some(1800.0), 0.05, 150.0).is_empty());
         let violations = budgets.check(Some(2600.0), 0.2, 350.0);
         assert_eq!(violations.len(), 3, "{violations:?}");
@@ -565,7 +577,10 @@ mod tests {
     #[test]
     fn baseline_names_are_stable_and_filesystem_safe() {
         assert_eq!(baseline_name("/", Theme::Light), "home-light.png");
-        assert_eq!(baseline_name("/demo/entry/", Theme::Dark), "demo-entry-dark.png");
+        assert_eq!(
+            baseline_name("/demo/entry/", Theme::Dark),
+            "demo-entry-dark.png"
+        );
         assert_eq!(
             baseline_name("/manual/chapter-one/", Theme::Light),
             "manual-chapter-one-light.png"

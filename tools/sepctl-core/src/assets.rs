@@ -92,7 +92,8 @@ pub fn check(root: &Path) -> Result<Report, Error> {
 
     let css_dir = static_dir.join("css");
     for entry in WalkDir::new(&css_dir).sort_by_file_name() {
-        let entry = entry.map_err(|error| Error::Other(format!("遍历 static/css 失败：{error}")))?;
+        let entry =
+            entry.map_err(|error| Error::Other(format!("遍历 static/css 失败：{error}")))?;
         if !entry.file_type().is_file() {
             continue;
         }
@@ -240,7 +241,10 @@ fn resolve_relative(base: &Path, raw: &str) -> Option<PathBuf> {
         }
     }
     // 归一后仍应落在仓库内（这里只做"能不能读"的判断，越界视为不检查）。
-    if out.components().any(|component| matches!(component, Component::ParentDir)) {
+    if out
+        .components()
+        .any(|component| matches!(component, Component::ParentDir))
+    {
         return None;
     }
     Some(out)
@@ -262,8 +266,10 @@ fn asset_ref_re() -> &'static Regex {
 fn css_url_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"url\(\s*'([^')]+)'\s*\)|url\(\s*"([^")]+)"\s*\)|url\(\s*([^'")\s][^')]*)\s*\)"#)
-            .expect("CSS url 正则必须可编译")
+        Regex::new(
+            r#"url\(\s*'([^')]+)'\s*\)|url\(\s*"([^")]+)"\s*\)|url\(\s*([^'")\s][^')]*)\s*\)"#,
+        )
+        .expect("CSS url 正则必须可编译")
     })
 }
 
@@ -292,10 +298,7 @@ mod tests {
         assert_eq!(refs.len(), 3, "{refs:?}");
         assert_eq!(refs[0], (1, "css/base.css".to_string()));
         assert_eq!(refs[1], (2, "js/nav.js".to_string()));
-        assert_eq!(
-            refs[2],
-            (5, "fonts/sourcesanspro/x.woff2".to_string())
-        );
+        assert_eq!(refs[2], (5, "fonts/sourcesanspro/x.woff2".to_string()));
     }
 
     #[test]
@@ -350,8 +353,11 @@ mod tests {
         std::fs::create_dir_all(root.join("templates")).expect("建模板");
         std::fs::create_dir_all(root.join("static/css")).expect("建 static");
         std::fs::write(root.join("static/css/ok.css"), "a{}").expect("写 ok.css");
-        std::fs::write(root.join("static/css/bad.css"), "a{src:url(../fonts/gone.woff2)}")
-            .expect("写 bad.css");
+        std::fs::write(
+            root.join("static/css/bad.css"),
+            "a{src:url(../fonts/gone.woff2)}",
+        )
+        .expect("写 bad.css");
         std::fs::write(
             root.join("templates/index.html"),
             "<p>{{ get_url(path='css/ok.css') }}{{ get_url(path='css/gone.css') }}</p>\n",
@@ -366,7 +372,9 @@ mod tests {
             .map(|finding| finding.code.as_str())
             .collect();
         assert!(
-            codes.iter().any(|code| code.starts_with("assets-sync/missing:")),
+            codes
+                .iter()
+                .any(|code| code.starts_with("assets-sync/missing:")),
             "{codes:?}"
         );
         assert!(

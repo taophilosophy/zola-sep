@@ -228,11 +228,17 @@ impl AuthorIndex {
         };
         for line in raw.lines() {
             let trimmed = line.trim();
-            if !trimmed.starts_with("| ") || trimmed.starts_with("| ---") || trimmed.starts_with("| 原文")
+            if !trimmed.starts_with("| ")
+                || trimmed.starts_with("| ---")
+                || trimmed.starts_with("| 原文")
             {
                 continue;
             }
-            let cells: Vec<&str> = trimmed.trim_matches('|').split('|').map(str::trim).collect();
+            let cells: Vec<&str> = trimmed
+                .trim_matches('|')
+                .split('|')
+                .map(str::trim)
+                .collect();
             if cells.len() < 3 || cells[0].is_empty() {
                 continue;
             }
@@ -278,17 +284,23 @@ impl AuthorIndex {
             Some(idx) => (format!("row:{idx}"), self.registry[idx].zh.clone()),
             None => (format!("name:{}", fold_name(&display)), None),
         };
-        let bucket = self.buckets.entry(canonical).or_insert_with(|| AuthorBucket {
-            sort_key: sort_key.clone(),
-            name: display.clone(),
-            zh: zh.clone(),
-            entries: Vec::new(),
-        });
+        let bucket = self
+            .buckets
+            .entry(canonical)
+            .or_insert_with(|| AuthorBucket {
+                sort_key: sort_key.clone(),
+                name: display.clone(),
+                zh: zh.clone(),
+                entries: Vec::new(),
+            });
         if bucket.zh.is_none() {
             bucket.zh = zh;
         }
         if !bucket.entries.iter().any(|e| e.url == url) {
-            bucket.entries.push(AuthorEntry { title: title.to_string(), url: url.to_string() });
+            bucket.entries.push(AuthorEntry {
+                title: title.to_string(),
+                url: url.to_string(),
+            });
         }
         self.entries.insert(url.to_string());
     }
@@ -297,7 +309,10 @@ impl AuthorIndex {
     fn to_json(&self) -> serde_json::Value {
         let mut groups: BTreeMap<char, Vec<&AuthorBucket>> = BTreeMap::new();
         for bucket in self.buckets.values() {
-            groups.entry(bucket_letter(&bucket.sort_key)).or_default().push(bucket);
+            groups
+                .entry(bucket_letter(&bucket.sort_key))
+                .or_default()
+                .push(bucket);
         }
         let mut letters: Vec<char> = ('A'..='Z').collect();
         if groups.contains_key(&'#') {
@@ -306,8 +321,7 @@ impl AuthorIndex {
         let groups_json: Vec<serde_json::Value> = letters
             .iter()
             .map(|letter| {
-                let mut list: Vec<&AuthorBucket> =
-                    groups.get(letter).cloned().unwrap_or_default();
+                let mut list: Vec<&AuthorBucket> = groups.get(letter).cloned().unwrap_or_default();
                 list.sort_by(|a, b| {
                     fold_name(&a.sort_key)
                         .cmp(&fold_name(&b.sort_key))
@@ -346,8 +360,11 @@ impl AuthorIndex {
 fn write_authors(out: &Path, index: &AuthorIndex) -> Result<(), String> {
     let json = index.to_json();
     let json_path = out.join("authors.json");
-    fs::write(&json_path, serde_json::to_string(&json).map_err(|e| e.to_string())?)
-        .map_err(|e| format!("写 {} 失败: {e}", json_path.display()))?;
+    fs::write(
+        &json_path,
+        serde_json::to_string(&json).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("写 {} 失败: {e}", json_path.display()))?;
     // 作者页同样是登记表（无章节结构）：不显示左侧目录（2026-12-27 裁定 2.4），
     // 宽版正文与首页同宽 80vw（2026-12-29 裁定）。
     let md = "+++\ntitle = \"作者列表\"\ntemplate = \"authors.html\"\npath = \"authors\"\nweight = 999999\n\n[extra]\nlayout = \"wide\"\nsidebar = false\nlang = \"zh\"\nsource = \"authors\"\n+++\n";
@@ -1195,8 +1212,8 @@ fn stage_lang(
         return Ok(());
     }
     walk_dir(
-        &root, &root, docs, out, lang, summary, versions, git_times, dirs, index_dirs, stats, build,
-        authors,
+        &root, &root, docs, out, lang, summary, versions, git_times, dirs, index_dirs, stats,
+        build, authors,
     )
 }
 
@@ -1352,7 +1369,11 @@ fn walk_dir(
                     Some(revised)
                 } else {
                     let published = iso_date(&v.first_published);
-                    if published.is_empty() { None } else { Some(published) }
+                    if published.is_empty() {
+                        None
+                    } else {
+                        Some(published)
+                    }
                 }
             })
         };
@@ -1504,7 +1525,10 @@ fn write_toc_files(docs: &Path, out: &Path, static_dir: &Path) -> Result<(), Str
 
     let (zh, zh_roots) = toc_build::collect_pages(out, "zh")?;
     toc_build::write_all(
-        toc_build::TocDirs { content: out, data: static_dir },
+        toc_build::TocDirs {
+            content: out,
+            data: static_dir,
+        },
         "zh",
         &zh,
         &zh_roots,
@@ -1517,7 +1541,10 @@ fn write_toc_files(docs: &Path, out: &Path, static_dir: &Path) -> Result<(), Str
     toc_build::write_catalog_page_toc(out, static_dir, "zh", "mu-lu-s")?;
     let (en, en_roots) = toc_build::collect_pages(out, "en")?;
     toc_build::write_all(
-        toc_build::TocDirs { content: out, data: static_dir },
+        toc_build::TocDirs {
+            content: out,
+            data: static_dir,
+        },
         "en",
         &en,
         &en_roots,
@@ -4138,7 +4165,10 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         write_authors(&dir, &AuthorIndex::default()).unwrap();
         let md = fs::read_to_string(dir.join("authors.md")).unwrap();
-        assert!(md.contains("layout = \"wide\"\n"), "作者页必须走宽版布局：{md}");
+        assert!(
+            md.contains("layout = \"wide\"\n"),
+            "作者页必须走宽版布局：{md}"
+        );
         assert!(md.contains("sidebar = false\n"), "保留旧主题回退：{md}");
         let _ = fs::remove_dir_all(&dir);
     }

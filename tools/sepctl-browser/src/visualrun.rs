@@ -4,9 +4,9 @@
 //! 这里是"少数代表页 × 双主题 × 固定视口"的**定时巡检**（只报告，不阻断）。
 //! 两者共用 `StaticServer`／`launch`／`perf`，但截图与比对只在这里做。
 
+use crate::RunError;
 use crate::perf;
 use crate::visual::{self, Bitmap, Budgets, CaseResult};
-use crate::RunError;
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::cdp::browser_protocol::emulation::{
     MediaFeature, SetDeviceMetricsOverrideParams, SetEmulatedMediaParams,
@@ -95,8 +95,8 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
             options.root.display()
         )));
     }
-    let server = server::StaticServer::start(&options.root, options.port)
-        .map_err(RunError::Internal)?;
+    let server =
+        server::StaticServer::start(&options.root, options.port).map_err(RunError::Internal)?;
     let base_url = server.base_url();
 
     let profile = crate::profile_dir().map_err(RunError::Internal)?;
@@ -112,8 +112,9 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
         .launch_timeout(std::time::Duration::from_secs(60))
         .build()
         .map_err(|error| format!("Chrome 启动配置不合法：{error}"))?;
-    let (mut browser, mut handler) =
-        Browser::launch(config).await.map_err(|error| RunError::Internal(format!("启动 Chrome 失败：{error}")))?;
+    let (mut browser, mut handler) = Browser::launch(config)
+        .await
+        .map_err(|error| RunError::Internal(format!("启动 Chrome 失败：{error}")))?;
     let handler_task = tokio::spawn(async move { while handler.next().await.is_some() {} });
     let version = browser
         .version()
@@ -178,7 +179,8 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                     );
                     new_baselines += 1;
                 } else {
-                    match tokio::fs::read(&base_path).await
+                    match tokio::fs::read(&base_path)
+                        .await
                         .map_err(|error| format!("读基线失败：{error}"))
                         .and_then(|bytes| visual::decode_png(&bytes))
                     {
@@ -218,7 +220,9 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                         }
                     }
                 }
-                let violations = options.budgets.check(sample.lcp_ms, sample.cls, sample.tbt_ms);
+                let violations = options
+                    .budgets
+                    .check(sample.lcp_ms, sample.cls, sample.tbt_ms);
                 if !violations.is_empty() {
                     let detail = format!(
                         "{} {}：{}",
@@ -286,7 +290,10 @@ async fn capture(
     // 对齐到同一值——两路一致，才不会出现"标记深色但渲染浅色"的截图。
     let media = SetEmulatedMediaParams::builder()
         .media("screen")
-        .feature(MediaFeature::new("prefers-color-scheme", case.theme.as_str()))
+        .feature(MediaFeature::new(
+            "prefers-color-scheme",
+            case.theme.as_str(),
+        ))
         .build();
     let _ = page.execute(media).await;
     if let Ok(params) = AddScriptToEvaluateOnNewDocumentParams::builder()
@@ -315,9 +322,7 @@ async fn capture(
         Err(error) => return Err(format!("性能采集失败：{error}")),
     };
     // 截图前把滚动位置归零：页面若有滚动记忆，第二次运行会截到不同位置。
-    let _ = page
-        .evaluate("window.scrollTo(0, 0); void 0")
-        .await;
+    let _ = page.evaluate("window.scrollTo(0, 0); void 0").await;
     // 渲染健全性：样式表必须真的加载进来。产物若用线上 base_url 构建而本地服务，
     // CSS 全 404，截出来是无样式裸 HTML——有像素、有体积、看着"跑通了"，却和真实
     // 渲染无关。宁可这一页报 error，也不能让它变成一张假的基线。

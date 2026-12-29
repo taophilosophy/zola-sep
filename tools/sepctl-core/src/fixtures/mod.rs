@@ -764,7 +764,10 @@ pub const CASES: &[CaseSpec] = &[
             text("content/page.md", site::F17_PAGE),
             text("content/stub.md", site::F17_STUB),
             text("static/favicon.ico", "x"),
-            text("static/logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            text(
+                "static/logo.svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+            ),
             text("static/apple-touch-icon.png", "x"),
             text("static/site.webmanifest", "{}"),
         ],
@@ -897,18 +900,12 @@ pub const CASES: &[CaseSpec] = &[
             phase!(
                 &[text("zola.toml", site::F19_ZOLA_PRESET)],
                 true,
-                [a(
-                    "F19-①",
-                    Assert::BuildFailsWith("unknown preset")
-                )]
+                [a("F19-①", Assert::BuildFailsWith("unknown preset"))]
             ),
             phase!(
                 &[text("zola.toml", site::F19_ZOLA_OUTLINE)],
                 true,
-                [a(
-                    "F19-②",
-                    Assert::BuildFailsWith("invalid outline")
-                )]
+                [a("F19-②", Assert::BuildFailsWith("invalid outline"))]
             ),
             phase!(
                 &[text("zola.toml", site::F19_ZOLA_CSP)],
@@ -1050,11 +1047,17 @@ pub const CASES: &[CaseSpec] = &[
                 ),
                 a(
                     "F21-⑧",
-                    Assert::NotContains("public/sitemap.xml", "https://example.com/sec/native-hidden/")
+                    Assert::NotContains(
+                        "public/sitemap.xml",
+                        "https://example.com/sec/native-hidden/"
+                    )
                 ),
                 a(
                     "F21-⑨",
-                    Assert::NotContains("public/sitemap.xml", "https://example.com/sec/extra-hidden/")
+                    Assert::NotContains(
+                        "public/sitemap.xml",
+                        "https://example.com/sec/extra-hidden/"
+                    )
                 ),
                 a(
                     "F21-⑩",
@@ -1066,7 +1069,10 @@ pub const CASES: &[CaseSpec] = &[
                 ),
                 a(
                     "F21-⑫",
-                    Assert::NotContains("public/sec/native-hidden/index.html", "data-pagefind-body")
+                    Assert::NotContains(
+                        "public/sec/native-hidden/index.html",
+                        "data-pagefind-body"
+                    )
                 ),
                 a(
                     "F21-⑬",
@@ -1237,7 +1243,10 @@ pub const CASES: &[CaseSpec] = &[
                     // 作者页按登记表口径走宽版布局：body 带 layout-wide，无侧栏/右栏类。
                     a(
                         "F23-⑪",
-                        Assert::Contains("public/authors/index.html", "class=\"sep-body layout-wide\"")
+                        Assert::Contains(
+                            "public/authors/index.html",
+                            "class=\"sep-body layout-wide\""
+                        )
                     ),
                 ]
             ),
@@ -1276,10 +1285,7 @@ pub const CASES: &[CaseSpec] = &[
                 [
                     a(
                         "F24-①",
-                        Assert::Contains(
-                            "public/page/index.html",
-                            "style-src 'self'; img-src"
-                        )
+                        Assert::Contains("public/page/index.html", "style-src 'self'; img-src")
                     ),
                     a(
                         "F24-②",
@@ -1348,15 +1354,15 @@ pub const CASES: &[CaseSpec] = &[
                         "F25-②",
                         Assert::Contains("public/404.html", "id=\"sep-search\"")
                     ),
-                    a(
-                        "F25-③",
-                        Assert::Contains("public/404.html", "js/search.js")
-                    ),
+                    a("F25-③", Assert::Contains("public/404.html", "js/search.js")),
                     a(
                         "F25-④",
                         Assert::Contains("public/404.html", "name=\"sep-base\"")
                     ),
-                    a("F25-⑤", Assert::Contains("public/404.html", "sep-404-search-btn")),
+                    a(
+                        "F25-⑤",
+                        Assert::Contains("public/404.html", "sep-404-search-btn")
+                    ),
                 ]
             ),
             phase!(
@@ -1394,13 +1400,25 @@ pub const CASES: &[CaseSpec] = &[
             &[],
             true,
             [
-                a("F26-①", Assert::Contains("public/page/index.html", "<picture")),
-                a("F26-②", Assert::Contains("public/page/index.html", "srcset=")),
-                a("F26-③", Assert::Contains("public/page/index.html", "image/webp")),
+                a(
+                    "F26-①",
+                    Assert::Contains("public/page/index.html", "<picture")
+                ),
+                a(
+                    "F26-②",
+                    Assert::Contains("public/page/index.html", "srcset=")
+                ),
+                a(
+                    "F26-③",
+                    Assert::Contains("public/page/index.html", "image/webp")
+                ),
                 a("F26-④", Assert::Contains("public/page/index.html", " 16w")),
                 a("F26-⑤", Assert::Contains("public/page/index.html", " 32w")),
                 // SVG 走单图分支：不能出现它为源的 processed 路径。
-                a("F26-⑥", Assert::Contains("public/page/index.html", "pic.svg")),
+                a(
+                    "F26-⑥",
+                    Assert::Contains("public/page/index.html", "pic.svg")
+                ),
                 a(
                     "F26-⑦",
                     Assert::NotContains("public/page/index.html", "alt=\"矢量图\" srcset")
@@ -1434,7 +1452,10 @@ pub const CASES: &[CaseSpec] = &[
                 // ① 组件确实渲染成 HTML（构建能过、页里出现 figcaption）。
                 a(
                     "F27-①",
-                    Assert::Contains("public/page/index.html", "<figcaption>多行 caption</figcaption>")
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "<figcaption>多行 caption</figcaption>"
+                    )
                 ),
                 // ② 多行参数调用不得退化成代码块。
                 a(
@@ -1444,12 +1465,18 @@ pub const CASES: &[CaseSpec] = &[
                 // ③ 行首缩进调用不得退化成代码块。
                 a(
                     "F27-③",
-                    Assert::NotContains("public/page/index.html", "<pre><code>&lt;span class=&quot;sep-badge")
+                    Assert::NotContains(
+                        "public/page/index.html",
+                        "<pre><code>&lt;span class=&quot;sep-badge"
+                    )
                 ),
                 // ④ 列表内 4 空格缩进的 figure 仍留在 <li> 里，且未被包进 <pre>。
                 a(
                     "F27-④",
-                    Assert::Contains("public/page/index.html", "<figcaption>列表内 caption</figcaption>")
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "<figcaption>列表内 caption</figcaption>"
+                    )
                 ),
                 // ⑤ 列表内多尺寸图仍出 <picture>（不是被当代码块转义）。
                 a(
@@ -1459,17 +1486,26 @@ pub const CASES: &[CaseSpec] = &[
                 // ⑥ 列表内的图必须在 <li> 内：`</figure>` 出现在 `</li>` 之前。
                 a(
                     "F27-⑥",
-                    Assert::Contains("public/page/index.html", "列表内 caption</figcaption></figure>\n")
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "列表内 caption</figcaption></figure>\n"
+                    )
                 ),
                 // ⑦ 行内徽标保持行内：`<span class=\"sep-badge tip\">行内</span>` 与前后文字同段。
                 a(
                     "F27-⑦",
-                    Assert::Contains("public/page/index.html", "行内 <span class=\"sep-badge tip\">行内</span> 之后还有文字")
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "行内 <span class=\"sep-badge tip\">行内</span> 之后还有文字"
+                    )
                 ),
                 // ⑧ 全页不得出现把组件输出当代码块的痕迹（任何一种缩进都没触发）。
                 a(
                     "F27-⑧",
-                    Assert::NotContains("public/page/index.html", "<pre><code>&lt;img class=&quot;sep-image")
+                    Assert::NotContains(
+                        "public/page/index.html",
+                        "<pre><code>&lt;img class=&quot;sep-image"
+                    )
                 ),
             ]
         )],
@@ -1499,7 +1535,10 @@ pub const CASES: &[CaseSpec] = &[
                 // ② 行号带 aria-hidden（读屏不念）。
                 a(
                     "F28-②",
-                    Assert::Contains("public/page/index.html", "aria-hidden=\"true\" class=\"giallo-ln\"")
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "aria-hidden=\"true\" class=\"giallo-ln\""
+                    )
                 ),
                 // ③ `linenostart=98` 生效：出现补空格后的 " 98"。
                 a(
@@ -1519,7 +1558,10 @@ pub const CASES: &[CaseSpec] = &[
                 // ⑥ 无 `linenos` 的块**不带**行号（对照组）。
                 a(
                     "F28-⑥",
-                    Assert::NotContains("public/page/index.html", "class=\"giallo-ln\">1</span><span>fn</span><span> plain")
+                    Assert::NotContains(
+                        "public/page/index.html",
+                        "class=\"giallo-ln\">1</span><span>fn</span><span> plain"
+                    )
                 ),
             ]
         )],
@@ -1671,7 +1713,8 @@ pub fn evaluate_with_output(
         findings: Vec::new(),
     };
     for assertion in phase.assertions {
-        if let Some(message) = check_assertion_with_output(site, assertion, build_failed, build_stderr)
+        if let Some(message) =
+            check_assertion_with_output(site, assertion, build_failed, build_stderr)
         {
             outcome.findings.push(Finding::error(
                 format!("fixtures/{}", assertion.code),
@@ -1747,13 +1790,20 @@ pub fn check_assertion_with_output(
         }
         Assert::BuildFailsWith(needle) => {
             if !build_failed {
-                Some(format!("构建应当失败（期望 stderr 含 {needle:?}），实际成功"))
+                Some(format!(
+                    "构建应当失败（期望 stderr 含 {needle:?}），实际成功"
+                ))
             } else if build_stderr.contains(needle) {
                 None
             } else {
                 Some(format!(
                     "构建失败但 stderr 不含 {needle:?}（stderr 末尾：{}）",
-                    build_stderr.lines().rev().take(3).collect::<Vec<_>>().join(" / ")
+                    build_stderr
+                        .lines()
+                        .rev()
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .join(" / ")
                 ))
             }
         }
