@@ -22,6 +22,10 @@ inputs:
     description: Pagefind 版本（必须 extended 构建）
     required: false
     default: "1.6.0"
+  cache-enabled:
+    description: 是否启用 Rust 产物缓存（"false" 时整步跳过；调用方按“仅受信 main push 才缓存”控制）
+    required: false
+    default: "true"
   pagefind-sha256:
     description: pagefind_extended 资产 SHA-256（与版本同步升级）
     required: false
@@ -40,7 +44,12 @@ runs:
       with:
         toolchain: stable
 
+    # 2026-12-30 审计 S-07／CodeQL #268/#271/#272：缓存步骤可被调用方关闭。
+    # 本 action 被带 `inputs.ref` 的可复用工作流调用时，检出对象可能来自任意 SHA；
+    # 共享缓存条目一旦被此类运行写入，后续 main 运行会读到被污染的 target/。
+    # 因此约定：只有受信的 main push 才允许写缓存，其余路径整步跳过（连恢复也不做）。
     - name: 缓存 Rust 产物
+      if: inputs.cache-enabled != 'false'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: ${{ inputs.theme-path }}/tools -> target
