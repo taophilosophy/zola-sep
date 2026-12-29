@@ -1,0 +1,5 @@
+# 演示站工具链钉版（2026-12-30 审计 S-08）：此前仅靠 dtolnay 的滚动 stable。
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

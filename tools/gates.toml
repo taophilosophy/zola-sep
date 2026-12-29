@@ -197,6 +197,18 @@ needs_artifact = "public"
 # 仓库 public/ 与它无关（QA 实测：PATH 里没有 pagefind 时套件照样全绿）。
 # 索引现在由 `--build` 自己在被测目录里跑 pagefind 生成，缺 pagefind 直接失败。
 
+# ── 格式（三腿） ─────────────────────────────────────────────────────────────────
+# 守什么：`cargo fmt --check` 零差异。2026-12-30 全仓审计 S-08 实测：此前 CI 与
+# gates.toml 都没有 fmt 项，HEAD 在默认 rustfmt 下 92 处不合（工具区从无该门）。
+# 为什么常开：格式差异会让每次改动的 diff 里混入无关行，评审无法聚焦语义。
+[[gate]]
+id = "fmt"
+run = ["cargo", "fmt", "--manifest-path", "tools/Cargo.toml", "--all", "--", "--check"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "none"
+desc = "Rust 格式（cargo fmt --check）"
+
 # ── 超时口径 ──────────────────────────────────────────────────────────────────────
 # timeout_min 必须按**最慢的腿**定，不能按本机 Linux 的经验值。每个 gate 是独立作业，
 # 各自 checkout + 冷编译一次 Rust；Windows runner 上单次冷编译约 70–90 秒，

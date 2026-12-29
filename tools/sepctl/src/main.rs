@@ -196,7 +196,7 @@ enum Command {
         /// 打印应写入的锁文件内容。
         #[arg(long)]
         print: bool,
-        /// 联网比对上游最新版本（需 --features net）。
+        /// 联网比对上游最新版本（需 --features net）。**当前未实现**：命中即 exit 4（S-08 标注）。
         #[arg(long = "check-latest")]
         check_latest: bool,
         /// 锁文件路径。
@@ -311,7 +311,7 @@ enum Command {
         yes: bool,
     },
 
-    /// REUSE 许可覆盖检查（P1-04 挂点）。
+    /// REUSE 许可覆盖检查（P1-04 挂点）。**当前未实现**：调用即 exit 4（S-08 标注）。
     Reuse {
         /// REUSE.toml 路径。
         #[arg(long)]
@@ -473,7 +473,7 @@ enum Command {
         /// 文档里的命令集与 gates.toml 集合相等。
         #[arg(long = "check-commands")]
         check_commands: bool,
-        /// 文档内链接可达。
+        /// 文档内链接可达。**当前未实现**：命中即 exit 4（S-08 标注）。
         #[arg(long = "check-links")]
         check_links: bool,
         /// 断言仓库里已无 Python/Bash 门禁。
