@@ -128,8 +128,30 @@ function containerNeedsLabeling(container) {
   return false;
 }
 
+// 2026-12-30 审计 S-03：MathJax 的 \eqref 链接是 SVG <a>，只有字形 <use> 无文本，
+// axe link-name 报 serious。根 <svg> 的 aria-label 不传递给内嵌 <a>，必须逐个命名。
+function labelMathLinks(container) {
+  for (const link of container.querySelectorAll('a[href^="#mjx-eqn"]')) {
+    if (link.getAttribute('aria-label')) continue;
+    if ((link.textContent || '').trim()) continue;
+    const latex = link.getAttribute('data-latex') || '';
+    const eqref = latex.match(/\\eqref\{([^}]*)\}/);
+    let label;
+    if (eqref) {
+      label = `公式 (${eqref[1]})`;
+    } else {
+      const href = link.getAttribute('href') || '';
+      const target = href.startsWith('#') ? decodeURIComponent(href.slice(1)) : href;
+      label = `公式 ${target.replace(/^mjx-eqn:/, '')}`;
+    }
+    link.setAttribute('aria-label', label);
+  }
+}
+
 function labelContainer(container) {
-  if (!container.isConnected || !containerNeedsLabeling(container)) return;
+  if (!container.isConnected) return;
+  labelMathLinks(container);
+  if (!containerNeedsLabeling(container)) return;
   // 一个容器可能有多个 svg：MathJax 会给根 svg 加 role="img"，伸展型
   // 定界符等还会另生成带 role="img" 的 svg。只处理第一个会漏——实测
   // /demo/math/ 残留一条 svg[width="3.372ex"]。

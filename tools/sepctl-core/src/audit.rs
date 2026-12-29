@@ -356,11 +356,13 @@ fn audit_anchors(document: &Html, page: &str, ids: &BTreeSet<String>, findings: 
         let Some(href) = element.value().attr("href") else {
             continue;
         };
-        let target = href.trim_start_matches('#');
+        // 2026-12-30 审计 S-04：MathJax 的 `\eqref` 生成 `#mjx-eqn%3A...`（冒号被百分号编码），
+        // 直接按原始串查 id 会 86/86 全误报；与 local_exists 同口径先百分号解码。
+        let target = percent_decode(href.trim_start_matches('#'));
         if target.is_empty() || target == "top" {
             continue;
         }
-        if !ids.contains(target) {
+        if !ids.contains(&target) {
             findings.push(Finding::error(
                 "audit/anchor",
                 format!("{page}: 页内锚点找不到目标：#{target}"),

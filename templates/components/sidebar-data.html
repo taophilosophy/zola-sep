@@ -104,7 +104,8 @@
     </div>
     {%- if show_children %}
     <ul class="sep-nav-children" id="{{ dom_id }}">
-      {{<sep.sidebar_data_items items={items} current={current} scope={scope} level={level + 1} expand_all={expand_all} uid_prefix={uid_prefix} />}}
+      {#- 2026-12-30 审计 S-03：把父分组 key 并入子级 scope，避免不同父类下同名“专题”产生重复 dom_id（实测 /a/、/c/ 等 24 页 66 处 aria-controls 失效）。 -#}
+      {{<sep.sidebar_data_items items={items} current={current} scope={scope ~ dom_key ~ "-"} level={level + 1} expand_all={expand_all} uid_prefix={uid_prefix} />}}
     </ul>
     {%- endif -%}
   </li>
