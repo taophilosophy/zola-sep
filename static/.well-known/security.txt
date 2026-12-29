@@ -2,5 +2,5 @@
 Contact: https://github.com/taophilosophy/zola-sep/security/advisories/new
 Expires: 2027-12-31T00:00:00.000Z
 Preferred-Languages: zh, en
-Canonical: https://taophilosophy.github.io/zola-sep/.well-known/security.txt
+Canonical: https://taophilosophy.github.io/zola-sep/security.txt
 Policy: https://github.com/taophilosophy/zola-sep/blob/main/SECURITY.md
