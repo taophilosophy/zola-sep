@@ -81,6 +81,9 @@ jobs:
     timeout-minutes: 360
     permissions:
       contents: write
+    outputs:
+      # 2026-12-30 审计 S-05：把同步后的确切提交传给 build，杜绝二次解析分支的 TOCTOU。
+      sha: ${{ steps.sync.outputs.sha }}
     steps:
       - name: 检出站点仓库
         # 不写 ref：默认检出触发本次运行的 github.sha（可信提交）；默认分支最新提交
@@ -91,6 +94,7 @@ jobs:
           persist-credentials: false
 
       - name: 比对并推进子模块指针
+        id: sync
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,6 +115,7 @@ jobs:
           submodules="$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' || true)"
           if [ -z "${submodules}" ]; then
             echo "没有子模块（.gitmodules 不存在或为空），跳过同步"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           while :; do
@@ -159,6 +164,7 @@ jobs:
             fi
             sleep "${INTERVAL}"
           done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   build:
     name: 构建并上传 Pages 产物
@@ -170,31 +176,13 @@ jobs:
       contents: read
       pages: read
     steps:
-      - name: 检出站点仓库与子模块
-        # 不写 ref（默认 github.sha）；sync-submodules 为真时由下一步对齐到默认分支最新提交。
+      - name: 检出站点仓库与子模块（固定 sync 输出提交，无二次解析）
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.sync.outputs.sha || github.sha }}
           submodules: recursive
           fetch-depth: 0
           persist-credentials: false
-
-      - name: 对齐默认分支最新提交（同步作业可能刚推送子模块指针）
-        if: ${{ inputs.sync-submodules }}
-        shell: bash
-        env:
-          BRANCH: ${{ github.event.repository.default_branch }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q "${remote}" "refs/heads/${BRANCH}"
-          git checkout -q --detach FETCH_HEAD
-          # 子模块沿用同一只读令牌（仅本步骤生效，不写入 git config）。
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="url.https://x-access-token:${GH_TOKEN}@github.com/.insteadOf"
-          export GIT_CONFIG_VALUE_0="https://github.com/"
-          git submodule sync --recursive
-          git submodule update --init --recursive
 
       - name: 校验主题子模块
         shell: bash

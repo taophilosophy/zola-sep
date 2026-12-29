@@ -77,12 +77,27 @@ jobs:
           else
             tag="${GITHUB_REF_NAME}"
           fi
-          case "${tag}" in
-            v[0-9]*) ;;
-            *) echo "error: 标签必须是 v<major>.<minor>.<patch> 形式：${tag}" >&2; exit 1 ;;
-          esac
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "error: 标签必须是 v<major>.<minor>.<patch>（三段数字）：${tag}" >&2
+            exit 1
+          fi
           version="${tag#v}"
           major="v${version%%.*}"
+          # 2026-12-30 审计 S-05：发布提交必须是 origin/main 的祖先，且该提交 CI（build）已成功、无失败记录。
+          sha="$(git rev-parse "${tag}^{commit}")"
+          if ! git merge-base --is-ancestor "${sha}" origin/main; then
+            echo "error: ${tag} 指向的提交 ${sha} 不是 origin/main 的祖先（拒绝发布未合并提交）" >&2
+            exit 1
+          fi
+          runs="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow build --commit "${sha}" --limit 20 --json conclusion --jq '[.[].conclusion]')"
+          if [ -z "${runs}" ] || ! printf '%s' "${runs}" | grep -q '"success"'; then
+            echo "error: ${sha} 没有成功的 CI（build）记录：${runs}" >&2
+            exit 1
+          fi
+          if printf '%s' "${runs}" | grep -qE '"(failure|cancelled|timed_out|action_required|stale)"'; then
+            echo "error: ${sha} 的 CI 存在失败/取消记录：${runs}" >&2
+            exit 1
+          fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "major=${major}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
@@ -151,6 +166,14 @@ jobs:
         run: |
           set -euo pipefail
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # 2026-12-30 审计 S-05：可动主版本标签只允许单调前进，拒绝回退到旧提交。
+          if git rev-parse -q --verify "refs/tags/${MAJOR}" >/dev/null; then
+            old_sha="$(git rev-parse "${MAJOR}^{commit}")"
+            if ! git merge-base --is-ancestor "${old_sha}" "${TAG}^{commit}"; then
+              echo "error: ${MAJOR} 现指向 ${old_sha}，不是 ${TAG} 的祖先；拒绝回退可动标签" >&2
+              exit 1
+            fi
+          fi
           git tag -f "${MAJOR}" "${TAG}^{commit}"
           git push -f "${remote}" "refs/tags/${MAJOR}"
           echo "主版本标签 ${MAJOR} -> $(git rev-parse --short "${TAG}^{commit}")"
