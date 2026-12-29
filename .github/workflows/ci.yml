@@ -73,3 +73,27 @@ jobs:
           ! grep -q "googletagmanager" public/index.html
           ! grep -q "<script>" public/index.html
           ! grep -q "<script>" public/404.html
+
+  security:
+    name: 依赖公告（cargo-deny advisories）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: 检出
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - name: 安装 cargo-deny
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny
+      - name: 依赖安全公告（advisories）
+        working-directory: tools
+        run: cargo deny check advisories
