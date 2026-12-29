@@ -1,0 +1,6 @@
+# 演示站安全报告入口（RFC 9116）。安全策略正文见主题仓 SECURITY.md。
+Contact: https://github.com/taophilosophy/zola-sep/security/advisories/new
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: zh, en
+Canonical: https://taophilosophy.github.io/zola-sep/.well-known/security.txt
+Policy: https://github.com/taophilosophy/zola-sep/blob/main/SECURITY.md
