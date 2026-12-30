@@ -64,6 +64,16 @@
   color: #ffffff;
 }
 
+/* 贴顶态语言按钮：基础规则 hover/[open] 用的是不透明浅纸底（--sep-bg-soft），
+   与贴顶态的白字叠在浅色主题上会变成"浅底白字"——2026-12-30 实测悬停"简体中文"时
+   整块变白、四个字看不清。这里与顶栏药丸/搜索按钮同口径：半透明白底 + 白字。
+   （.sep-lang[open] 也要覆盖：展开时触发按钮同样是贴顶白字，不能落回浅纸底。） */
+:is(html.sep-at-top, .sep-at-top) .sep-lang-trigger:hover,
+:is(html.sep-at-top, .sep-at-top) .sep-lang[open] .sep-lang-trigger {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
 /* 只作用于顶栏触发按钮：搜索弹窗里的图标按钮同名（.sep-search-btn），
    若不加 .sep-header 限定，弹窗按钮会被染成贴顶白字，在羊皮纸底上几乎不可见。 */
 :is(html.sep-at-top .sep-header, .sep-header.sep-at-top) .sep-search-btn {

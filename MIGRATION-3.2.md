@@ -99,6 +99,9 @@ Zola 会把主题 static 无条件发布到下游站点根的 `/sep-i18n/*.toml`
   时不再输出（此前原样输出）。
 - **新增主题选项**（可覆盖，均有兼容默认值）：`doc_key_pattern`、`toc_skip_key`、
   `sitemap_stylesheet`。
+- **不再随主题发布 `security.txt`**：`static/security.txt` 与 `static/.well-known/security.txt`
+  已移除（此前使用主题的站点都会在站点根多出一份指向主题仓的安全联系入口）。`security.txt`
+  属源站级文件（RFC 9116），请在站点 `static/` 下自备；演示站的入口由根域壳站负责。
 
 ## 2. 新增能力（非破坏）
 

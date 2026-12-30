@@ -97,3 +97,41 @@ jobs:
           tool: cargo-deny@0.22.3
       - name: 依赖安全公告、许可证、来源与禁用项（--locked + tools/deny.toml）
         run: cargo deny --locked --manifest-path tools/Cargo.toml --config tools/deny.toml check
+
+  release-guard:
+    name: 发布工作流静态护栏
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: 检出
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      # 发布工作流只在"推 tag"时才跑，缺陷往往到发版当场才暴露（2026-12-30 v3.2.0 连修四处）。
+      # 这里在每次 push/PR 做静态护栏：把当时踩到的每条硬约束钉成字符串断言，删改即红。
+      - name: release.yml 关键约束断言
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=.github/workflows/release.yml
+          test -f "$f"
+          # ① 发布前要跑 cargo（gallery-check），必须显式装 Rust 工具链：
+          #    runner 自带 rustc 可能低于 workspace 的 rust-version。
+          grep -Fq 'dtolnay/rust-toolchain@' "$f"
+          # ② 只按三段 SemVer 触发：v* 会把浮动主版本 v3 的快进当成发版，必败。
+          grep -Fq 'tags: ["v*.*.*"]' "$f"
+          # ③ 发布前置只认本仓 CI：排除第三方 SonarCloud 质量门（基线即红）。
+          grep -Fq 'startswith("SonarCloud")' "$f"
+          # ④ windows 腿按设计必然 skipped 的 browser 占位不计为核心门禁被跳过。
+          grep -Fq 'contains("无浏览器")' "$f"
+          # ⑤ GitHub 对已存在 tag 的更新即使快进也拒收：浮动主版本标签用租约推进。
+          grep -Fq -- '--force-with-lease="refs/tags/${MAJOR}:${old_v}"' "$f"
+          # ⑥ 作业需 contents: write 才能建 Release 与推标签。
+          grep -Eq '^[[:space:]]+contents: write[[:space:]]*$' "$f"
+          # ⑦ 资产必须带校验和且先归档再挂 Release。
+          grep -Fq 'SHA256SUMS' "$f"
+          grep -Fq 'gh release create' "$f"
+          echo "release.yml 静态护栏通过（7 条）"

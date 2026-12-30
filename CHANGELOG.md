@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.2.1] - 2026-12-30
+
+### 修复
+
+- **贴顶态悬停语言切换按钮变"浅底白字"（简体中文四字不可见）**：`static/css/layout.css` 的
+  `.sep-lang-trigger:hover`／`.sep-lang[open] .sep-lang-trigger` 把背景设为不透明浅纸底
+  `--sep-bg-soft`，而贴顶（滚动到页首、顶栏叠在 hero 上）的 `color: #ffffff` 特异性更高，
+  浅色主题下合成"浅底白字"——实测鼠标悬停顶栏「简体中文」时整块变白、文字消失。
+  修法：在贴顶规则组内给语言触发按钮补同口径覆盖（悬停与 `[open]` 都用半透明白底
+  `rgba(255,255,255,0.26)` + 白字，与顶栏药丸/搜索按钮一致）。
+- **发布工作流静态护栏**：`ci.yml` 新增 `release-guard` 作业，把 3.2.0 发版当场踩到的 7 条
+  `release.yml` 硬约束（必须装 Rust 工具链、只按三段 SemVer 触发、排除 SonarCloud 与 windows
+  browser 占位、浮动标签用 `--force-with-lease` 推进、作业需 `contents: write`、资产带
+  `SHA256SUMS`）钉成字符串断言，随每次 push/PR 运行，删改即红。
+
+### 迁移提示（3.2.0 起）
+
+- 主题词典已从 `static/sep-i18n/` 迁入 `theme.toml`（`[extra.sep.i18n_defaults]` /
+  `[extra.sep.preset_i18n_defaults]`），主题不再向站点根发布 `/sep-i18n/*.toml`；直接引用过这些
+  URL 的站点请自备文件，详见 `MIGRATION-3.2.md` §1.5。
+- 主题不再携带 `static/security.txt`（此前会被复制到所有下游站点根）：`security.txt` 属**源站**
+  级文件（RFC 9116），需由站点自行提供；演示站与根域壳站分别由各自部署链负责。
+
 ## [3.2.0] - 2026-12-30
 
 ### 变更与新增（2026-12-30，全量审计整改：模板、i18n 与 CI）
