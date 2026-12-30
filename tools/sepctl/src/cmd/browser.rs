@@ -391,7 +391,7 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
             for load in &report.loads {
                 if report.load_failed(load) {
                     println!(
-                        "  失败 {}：console {} / log {} / csp {} / network {} / dom {} / nojs {} / layout {}",
+                        "  失败 {}：console {} / log {} / csp {} / network {} / dom {} / nojs {} / layout {} / 对比度 {}",
                         load.id,
                         load.verdict.console_errors.len(),
                         load.verdict.log_errors.len(),
@@ -399,7 +399,8 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
                         load.verdict.network_failures.len(),
                         load.dom.len(),
                         load.nojs.len(),
-                        load.layout.len()
+                        load.layout.len(),
+                        load.contrast.len()
                     );
                     if let Some(state) = &load.ready_state {
                         println!("    - readyState：{state}");
@@ -623,9 +624,9 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
         theme_init_seen
     ));
     out.push_str(
-        "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | noJS | axe(c/s/m) |\n",
+        "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | noJS | 对比度 | axe(c/s/m) |\n",
     );
-    out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
     for load in &report.loads {
         let critical = load
             .axe
@@ -643,7 +644,7 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             .filter(|item| item.impact == "moderate")
             .count();
         out.push_str(&format!(
-            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |\n",
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |\n",
             load.id,
             load.requests,
             load.elapsed_ms,
@@ -653,6 +654,7 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             load.verdict.network_failures.len(),
             load.dom.len(),
             load.nojs.len(),
+            load.contrast.len(),
             critical,
             serious,
             moderate
@@ -703,6 +705,12 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             }
             for failure in &load.layout {
                 out.push_str(&format!("- 布局（{}）：{}\n", failure.rule, failure.detail));
+            }
+            for failure in &load.contrast {
+                out.push_str(&format!(
+                    "- 对比度（{}）：{}\n",
+                    failure.rule, failure.detail
+                ));
             }
             for item in &load.axe {
                 out.push_str(&format!(
@@ -765,7 +773,7 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
                 message.push_str(error);
             } else {
                 message.push_str(&format!(
-                    "console={} log={} csp={} network={} dom={} nojs={} layout={} axe={}",
+                    "console={} log={} csp={} network={} dom={} nojs={} layout={} contrast={} axe={}",
                     load.verdict.console_errors.len(),
                     load.verdict.log_errors.len(),
                     load.verdict.csp_violations.len(),
@@ -773,6 +781,7 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
                     load.dom.len(),
                     load.nojs.len(),
                     load.layout.len(),
+                    load.contrast.len(),
                     load.axe.len()
                 ));
             }

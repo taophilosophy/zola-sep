@@ -711,7 +711,7 @@ zola serve -p 1112 -u http://127.0.0.1:1112/   # 换端口时 base_url 要一起
 - **精确条目**（某页某条链接，须写原因）写在 `tools/linkcheck-ignore.txt`（`page_url|raw` + 注释），
   仅 `sepctl linkcheck` 使用。
 
-浏览器级测试（CSP、MathJax 可访问名、Pagefind、横向溢出、6 视口 × 深浅主题、axe）在 Rust 里：
+浏览器级测试（CSP、MathJax 可访问名、Pagefind、横向溢出、顶栏语言按钮悬停态对比度、6 视口 × 深浅主题、axe）在 Rust 里：
 
 ```sh
 cargo install pagefind --features extended --locked   # 必须是 extended：标准版没有中日韩分词

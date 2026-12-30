@@ -273,6 +273,7 @@ pub fn recompute_summary(pages: &[Value], perf: &[Value]) -> Value {
     let mut dom = 0;
     let mut nojs = 0;
     let mut layout = 0;
+    let mut contrast = 0;
     let mut theme_mismatch = 0;
     let mut failed = 0;
     let mut axe = [0usize; 4];
@@ -295,6 +296,7 @@ pub fn recompute_summary(pages: &[Value], perf: &[Value]) -> Value {
         dom += count(page, "dom");
         nojs += count(page, "nojs");
         layout += count(page, "layout");
+        contrast += count(page, "contrast");
         if let (Some(actual), Some(theme)) = (page["theme_actual"].as_str(), page["theme"].as_str())
             && actual != theme
         {
@@ -316,6 +318,7 @@ pub fn recompute_summary(pages: &[Value], perf: &[Value]) -> Value {
         "dom_failed": dom,
         "nojs_failed": nojs,
         "layout_failed": layout,
+        "contrast_failed": contrast,
         "theme_mismatch": theme_mismatch,
         "perf_samples": perf.iter().filter(|item| !item["perf"]["lcp_ms"].is_null()).count(),
         "perf_missing": perf.iter().filter(|item| item["perf"]["lcp_ms"].is_null()).count(),

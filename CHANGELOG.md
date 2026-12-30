@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### 测试
+
+- **浏览器回归断言：顶栏语言按钮悬停态对比度**（`tools/sepctl-browser/src/contrast.rs`）：
+  真实 CDP 鼠标移到 `.sep-lang-trigger` 中心触发 `:hover`，等两帧后读 `getComputedStyle`
+  的 `color`/`backgroundColor`：背景不透明时要求对比度 ≥ 4.5:1；半透明底（贴顶药丸）要求
+  文字为浅色（相对亮度 ≥ 0.6）；窄屏隐藏文案或按钮缺失时跳过。负控实测：把贴顶覆盖改回
+  浅纸底 `#edebe9` 后报 `contrast/hover`「对比度 1.19:1 < 4.5:1（…贴顶=true）」。报告新增
+  `summary.contrast_failed` 与逐页 `contrast[]`，`sepctl browser` 人读／Markdown／JUnit 与
+  `browser-merge` 汇总同步；`docs/reference.md` 浏览器级测试说明补该断言。
+
 ## [3.2.1] - 2026-12-30
 
 ### 修复

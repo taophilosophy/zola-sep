@@ -15,6 +15,7 @@
 
 pub mod axe;
 pub mod collect;
+pub mod contrast;
 pub mod dom;
 pub mod flame;
 pub mod launch;
@@ -199,6 +200,8 @@ pub struct LoadResult {
     /// 布局未判定的原因：文档未在 L3 窗口内到达 `readyState=complete` 时，
     /// 量到的 `scrollWidth` 只是中间态，按「跳过」登记而不是判成站点缺陷。
     pub layout_skipped: Option<String>,
+    /// 交互态对比度失败项（顶栏语言按钮悬停：真实鼠标移动触发 `:hover` 后读计算样式）。
+    pub contrast: Vec<contrast::ContrastFailure>,
     /// 页面实际的 `document.documentElement.dataset.theme`（JS 关掉时为 `None`）。
     pub theme_actual: Option<String>,
     /// 就绪判定结束时 `document.readyState`（排查加载卡在何处）。
@@ -270,6 +273,7 @@ impl RunReport {
             || !load.dom.is_empty()
             || !load.nojs.is_empty()
             || !load.layout.is_empty()
+            || !load.contrast.is_empty()
             || theme_mismatch(load)
             || axe::exceeds(&load.axe, self.axe_threshold)
     }
@@ -369,6 +373,7 @@ impl RunReport {
                 "nojs_failed": self.loads.iter().map(|load| load.nojs.len()).sum::<usize>(),
                 "layout_failed": self.loads.iter().map(|load| load.layout.len()).sum::<usize>(),
                 "layout_skipped": self.loads.iter().filter(|load| load.layout_skipped.is_some()).count(),
+                "contrast_failed": self.loads.iter().map(|load| load.contrast.len()).sum::<usize>(),
                 "theme_mismatch": self.loads.iter().filter(|load| theme_mismatch(load)).count(),
                 "perf_samples": self.perf.len(),
                 "perf_missing": self.perf.iter().filter(|load| load.perf.is_none()).count(),
@@ -411,6 +416,7 @@ impl RunReport {
                 })).collect::<Vec<_>>(),
                 "layout": load.layout.iter().map(layout::LayoutFailure::to_json).collect::<Vec<_>>(),
                 "layout_skipped": load.layout_skipped,
+                "contrast": load.contrast.iter().map(contrast::ContrastFailure::to_json).collect::<Vec<_>>(),
                 "axe": axe::to_json(&load.axe),
                 "axe_ran": load.axe_ran,
                 "axe_allowed": load.axe_allowed,
@@ -790,6 +796,7 @@ async fn load_one(
         nojs: Vec::new(),
         layout: Vec::new(),
         layout_skipped: None,
+        contrast: Vec::new(),
         theme_actual: None,
         ready_state: None,
         pending: Vec::new(),
@@ -1323,6 +1330,13 @@ async fn load_one(
         }
     }
 
+    // 交互态对比度：真实鼠标移到顶栏语言按钮触发 `:hover`，再读计算样式（需脚本开启）。
+    // 2026-12-30 实测缺陷：贴顶态 hover 背景是不透明浅纸底、文字被贴顶规则染白 → 浅底白字。
+    // 放在 axe 之后：不干扰 axe 的初始状态；性能采样页跳过（指针移动会污染 TBT/LCP）。
+    if !options.no_js && !task.perf && result.navigation_error.is_none() {
+        result.contrast = hover_contrast(&page).await;
+    }
+
     // 取导航后的 HTML：一律走 `DOM.getOuterHTML`（no-js 下 `evaluate` 已被禁掉，
     // 而 DOM 域不受脚本开关影响——这条也是 no-js 能成立的前提）。
     // `--no-dom` 跳过整页外传与 DOM 审计：MathJax 重页的渲染后 HTML 可达 5 MB，
@@ -1436,6 +1450,7 @@ fn verdict_defects(load: &LoadResult) -> usize {
         + load.dom.len()
         + load.nojs.len()
         + load.layout.len()
+        + load.contrast.len()
         + usize::from(theme_mismatch(load))
         + load.axe.len()
 }
@@ -1506,6 +1521,46 @@ pub fn failed_urls(report: &RunReport) -> BTreeSet<String> {
 }
 
 /// 用 DOM 域取整份 HTML（不依赖 `Runtime.evaluate`，因此 `--no-js` 下也能用）。
+/// 悬停态对比度探针：鼠标移到顶栏语言按钮中心，等两帧后读计算样式并判定。
+///
+/// 任何一步拿不到采样都不编造结论：按钮不存在/文案被窄屏隐藏时 `TARGET_SCRIPT`
+/// 返回 `skip`，直接返回空；只有 `move_mouse` 失败或 hover 未生效才显式失败，
+/// 防止"探针静默失效、断言形同虚设"。
+async fn hover_contrast(page: &chromiumoxide::page::Page) -> Vec<contrast::ContrastFailure> {
+    let Ok(evaluation) = page.evaluate(contrast::TARGET_SCRIPT).await else {
+        return Vec::new();
+    };
+    let Some(target) = evaluation.value() else {
+        return Vec::new();
+    };
+    if target["skip"]
+        .as_str()
+        .is_some_and(|reason| !reason.is_empty())
+    {
+        return Vec::new();
+    }
+    let (Some(x), Some(y)) = (target["x"].as_f64(), target["y"].as_f64()) else {
+        return Vec::new();
+    };
+    if let Err(error) = page
+        .move_mouse(chromiumoxide::layout::Point::new(x, y))
+        .await
+    {
+        return vec![contrast::ContrastFailure {
+            rule: "contrast/hover-probe",
+            detail: format!("鼠标移动到 ({x:.1},{y:.1}) 失败：{error}"),
+        }];
+    }
+    let _ = page.evaluate(contrast::SETTLE_SCRIPT).await;
+    let Ok(evaluation) = page.evaluate(contrast::MEASURE_SCRIPT).await else {
+        return Vec::new();
+    };
+    let Some(sample) = evaluation.value() else {
+        return Vec::new();
+    };
+    contrast::judge(sample).into_iter().collect()
+}
+
 async fn outer_html(page: &chromiumoxide::page::Page) -> Result<String, String> {
     let params = GetDocumentParams::builder().depth(-1).build();
     let document = page
@@ -1552,6 +1607,7 @@ mod tests {
                 nojs: Vec::new(),
                 layout: Vec::new(),
                 layout_skipped: None,
+                contrast: Vec::new(),
                 theme_actual: None,
                 ready_state: None,
                 pending: Vec::new(),
@@ -1613,6 +1669,7 @@ mod tests {
                 nojs: Vec::new(),
                 layout: Vec::new(),
                 layout_skipped: None,
+                contrast: Vec::new(),
                 theme_actual: None,
                 ready_state: None,
                 pending: Vec::new(),
