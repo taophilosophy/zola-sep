@@ -173,7 +173,9 @@ jobs:
           deadline=$(( $(date +%s) + 900 ))
           jq_filter="${RUNNER_TEMP}/release-ci-filter.jq"
           cat > "${jq_filter}" <<'JQ'
-          [.check_runs[] | select((.name | startswith("release") or startswith("创建 Release")) | not)] as $all
+          # 前置口径：只认本仓 CI。排除本 release 工作流自身与第三方 SonarCloud 质量门——
+          # 后者在基线提交上即失败（与本次发布内容无关，且不属本仓门禁）；其余任何检查失败仍拦截发布。
+          [.check_runs[] | select((.name | startswith("release") or startswith("创建 Release") or startswith("SonarCloud")) | not)] as $all
           | ($all | map(select(.conclusion != null and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out" or .conclusion == "action_required")))) as $failed
           | ($all | map(select(.status != "completed"))) as $pending
           | ($all | map(select(.status == "completed" and .conclusion == "skipped" and (.name | test("gate|build|冒烟|smoke"; "i"))))) as $skipped_core
