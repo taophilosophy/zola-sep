@@ -178,7 +178,9 @@ jobs:
           [.check_runs[] | select((.name | startswith("release") or startswith("创建 Release") or startswith("SonarCloud")) | not)] as $all
           | ($all | map(select(.conclusion != null and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out" or .conclusion == "action_required")))) as $failed
           | ($all | map(select(.status != "completed"))) as $pending
-          | ($all | map(select(.status == "completed" and .conclusion == "skipped" and (.name | test("gate|build|冒烟|smoke"; "i"))))) as $skipped_core
+          # 跳过=红：windows 腿按 gates.toml 设计本就没有 browser 双分片（browser 为 linux 独有），
+          # 其 "browser shard"／"merge browser reports" 占位作业必然 skipped，不属于核心门禁被跳过。
+          | ($all | map(select(.status == "completed" and .conclusion == "skipped" and (.name | test("gate|build|冒烟|smoke"; "i")) and ((.name | contains("无浏览器")) | not)))) as $skipped_core
           | ($all | map(select(.status == "completed" and .conclusion == "success"))) as $ok
           | "failed=\($failed | length) pending=\($pending | length) skipped_core=\($skipped_core | length) ok=\($ok | length) core_ok=\($ok | map(select(.name | test("gate|build|冒烟|smoke"; "i"))) | length)"
           JQ
