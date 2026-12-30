@@ -9,7 +9,10 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    # 只匹配三段 SemVer 标签：`v*` 会把浮动主版本标签（如 `v3`）的快进也当成发版触发，
+    # 每次推进 v3 都会白跑一次必败的 Release（v3 不是 SemVer 三段格式）。`v*.*.*` 仍覆盖
+    # 预发布（如 v3.3.0-rc.1）与带 build metadata 的标签。
+    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       tag:
