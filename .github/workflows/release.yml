@@ -1,22 +1,19 @@
 name: Release
 
-# 发布主题版本并维护移动主版本标签 `v3`：
-#   * 推送 `v*` 标签（如 v3.0.0）或 workflow_dispatch 传入版本号触发；
-#   * 校验注册物（可复用工作流 + 复合 action）在位；
-#   * Release body 取自 `CHANGELOG.md` 里该版本的段落（specs/086 T-26），
-#     不再用 `--generate-notes`——那样 Release 与 CHANGELOG 是两份叙事，
-#     迟早互相矛盾；CHANGELOG 缺该版本段即失败（发布一个没有文档的版本是无意义动作）。
-#   * 创建/更新 GitHub Release，并把 `v3` 指到本次发布提交——
-#     站点仓库以 `taophilosophy/zola-sep/.github/workflows/deploy-pages.yml@v3`
-#     引用，升级到新的 3.x 版本无需改工作流。
+# 发布主题版本并维护移动主版本标签（如 `v3`）：
+#   * 触发方式：推送 `v*` 标签，或 workflow_dispatch 传入完整标签名（如 v3.2.0）；
+#   * 铁律顺序：全部只读校验（SemVer → origin/main 祖先 → CFF/CHANGELOG 版本一致 →
+#     远端同名 tag 不冲突 → 画廊合规 → 精确 commit CI 全部成功）通过后，才允许任何远端写入；
+#   * 发布顺序：① 打包 git archive 与 SHA256SUMS → ② 创建/核对 GitHub Release 并上传资产
+#     → ③ 最后才以不带 `+` 的原生快进方式推进浮动主版本 tag。全程无 `git push -f`。
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      version:
-        description: "版本号，如 2.2.0（对应标签 v2.2.0）"
+      tag:
+        description: "完整发布标签，如 v3.2.0（必须是 main 祖先提交且 CI 已通过）"
         required: true
         type: string
 
@@ -24,108 +21,90 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   release:
     name: 创建 Release 并推进主版本标签
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:
-      - name: 检出代码
+      - name: 检出代码（保留 GITHUB_TOKEN 推送凭据）
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          persist-credentials: false
+          persist-credentials: true
           fetch-depth: 0
 
-      - name: 校验注册物与版本号
+      - name: 校验 tag、main 祖先、版本一致与远端 tag 状态（不写远端）
         id: meta
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION_INPUT: ${{ github.event.inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          for required in \
-            .github/workflows/deploy-pages.yml \
-            .github/actions/site-build/action.yml \
-            .github/actions/install-pagefind/action.yml
-          do
-            if [ ! -f "${required}" ]; then
-              echo "error: 缺少注册物 ${required}" >&2
-              exit 1
-            fi
-          done
-          # 画廊合规（specs/086 T-32）：官方画廊的四项硬检查，任一不过主题会**静默**
-          # 从画廊消失（本仓 CI 仍全绿）。发版是唯一必然会跑的时刻，所以放在这里。
-          # 用 Rust 工具而不是 shell 片段：尺寸读 PNG 的 IHDR、theme.toml 字段读 TOML，
-          # 都比 grep 可靠；且与 `sepctl gallery-check` 本地跑的是同一份判定。
-          if [ ! -f tools/Cargo.toml ]; then
-            echo "error: 缺少 tools/Cargo.toml，无法运行画廊合规检查" >&2
-            exit 1
-          fi
-          if [ -n "${VERSION_INPUT}" ]; then
-            tag="v${VERSION_INPUT#v}"
-            if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-              git tag "${tag}"
-              remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-              git push "${remote}" "${tag}"
-            fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet origin main
+
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            tag="${DISPATCH_TAG}"
           else
-            tag="${GITHUB_REF_NAME}"
+            tag="${REF_NAME}"
           fi
-          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "error: 标签必须是 v<major>.<minor>.<patch>（三段数字）：${tag}" >&2
+          # 严格 SemVer（带 v 前缀，支持预发布与 build metadata）。
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "error: 标签不符合 SemVer v<major>.<minor>.<patch>[-pre][+build]：${tag}" >&2
             exit 1
           fi
           version="${tag#v}"
-          major="v${version%%.*}"
-          # 2026-12-30 审计 S-05：发布提交必须是 origin/main 的祖先，且该提交 CI（build）已成功、无失败记录。
-          sha="$(git rev-parse "${tag}^{commit}")"
-          if ! git merge-base --is-ancestor "${sha}" origin/main; then
-            echo "error: ${tag} 指向的提交 ${sha} 不是 origin/main 的祖先（拒绝发布未合并提交）" >&2
-            exit 1
-          fi
-          runs="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow build --commit "${sha}" --limit 20 --json conclusion --jq '[.[].conclusion]')"
-          if [ -z "${runs}" ] || ! printf '%s' "${runs}" | grep -q '"success"'; then
-            echo "error: ${sha} 没有成功的 CI（build）记录：${runs}" >&2
-            exit 1
-          fi
-          if printf '%s' "${runs}" | grep -qE '"(failure|cancelled|timed_out|action_required|stale)"'; then
-            echo "error: ${sha} 的 CI 存在失败/取消记录：${runs}" >&2
-            exit 1
-          fi
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "major=${major}" >> "$GITHUB_OUTPUT"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
-      - name: 画廊合规检查
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gallery-check
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            # dispatch 以运行所在提交 github.sha 为发布目标，要求它是 main 祖先。
+            target_sha="$(git rev-parse "${SOURCE_SHA}^{commit}")"
+          else
+            target_sha="$(git rev-parse "${tag}^{commit}")"
+          fi
+          if ! [[ "${target_sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "error: 目标提交解析失败：${target_sha}" >&2
+            exit 1
+          fi
+          # 任何远端写入之前必须先确认发布提交已合并进 main。
+          if ! git merge-base --is-ancestor "${target_sha}" origin/main; then
+            echo "error: ${tag} 目标提交 ${target_sha} 不是 origin/main 的祖先，拒绝发布" >&2
+            exit 1
+          fi
+          # 后续文件校验全部基于该精确提交的内容。
+          git checkout --quiet --detach "${target_sha}"
 
-      # Release body 与 CHANGELOG 同源（specs/086 T-26）：从 CHANGELOG.md 里抽
-      # `## [<version>]`（或旧写法 `## <version> —`）段落的正文，缺段落即失败。
-      # 抽取逻辑放在这里而不是 `sepctl`：发布作业只为这件事装一整套 Rust 工具链
-      # 是净负担（构建 3 分钟换 15 行 awk），而 CHANGELOG 的标题格式由本仓自己定。
-      # 不用 `--generate-notes`：那会把提交标题再叙述一遍，释放说明与 CHANGELOG
-      # 变成两份迟早互相矛盾的文本。
-      - name: 从 CHANGELOG 抽取本版段落
-        id: notes
-        shell: bash
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          TAG: ${{ steps.meta.outputs.tag }}
-        run: |
-          set -euo pipefail
-          notes="${RUNNER_TEMP}/release-notes.md"
-          awk -v ver="${VERSION}" '
-            # `## ` 之后的第一个记号即版本：去掉等宽方括号后精确比对，
-            # 兼容 `## [3.2.0] - 2026-12-27` 与旧写法 `## 1.2.3 — 2026-12-11`。
+          for required in \
+            .github/workflows/deploy-pages.yml \
+            .github/actions/site-build/action.yml \
+            .github/actions/install-pagefind/action.yml \
+            tools/Cargo.toml
+          do
+            if [ ! -f "${required}" ]; then
+              echo "error: 目标提交缺少必需文件 ${required}" >&2
+              exit 1
+            fi
+          done
+
+          # CITATION.cff version 必须与 tag 去 v 完全一致。
+          cff_version="$(grep -m1 '^version:' CITATION.cff | sed -E 's/^version:[[:space:]]*//; s/^"//; s/"$//; s/[[:space:]]+$//')"
+          if [ "${cff_version}" != "${version}" ]; then
+            echo "error: CITATION.cff version=${cff_version} 与 tag 版本 ${version} 不一致" >&2
+            exit 1
+          fi
+
+          # CHANGELOG 必须有对应版本段落且含列表项；Release body 与该段同源。
+          notes="${RUNNER_TEMP}/release-notes-${tag}.md"
+          awk -v ver="${version}" '
             function heading_version(line,   token) {
               sub(/^##[ \t]/, "", line)
               token = line
@@ -140,47 +119,185 @@ jobs:
             }
             started { print }
           ' CHANGELOG.md > "${notes}"
+          if ! grep -q '[^[:space:]]' "${notes}" || ! grep -q '^[-*] ' "${notes}"; then
+            echo "error: CHANGELOG.md 缺少 ## [${version}] 有效段落或列表项" >&2
+            exit 1
+          fi
 
-          # 空段落等于「发了一个没有文档的版本」：宁可让发布作业红，也不要
-          # Release 页上出现一条空 body。
-          if ! grep -q '[^[:space:]]' "${notes}"; then
-            echo "error: CHANGELOG.md 找不到 ${VERSION} 的段落（## [${VERSION}]）；先补 CHANGELOG 再发版" >&2
-            exit 1
+          # 远端同名 tag 若已存在，其 commit（注解 tag 取 peeled commit）必须等于 target_sha，绝不覆盖。
+          remote_tag_exists="false"
+          remote_lines="$(git ls-remote --tags origin "refs/tags/${tag}" "refs/tags/${tag}^{}" || true)"
+          if [ -n "${remote_lines}" ]; then
+            remote_sha="$(printf '%s\n' "${remote_lines}" | awk '$2 ~ /\^\{\}$/ {print $1; found=1} END {if (!found) print ""}' | head -n1)"
+            if [ -z "${remote_sha}" ]; then
+              remote_sha="$(printf '%s\n' "${remote_lines}" | awk 'NR==1 {print $1}')"
+            fi
+            if [ "${remote_sha}" != "${target_sha}" ]; then
+              echo "error: 远端 tag ${tag} 已指向 ${remote_sha}，与目标 ${target_sha} 不符；拒绝覆盖" >&2
+              exit 1
+            fi
+            remote_tag_exists="true"
           fi
-          # 与本仓 CHANGELOG 体例对齐：段落正文必须以列表项起手（### 小标题后仍需 - 项）。
-          if ! grep -q '^[-*] ' "${notes}"; then
-            echo "error: ${VERSION} 的 CHANGELOG 段落没有任何列表项，检查是否只写了小标题" >&2
-            exit 1
-          fi
-          echo "已抽取 ${VERSION} 的 CHANGELOG 段落：$(wc -l < "${notes}") 行"
+
+          major_num="${version%%.*}"
+          prerelease="false"
+          case "${version}" in *-*) prerelease="true" ;; esac
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "sha=${target_sha}" >> "$GITHUB_OUTPUT"
+          echo "major=v${major_num}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+          echo "remote_tag_exists=${remote_tag_exists}" >> "$GITHUB_OUTPUT"
           echo "notes=${notes}" >> "$GITHUB_OUTPUT"
 
-      - name: 推进主版本标签并发布 Release
+      - name: 画廊合规检查（写远端前完成）
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path tools/Cargo.toml -p sepctl -- gallery-check
+
+      - name: 精确提交 CI 前置检查（排除 release 自身，最多轮询 15 分钟）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          set -euo pipefail
+          deadline=$(( $(date +%s) + 900 ))
+          jq_filter="${RUNNER_TEMP}/release-ci-filter.jq"
+          cat > "${jq_filter}" <<'JQ'
+          [.check_runs[] | select((.name | startswith("release") or startswith("创建 Release")) | not)] as $all
+          | ($all | map(select(.conclusion != null and (.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out" or .conclusion == "action_required")))) as $failed
+          | ($all | map(select(.status != "completed"))) as $pending
+          | ($all | map(select(.status == "completed" and .conclusion == "skipped" and (.name | test("gate|build|冒烟|smoke"; "i"))))) as $skipped_core
+          | ($all | map(select(.status == "completed" and .conclusion == "success"))) as $ok
+          | "failed=\($failed | length) pending=\($pending | length) skipped_core=\($skipped_core | length) ok=\($ok | length) core_ok=\($ok | map(select(.name | test("gate|build|冒烟|smoke"; "i"))) | length)"
+          JQ
+          while :; do
+            # 排除本 release 工作流产生的 check run；核心构建/门禁/冒烟不允许 skipped。
+            summary="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/check-runs?per_page=100" --jq "$(cat "${jq_filter}")")"
+            echo "$(date -u +%H:%M:%S) CI 状态：${summary}"
+            if [[ "${summary}" == *"failed=0"* && "${summary}" == *"skipped_core=0"* ]]; then
+              if [[ "${summary}" == *"pending=0"* ]]; then
+                if [[ "${summary}" =~ ok=[1-9] ]] && [[ "${summary}" != *"core_ok=0" ]]; then
+                  echo "精确提交 ${TARGET_SHA} 的 CI 检查全部通过"
+                  break
+                fi
+                echo "error: ${TARGET_SHA} 所有检查已完成，但缺少成功的核心 CI 记录：${summary}" >&2
+                exit 1
+              fi
+            else
+              echo "error: ${TARGET_SHA} 存在失败或被跳过的核心 CI 检查：${summary}" >&2
+              exit 1
+            fi
+            if [ "$(date +%s)" -ge "${deadline}" ]; then
+              echo "error: 等待精确提交 CI 超过 15 分钟仍未全部完成：${summary}" >&2
+              exit 1
+            fi
+            sleep 20
+          done
+
+      - name: 构建发布资产与 SHA256SUMS
+        id: pkg
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          TARGET_SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          asset_dir="${RUNNER_TEMP}/release-assets"
+          mkdir -p "${asset_dir}"
+          archive="zola-sep-${ver}.tar.gz"
+          git archive --format=tar.gz --prefix="zola-sep-${ver}/" "${TARGET_SHA}" > "${asset_dir}/${archive}"
+          (cd "${asset_dir}" && sha256sum "${archive}" > SHA256SUMS && sha256sum -c SHA256SUMS)
+          echo "archive=${asset_dir}/${archive}" >> "$GITHUB_OUTPUT"
+          echo "sums=${asset_dir}/SHA256SUMS" >> "$GITHUB_OUTPUT"
+
+      - name: 发布版本 tag 与 GitHub Release（先核对后写入）
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.meta.outputs.tag }}
-          MAJOR: ${{ steps.meta.outputs.major }}
-          NOTES: ${{ steps.notes.outputs.notes }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TARGET_SHA: ${{ steps.meta.outputs.sha }}
+          NOTES: ${{ steps.meta.outputs.notes }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          REMOTE_TAG_EXISTS: ${{ steps.meta.outputs.remote_tag_exists }}
+          ARCHIVE: ${{ steps.pkg.outputs.archive }}
+          SUMS: ${{ steps.pkg.outputs.sums }}
         run: |
           set -euo pipefail
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          # 2026-12-30 审计 S-05：可动主版本标签只允许单调前进，拒绝回退到旧提交。
-          if git rev-parse -q --verify "refs/tags/${MAJOR}" >/dev/null; then
-            old_sha="$(git rev-parse "${MAJOR}^{commit}")"
-            if ! git merge-base --is-ancestor "${old_sha}" "${TAG}^{commit}"; then
-              echo "error: ${MAJOR} 现指向 ${old_sha}，不是 ${TAG} 的祖先；拒绝回退可动标签" >&2
+          # 仅当远端 tag 尚不存在时才创建新 tag（普通 push，不带 + 不覆盖任何已有引用）。
+          if [ "${REMOTE_TAG_EXISTS}" != "true" ]; then
+            git push origin "${TARGET_SHA}:refs/tags/${TAG}"
+          fi
+          # 再次核对远端 tag 精确指向目标提交。
+          verify_line="$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"
+          verify_sha="$(printf '%s\n' "${verify_line}" | awk '$2 ~ /\^\{\}$/ {print $1; f=1} END {if (!f) print ""}' | head -n1)"
+          if [ -z "${verify_sha}" ]; then
+            verify_sha="$(printf '%s\n' "${verify_line}" | awk 'NR==1 {print $1}')"
+          fi
+          if [ "${verify_sha}" != "${TARGET_SHA}" ]; then
+            echo "error: 写入后远端 tag ${TAG} 指向 ${verify_sha}，非预期 ${TARGET_SHA}" >&2
+            exit 1
+          fi
+
+          if gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            tc="$(gh release view "${TAG}" --repo "${GH_REPO}" --json targetCommitish --jq .targetCommitish)"
+            if [[ "${tc}" =~ ^[0-9a-f]{40}$ ]] && [ "${tc}" != "${TARGET_SHA}" ]; then
+              echo "error: 已存在 Release ${TAG} 的 targetCommitish=${tc} 与 ${TARGET_SHA} 不一致" >&2
               exit 1
             fi
-          fi
-          git tag -f "${MAJOR}" "${TAG}^{commit}"
-          git push -f "${remote}" "refs/tags/${MAJOR}"
-          echo "主版本标签 ${MAJOR} -> $(git rev-parse --short "${TAG}^{commit}")"
-          # 已存在的 Release 就地改 notes，让补发的 CHANGELOG 修正也能同步上页。
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --notes-file "${NOTES}"
-            echo "Release ${TAG} 已存在：body 已按 CHANGELOG 更新"
+            echo "Release ${TAG} 已存在且远端 tag 已核对一致，更新说明"
+            gh release edit "${TAG}" --repo "${GH_REPO}" --notes-file "${NOTES}"
           else
-            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES}"
+            prerelease_args=()
+            if [ "${PRERELEASE}" = "true" ]; then
+              prerelease_args+=(--prerelease)
+            fi
+            gh release create "${TAG}" --repo "${GH_REPO}" --target "${TARGET_SHA}" \
+              --title "zola-sep ${TAG}" --notes-file "${NOTES}" "${prerelease_args[@]}"
+          fi
+          gh release upload "${TAG}" --repo "${GH_REPO}" "${ARCHIVE}" "${SUMS}" --clobber
+
+          # 核对资产确已挂到 Release 上。
+          assets="$(gh release view "${TAG}" --repo "${GH_REPO}" --json assets --jq '.assets[].name')"
+          archive_base="$(basename "${ARCHIVE}")"
+          if ! printf '%s\n' "${assets}" | grep -Fxq "${archive_base}" || ! printf '%s\n' "${assets}" | grep -Fxq "SHA256SUMS"; then
+            echo "error: Release ${TAG} 资产核对失败：${assets}" >&2
+            exit 1
+          fi
+
+      - name: 最后快进主版本浮动标签（原生拒绝非快进）
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          TARGET_SHA: ${{ steps.meta.outputs.sha }}
+          MAJOR: ${{ steps.meta.outputs.major }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ "${PRERELEASE}" != "true" ]; then
+            # 取远端 MAJOR tag（注解 tag 解析到 commit），不更新本地 tag 引用。
+            old_v=""
+            if git fetch --quiet origin "refs/tags/${MAJOR}"; then
+              old_v="$(git rev-parse FETCH_HEAD^{commit})"
+            fi
+            if [ -n "${old_v}" ]; then
+              if [ "${old_v}" = "${TARGET_SHA}" ]; then
+                echo "主版本标签 ${MAJOR} 已指向 ${TARGET_SHA}，无需推进"
+                exit 0
+              fi
+              if ! git merge-base --is-ancestor "${old_v}" "${TARGET_SHA}"; then
+                echo "error: ${MAJOR} 现指向 ${old_v}，不是 ${TARGET_SHA} 的祖先；拒绝回退可动标签" >&2
+                exit 1
+              fi
+            fi
+            # 不带 + 的 push：由 git 协议原生拒绝任何非快进（防并发竞态），绝不使用 --force。
+            git push origin "${TARGET_SHA}:refs/tags/${MAJOR}"
+            echo "主版本标签 ${MAJOR} 已快进到 ${TARGET_SHA}"
+          else
+            echo "预发布版本 ${TAG} 不推进主版本浮动标签 ${MAJOR}"
           fi
