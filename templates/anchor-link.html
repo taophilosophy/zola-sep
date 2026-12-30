@@ -1,14 +1,8 @@
-{# 标题锚点链接：Zola 的 anchor-link.html 上下文只有 id/lang/level，没有 config，
-   但 load_data 的主题搜索路径仍然可用：主题词典在 static/sep-i18n/，
-   站点覆盖在站点根 i18n/。合并顺序：主题 en → 主题当前语言 → 站点当前语言。 #}
-{%- set i18n_layers = [
-  load_data(path="sep-i18n/en.toml", required=false),
-  load_data(path="sep-i18n/" ~ lang ~ ".toml", required=false),
-  load_data(path="i18n/" ~ lang ~ ".toml", required=false)
-] -%}
-{%- set i18n = {} -%}
-{%- for layer in i18n_layers -%}
-  {%- if layer is map -%}{%- set_global i18n = {...i18n, ...layer} -%}{%- endif -%}
-{%- endfor -%}
+{# 标题锚点链接：实测 Zola 0.23.6 anchor-link.html 上下文只有 id/lang/level，没有 config。
+   统一词典 helper 在无 config 时从站点根 zola.toml 读取 preset 与 [extra.sep.i18n]，
+   并合并 L0 默认词典、L1 旧 sep-i18n/、L2 站点根 i18n/（语言回退链与 base 相同）。 #}
+{%- set i18n_lang = lang | default(value="en") -%}
+{%- set i18n_raw %}{% include "partials/i18n.html" %}{% endset -%}
+{%- set i18n = load_data(literal=i18n_raw, format="json") -%}
 {%- set anchor_label = i18n.anchor_link | default(value="") -%}
 <a class="zola-anchor" href="#{{ id }}"{% if anchor_label %} aria-label="{{ anchor_label }}: {{ id }}"{% endif %} data-pagefind-ignore>#</a>

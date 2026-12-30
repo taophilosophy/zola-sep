@@ -144,6 +144,8 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].integrity` | 布尔 | `true` | 本地 CSS/JS 的 SRI |
 | `[extra.sep].pagefind` | 布尔 | `false` | Pagefind 搜索入口与弹窗 |
 | `[extra.sep].i18n.<lang>` | 表 | — | 按语言覆盖界面文案（键须在词典中） |
+| `[extra.sep].i18n_defaults` | 表 | — | 主题 L0 默认词典（zh/en），仅供内部/回退；站点用 `i18n/<lang>.toml` 或 `i18n` 覆盖 |
+| `[extra.sep].preset_i18n_defaults` | 表 | — | 预设 L0 默认文案表（如 `sep-cn`），用于主题默认层 |
 
 ## 文档与契约
 
