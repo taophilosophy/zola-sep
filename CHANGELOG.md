@@ -21,6 +21,9 @@
   `shared-key: release`）；逐工作流核对全部 `cargo` 调用均已带 `--locked`。
   `pages.yml` 与 `deploy-pages.yml` 仍按信任边界显式关闭共享缓存
   （`cache-enabled: "false"`）。
+- **站点构建器 `wrap_math` 段落边界修复**：未闭合的 `\[` / `$$` 只在当前段内寻找闭合
+  标记（不跨空行），避免把后续表格、书目列表整体转义成实体；`[text \[x\], y](url)`
+  形式的链接标签不再被误当公式。`trinity` 页 en 产物 `md-link](` 命中 22→0。
 
 ### 测试
 

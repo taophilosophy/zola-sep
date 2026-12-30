@@ -3316,15 +3316,24 @@ fn wrap_math(body: &str) -> String {
     }
 
     fn find_close(hay: &str, close: &str, multiline: bool) -> Option<usize> {
+        // 不跨段落边界：未闭合的 `\[` / `$$` 只能在本段内找闭合标记，否则会吞掉
+        // 后续表格、列表与链接并把它们整体转义成实体（trinity 页 Academic Tools 判例）。
+        let limit = if multiline {
+            hay.find("\n\n")
+                .or_else(|| hay.find("\n\r\n"))
+                .unwrap_or(hay.len())
+        } else {
+            hay.find('\n').unwrap_or(hay.len())
+        };
         let mut from = 0;
-        while let Some(p) = hay[from..].find(close) {
+        while from < limit {
+            let Some(p) = hay[from..limit].find(close) else {
+                break;
+            };
             let abs = from + p;
             if escaped_at(hay.as_bytes(), abs) {
                 from = abs + 1;
                 continue;
-            }
-            if !multiline && hay[..abs].contains('\n') {
-                return None;
             }
             return Some(abs);
         }
@@ -3378,9 +3387,16 @@ fn wrap_math(body: &str) -> String {
         {
             let inner = &rest[open_len..open_len + pos];
             let end = open_len + pos + close.len();
-            // Markdown 链接文字常用 [text \[x\]](url)；闭合 \] / \) 后紧跟 ](
-            // 说明这是链接标签，不是公式。误包会吞掉链接文字里的 Markdown 强调。
-            let link_label = matches!(close, "\\]" | "\\)") && rest[end..].starts_with("](");
+            // Markdown 链接文字常用 [text \[x\], y](url)；闭合 \] / \) 到本行 `](`
+            // 之间没有新的 `[`/`]` 说明这是链接标签，不是公式。误包会吞掉链接文字里的
+            // Markdown 强调与后续链接。
+            let link_label = matches!(close, "\\]" | "\\)") && {
+                let line_end = rest[end..].find('\n').map_or(rest.len(), |p| end + p);
+                rest[end..line_end].find("](").is_some_and(|p| {
+                    let seg = &rest[end..end + p];
+                    !seg.contains('[') && !seg.contains(']')
+                })
+            };
             // \(...\) 与 \[...\] 是明确的 TeX 定界符，必须包装并实体化；
             // $...$ / $$...$$ 有货币歧义，只在含 Markdown 敏感字符时包装，
             // 其余交给运行期的 $ 兜底处理。
@@ -4156,6 +4172,42 @@ mod tests {
         assert_eq!(a["authors"][0]["name"], "Peter Aczel");
         assert!(a["authors"][0]["zh"].is_null(), "只有英文括注时不带中文名");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wrap_math_leaves_blockquote_table_and_bibliography_list_intact() {
+        let body = "## Academic Tools\n\n> <table class=\"vert-top\"><tr><td>x</td></tr></table>\n\n## Other Internet Resources\n\n* Aquinas, *Summa Theologiae*, [Part 1](https://example.com)\n\n$x$\n";
+        let out = wrap_math(body);
+        assert!(
+            out.contains("> <table class=\"vert-top\">"),
+            "blockquote table 被转义：{out}"
+        );
+        assert!(
+            out.contains("* Aquinas, *Summa Theologiae*, [Part 1](https://example.com)"),
+            "书目列表被转义：{out}"
+        );
+    }
+
+    #[test]
+    fn wrap_math_does_not_swallow_blocks_after_unclosed_display_delimiter() {
+        let body = "- Barth, K., 1956, *Church Dogmatics* (Prolegomena, 2)\\[Second Half-Volume]*, trans.\n\n## Academic Tools\n\n> <table class=\"vert-top\"><tr><td>x</td></tr></table>\n\n* Aquinas, *Summa Theologiae*, [Part 1](https://example.com)\n\n[Abelard \\[Abailard\\], Peter](../a/abelard.md) | [x](y.md)\n";
+        let out = wrap_math(body);
+        assert!(
+            out.contains("> <table class=\"vert-top\">"),
+            "blockquote table 被转义：{out}"
+        );
+        assert!(
+            out.contains("* Aquinas, *Summa Theologiae*, [Part 1](https://example.com)"),
+            "书目列表被转义：{out}"
+        );
+        assert!(
+            out.contains("[Abelard \\[Abailard\\], Peter](../a/abelard.md)"),
+            "链接标签被当公式：{out}"
+        );
+        assert!(
+            !out.contains("sep-math-display"),
+            "未闭合定界符不应跨段：{out}"
+        );
     }
 
     #[test]
