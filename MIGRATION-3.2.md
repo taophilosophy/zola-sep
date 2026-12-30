@@ -3,7 +3,7 @@
 | 项 | 值 |
 | --- | --- |
 | 目标版本 | 3.2.0 |
-| 日期 | 2026-12-26 |
+| 日期 | 2026-12-30 |
 | 适用 | 使用 3.0.x–3.1.x 的站点与 CI |
 
 3.2.0 是**语义对齐 + 严格校验**：模板补齐 Zola 0.23 已提供但主题未消费的原生字段
@@ -74,6 +74,32 @@ backlinks = false
 reading_time = false
 ```
 
+### 1.5 主题词典迁出 `static/sep-i18n/`
+
+3.1 及以前主题自带 `static/sep-i18n/{zh,en}.toml` 与 `static/sep-i18n/presets/<preset>/{zh,en}.toml`，
+Zola 会把主题 static 无条件发布到下游站点根的 `/sep-i18n/*.toml`。3.2 起这两层改由
+`theme.toml` 的 `[extra.sep.i18n_defaults.<lang>]` 与 `[extra.sep.preset_i18n_defaults.<preset>.<lang>]`
+承载，站点层覆盖方式不变：
+
+- 站点 `i18n/<lang>.toml`、`[extra.sep.i18n.<lang>]` 仍是最高的两层覆盖；
+- 旧站点放在 `static/sep-i18n/<lang>.toml` 或根目录 `sep-i18n/<lang>.toml` 的差量文件仍被读取；
+- 若站点直接引用 `https://…/sep-i18n/zh.toml` 这类主题词典 URL，请改为在站点 `static/` 下自备文件；
+- `sepctl i18n` 改为解析 `theme.toml`，报错文案里的路径也随之改为 `[extra.sep.i18n_defaults.*]`。
+
+### 1.6 其他可见行为变化
+
+- **编辑链接文案**：不再硬编码"在 GitHub 上编辑此页"，改为词典键 `edit_page`（默认
+  "编辑此页"／"Edit this page"），站点可在 `[extra.sep.i18n.<lang>]` 覆盖。
+- **同一页只输出一个 `rel=icon`**：`[extra.sep.site]` 同时配置 `icon_svg` 与 `favicon` 时，
+  `icon_svg` 优先，`favicon` 链接不再重复输出（此前两处各输出一条）。
+- **feed 自动发现**：空分区（没有正文页）不再输出 feed 链接；非默认语言的站点 feed 自动发现
+  URL 显式带语言前缀（`/<lang>/atom.xml`）；`atom.xml` 的 `<updated>` 恒存在（缺日期用纪元
+  时间兜底），摘要先解一次 HTML 实体再按 XML 转义。
+- **`rel=license` 收紧**：`site.license_url` 含控制字符或非 `http(s)/mailto/tel` 的 scheme
+  时不再输出（此前原样输出）。
+- **新增主题选项**（可覆盖，均有兼容默认值）：`doc_key_pattern`、`toc_skip_key`、
+  `sitemap_stylesheet`。
+
 ## 2. 新增能力（非破坏）
 
 - **被引用区块**（T-11）：`backlinks`（`true`／`false`／`"auto"`，默认 `"auto"`）与
@@ -117,4 +143,5 @@ reading_time = false
 4. 预设站点如不需要新块，显式写 `backlinks = false`／`reading_time = false`。
 5. 站点 `zola.toml` 补 `ignored_static`（见 §2 最后一条），否则 `static/` 里的
    TOC JSON 会被原样复制进产物。
-6. 复跑：`sepctl theme-contract`、`sepctl i18n`、`sepctl fixtures`、`sepctl gates`。
+6. 若站点引用过主题的 `/sep-i18n/*.toml` URL 或自备同名文件，按 §1.5 迁到站点自有路径。
+7. 复跑：`sepctl theme-contract`、`sepctl i18n`、`sepctl fixtures`、`sepctl gates`。

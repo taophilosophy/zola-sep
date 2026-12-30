@@ -27,12 +27,12 @@
 {%- set cfg_i18n = {} -%}
 {%- set preset = "" -%}
 {%- if config is defined -%}
-  {%- set sep_cfg_eff = config.extra.sep | default(value={}) -%}
-  {%- if not (sep_cfg_eff is map) -%}{%- set sep_cfg_eff = {} -%}{%- endif -%}
+  {%- set sep_cfg = config.extra.sep | default(value={}) -%}
+  {%- if not (sep_cfg is map) -%}{%- set sep_cfg = {} -%}{%- endif -%}
   {%- set defaults_all = config.extra.sep.i18n_defaults | default(value={}) -%}
   {%- set preset_defaults_all = config.extra.sep.preset_i18n_defaults | default(value={}) -%}
-  {%- set cfg_i18n = sep_cfg_eff.i18n | default(value={}) -%}
-  {%- set preset = sep_cfg_eff.preset | default(value=z_sep.preset | default(value="")) -%}
+  {%- set cfg_i18n = sep_cfg.i18n | default(value={}) -%}
+  {%- set preset = sep_cfg.preset | default(value=z_sep.preset | default(value="")) -%}
 {%- else -%}
   {%- set defaults_all = z_sep.i18n_defaults | default(value={}) -%}
   {%- set preset_defaults_all = z_sep.preset_i18n_defaults | default(value={}) -%}

@@ -471,6 +471,21 @@ stub = true
 正文。
 ";
 
+// F17B：只配 favicon、不配 icon_svg —— 此时唯一的 rel=icon 必须指向 favicon
+// （F17 同时配了 icon_svg 与 favicon，按"同一页只输出一个 rel=icon、icon_svg 优先"
+// 判 F17-⑥ 断言 favicon 链接**不**出现）。
+pub const F17B_ZOLA: &str = "\
+base_url = \"https://example.com/\"
+title = \"Favicon Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep.site]
+favicon = \"favicon.ico\"
+";
+
 // ── F18：代码块官方属性 data-copy／data-name（T-05） ────────────────────────
 
 pub const F18_ZOLA: &str = "\

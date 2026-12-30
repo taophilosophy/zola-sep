@@ -3,6 +3,10 @@
 //! 三个数字是等价性的判据（ARCH §6.8）：键数、模板引用数、warn 条数。
 //! 这里用合成语料而不是依赖仓库真实内容——真实内容会被 T08/T15 改动（新增
 //! `breadcrumbs`、`search_loading` 等键），用它作断言会让本测试随主题演进失效。
+//!
+//! 3.2 起主题词典不再落 `static/sep-i18n/*.toml`，而是 `theme.toml` 的
+//! `[extra.sep.i18n_defaults.<lang>]`（预设词典在 `preset_i18n_defaults`），
+//! 所以合成语料写 theme.toml 而不是 static 下的 toml 文件。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,7 +28,6 @@ impl Scratch {
                 .map(|delta| delta.as_nanos())
                 .unwrap_or_default()
         ));
-        fs::create_dir_all(root.join("static/sep-i18n")).expect("建词典目录");
         fs::create_dir_all(root.join("templates")).expect("建模板目录");
         Self { root }
     }
@@ -35,6 +38,16 @@ impl Scratch {
             fs::create_dir_all(parent).expect("建父目录");
         }
         fs::write(path, text).expect("写文件");
+    }
+
+    /// 把两份词典写进 `theme.toml` 的 `[extra.sep.i18n_defaults.*]`。
+    fn theme_dicts(&self, zh_body: &str, en_body: &str) {
+        self.write(
+            "theme.toml",
+            &format!(
+                "[extra.sep.i18n_defaults.zh]\n{zh_body}\n[extra.sep.i18n_defaults.en]\n{en_body}\n"
+            ),
+        );
     }
 
     fn run(&self) -> (i32, String, String) {
@@ -66,12 +79,8 @@ impl Drop for Scratch {
 /// 一份自洽的最小语料：2 个键、1 个被引用、1 个在白名单里。
 fn healthy(tag: &str) -> Scratch {
     let scratch = Scratch::new(tag);
-    scratch.write(
-        "static/sep-i18n/zh.toml",
+    scratch.theme_dicts(
         "skip = \"跳到正文\"\nextra_entries = \"首页\"\n",
-    );
-    scratch.write(
-        "static/sep-i18n/en.toml",
         "skip = \"Skip\"\nextra_entries = \"Home\"\n",
     );
     scratch.write("templates/base.html", "{{ trans(key=\"i18n.skip\") }}");
@@ -100,11 +109,14 @@ fn reports_key_and_reference_counts() {
 fn missing_key_in_en_fails_with_matching_wording() {
     let scratch = healthy("missing-en");
     // extra_entries 在 UNREFERENCED_ALLOW 里，因此本条只会产生"en 缺失"一个错误。
-    scratch.write("static/sep-i18n/en.toml", "skip = \"Skip\"\n");
+    scratch.write(
+        "theme.toml",
+        "[extra.sep.i18n_defaults.zh]\nskip = \"跳到正文\"\nextra_entries = \"首页\"\n[extra.sep.i18n_defaults.en]\nskip = \"Skip\"\n",
+    );
     let (code, _, stderr) = scratch.run();
     assert_eq!(code, 1, "stderr={stderr}");
     assert!(
-        stderr.contains("error: zh.toml 有键 extra_entries，en.toml 缺失"),
+        stderr.contains("error: i18n_defaults.zh 有键 extra_entries，i18n_defaults.en 缺失"),
         "{stderr}"
     );
     assert!(stderr.contains("i18n 校验失败：1 项"), "{stderr}");
@@ -117,11 +129,11 @@ fn missing_reference_in_dictionary_fails() {
     let (code, _, stderr) = scratch.run();
     assert_eq!(code, 1, "stderr={stderr}");
     assert!(
-        stderr.contains("error: templates/base.html: 引用 i18n.nope, zh.toml 缺失"),
+        stderr.contains("error: templates/base.html: 引用 i18n.nope, zh 词典缺失"),
         "{stderr}"
     );
     assert!(
-        stderr.contains("error: templates/base.html: 引用 i18n.nope, en.toml 缺失"),
+        stderr.contains("error: templates/base.html: 引用 i18n.nope, en 词典缺失"),
         "{stderr}"
     );
 }
@@ -129,12 +141,8 @@ fn missing_reference_in_dictionary_fails() {
 #[test]
 fn unreferenced_key_outside_allowlist_is_an_error() {
     let scratch = healthy("unreferenced");
-    scratch.write(
-        "static/sep-i18n/zh.toml",
+    scratch.theme_dicts(
         "skip = \"跳到正文\"\nextra_entries = \"首页\"\nbrand_new = \"新键\"\n",
-    );
-    scratch.write(
-        "static/sep-i18n/en.toml",
         "skip = \"Skip\"\nextra_entries = \"Home\"\nbrand_new = \"New\"\n",
     );
     let (code, _, stderr) = scratch.run();
@@ -148,14 +156,14 @@ fn unreferenced_key_outside_allowlist_is_an_error() {
 #[test]
 fn value_with_backslash_breaks_css_injection_and_fails() {
     let scratch = healthy("bad-value");
-    scratch.write(
-        "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\nextra_entries = \"首\\页\"\n",
+    scratch.theme_dicts(
+        "skip = \"跳到正文\"\nextra_entries = \"首\\\\页\"\n",
+        "skip = \"Skip\"\nextra_entries = \"Home\"\n",
     );
     let (code, _, stderr) = scratch.run();
     assert_eq!(code, 1, "stderr={stderr}");
     assert!(
-        stderr.contains("zh.toml: 键 extra_entries 的值含双引号、反斜杠或换行"),
+        stderr.contains("extra.sep.i18n_defaults.zh 的键 extra_entries 的值含双引号、反斜杠或换行"),
         "{stderr}"
     );
 }
@@ -176,22 +184,23 @@ fn zola_config_key_must_exist_in_dictionary() {
 }
 
 #[test]
-fn crlf_dictionaries_are_accepted() {
-    let scratch = Scratch::new("crlf");
+fn missing_theme_toml_is_reported_and_legacy_static_dict_is_not_read() {
+    let scratch = Scratch::new("no-theme");
     scratch.write(
         "static/sep-i18n/zh.toml",
-        "skip = \"跳到正文\"\r\nextra_entries = \"首页\"\r\n",
-    );
-    scratch.write(
-        "static/sep-i18n/en.toml",
-        "skip = \"Skip\"\r\nextra_entries = \"Home\"\r\n",
+        "skip = \"旧位置的词典不再被当作主题词典\"\n",
     );
     scratch.write("templates/base.html", "{{ trans(key=\"i18n.skip\") }}");
-    let (code, stdout, stderr) = scratch.run();
-    assert_eq!(code, 0, "stderr={stderr}");
-    assert_eq!(
-        stdout.trim_end(),
-        "i18n 校验通过：2 个核心键 + 0 个预设键，模板引用 1 个"
+    let (code, _, stderr) = scratch.run();
+    assert_eq!(code, 1, "stderr={stderr}");
+    assert!(
+        stderr.contains("error: 缺少 theme.toml（主题词典已迁入 [extra.sep.i18n_defaults.<lang>]"),
+        "{stderr}"
+    );
+    // 旧 static/sep-i18n 不再被读取，因此两个语言的词典都报缺失引用。
+    assert!(
+        stderr.contains("templates/base.html: 引用 i18n.skip, zh 词典缺失"),
+        "{stderr}"
     );
 }
 
@@ -238,11 +247,11 @@ fn repository_corpus_passes() {
     );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim_end(),
-        "i18n 校验通过：52 个核心键 + 10 个预设键，模板引用 60 个"
+        "i18n 校验通过：52 个核心键 + 12 个预设键，模板引用 60 个"
     );
 }
 
-/// 路径解析不该被 `--root` 之外的噪声影响：给一个不存在的根，要报缺词典而不是崩。
+/// 路径解析不该被 `--root` 之外的噪声影响：给一个不存在的根，要报缺 theme.toml 而不是崩。
 #[test]
 fn missing_root_reports_missing_dictionaries() {
     let (code, _, stderr) = {
@@ -259,6 +268,5 @@ fn missing_root_reports_missing_dictionaries() {
         )
     };
     assert_eq!(code, 1);
-    assert!(stderr.contains("缺少 static/sep-i18n/zh.toml"), "{stderr}");
-    assert!(stderr.contains("缺少 static/sep-i18n/en.toml"), "{stderr}");
+    assert!(stderr.contains("缺少 theme.toml"), "{stderr}");
 }

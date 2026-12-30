@@ -81,6 +81,11 @@ pub const SCHEMA_KEYS: &[&str] = &[
     "csp",
     "i18n",
     "site",
+    "doc_key_pattern",
+    "toc_skip_key",
+    "sitemap_stylesheet",
+    "i18n_defaults",
+    "preset_i18n_defaults",
 ];
 
 /// E01 的豁免：模板读了、但 `theme.toml` 故意不设默认的键。
@@ -93,8 +98,16 @@ pub const READ_ALLOW: &[&str] = &[];
 ///
 /// * `i18n` 是**表**不是标量，模板侧默认是 `{}`，与"字面量"不可比；
 /// * `outline` 是数组，文本无法回转数组，仍在 base.html 以字面量 `[2, 3]` 提供
-///   （单点但不在 sep-defaults.html 里）。
-pub const DEFAULTS_KEY_ALLOW: &[&str] = &["i18n", "site", "outline"];
+///   （单点但不在 sep-defaults.html 里）；
+/// * `i18n_defaults`／`preset_i18n_defaults` 是主题词典表（3.2 起由 theme.toml 承载，
+///   模板侧回退在 `partials/i18n-defaults.html`，不进标量默认值表）。
+pub const DEFAULTS_KEY_ALLOW: &[&str] = &[
+    "i18n",
+    "site",
+    "outline",
+    "i18n_defaults",
+    "preset_i18n_defaults",
+];
 
 /// E07 的豁免：README 里允许出现、但不属于 `[extra.sep]` 的条目。
 ///
@@ -440,7 +453,12 @@ fn preset_name_is_safe(text: &str) -> bool {
 }
 
 /// 校验 `[extra.sep]` 的安全相关选项值（E12–E15）。`theme.toml` 与演示 `zola.toml` 共用。
-fn check_option_values(sep: &toml::Table, label: &str, root: &Path, report: &mut Report) {
+fn check_option_values(
+    sep: &toml::Table,
+    label: &str,
+    preset_dicts: Option<&toml::Table>,
+    report: &mut Report,
+) {
     if let Some(value) = sep.get("allowed_schemes") {
         if let Some(text) = value.as_str() {
             if text.trim().is_empty() {
@@ -509,17 +527,17 @@ fn check_option_values(sep: &toml::Table, label: &str, root: &Path, report: &mut
                     ));
                 } else {
                     for lang in ["zh", "en"] {
-                        let p = root
-                            .join("static")
-                            .join("sep-i18n")
-                            .join("presets")
-                            .join(preset)
-                            .join(format!("{lang}.toml"));
-                        if !p.is_file() {
+                        let present = preset_dicts
+                            .and_then(|table| table.get(preset))
+                            .and_then(toml::Value::as_table)
+                            .and_then(|table| table.get(lang))
+                            .and_then(toml::Value::as_table)
+                            .is_some_and(|table| !table.is_empty());
+                        if !present {
                             report.findings.push(Finding::error(
                                 format!("theme-contract/E15:preset:{label}"),
                                 format!(
-                                    "E15 {label} 的 preset={preset} 缺少词典 static/sep-i18n/presets/{preset}/{lang}.toml"
+                                    "E15 {label} 的 preset={preset} 缺少词典 theme.toml [extra.sep.preset_i18n_defaults.{preset}.{lang}]"
                                 ),
                             ));
                         }
@@ -556,7 +574,7 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
             && entry
                 .path()
                 .extension()
-                .is_some_and(|extension| extension == "html")
+                .is_some_and(|extension| extension == "html" || extension == "xml")
         {
             files.push(entry.into_path());
         }
@@ -795,7 +813,10 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
                 }
             }
             for key in &theme_keys {
-                if key == "i18n" {
+                if matches!(
+                    key.as_str(),
+                    "i18n" | "i18n_defaults" | "preset_i18n_defaults"
+                ) {
                     continue;
                 }
                 if !demo_keys.contains(key) {
@@ -805,14 +826,19 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
                     ));
                 }
             }
-            let demo_root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
-            check_option_values(demo_sep, "zola.toml", demo_root, &mut report);
+            let preset_dicts = sep
+                .get("preset_i18n_defaults")
+                .and_then(toml::Value::as_table);
+            check_option_values(demo_sep, "zola.toml", preset_dicts, &mut report);
         }
     }
 
     // ── E12–E15 theme.toml 的安全相关选项值 ────────────────────────────────
     let root = paths.theme.parent().unwrap_or_else(|| Path::new("."));
-    check_option_values(&sep, "theme.toml", root, &mut report);
+    let preset_dicts = sep
+        .get("preset_i18n_defaults")
+        .and_then(toml::Value::as_table);
+    check_option_values(&sep, "theme.toml", preset_dicts, &mut report);
 
     // ── E16 扩展契约段（block／component 清单） ─────────────────────────────
     let doc_path = root.join(EXT_CONTRACT_DOC);
@@ -949,7 +975,7 @@ pub fn update_extension_contract(root: &Path, templates_dir: &Path) -> Result<St
             && entry
                 .path()
                 .extension()
-                .is_some_and(|extension| extension == "html")
+                .is_some_and(|extension| extension == "html" || extension == "xml")
         {
             let label = relative_posix(templates_dir, entry.path());
             let body = std::fs::read_to_string(entry.path())

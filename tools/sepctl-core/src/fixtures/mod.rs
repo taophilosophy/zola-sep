@@ -812,7 +812,8 @@ pub const CASES: &[CaseSpec] = &[
                 ),
                 a(
                     "F17-⑥",
-                    Assert::Contains(
+                    // 同一页只输出一个 rel=icon：icon_svg 优先，favicon 链接不得重复出现。
+                    Assert::NotContains(
                         "public/page/index.html",
                         "rel=\"icon\" href=\"https://example.com/favicon.ico\""
                     )
@@ -851,6 +852,36 @@ pub const CASES: &[CaseSpec] = &[
                         "public/stub/index.html",
                         "name=\"robots\" content=\"noindex, follow\""
                     )
+                ),
+            ]
+        )],
+    },
+    // F17B：只配 favicon、不配 icon_svg 时，favicon 链接必须出现且只出现一次。
+    CaseSpec {
+        suite: Suite::Fixtures,
+        id: "F17B",
+        name: "head-favicon-only",
+        theme_name: "zola-sep",
+        setup: &[
+            text("zola.toml", site::F17B_ZOLA),
+            text("content/_index.md", site::HOME_ZH),
+            text("content/page.md", site::F17_PAGE),
+            text("static/favicon.ico", "x"),
+        ],
+        phases: &[phase!(
+            &[],
+            true,
+            [
+                a(
+                    "F17B-①",
+                    Assert::Contains(
+                        "public/page/index.html",
+                        "rel=\"icon\" href=\"https://example.com/favicon.ico\""
+                    )
+                ),
+                a(
+                    "F17B-②",
+                    Assert::NotContains("public/page/index.html", "type=\"image/svg+xml\" href=")
                 ),
             ]
         )],
@@ -1940,15 +1971,15 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// **F26「响应式图片」**（8 断言 / 1 build）；T-30 加 **F27「正文组件 markdown-safe」**
 /// （8 断言 / 1 build）；T-36 加 **F28「行号与高亮行」**（6 断言 / 1 build）；
 /// 2026-12-29 加 **F29「宽版布局」**（4 断言 / 1 build）。
-pub const FIXTURES_CASE_COUNT: usize = 31;
+pub const FIXTURES_CASE_COUNT: usize = 32;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 170;
+pub const FIXTURES_ASSERTION_COUNT: usize = 172;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 39;
+pub const TOTAL_BUILD_COUNT: usize = 40;
 
 #[cfg(test)]
 mod tests {

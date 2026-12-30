@@ -76,7 +76,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 <!-- switch-weights:start -->
 | 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |
 | ---- | ---- | ---- | ---- |
-| **基础**（不可关） | 76.2 / 31.7 | 459.6 / 142.7 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
+| **基础**（不可关） | 80.9 / 32.8 | 459.6 / 142.7 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
 | `math` | 17.9 / 7.9 | 0.0 / 0.0 | `js/math.js` |
 | `lightbox` | 19.9 / 7.8 | 0.0 / 0.0 | `js/medium-zoom.min.js`、`js/zoom.js` |
 | `copy_code` | 4.6 / 2.3 | 0.0 / 0.0 | `js/copy-code.js` |
@@ -106,8 +106,6 @@ zola-sep/
 │  └─ partials/                # head/head-assets/scripts/header/local-nav/sidebar/toc/
 │                              # entry-meta/doc-footer/footer/search
 ├─ static/
-│  ├─ sep-i18n/{zh,en}.toml    # 主题核心词典（站点根 i18n/ 可只写差量覆盖）
-│  ├─ sep-i18n/presets/<preset>/{zh,en}.toml  # 预设词典层（仅启用 presets 时加载）
 │  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
 │  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot,copy-code,zoom}.js
 │  ├─ js/medium-zoom.min.js    # 图片缩放（medium-zoom 1.1.2，MIT）
@@ -284,25 +282,25 @@ labels = { zh = "分类目录" }
 
 ## i18n 契约
 
-主题默认词典在 `static/sep-i18n/zh.toml`、`static/sep-i18n/en.toml`。预设专属文案放
-`static/sep-i18n/presets/<preset>/{zh,en}.toml`，只在 `[extra.sep].preset` 非空时加载。
+主题默认词典在 `theme.toml` 的 `[extra.sep.i18n_defaults.zh]` 与 `[extra.sep.i18n_defaults.en]`；
+预设专属文案在 `[extra.sep.preset_i18n_defaults.<preset>.{zh,en}]`，只在 `[extra.sep].preset`
+非空时加载。3.2 之前这两层是 `static/sep-i18n/**/*.toml`，会被 Zola 当作主题 static 无条件
+发布到下游站点根的 `/sep-i18n/*.toml`，故迁入主题配置；模板文档缺失时回退到
+`templates/partials/i18n-defaults.html` 的内嵌副本。
 站点在根目录 `i18n/<lang>.toml` **只写需要改的键**即可，不用整份复制。
 
-合并顺序（低 → 高）：
+合并顺序（低 → 高，每种语言内）：
 
-1. `static/sep-i18n/en.toml`（主题核心兜底）
-2. `static/sep-i18n/<default_language>.toml`（主题核心默认语言）
-3. `static/sep-i18n/<lang>.toml`（主题核心当前语言）
-4. `static/sep-i18n/presets/<preset>/en.toml`（预设兜底，`preset` 非空时）
-5. `static/sep-i18n/presets/<preset>/<default_language>.toml`
-6. `static/sep-i18n/presets/<preset>/<lang>.toml`
-7. `i18n/en.toml`（站点兜底）
-8. `i18n/<default_language>.toml`（站点默认语言）
-9. `i18n/<lang>.toml`（站点当前语言）
+1. `theme.toml` 的 `[extra.sep.i18n_defaults.<lang>]`（主题核心词典）
+2. `[extra.sep.preset_i18n_defaults.<preset>.<lang>]`（预设词典，`preset` 非空时）
+3. 站点旧 `sep-i18n/<lang>.toml`／`static/sep-i18n/<lang>.toml`（1.x 兼容）
+4. 站点旧 `sep-i18n/presets/<preset>/<lang>.toml`（1.x 兼容）
+5. 站点 `i18n/<lang>.toml`
+6. 站点 `i18n/presets/<preset>/<lang>.toml`
+7. `[extra.sep.i18n.<lang>]`（最高优先）
 
-`load_data` 会按“站点根 → 站点 static → 主题 static”的顺序找文件，所以主题词典与站点差量
-用不同路径分开取；站点把主题装到任何目录名都不影响。`anchor-link.html` 的上下文没有 `config`，
-但它同样能通过 `load_data` 读到主题词典与站点覆盖。
+语言链固定为 `en → default_language → 语言主标签 → 完整语言码`，按此顺序逐层合并。
+`anchor-link.html` 的上下文没有 `config`，但它从站点根 `zola.toml` 读到同一份 `[extra.sep]`。
 
 约束：词典值不得含双引号、反斜杠或换行（沿用旧 CSS 注入防线；模板输出由 Tera 转义）；
 `sepctl i18n` 会校验键集完整性与这条约束。提示块标题已改静态 CSS（`components.css` 的
@@ -317,10 +315,12 @@ labels = { zh = "分类目录" }
 
 | 键 | 类型 | 默认值 | 说明 |
 | ---- | ---- | ------ | ---- |
-| `[extra.sep].preset` | 字符串 | `""` | `""` 纯通用文档主题；`"sep-cn"` 启用 SEP 词条语义（作者/版次/JSON-LD）；非空时须有 `static/sep-i18n/presets/<preset>/{zh,en}.toml`（E15） |
+| `[extra.sep].preset` | 字符串 | `""` | `""` 纯通用文档主题；`"sep-cn"` 启用 SEP 词条语义（作者/版次/JSON-LD）；非空时须在 `theme.toml` 有 `[extra.sep.preset_i18n_defaults.<preset>.{zh,en}]` 词典（E15） |
 | `[extra.sep].site` | 表 | `{}` | 站点身份（brand、nav、github、license、analytics、[build] 等）；新站点写在 zola.toml，旧 site.toml/sep-site.toml 仍兼容回退 |
 | `[extra.sep].nav_mode` | 字符串 | `"auto"` | 侧栏数据源：`auto`（有目录数据用数据，否则 section 树）／`data`／`section` |
 | `[extra.sep].toc_per_doc` | 布尔 | `true` | 优先按顶层目录读 `toc.doc.<doc_key>[.<lang>].json`；`false` 只用全站文件 |
+| `[extra.sep].doc_key_pattern` | 字符串 | `^[A-Za-z0-9][A-Za-z0-9_-]*$` | 顶层目录名推导 `doc_key` 的正则；需要中文等非 ASCII 目录名时改为 `^[^/]+$` |
+| `[extra.sep].toc_skip_key` | 字符串 | `"summary"` | 侧栏序言组在该 `current_key` 页面跳过（`""` 关闭跳过） |
 | `[extra.sep].breadcrumbs` | 布尔 | `true` | 面包屑（由 `page.ancestors` 生成）；逐页 `[extra].breadcrumbs = false` 关闭 |
 | `[extra.sep].catalog_switch` | 布尔 | `true` | 侧栏存在第二套目录数据（`toc.catalog.<doc_key>`）时显示"原版/分类"切换按钮 |
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚附加信息（GitHub／问题反馈／许可）；`false` 只留 tagline |
@@ -336,6 +336,7 @@ labels = { zh = "分类目录" }
 | `[extra.sep].og_image` | 字符串 | `""` | 页面级分享图缺省值；优先页面 `[extra].image`，其次 `site.toml` 的 `og_image` |
 | `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段目录前缀（如 `"nav"`，取 `/nav/<lang>.html`）；留空回退同语言首页；只允许 `[A-Za-z0-9_-]` 相对路径（E14） |
 | `[extra.sep].csp` | 布尔 | `false` | `true` 在 `<head>` 最前输出 meta CSP；GitHub Pages 不能设响应头，meta 不支持 `frame-ancestors` |
+| `[extra.sep].sitemap_stylesheet` | 布尔 | `true` | `sitemap.xml` 输出 `<?xml-stylesheet?>` 指向站点 `static/sitemap.xsl`；`false` 关闭且无需覆盖模板 |
 | `[extra.sep].allowed_schemes` | 字符串 | `"https?,mailto,tel"` | 导航/TOC 链接允许的 scheme 正则片段（逗号分隔）；token 只允许 `http`／`https`／`https?`／`mailto`／`tel`（`theme-contract` E12 校验） |
 | `[extra.sep].search_result_limit` | 整数 | `20` | 搜索页最多展示的结果数 |
 | `[extra.sep].search_max_pages` | 整数 | `10` | 单次查询最多向 Pagefind 取多少页数据 |
@@ -349,8 +350,8 @@ labels = { zh = "分类目录" }
 | `[languages.<code>].title/description` | 字符串 | — | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
 | `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
 
-主题自带翻译键见 `static/sep-i18n/zh.toml`。新增语言时复制 `static/sep-i18n/en.toml`
-为 `static/sep-i18n/<code>.toml` 并整份翻译（主题层必须完整；站点层可只写差量）。
+主题自带翻译键见 `theme.toml` 的 `[extra.sep.i18n_defaults.zh]`（与 `en` 同键集）。
+新增语言时在该表加一份 `<code>` 子表并整份翻译（主题层必须完整；站点层可只写差量）。
 
 ### 与 zola-vitepress-theme 写法的对照
 
@@ -364,9 +365,10 @@ labels = { zh = "分类目录" }
 
 - 命名空间用 `[extra.sep]` 而不是裸 `[extra]`：Zola 官方文档建议主题的 `extra` 使用前缀或嵌套，
   避免与站点自有键冲突；上游用裸 `[extra]` 是因为它的键集就是主题契约。
-- 界面文案用 `static/sep-i18n/*.toml` 词典而不是 `[extra.i18n.<lang>]`：词典支持主题与站点的
-  六层差量合并，且 `anchor-link.html` 的上下文没有 `config`，只有 `load_data` 能读到默认词典；
-  上游的 `[extra.i18n.*]` 依赖 `config`，标题锚点文案只能写死。
+- 界面文案用主题配置里的 `i18n_defaults` 词典表而不是 `[extra.i18n.<lang>]`：词典支持主题默认、
+  预设与站点多层差量合并，且 `anchor-link.html` 的上下文没有 `config`，只有 `load_data`
+  读到的 `zola.toml` 与内嵌回退能提供默认词典；上游的 `[extra.i18n.*]` 依赖 `config`，
+  标题锚点文案只能写死。
 - 站点身份 2.2 起推荐并入 `zola.toml` 的 `[extra.sep.site]`（一份配置即可部署）；旧的独立
   `site.toml`/`sep-site.toml` 继续兼容读取，文件缺失时主题可回退 `config.title` / `config.description`。
 - 已引入上游的 `math` / `lightbox` / `copy_code` / `integrity` / `pagefind` 开关，语义按本地实现：
@@ -550,6 +552,7 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 | `sep.default` | `partials/sep-defaults.html` |
 | `sep.href` | `components/util.html` |
 | `sep.menu_items` | `components/nav.html` |
+| `sep.merge_maps` | `partials/i18n-merge-maps.html` |
 | `sep.nav_active` | `components/util.html` |
 | `sep.nav_bar` | `components/nav.html` |
 | `sep.nav_href` | `components/util.html` |
@@ -789,7 +792,7 @@ $S prune --target public --mathjax --yes    # 真删（目标必须是构建产�
 | 页面/分区正文 | `page.content`、`section.content` | `| safe` 直出（Zola 先解析 CommonMark，原始 HTML 本就允许）；不可信正文等于允许任意 HTML，需在内容流程侧约束作者 |
 | `pubinfo`、`figure` 块 body | front matter / 组件 body | `| safe`（已在模板注释标明）；同上 |
 | 站点身份 URL | `site.toml` 的 `github`/`edit_base`/`logo`/`og_image`/`nav.url` | 模板直出 `href`/`src`；`sepctl check-site` 限定 http/https/mailto/tel 或相对路径 |
-| i18n 文案 | `static/sep-i18n/*.toml`、`static/sep-i18n/presets/**`、站点 `i18n/*.toml` | Tera 自动转义；`head.html` 注入 CSS 变量前由 `sepctl i18n` 禁止引号/反斜杠/换行 |
+| i18n 文案 | `theme.toml` 的 `[extra.sep.i18n_defaults]`／`[extra.sep.preset_i18n_defaults]`、站点 `i18n/*.toml` | Tera 自动转义；`head.html` 注入 CSS 变量前由 `sepctl i18n` 禁止引号/反斜杠/换行 |
 | 语言码 | `zola.toml` `[languages.*]` | 参与 `load_data("i18n/" ~ lang ~ ".toml")` 路径拼接；Zola 校验语言码，站点不应写入 `../` |
 | 第三方产物 | `static/mathjax/**`、`static/js/littlefoot.js`、`static/js/medium-zoom.min.js`、`static/fonts/**` | 由 `THIRD-PARTY.lock` + `sepctl lock` 钉版；升级时同步更新锁 |
 

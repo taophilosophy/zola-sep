@@ -1,6 +1,39 @@
 # Changelog
 
-## [Unreleased]
+## [3.2.0] - 2026-12-30
+
+### 变更与新增（2026-12-30，全量审计整改：模板、i18n 与 CI）
+
+- **主题词典迁入 `theme.toml`**：`static/sep-i18n/{zh,en}.toml` 与 `static/sep-i18n/presets/<preset>/{zh,en}.toml`
+  不再作为主题 static 存在（Zola 会把主题 static 无条件发布到下游站点根），改由
+  `theme.toml` 的 `[extra.sep.i18n_defaults.<lang>]` 与 `[extra.sep.preset_i18n_defaults.<preset>.<lang>]`
+  承载；`partials/i18n.html` 统一四层合并（主题默认 → 预设默认 → 站点旧 `sep-i18n/` 与
+  `i18n/` 差量 → `[extra.sep.i18n.<lang>]`），`anchor-link.html` 等无 `config` 上下文从站点根
+  `zola.toml` 读同一份配置。`sepctl i18n` 改为解析 theme.toml 两张表，仍校验 zh/en 键集一致、
+  值与引用完整、禁止引号/反斜杠/换行。
+- **新增三个主题选项**：`doc_key_pattern`（顶层目录名推导 `doc_key` 的正则，默认 ASCII 兼容旧行为）、
+  `toc_skip_key`（侧栏序言组跳过页面，默认 `"summary"`，空串关闭）、`sitemap_stylesheet`
+  （`sitemap.xml` 是否输出 `<?xml-stylesheet?>`，默认开）。`sepctl theme-contract` 的
+  schema 白名单、E04/E11/E15 与 README 契约表同步更新，门禁扫描范围扩到 `templates/**/*.xml`。
+- **feed 与社交卡片细节**：自动发现按最近的分区祖先找 feed 且空分区不输出链接；非默认语言
+  feed URL 显式带语言；`atom.xml` 的 `updated` 恒存在、摘要先解一次 HTML 实体再 XML 转义；
+  `og:image` 区分远端/本地并补 `og:image:alt`、`width/height` 与 `article:published_time`/
+  `modified_time`；`head.html` 的 `rel=license` 拒绝非白名单 scheme 与控制字符，且与 favicon 解绑
+  （同一页只输出一个 `rel=icon`，`icon_svg` 优先于 `favicon`）。
+- **模板修复**：脚注多次引用不再产生死锚点与编号跳号并本地化回链文案；`base.html` 统一站点
+  身份深合并与字符串品牌兼容，`outline` 补父分区继承校验；侧栏与作者数据加 `data/` 优先回退；
+  移除主题自带的 `security.txt` 静态文件污染。
+- **CI 与治理**：新增 `cargo-deny` 配置（`tools/deny.toml`）并接入钉版全项供应链门禁；
+  `release.yml` 改为"只读校验与精确 commit CI 全绿后才写远端"，先建 Release 再原生快进主版本
+  标签；Pages 与复合构建收紧缓存与检出边界；门禁清单新增 `test` 门禁（`cargo test --workspace`），
+  clippy 扩到全 workspace 并启用 `sepctl/browser` feature（`EXPECTED_GATE_COUNT` 21 → 22）。
+- **测试**：新增 F17B「仅 favicon」夹具（F17 改为断言 `icon_svg` 优先、favicon 链接不重复），
+  夹具计数 31 用例／170 断言／39 次构建 → 32／172／40；`sepctl i18n` 集成测试改以 theme.toml
+  合成语料；更新 `tests/snapshots/entry.html`（编辑链接文案去站点名）。
+- **文档**：`docs/reference.md` 重写 i18n 契约（词典来源、合并顺序）并补三个新选项与安全边界行；
+  `sepctl theme-contract --update-extension-contract` 与 `sepctl weights --update-docs` 重生成
+  扩展契约段与开关体积表。
+
 
 ### 变更与新增（2026-12-29，登记表页宽版布局）
 

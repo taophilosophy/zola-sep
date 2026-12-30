@@ -1,21 +1,13 @@
-//! 主题 i18n 契约校验（迁移自 `scripts/check-i18n.sh`）。
+//! 主题 i18n 契约校验（迁移自 `scripts/check-i18n.sh`，3.2 起词典改由 `theme.toml` 承载）。
 //!
-//! 原脚本用 bash + awk + grep + comm + sort 拼出来，语义全在"按行正则"里。
-//! 迁移时**逐条保留**这些语义而不用 TOML 解析器重写，理由：
-//!   1. 词典文件不是合法 TOML 判定的对象——原脚本只认
-//!      `^[A-Za-z0-9_]+[ \t]*=[ \t]*".*"[ \t]*$` 这一种行，其余行（注释、空行、
-//!      多行字符串、转义）一律跳过。改成真解析会让"哪些行被算作键"发生变化。
-//!   2. 值里出现 `"` / `\` / `\r` 必须报错：`templates/partials/head.html` 会把
-//!      这些文案注入 CSS 变量字符串，一个反斜杠就能把整份 CSS 打断。
+//! 词典来源：`theme.toml` 的 `[extra.sep.i18n_defaults.<lang>]`（核心）与
+//! `[extra.sep.preset_i18n_defaults.<preset>.<lang>]`（预设）。3.2 之前它们是
+//! `static/sep-i18n/**/*.toml`，会随主题 static 被无条件发布到下游站点根，故迁入主题配置。
+//! 值里出现 `"` / `\` / 换行必须报错：`templates/partials/head.html` 会把这些文案注入
+//! CSS 变量字符串，一个反斜杠就能把整份 CSS 打断。
 //!
-//! 与旧脚本的三处差异，都是有意为之：
-//!   a. **BOM**：旧脚本对首行带 BOM 的词典会静默丢掉第一个键（正则不匹配）。
-//!      这里先剥 BOM 再按行处理。仓库现有词典无 BOM，所以等价性不受影响。
-//!   b. **CRLF**：旧脚本 `sub(/\r$/,"")` 逐行剥尾 CR，这里做同样的事。
-//!   c. **未引用键的判定**：旧脚本把所有未被模板引用的键都当 `warn` 打出来
-//!      （本次实测 8 条）。新实现改成**显式白名单**：白名单内的静默，白名单外
-//!      的升为 `error`（PRD P1-06 ③ 要求"白名单为空则 warn 不得不为 0"的反面：
-//!      漏登记的键必须能被发现，而不是被一条没人读的 warn 淹掉）。
+//! 未引用键的判定：原脚本把所有未被模板引用的键都当 `warn` 打出来（实测 8 条）。
+//! 这里是**显式白名单**：白名单内的静默，白名单外的升为 `error`（漏登记的键必须能被发现）。
 
 use crate::Error;
 use crate::format::{Finding, Level};
@@ -30,14 +22,6 @@ use std::sync::OnceLock;
 /// `lang_<code>` 已改由 site.toml 的 `language_labels` 提供，`nav_*` 由站点
 /// site.toml 的 labels 提供，均不再进主题核心词典。
 pub const UNREFERENCED_ALLOW: &[&str] = &["extra_entries"];
-
-/// 词典行正则：与 awk 的 `/^[A-Za-z0-9_]+[ \t]*=[ \t]*".*"[ \t]*$/` 等价。
-fn dict_line_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r#"^[A-Za-z0-9_]+[ \t]*=[ \t]*".*"[ \t]*$"#).expect("词典行正则必须可编译")
-    })
-}
 
 /// 模板引用正则：`i18n\.[A-Za-z_][A-Za-z0-9_]*`（对齐 `grep -oE`）。
 fn ref_re() -> &'static Regex {
@@ -99,68 +83,68 @@ impl I18nReport {
 }
 
 /// 校验仓库根 `root` 下的 i18n 契约。
+///
+/// 词典来源（3.2 起）：主题词典不再落 `static/sep-i18n/*.toml`（会被主题 static
+/// 无条件发布到下游站点根 `/sep-i18n/*.toml`），改为 `theme.toml` 的
+/// `[extra.sep.i18n_defaults.<lang>]` 与 `[extra.sep.preset_i18n_defaults.<preset>.<lang>]`
+/// （模板侧由 `partials/i18n.html` 合并读取）。门禁因此直接解析 theme.toml 的两张表。
 pub fn check(root: &Path) -> Result<I18nReport, Error> {
-    let dict_dir = root.join("static").join("sep-i18n");
     let mut findings: Vec<Finding> = Vec::new();
-
-    let (zh_keys, mut zh_findings) = parse_dict_file(&dict_dir.join("zh.toml"), "zh")?;
-    findings.append(&mut zh_findings);
-    let (en_keys, mut en_findings) = parse_dict_file(&dict_dir.join("en.toml"), "en")?;
-    findings.append(&mut en_findings);
+    let sep = load_theme_sep(root, &mut findings);
+    // theme.toml 缺失或解析失败时已经记过一条，不再叠报两份"缺词典"。
+    let (zh_keys, en_keys) = if sep.is_some() {
+        let core = sep
+            .as_ref()
+            .and_then(|sep| sep.get("i18n_defaults"))
+            .and_then(toml::Value::as_table);
+        (
+            dict_keys(core, "zh", "extra.sep.i18n_defaults", &mut findings),
+            dict_keys(core, "en", "extra.sep.i18n_defaults", &mut findings),
+        )
+    } else {
+        (BTreeSet::new(), BTreeSet::new())
+    };
 
     // 键集一致性：zh 有而 en 无，en 有而 zh 无（BTreeSet 迭代顺序 = LC_ALL=C sort）。
     for key in zh_keys.difference(&en_keys) {
         findings.push(Finding::error(
             format!("i18n/zh-only:{key}"),
-            format!("zh.toml 有键 {key}，en.toml 缺失"),
+            format!("i18n_defaults.zh 有键 {key}，i18n_defaults.en 缺失"),
         ));
     }
     for key in en_keys.difference(&zh_keys) {
         findings.push(Finding::error(
             format!("i18n/en-only:{key}"),
-            format!("en.toml 有键 {key}，zh.toml 缺失"),
+            format!("i18n_defaults.en 有键 {key}，i18n_defaults.zh 缺失"),
         ));
     }
 
-    // 预设词典：static/sep-i18n/presets/<preset>/{zh,en}.toml。
-    let mut preset_names: BTreeSet<String> = BTreeSet::new();
-    let presets_dir = dict_dir.join("presets");
-    if presets_dir.is_dir() {
-        for entry in walkdir::WalkDir::new(&presets_dir).sort_by_file_name() {
-            let entry =
-                entry.map_err(|error| Error::Other(format!("遍历 presets 失败：{error}")))?;
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let rel = relative_posix(&presets_dir, &entry.into_path());
-            if let Some((name, _)) = rel.split_once('/') {
-                preset_names.insert(name.to_string());
-            }
-        }
-    }
+    // 预设词典：theme.toml [extra.sep.preset_i18n_defaults.<preset>.<lang>]。
+    let preset_table = sep
+        .as_ref()
+        .and_then(|sep| sep.get("preset_i18n_defaults"))
+        .and_then(toml::Value::as_table);
     let mut presets: Vec<(String, BTreeSet<String>, BTreeSet<String>)> = Vec::new();
-    for preset in &preset_names {
-        let zh_rel = format!("presets/{preset}/zh.toml");
-        let en_rel = format!("presets/{preset}/en.toml");
-        let (pzh, mut pfzh) =
-            parse_dict_path(&presets_dir.join(preset).join("zh.toml"), "zh", &zh_rel)?;
-        findings.append(&mut pfzh);
-        let (pen, mut pfen) =
-            parse_dict_path(&presets_dir.join(preset).join("en.toml"), "en", &en_rel)?;
-        findings.append(&mut pfen);
-        for key in pzh.difference(&pen) {
-            findings.push(Finding::error(
-                format!("i18n/preset-zh-only:{preset}:{key}"),
-                format!("{zh_rel} 有键 {key}，en.toml 缺失"),
-            ));
+    if let Some(preset_table) = preset_table {
+        for (preset, langs) in preset_table {
+            let langs = langs.as_table();
+            let section = format!("extra.sep.preset_i18n_defaults.{preset}");
+            let pzh = dict_keys(langs, "zh", &section, &mut findings);
+            let pen = dict_keys(langs, "en", &section, &mut findings);
+            for key in pzh.difference(&pen) {
+                findings.push(Finding::error(
+                    format!("i18n/preset-zh-only:{preset}:{key}"),
+                    format!("{section}.zh 有键 {key}，en 缺失"),
+                ));
+            }
+            for key in pen.difference(&pzh) {
+                findings.push(Finding::error(
+                    format!("i18n/preset-en-only:{preset}:{key}"),
+                    format!("{section}.en 有键 {key}，zh 缺失"),
+                ));
+            }
+            presets.push((preset.clone(), pzh, pen));
         }
-        for key in pen.difference(&pzh) {
-            findings.push(Finding::error(
-                format!("i18n/preset-en-only:{preset}:{key}"),
-                format!("{en_rel} 有键 {key}，zh.toml 缺失"),
-            ));
-        }
-        presets.push((preset.clone(), pzh, pen));
     }
 
     // 模板静态引用：按文件路径排序，文件内按键排序去重。
@@ -194,12 +178,12 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
             if let Some(preset) = &preset_for_file {
                 findings.push(Finding::error(
                     format!("i18n/missing-ref:{name}:{preset}:{key}"),
-                    format!("{file}: 引用 i18n.{key}, 核心 {name}.toml 与预设 {preset} 均缺失"),
+                    format!("{file}: 引用 i18n.{key}, 核心 {name} 与预设 {preset} 均缺失"),
                 ));
             } else {
                 findings.push(Finding::error(
                     format!("i18n/missing-ref:{name}:{key}"),
-                    format!("{file}: 引用 i18n.{key}, {name}.toml 缺失"),
+                    format!("{file}: 引用 i18n.{key}, {name} 词典缺失"),
                 ));
             }
         }
@@ -267,87 +251,106 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
     })
 }
 
-/// 解析一个显式展示路径的词典文件（预设词典用）。
-fn parse_dict_path(
-    path: &Path,
-    name: &str,
-    display_rel: &str,
-) -> Result<(BTreeSet<String>, Vec<Finding>), Error> {
-    let mut findings = Vec::new();
+/// 读 `theme.toml` 的 `[extra.sep]` 表；缺失或解析失败时记一条 error。
+fn load_theme_sep(root: &Path, findings: &mut Vec<Finding>) -> Option<toml::Table> {
+    let path = root.join("theme.toml");
     if !path.is_file() {
-        findings.push(Finding::error(
-            format!("i18n/missing-dict:{display_rel}"),
-            format!("缺少 static/sep-i18n/{display_rel}"),
-        ));
-        return Ok((BTreeSet::new(), findings));
+        findings.push(
+            Finding::error(
+                "i18n/missing-theme".to_string(),
+                "缺少 theme.toml（主题词典已迁入 [extra.sep.i18n_defaults.<lang>]，预设词典在 [extra.sep.preset_i18n_defaults.<preset>.<lang>]）",
+            )
+            .at_path("theme.toml"),
+        );
+        return None;
     }
-    let bytes = std::fs::read(path).map_err(|error| Error::io(path, error))?;
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    let (keys, mut value_findings) = parse_dict(&text, name);
-    findings.append(&mut value_findings);
-    Ok((keys, findings))
-}
-
-/// 解析单个词典文件；缺失即一条 error（对齐旧脚本），不中止。
-fn parse_dict_file(path: &Path, name: &str) -> Result<(BTreeSet<String>, Vec<Finding>), Error> {
-    let mut findings = Vec::new();
-    if !path.is_file() {
-        findings.push(Finding::error(
-            format!("i18n/missing-dict:{name}"),
-            format!("缺少 static/sep-i18n/{name}.toml"),
-        ));
-        return Ok((BTreeSet::new(), findings));
-    }
-    let bytes = std::fs::read(path).map_err(|error| Error::io(path, error))?;
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    let (keys, mut value_findings) = parse_dict(&text, name);
-    findings.append(&mut value_findings);
-    Ok((keys, findings))
-}
-
-/// 解析一段词典文本，返回（键集，诊断）。
-///
-/// 公开出来是为了让单测直接喂字符串，不必搭临时目录。
-#[must_use]
-pub fn parse_dict(text: &str, name: &str) -> (BTreeSet<String>, Vec<Finding>) {
-    let mut keys = BTreeSet::new();
-    let mut findings = Vec::new();
-    // 剥 BOM：旧脚本会被 BOM 打断首行的正则，这里是有意修正。
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    for line in text.split('\n') {
-        // awk 的 `sub(/\r$/,"")`：只剥行尾 CR（行内 CR 保留，后面会当非法字符报错）。
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        if !dict_line_re().is_match(line) {
-            continue;
-        }
-        let Some(eq) = line.find('=') else {
-            continue;
-        };
-        let key: String = line[..eq]
-            .chars()
-            .filter(|ch| *ch != ' ' && *ch != '\t')
-            .collect();
-        let rest = line[eq + 1..].trim_matches(|ch| ch == ' ' || ch == '\t');
-        // rest 至少是 `""`（正则已保证首尾各一个引号）。
-        let value = if rest.len() >= 2 {
-            &rest[1..rest.len() - 1]
-        } else {
-            ""
-        };
-        keys.insert(key.clone());
-        if value.contains('"') || value.contains('\\') || value.contains('\r') {
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
             findings.push(
                 Finding::error(
-                    format!("i18n/bad-value:{name}:{key}"),
-                    format!(
-                        "{name}.toml: 键 {key} 的值含双引号、反斜杠或换行，会破坏 CSS 变量注入"
-                    ),
+                    "i18n/io-theme".to_string(),
+                    format!("读取 theme.toml 失败：{error}"),
                 )
-                .at_path(format!("static/sep-i18n/{name}.toml")),
+                .at_path("theme.toml"),
             );
+            return None;
+        }
+    };
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    match toml::from_str::<toml::Value>(&text) {
+        Ok(value) => value
+            .get("extra")
+            .and_then(|extra| extra.get("sep"))
+            .and_then(toml::Value::as_table)
+            .cloned(),
+        Err(error) => {
+            findings.push(
+                Finding::error(
+                    "i18n/bad-theme".to_string(),
+                    format!("theme.toml 解析失败：{error}"),
+                )
+                .at_path("theme.toml"),
+            );
+            None
         }
     }
-    (keys, findings)
+}
+
+/// 从一层词典表（`<lang> → 键 → 字符串`）抽出某语言的键集并校验值安全性。
+///
+/// 值里出现双引号、反斜杠或换行必须报错：`templates/partials/head.html` 会把这些
+/// 文案注入 CSS 变量字符串，一个反斜杠就能把整份 CSS 打断（与迁入 theme.toml 前一致）。
+fn dict_keys(
+    table: Option<&toml::Table>,
+    lang: &str,
+    section: &str,
+    findings: &mut Vec<Finding>,
+) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    let Some(lang_table) = table
+        .and_then(|table| table.get(lang))
+        .and_then(toml::Value::as_table)
+    else {
+        findings.push(
+            Finding::error(
+                format!("i18n/missing-dict:{section}.{lang}"),
+                format!("缺少词典 theme.toml [{section}.{lang}]"),
+            )
+            .at_path("theme.toml"),
+        );
+        return keys;
+    };
+    for (key, value) in lang_table {
+        keys.insert(key.clone());
+        match value.as_str() {
+            Some(text) => {
+                if text.contains('"')
+                    || text.contains('\\')
+                    || text.contains('\r')
+                    || text.contains('\n')
+                {
+                    findings.push(
+                        Finding::error(
+                            format!("i18n/bad-value:{section}.{lang}:{key}"),
+                            format!(
+                                "{section}.{lang} 的键 {key} 的值含双引号、反斜杠或换行，会破坏 CSS 变量注入"
+                            ),
+                        )
+                        .at_path("theme.toml"),
+                    );
+                }
+            }
+            None => findings.push(
+                Finding::error(
+                    format!("i18n/bad-value:{section}.{lang}:{key}"),
+                    format!("{section}.{lang} 的键 {key} 必须是字符串"),
+                )
+                .at_path("theme.toml"),
+            ),
+        }
+    }
+    keys
 }
 
 /// 抽取 `templates/**/*.html` 里的 `i18n.<key>` 引用，返回（相对路径, 键）。
@@ -377,6 +380,17 @@ pub fn collect_refs(root: &Path) -> Result<Vec<(String, String)>, Error> {
         let text = String::from_utf8_lossy(&bytes).into_owned();
         let mut keys: BTreeSet<String> = BTreeSet::new();
         for matched in ref_re().find_iter(&text) {
+            // 排除文件名/路径里的 `i18n.html`（`{% include "partials/i18n.html" %}`、
+            // 注释里的路径等）：前一字符是路径或标识符字符时不是词典键引用。
+            let path_like = text[..matched.start()]
+                .chars()
+                .next_back()
+                .is_some_and(|ch| {
+                    ch.is_ascii_alphanumeric() || matches!(ch, '_' | '/' | '.' | '-')
+                });
+            if path_like {
+                continue;
+            }
             keys.insert(matched.as_str()["i18n.".len()..].to_string());
         }
         if keys.is_empty() {
@@ -443,50 +457,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_dict_keeps_only_quoted_single_line_entries() {
-        let text = "\
-# 注释不算键
-skip = \"跳到正文\"
-bad_no_quotes = 正文
-  indented = \"值\"
-toc = \"本页目录\"   # 行尾注释会让整行不算键
-empty = \"\"
-";
-        let (keys, findings) = parse_dict(text, "zh");
+    fn dict_keys_reads_table_and_skips_other_languages() {
+        let text = r#"
+[extra.sep.i18n_defaults.zh]
+skip = "跳到正文"
+empty = ""
+
+[extra.sep.i18n_defaults.en]
+skip = "Skip"
+"#;
+        let value: toml::Value = toml::from_str(text).expect("TOML 合法");
+        let table = value["extra"]["sep"]["i18n_defaults"].as_table();
+        let mut findings = Vec::new();
+        let zh = dict_keys(table, "zh", "extra.sep.i18n_defaults", &mut findings);
+        let en = dict_keys(table, "en", "extra.sep.i18n_defaults", &mut findings);
         assert!(findings.is_empty(), "{findings:?}");
-        assert_eq!(keys.into_iter().collect::<Vec<_>>(), vec!["empty", "skip"]);
+        assert_eq!(zh.into_iter().collect::<Vec<_>>(), vec!["empty", "skip"]);
+        assert_eq!(en.into_iter().collect::<Vec<_>>(), vec!["skip"]);
     }
 
     #[test]
-    fn parse_dict_rejects_quotes_backslash_and_cr_in_value() {
-        let text = "a = \"x\\\"y\"\nb = \"x\\\\y\"\nc = \"x\ry\"\n";
-        let (keys, findings) = parse_dict(text, "zh");
-        assert_eq!(keys.len(), 3);
+    fn dict_keys_rejects_quotes_backslash_and_newline_in_value() {
+        let text = "[zh]\na = \"x\\\"y\"\nb = \"x\\\\y\"\nc = \"x\\ny\"\nd = 1\n";
+        let value: toml::Value = toml::from_str(text).expect("TOML 合法");
+        let table = value.as_table();
+        let mut findings = Vec::new();
+        let keys = dict_keys(table, "zh", "extra.sep.i18n_defaults", &mut findings);
+        assert_eq!(keys.len(), 4);
         let messages: Vec<&str> = findings.iter().map(|f| f.message.as_str()).collect();
-        assert_eq!(
-            messages,
-            vec![
-                "zh.toml: 键 a 的值含双引号、反斜杠或换行，会破坏 CSS 变量注入",
-                "zh.toml: 键 b 的值含双引号、反斜杠或换行，会破坏 CSS 变量注入",
-                "zh.toml: 键 c 的值含双引号、反斜杠或换行，会破坏 CSS 变量注入",
-            ]
+        assert_eq!(messages.len(), 4, "{messages:?}");
+        assert!(
+            messages[0].contains("extra.sep.i18n_defaults.zh 的键 a 的值含双引号、反斜杠或换行"),
+            "{messages:?}"
+        );
+        assert!(
+            messages[3].contains("extra.sep.i18n_defaults.zh 的键 d 必须是字符串"),
+            "{messages:?}"
         );
     }
 
     #[test]
-    fn parse_dict_strips_bom() {
-        let text = "\u{feff}skip = \"跳到正文\"\n";
-        let (keys, findings) = parse_dict(text, "zh");
-        assert!(findings.is_empty());
-        assert_eq!(keys.into_iter().collect::<Vec<_>>(), vec!["skip"]);
-    }
-
-    #[test]
-    fn parse_dict_tolerates_crlf() {
-        let text = "skip = \"跳到正文\"\r\ntoc = \"本页目录\"\r\n";
-        let (keys, findings) = parse_dict(text, "zh");
-        assert!(findings.is_empty());
-        assert_eq!(keys.len(), 2);
+    fn dict_keys_reports_missing_language_table() {
+        let value: toml::Value =
+            toml::from_str("[extra.sep.i18n_defaults.zh]\nskip = \"x\"\n").expect("TOML 合法");
+        let table = value["extra"]["sep"]["i18n_defaults"].as_table();
+        let mut findings = Vec::new();
+        let en = dict_keys(table, "en", "extra.sep.i18n_defaults", &mut findings);
+        assert!(en.is_empty());
+        assert_eq!(findings.len(), 1);
+        assert!(
+            findings[0]
+                .message
+                .contains("缺少词典 theme.toml [extra.sep.i18n_defaults.en]"),
+            "{:?}",
+            findings[0]
+        );
     }
 
     #[test]
