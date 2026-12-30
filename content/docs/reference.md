@@ -788,9 +788,10 @@ $S cache clean                         # 默认 dry-run：列出将清理的 deb
 $S cache clean --profile dev --apply   # 真删（release 仅在 --profile release|all 时纳入）
 ```
 
-`cache check` 分别核对总占用、`debug`/`release`/`llvm-cov-target` 单目录与单个产物大小；
-`cache clean` 默认 dry-run，且拒绝删除包含当前运行中 `sepctl` 的目录（请改用 release 版或先
-`cargo clean`）。
+`cache check` 分别核对总占用、`debug`/`release`/`llvm-cov-target` 单目录与 `release` 顶层可执行
+产物大小（预算口径对齐 SEP-CN ADR-0111 Q7 C 从宽档：target ≤ 4 GiB、release 二进制 ≤ 10 MiB；
+debug 产物、构建脚本输出与 `deps/` 中间件按目录预算约束）；`cache clean` 默认 dry-run，包含当前运行中 `sepctl` 的目录会标记为
+protected 并跳过（请改用 release 版 `sepctl` 清理 debug，或先 `cargo clean`），其余目录照常清理。
 
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
 

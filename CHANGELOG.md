@@ -6,11 +6,16 @@
 
 - **构建缓存预算与清理**：`tools/Cargo.toml` 新增 slim `[profile.dev]`
   （`debug = "line-tables-only"`、关闭 incremental，避免 `tools/target/debug` 膨胀）；
-  新增 `tools/cache-budget.toml`（总 2048 MiB、debug/release 各 1024 MiB、覆盖率 512 MiB、
-  单产物 64 MiB）与 `sepctl cache check`（超限退出 1）/`sepctl cache clean`
-  （默认 dry-run，`--apply` 才删除；默认只清 debug 与覆盖率缓存，`release` 需显式
-  `--profile release|all`；拒绝删除包含当前运行中 `sepctl` 的目录）。用法见
+  新增 `tools/cache-budget.toml`（口径对齐 SEP-CN ADR-0111 Q7 C 从宽档：总 4096 MiB、
+  debug 3072 MiB、release 2048 MiB、覆盖率 1024 MiB、release 单产物 10 MiB）与
+  `sepctl cache check`（超限退出 1）/`sepctl cache clean`（默认 dry-run，`--apply` 才删除；
+  默认只清 debug 与覆盖率缓存，`release` 需显式 `--profile release|all`；包含当前运行中
+  `sepctl` 的目录标记为 protected 并跳过，其余目录照常清理）。用法见
   `content/docs/reference.md`。
+- **缓存检查误报修复**：单产物上限只检查 `release` 顶层可执行产物（debug 的 `.exe`/`.pdb`、
+  `release/build/` 构建脚本输出与 `release/deps/` 中间件按设计就很大，原 64 MiB 上限让正常
+  开发构建即报 36 项超限）；`cache clean` 不再因当前 exe 位于 `tools/target/debug` 而整体拒绝，
+  dry-run 与 `--apply` 均跳过受保护目录。
 - **发布工作流缓存**：`release.yml` 的画廊检查前接入 `Swatinem/rust-cache@v2.9.3`
   （与 `gates.yml`/`visual.yml` 同一钉版 SHA，`workspaces: "tools -> target"`、
   `shared-key: release`）；逐工作流核对全部 `cargo` 调用均已带 `--locked`。

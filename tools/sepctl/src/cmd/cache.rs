@@ -1,13 +1,15 @@
 //! `cache`：主题 Rust workspace（`tools/target`）的构建缓存预算检查与安全清理。
 //!
-//! 与主主题仓 `cargo xtask cache` 同一契约：
-//!   * `check` 读取 `tools/cache-budget.toml`，超出总占用、单目录或单产物上限
-//!     即输出 `cache/budget:*` 错误并以 1 退出；
+//! 契约见 `tools/cache-budget.toml`：
+//!   * `check` 读取预算表，超出总占用、单目录或 `release` 单产物上限即输出
+//!     `cache/budget:*` 错误并以 1 退出（口径对齐 SEP-CN ADR-0111 Q7 C 从宽档：
+//!     target ≤ 4 GiB、release 二进制 ≤ 10 MiB；debug 产物只受目录预算约束）；
 //!   * `clean` 默认 dry-run，只有显式 `--apply` 才删除；默认 profile 只清
 //!     `debug`、`llvm-cov-target`、`tmp`，`release` 仅在显式
 //!     `--profile release|all` 时纳入；
-//!   * 当前正在运行的 `sepctl` 可执行文件所在目录永不允许删除（Windows 上删除
-//!     运行中的 exe 会失败，Unix 上会留下已删除但仍占空间的 inode）。
+//!   * 当前正在运行的 `sepctl` 可执行文件所在目录永不删除（Windows 上删除运行中
+//!     的 exe 会失败，Unix 上会留下已删除但仍占空间的 inode）；该目录标记为
+//!     protected 并跳过，其余目录照常清理。
 
 use clap::{Subcommand, ValueEnum};
 use sepctl_core::exit::EXIT_INTERNAL;
@@ -19,7 +21,7 @@ use std::path::{Path, PathBuf};
 const BUDGET_REL: &str = "tools/cache-budget.toml";
 const TARGET_REL: &str = "tools/target";
 
-/// 清理范围。`default` 与主主题仓一致：清开发与覆盖率缓存，不动 `release`。
+/// 清理范围。`default`：清开发与覆盖率缓存，不动 `release`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum CacheProfile {
     /// `debug`、`llvm-cov-target` 与 `tmp`（默认；不含 `release`）
@@ -151,14 +153,15 @@ fn dir_size(path: &Path) -> Result<(u64, u64), String> {
     Ok((bytes, files))
 }
 
-fn mb(bytes: u64) -> u64 {
-    bytes / (1024 * 1024)
-}
-
 /// 顶层目录占用与超过阈值的大产物清单。
 type ScanResult = (Vec<DirSize>, Vec<(String, u64)>);
 
-/// 汇总 `tools/target` 顶层目录与 `debug`/`release` 下的大产物文件。
+/// 汇总 `tools/target` 顶层目录与 `release` 顶层的大产物文件。
+///
+/// 单产物上限只约束 `release` 顶层可执行产物（`sepctl.exe`/`sepctl`）：debug 的
+/// `.exe`/`.pdb`、`release/build/` 的构建脚本输出与 `release/deps/` 的中间件按设计
+/// 就可能很大，套用发布产物的 strip/lto 体积上限会让正常构建恒红；这些由目录预算
+/// 约束。
 fn scan_target(target: &Path) -> Result<ScanResult, String> {
     let mut dirs = Vec::new();
     let mut big_binaries = Vec::new();
@@ -174,8 +177,8 @@ fn scan_target(target: &Path) -> Result<ScanResult, String> {
         if meta.is_dir() && !meta.file_type().is_symlink() {
             let (bytes, files) = dir_size(&entry.path())?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if name == "release" || name == "debug" {
-                collect_large_files(&entry.path(), &mut big_binaries)?;
+            if name == "release" {
+                collect_release_binaries(&entry.path(), &mut big_binaries)?;
             }
             dirs.push(DirSize { name, bytes, files });
         }
@@ -185,43 +188,46 @@ fn scan_target(target: &Path) -> Result<ScanResult, String> {
     Ok((dirs, big_binaries))
 }
 
-fn collect_large_files(dir: &Path, out: &mut Vec<(String, u64)>) -> Result<(), String> {
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current) = stack.pop() {
-        let entries = fs::read_dir(&current)
-            .map_err(|error| format!("无法读取目录 {}：{error}", current.display()))?;
-        for entry in entries {
-            let entry =
-                entry.map_err(|error| format!("遍历 {} 失败：{error}", current.display()))?;
-            let meta = fs::symlink_metadata(entry.path())
-                .map_err(|error| format!("读取元数据失败 {}：{error}", entry.path().display()))?;
-            if meta.file_type().is_symlink() {
-                continue;
-            }
-            if meta.is_dir() {
-                stack.push(entry.path());
-            } else if meta.is_file() && meta.len() > 8 * 1024 * 1024 {
-                let is_binary = match entry.path().extension().and_then(|ext| ext.to_str()) {
-                    Some(ext) => ext.eq_ignore_ascii_case("exe") || ext.eq_ignore_ascii_case("pdb"),
-                    None => true,
-                };
-                if is_binary {
-                    out.push((entry.path().to_string_lossy().into_owned(), meta.len()));
-                }
-            }
+/// 收集 `release` 顶层的可执行产物（不含 `build/`、`deps/` 与 `.pdb` 符号文件）。
+fn collect_release_binaries(dir: &Path, out: &mut Vec<(String, u64)>) -> Result<(), String> {
+    let entries =
+        fs::read_dir(dir).map_err(|error| format!("无法读取目录 {}：{error}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("遍历 {} 失败：{error}", dir.display()))?;
+        let meta = fs::symlink_metadata(entry.path())
+            .map_err(|error| format!("读取元数据失败 {}：{error}", entry.path().display()))?;
+        if !meta.is_file() {
+            continue;
+        }
+        let is_binary = match entry.path().extension().and_then(|ext| ext.to_str()) {
+            Some(ext) => ext.eq_ignore_ascii_case("exe"),
+            None => true,
+        };
+        if is_binary {
+            out.push((entry.path().to_string_lossy().into_owned(), meta.len()));
         }
     }
     Ok(())
+}
+
+/// 字节数是否严格超过 `limit_mb`（按精确字节比较，避免 MiB 向下取整漏报）。
+fn exceeds(bytes: u64, limit_mb: u64) -> bool {
+    bytes > limit_mb.saturating_mul(1024 * 1024)
+}
+
+/// 向上取整的 MiB（用于违规项展示，8 MiB + 1 B 显示为 9 MiB）。
+fn mb_ceil(bytes: u64) -> u64 {
+    bytes.div_ceil(1024 * 1024)
 }
 
 /// 按预算计算违规项。
 fn evaluate(budget: &Budget, dirs: &[DirSize], big_binaries: &[(String, u64)]) -> Vec<Violation> {
     let mut violations = Vec::new();
     let total: u64 = dirs.iter().map(|dir| dir.bytes).sum();
-    if mb(total) > budget.total_mb {
+    if exceeds(total, budget.total_mb) {
         violations.push(Violation {
             subject: "tools/target 总占用".to_string(),
-            measured_mb: mb(total),
+            measured_mb: mb_ceil(total),
             limit_mb: budget.total_mb,
         });
     }
@@ -233,20 +239,20 @@ fn evaluate(budget: &Budget, dirs: &[DirSize], big_binaries: &[(String, u64)]) -
             _ => None,
         };
         if let Some(limit) = limit
-            && mb(dir.bytes) > limit
+            && exceeds(dir.bytes, limit)
         {
             violations.push(Violation {
                 subject: format!("tools/target/{}", dir.name),
-                measured_mb: mb(dir.bytes),
+                measured_mb: mb_ceil(dir.bytes),
                 limit_mb: limit,
             });
         }
     }
     for (path, bytes) in big_binaries {
-        if mb(*bytes) > budget.max_binary_mb {
+        if exceeds(*bytes, budget.max_binary_mb) {
             violations.push(Violation {
                 subject: path.clone(),
-                measured_mb: mb(*bytes),
+                measured_mb: mb_ceil(*bytes),
                 limit_mb: budget.max_binary_mb,
             });
         }
@@ -363,45 +369,60 @@ fn run_check(root: &Path, budget_path: &Path, format: OutputFormat) -> u8 {
     )
 }
 
-fn run_clean(root: &Path, profile: CacheProfile, apply: bool, format: OutputFormat) -> u8 {
-    let target = root.join(TARGET_REL);
-    let exe = std::env::current_exe().ok();
-    let mut planned: Vec<(PathBuf, u64, u64)> = Vec::new();
-    let mut reporter = Reporter::new(format);
+/// 待清理目录与受保护目录（包含当前运行中 `sepctl`，永不删除）。
+struct CleanPlan {
+    planned: Vec<(PathBuf, u64, u64)>,
+    protected: Vec<PathBuf>,
+}
+
+fn plan_clean(
+    target: &Path,
+    profile: CacheProfile,
+    exe: Option<&Path>,
+) -> Result<CleanPlan, String> {
+    let mut plan = CleanPlan {
+        planned: Vec::new(),
+        protected: Vec::new(),
+    };
     for name in profiles_for(profile) {
         let dir = target.join(name);
         if !dir.is_dir() {
             continue;
         }
-        if let Some(exe) = exe.as_deref()
+        if let Some(exe) = exe
             && current_exe_inside(&dir, exe)
         {
-            reporter.error(
-                "cache/current-exe",
-                format!(
-                    "拒绝删除包含当前运行中 sepctl 的目录：{}（请改用已安装的 release 版 sepctl 或先 cargo clean 对应 profile）",
-                    dir.display()
-                ),
-            );
-            return reporter.finish(
-                "",
-                &format!("\ncache clean 已拒绝：{} 项", reporter.error_count()),
-                Some(json!({
-                    "profile": profile.label(),
-                    "dry_run": !apply,
-                    "planned": [],
-                })),
-            );
+            plan.protected.push(dir);
+            continue;
         }
-        match dir_size(&dir) {
-            Ok((bytes, files)) => planned.push((dir, bytes, files)),
-            Err(message) => {
-                eprintln!("error: {message}");
-                return EXIT_INTERNAL;
-            }
-        }
+        let (bytes, files) = dir_size(&dir)?;
+        plan.planned.push((dir, bytes, files));
     }
-    if planned.is_empty() {
+    Ok(plan)
+}
+
+fn run_clean(root: &Path, profile: CacheProfile, apply: bool, format: OutputFormat) -> u8 {
+    let exe = std::env::current_exe().ok();
+    run_clean_with_exe(root, profile, apply, format, exe.as_deref())
+}
+
+fn run_clean_with_exe(
+    root: &Path,
+    profile: CacheProfile,
+    apply: bool,
+    format: OutputFormat,
+    exe: Option<&Path>,
+) -> u8 {
+    let target = root.join(TARGET_REL);
+    let plan = match plan_clean(&target, profile, exe) {
+        Ok(plan) => plan,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return EXIT_INTERNAL;
+        }
+    };
+    let mut reporter = Reporter::new(format);
+    if plan.planned.is_empty() && plan.protected.is_empty() {
         return reporter.finish(
             &format!("没有可清理的缓存目录（profile={}）", profile.label()),
             "",
@@ -410,12 +431,19 @@ fn run_clean(root: &Path, profile: CacheProfile, apply: bool, format: OutputForm
                 "dry_run": !apply,
                 "total_bytes": 0,
                 "planned": [],
+                "protected": [],
             })),
         );
     }
-    let total: u64 = planned.iter().map(|(_, bytes, _)| *bytes).sum();
+    let total: u64 = plan.planned.iter().map(|(_, bytes, _)| *bytes).sum();
     if format == OutputFormat::Human {
-        for (dir, bytes, files) in &planned {
+        for dir in &plan.protected {
+            println!(
+                "skip   {:<48}（包含当前运行中 sepctl，受保护）",
+                dir.display()
+            );
+        }
+        for (dir, bytes, files) in &plan.planned {
             println!(
                 "{} {:<48} {:>8.1} MiB  {:>6} files",
                 if apply { "remove" } else { "would remove" },
@@ -435,7 +463,7 @@ fn run_clean(root: &Path, profile: CacheProfile, apply: bool, format: OutputForm
         );
     }
     if apply {
-        for (dir, _, _) in &planned {
+        for (dir, _, _) in &plan.planned {
             if let Err(error) = fs::remove_dir_all(dir) {
                 reporter.error(
                     "cache/remove",
@@ -444,27 +472,37 @@ fn run_clean(root: &Path, profile: CacheProfile, apply: bool, format: OutputForm
             }
         }
     }
+    let skipped = if plan.protected.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "；跳过 {} 个受保护目录（含当前运行中 sepctl）",
+            plan.protected.len()
+        )
+    };
     reporter.finish(
         &format!(
-            "cache clean 完成：profile={}，共 {:.1} MiB{}",
+            "cache clean 完成：profile={}，共 {:.1} MiB（{}）{}",
             profile.label(),
             total as f64 / (1024.0 * 1024.0),
             if apply {
-                "（已删除）"
+                "已删除"
             } else {
-                "（dry-run）"
-            }
+                "dry-run"
+            },
+            skipped
         ),
         &format!("\ncache clean 失败：{} 项", reporter.error_count()),
         Some(json!({
             "profile": profile.label(),
             "dry_run": !apply,
             "total_bytes": total,
-            "planned": planned.iter().map(|(dir, bytes, files)| json!({
+            "planned": plan.planned.iter().map(|(dir, bytes, files)| json!({
                 "path": dir.display().to_string(),
                 "bytes": bytes,
                 "files": files,
             })).collect::<Vec<Value>>(),
+            "protected": plan.protected.iter().map(|dir| dir.display().to_string()).collect::<Vec<String>>(),
         })),
     )
 }
@@ -501,6 +539,17 @@ mod tests {
         assert!(subjects.iter().any(|s| s.ends_with("debug")));
         assert!(subjects.iter().any(|s| s.ends_with("llvm-cov-target")));
         assert!(subjects.iter().any(|s| s.ends_with("sepctl")));
+    }
+
+    #[test]
+    fn budget_flags_bytes_over_limit_even_below_next_mib() {
+        let dirs = vec![dir("debug", 10)];
+        let big = vec![(
+            "tools/target/release/sepctl".to_string(),
+            8 * 1024 * 1024 + 1,
+        )];
+        let violations = evaluate(&budget(), &dirs, &big);
+        assert!(violations.iter().any(|v| v.subject.ends_with("sepctl")));
     }
 
     #[test]
@@ -550,8 +599,27 @@ mod tests {
             fs::create_dir_all(target.join(name)).expect("mkdir");
         }
         fs::write(target.join("debug/small.o"), vec![0u8; 2048]).expect("write");
+        // debug 的大产物（exe/pdb/构建脚本输出）不受 release 单文件上限约束。
+        fs::write(
+            target.join("debug/big_debug.exe"),
+            vec![0u8; 9 * 1024 * 1024],
+        )
+        .expect("write");
         fs::write(target.join("release/big.exe"), vec![0u8; 9 * 1024 * 1024]).expect("write");
         fs::write(target.join("release/sepctl"), vec![0u8; 9 * 1024 * 1024]).expect("write");
+        // 构建脚本输出与 deps 中间件不属于发布顶层产物。
+        fs::create_dir_all(target.join("release/build/foo/out")).expect("mkdir");
+        fs::write(
+            target.join("release/build/foo/out/build-script.exe"),
+            vec![0u8; 9 * 1024 * 1024],
+        )
+        .expect("write");
+        fs::create_dir_all(target.join("release/deps")).expect("mkdir");
+        fs::write(
+            target.join("release/deps/sepctl-abc.exe"),
+            vec![0u8; 9 * 1024 * 1024],
+        )
+        .expect("write");
         fs::write(target.join("llvm-cov-target/prof.raw"), b"x").expect("write");
 
         let (dirs, big) = scan_target(target).expect("scan");
@@ -561,6 +629,19 @@ mod tests {
         assert!(names.contains(&"llvm-cov-target"));
         assert!(big.iter().any(|(path, _)| path.ends_with("big.exe")));
         assert!(big.iter().any(|(path, _)| path.ends_with("sepctl")));
+        assert!(
+            !big.iter().any(|(path, _)| path.ends_with("big_debug.exe")),
+            "debug 产物不应进入单文件上限检查"
+        );
+        assert!(
+            !big.iter()
+                .any(|(path, _)| path.ends_with("build-script.exe")),
+            "release 构建脚本输出不应进入单文件上限检查"
+        );
+        assert!(
+            !big.iter().any(|(path, _)| path.ends_with("sepctl-abc.exe")),
+            "release/deps 中间件不应进入单文件上限检查"
+        );
     }
 
     #[test]
@@ -644,6 +725,47 @@ mod tests {
             0
         );
         assert!(!root.join("tools/target/release/x.bin").exists());
+    }
+
+    #[test]
+    fn clean_skips_protected_dir_and_removes_the_rest() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path();
+        for name in ["debug", "llvm-cov-target"] {
+            fs::create_dir_all(root.join("tools/target").join(name)).expect("mkdir");
+            fs::write(root.join("tools/target").join(name).join("x.bin"), b"x").expect("write");
+        }
+        let fake_exe = root.join("tools/target/debug/sepctl.exe");
+        fs::write(&fake_exe, b"x").expect("write");
+
+        // dry-run 仍列出可清理项与受保护项，且不删除任何文件。
+        assert_eq!(
+            run_clean_with_exe(
+                root,
+                CacheProfile::Dev,
+                false,
+                OutputFormat::Json,
+                Some(&fake_exe)
+            ),
+            0
+        );
+        assert!(root.join("tools/target/debug/x.bin").exists());
+        assert!(root.join("tools/target/llvm-cov-target/x.bin").exists());
+
+        // --apply 只删除非受保护目录，debug 保持完整。
+        assert_eq!(
+            run_clean_with_exe(
+                root,
+                CacheProfile::Dev,
+                true,
+                OutputFormat::Json,
+                Some(&fake_exe)
+            ),
+            0
+        );
+        assert!(root.join("tools/target/debug/x.bin").exists());
+        assert!(root.join("tools/target/debug/sepctl.exe").exists());
+        assert!(!root.join("tools/target/llvm-cov-target").exists());
     }
 
     #[test]

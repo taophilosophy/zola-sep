@@ -1,13 +1,18 @@
 # zola-sep 门禁工具链（tools/target）构建缓存预算。
 # 读取方：`sepctl cache check` 与 `sepctl cache clean`（默认 dry-run）。
-# 验收标准：`sepctl cache check` 零违规退出 0；超出任一上限退出 1 并打印实测值。
+# 口径：对齐 SEP-CN ADR-0111 Q7 C 从宽档（target ≤ 4 GiB、release 二进制 ≤ 10 MiB）；
+#       超预算只报错/告警，不自动删除，清理必须显式 `--apply`。
+# 适用范围：本仓 `tools/target`；`debug` 产物（含 .exe/.pdb 与构建脚本输出）按目录
+#           预算约束，不套用 release 单产物上限；`release` 才检查单产物大小。
+# 验收标准：正常开发构建（`cargo test`/`clippy`）后 `sepctl cache check` 零违规退出 0；
+#           超出任一上限退出 1 并打印实测值。
 
 [budget]
 # tools/target 总占用上限（MiB）
-total_mb = 2048
+total_mb = 4096
 # 单目录上限（tools/target 下的子目录名 → MiB）
-dev_mb = 1024
-release_mb = 1024
-llvm_cov_mb = 512
-# 单个产物文件净大小上限（MiB；防 strip/lto 失效后二进制异常膨胀）
-max_binary_mb = 64
+dev_mb = 3072
+release_mb = 2048
+llvm_cov_mb = 1024
+# release 单个产物文件净大小上限（MiB；防 strip/lto 失效后二进制异常膨胀）
+max_binary_mb = 10
