@@ -74,8 +74,8 @@ jobs:
           ! grep -q "<script>" public/index.html
           ! grep -q "<script>" public/404.html
 
-  security:
-    name: 依赖公告（cargo-deny advisories）
+  deny:
+    name: 供应链策略（cargo-deny 全项）
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -90,10 +90,10 @@ jobs:
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
-      - name: 安装 cargo-deny
+      # 工具版本钉死（CI-06），避免随时间静默漂移。
+      - name: 安装 cargo-deny（钉版）
         uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-deny
-      - name: 依赖安全公告（advisories）
-        working-directory: tools
-        run: cargo deny check advisories
+          tool: cargo-deny@0.22.3
+      - name: 依赖安全公告、许可证、来源与禁用项（--locked + tools/deny.toml）
+        run: cargo deny --locked --manifest-path tools/Cargo.toml --config tools/deny.toml check

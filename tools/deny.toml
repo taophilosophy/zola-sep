@@ -1,0 +1,48 @@
+# cargo-deny 配置（supply-chain 门禁：advisories / bans / licenses / sources）。
+# 与 Cargo.lock 同步维护；CI 在 tools/ 下以 --locked 运行。
+
+[graph]
+# 同时覆盖 Linux 与 Windows LLVM 原生目标，避免只在 linux runner 检查漏掉 Windows 专属依赖。
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-pc-windows-gnullvm",
+]
+
+[advisories]
+# 安全公告默认 deny；yanked 版本告警。
+yanked = "warn"
+
+[licenses]
+# 覆盖 cargo metadata 实际解析出的全部依赖许可证表达式分支（含 OR 分支中的宽松项）。
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "Unlicense",
+  "CC0-1.0",
+  "MIT-0",
+  "MPL-2.0",
+]
+confidence-threshold = 0.8
+
+# 不发布的工作区私有 crate（如 sepctl-site 未声明 license 且 publish = false）不参与第三方许可判定。
+[licenses.private]
+ignore = true
+
+[bans]
+# 传递依赖多版本（如 windows-sys/base64）在 Rust 生态客观存在；cargo-deny 会把 warn 计为非零退出，
+# 故设为 allow 避免误红。由周任务 Dependabot 与 advisories 负责版本演进追踪。
+multiple-versions = "allow"
+# workspace 内部用 path 依赖（sepctl-core 等）不带 version 是标准写法，允许之；
+# 外部 crates.io 依赖的版本由 Cargo.lock 钉死。
+wildcards = "allow"
+
+[sources]
+# 只准 crates.io 官方 registry，禁止任何未声明的 git 依赖来源。
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
