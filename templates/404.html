@@ -15,9 +15,9 @@
     {%- set pf_on = config.extra.sep.pagefind | default(value=(pf_default | trim == "true")) -%}
     {% if pf_on %}
     <p class="sep-404-search">
-      <button class="sep-search-btn sep-404-search-btn" type="button" aria-label="{{ i18n.search | default(value='搜索') }}" aria-keyshortcuts="/ control+k meta+k" data-search-open>
+      <button class="sep-search-btn sep-404-search-btn" type="button" aria-label="{{ i18n.search | default(value='Search') }}" aria-keyshortcuts="/ control+k meta+k" data-search-open>
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span class="sep-search-text">{{ i18n.search | default(value='搜索') }}</span>
+        <span class="sep-search-text">{{ i18n.search | default(value='Search') }}</span>
       </button>
     </p>
     {% endif %}

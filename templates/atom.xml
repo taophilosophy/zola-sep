@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-{#- Atom 1.0 覆盖（specs/086 T-13）：在内置模板基础上把作者改为优先读 `[extra].authors`
-    （SEP-CN 构建器把词条作者写在 extra 里；Zola 内置模板只读顶层 `authors`，会退成
-    Unknown），其余结构、绝对 URL（link/id）与 content 的 xml:base 与内置模板一致。
-    模板后缀 .xml 走 Tera 自动转义，`page.content` 会被转义成合法的 type="html" 文本。 -#}
+{#- Atom 1.0 覆盖（specs/086 T-13）：作者优先读 `[extra].authors`（构建器把词条作者写在 extra 里，
+   Zola 内置模板只读顶层 `authors` 会退成 Unknown）。摘要为 de-tag 后的纯文本（先解码一次 HTML
+   实体再交给 XML 自动转义，避免 &amp;amp; 二次转义），或保留 `<!-- more -->` 的 HTML 摘要。
+   alternate 按语言取首页/分区/term 的真实 URL；feed 与 entry 的 <updated> 始终存在
+   （无 updated/date 时用固定纪元时间兜底，保证 XML 合法且产物字节稳定）。 -#}
+{%- set feed_fallback_updated = "1970-01-01T00:00:00+00:00" -%}
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{{ lang }}">
     <title>{{ config.title }}
     {%- if term %} - {{ term.name }}
@@ -12,16 +14,18 @@
     {%- if config.description %}
     <subtitle>{{ config.description }}</subtitle>
     {%- endif %}
-    <link rel="self" type="application/atom+xml" href="{{ feed_url | safe }}"/>
-    <link rel="alternate" type="text/html" href="{% if section %}{{ section.permalink | safe }}{% else %}{{ config.base_url | safe }}{% endif %}"/>
+    <link rel="self" type="application/atom+xml" href="{{ feed_url | escape_xml | safe }}"/>
+    <link rel="alternate" type="text/html" href="{% if section %}{{ section.permalink | escape_xml | safe }}{% elif term %}{{ term.permalink | escape_xml | safe }}{% else %}{{ get_url(path='/', lang=lang, trailing_slash=true) | escape_xml | safe }}{% endif %}"/>
     <generator uri="https://www.getzola.org/">Zola</generator>
-    {% if last_updated is defined %}<updated>{{ last_updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% endif %}
-    <id>{{ feed_url | safe }}</id>
+    {% if last_updated is defined %}<updated>{{ last_updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% else %}<updated>{{ feed_fallback_updated }}</updated>{% endif %}
+    <id>{{ feed_url | escape_xml | safe }}</id>
     {%- for page in pages %}
     <entry xml:lang="{{ page.lang }}">
         <title>{{ page.title }}</title>
         {% if page.date %}<published>{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</published>{% endif %}
-        {% if page.updated %}<updated>{{ page.updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% elif page.date %}<updated>{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}</updated>{% endif %}
+        {% set entry_updated = feed_fallback_updated %}
+        {% if page.updated %}{% set entry_updated = page.updated | date(format="%Y-%m-%dT%H:%M:%S%:z") %}{% elif page.date %}{% set entry_updated = page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") %}{% endif %}
+        <updated>{{ entry_updated }}</updated>
         {% set entry_authors = page.authors %}
         {% if page.extra is defined and page.extra.authors is defined and page.extra.authors | length > 0 %}{% set entry_authors = page.extra.authors %}{% endif %}
         {% for author in entry_authors %}
@@ -29,15 +33,16 @@
         {% else %}
         <author><name>{% if config.author %}{{ config.author }}{% else %}Unknown{% endif %}</name></author>
         {% endfor %}
-        <link rel="alternate" type="text/html" href="{{ page.permalink | safe }}"/>
-        <id>{{ page.permalink | safe }}</id>
-        {# 摘要而非全文（specs/086 T-13 体积实测）：SEP 词条正文长，50 条全文 feed
-           单卷可达 10 MB+；这里用去标签截断的纯文本摘要，条目链接指向原页。
-           Zola 有 <!-- more --> 时保留其 HTML 摘要。 #}
+        <link rel="alternate" type="text/html" href="{{ page.permalink | escape_xml | safe }}"/>
+        <id>{{ page.permalink | escape_xml | safe }}</id>
+        {# 摘要而非全文（specs/086 T-13 体积实测）：50 条全文 feed 单卷可达 10 MB+。
+           page.summary 存在时保留其 HTML；否则 striptags 去标签后在纯文本里解码一次常见 HTML
+           实体（&amp; 放最后，避免 &amp;lt; 被解成 <），再由模板自动转义成合法 XML 文本。 #}
         {% if page.summary %}
         <summary type="html">{{ page.summary }}</summary>
         {% else %}
-        <summary type="text">{{ page.content | striptags | truncate(length=280) }}</summary>
+        {% set summary_text = page.content | striptags | replace(from="&lt;", to="<") | replace(from="&gt;", to=">") | replace(from="&quot;", to="\"") | replace(from="&#39;", to="'") | replace(from="&#x27;", to="'") | replace(from="&nbsp;", to=" ") | replace(from="&amp;", to="&") %}
+        <summary type="text">{{ summary_text | truncate(length=280) }}</summary>
         {% endif %}
     </entry>
     {%- endfor %}

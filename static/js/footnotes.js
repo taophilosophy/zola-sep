@@ -1,48 +1,79 @@
-// 脚注气泡：把 Zola 的 GitHub 式脚注改写为 littlefoot 需要的 MultiMarkdown 结构，
-// 再加载自托管的 littlefoot.js。脚本缺失时页面回退为文末脚注，不影响阅读。
+// 脚注气泡：把 Zola 的脚注改写为 littlefoot 需要的 MultiMarkdown 结构（#fn:N 与
+// 一一对应的 <li id="fn:N">），再按需加载自托管的 littlefoot.js。
+// 同一脚注被引用多次时，每次引用各得一条编号连续的条目（1, 2, 3...），
+// 所有引用链接与回链的 hash 都指向 DOM 中实际存在的 id；脚本未加载或禁用 JS
+// 时页面回退为文末脚注列表，跳转与回跳同样可用。
+
 const body = document.querySelector('.sep-entry-body');
+const pageLang = ((document.documentElement && document.documentElement.getAttribute('lang')) || 'en').toLowerCase();
+const isZhPage = pageLang.indexOf('zh') === 0;
+const backLabel = document.body.dataset.footnoteBack || (isZhPage ? '返回引用' : 'Back to reference');
+
+const hashIdOf = (href) => {
+  if (!href) return '';
+  let hash = '';
+  try {
+    hash = new URL(href, window.location.href).hash;
+  } catch (e) {
+    const idx = href.indexOf('#');
+    hash = idx >= 0 ? href.slice(idx) : '';
+  }
+  let label = hash.slice(1);
+  try {
+    label = decodeURIComponent(label);
+  } catch (e) {
+    /* 畸形 % 序列：按原样查定义，不中断其余脚注 */
+  }
+  return label;
+};
 
 if (body) {
-  // References 列表的「返回原文」：锚点由 Zola 渲染脚注时生成，Markdown 源码里
-  // 写死会被链接检查器判缺失；这里按 data-key 解析到首次引用（fr-<key>-1）。
-  const backLabel = document.body.dataset.footnoteBack || '';
-  Array.from(body.querySelectorAll('.sep-bib-backref[data-key]')).forEach((a) => {
-    if (backLabel) a.setAttribute('aria-label', backLabel);
-    const id = 'fr-' + a.dataset.key + '-1';
-    if (document.getElementById(id)) {
-      a.setAttribute('href', '#' + id);
-    } else {
-      a.remove();
+  // 先把正文中已有的脚注定义按原 id 建索引，后面插入的别名锚点不会干扰查找。
+  const refs = Array.from(body.querySelectorAll('sup.footnote-reference > a[href]'));
+  const defsByLabel = new Map();
+  refs.forEach((link) => {
+    const label = hashIdOf(link.getAttribute('href'));
+    if (label && !defsByLabel.has(label)) {
+      defsByLabel.set(label, document.getElementById(label));
     }
   });
 
-  // Zola 0.23 的脚注链接是绝对 URL（…/#fn-…），不能再用 href^="#" 选择；
-  // 统一从 URL 的 hash 取定义 id，站内站外都成立。
-  const refs = Array.from(body.querySelectorAll('sup.footnote-reference > a[href]'));
-
   if (refs.length) {
     const container = document.createElement('div');
-    container.className = 'footnotes';
+    container.className = 'footnotes sep-footnotes';
     const list = document.createElement('ol');
-    const seen = new Map();
+    const usedDefs = new Set();
+    const cleanedTemplates = new Map();
+    const seqNums = new Set();
+    let seq = 0;
 
-    refs.forEach((link, index) => {
-      const href = link.getAttribute('href') || '';
-      const hash = new URL(href, window.location.href).hash;
-      let label = hash.slice(1);
-      try {
-        label = decodeURIComponent(label);
-      } catch (e) {
-        /* 畸形 % 序列：按原样查定义，不中断其余脚注 */
-      }
-      if (!label || seen.has(label)) return;
-      const n = index + 1;
-      seen.set(label, n);
+    // 深度清理后的定义模板：去掉原编号 <sup> 与 Zola 原生回链（↩/↩2...），
+    // 原生回链在 <a href="...#fr-..."> 上，按 href 中的 #fr- 或 #sepref: 匹配。
+    const cleanedTemplateFor = (label, def) => {
+      if (cleanedTemplates.has(label)) return cleanedTemplates.get(label);
+      const tpl = def.cloneNode(true);
+      tpl.querySelectorAll('.footnote-definition-label').forEach((el) => el.remove());
+      tpl.querySelectorAll('a[href]').forEach((a) => {
+        const h = a.getAttribute('href') || '';
+        if (h.indexOf('#fr-') >= 0 || h.indexOf('#sepref:') >= 0 || a.classList.contains('footnote-backref')) {
+          a.remove();
+        }
+      });
+      cleanedTemplates.set(label, tpl);
+      return tpl;
+    };
+
+    refs.forEach((link) => {
+      const label = hashIdOf(link.getAttribute('href'));
+      const def = label ? defsByLabel.get(label) : null;
+      // 找不到正文内定义的引用不改写 href，保留浏览器原生解析结果。
+      if (!label || !def) return;
+
+      seq += 1;
+      const n = seq;
+      seqNums.add(n);
 
       const sup = link.parentElement;
-      // 保留 Zola 原引用 id（fr-<key>-<n>）：References 列表的「返回原文」指向它。
-      // 气泡回链若也指向该 id，会被 littlefoot 按引用 id 剥离；另插一个
-      // fnref 锚点专供气泡回链，两者互不干扰。
       if (sup && sup.tagName === 'SUP') {
         if (!sup.id) sup.id = 'sepref:' + n;
         const anchor = document.createElement('span');
@@ -52,42 +83,63 @@ if (body) {
         sup.classList.add('footnote-ref');
       }
       link.setAttribute('href', '#fn:' + n);
-      link.textContent = String(n);
+      const prevText = (link.textContent || '').trim();
+      link.textContent = prevText.indexOf('[') === 0 ? '[' + n + ']' : String(n);
 
-      const def = document.getElementById(label);
-      if (!def) return;
-
+      const tpl = cleanedTemplateFor(label, def);
       const li = document.createElement('li');
       li.className = 'footnote';
       li.id = 'fn:' + n;
-      def.querySelectorAll('.footnote-definition-label').forEach((el) => el.remove());
-      // Zola 原生回链（↩）随定义一起搬过来会重复，先移除
-      def.querySelectorAll('a[href*="#fr-"]').forEach((el) => el.remove());
-      li.append(...Array.from(def.childNodes));
-      def.remove();
+      li.append(...Array.from(tpl.childNodes).map((node) => node.cloneNode(true)));
+
+      // 首个条目内保留原定义 id（如 fn-a）作为不换行别名锚点，
+      // 站外分享的 #fn-a 旧链接与 builder 输出 href="#fn-a" 都仍能落到该条目。
+      if (!usedDefs.has(label)) {
+        usedDefs.add(label);
+        const existing = document.getElementById(label);
+        if (!existing || existing === def) {
+          const alias = document.createElement('span');
+          alias.id = label;
+          li.prepend(alias);
+        }
+      }
 
       const back = document.createElement('a');
-      back.href = '#fnref:' + n;
+      back.setAttribute('href', '#fnref:' + n);
       back.className = 'footnote-backref';
-      back.setAttribute('aria-label', document.body.dataset.footnoteBack || 'Back to reference');
+      back.setAttribute('aria-label', backLabel);
       back.textContent = '↩';
-      (li.querySelector('p:last-of-type') || li).append(back);
-
+      const ps = li.querySelectorAll('p');
+      (ps.length ? ps[ps.length - 1] : li).append(' ', back);
       list.append(li);
     });
 
     if (list.children.length) {
+      // 先移除已消费的原生定义，再清掉变空的 Zola <section class="footnotes"> 包装。
+      usedDefs.forEach((label) => {
+        const def = defsByLabel.get(label);
+        if (!def || !def.parentNode) return;
+        const sectionBox = def.closest('.footnotes');
+        const parent = def.parentElement;
+        def.remove();
+        if (sectionBox && sectionBox !== container) {
+          if (!sectionBox.querySelector('li') && !sectionBox.querySelector('.footnote-definition')) {
+            sectionBox.remove();
+          }
+        } else if (parent && parent.tagName === 'OL' && !parent.querySelector('li')) {
+          const outer = parent.parentElement;
+          parent.remove();
+          if (outer && outer !== body && !outer.children.length && outer.tagName !== 'DIV') outer.remove();
+        }
+      });
       container.append(list);
-      // 定义已搬入新列表；Zola 原生的空脚注区一并清掉
-      body.querySelectorAll('.footnotes').forEach((el) => el.remove());
       body.append(container);
 
-      // littlefoot 地址由模板写入 meta（带 cachebust 指纹），避免主题更新后命中旧缓存。
-      // 气泡脚本与初始化约 30–40 ms（移动端 4× 降速实测），首屏并不需要：延后到
-      // 浏览器空闲时只预加载脚本（不初始化）；读者第一次在脚注引用上悬停/聚焦/
-      // 触摸时才初始化。初始化会为全部引用建按钮并改写 DOM，49 条脚注的页面在
-      // 移动端 4× 降速下实测触发 100 ms+ 长任务；若脚本已在空闲时载入，首次意图
-      // 同步初始化即可赶上随后的 click/touchend，气泡功能不受影响。
+      // littlefoot 地址与完整性哈希由模板写入 meta（带 cachebust 指纹），避免旧缓存与 SRI 缺失。
+      const lfMeta = document.querySelector('meta[name="sep-littlefoot"]');
+      const sriMeta = document.querySelector('meta[name="sep-littlefoot-integrity"]');
+      const baseMeta = document.querySelector('meta[name="sep-base"]');
+      const base = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
       let littlefootLoading = false;
       let littlefootLoaded = false;
       let littlefootInitialized = false;
@@ -95,15 +147,23 @@ if (body) {
       let littlefootApi = null;
       let pendingFootnote = null;
       const runLittlefoot = () => {
-        if (littlefootInitialized || !littlefootLoaded) return;
-        if (!littlefootWanted) return;
+        if (littlefootInitialized || !littlefootLoaded || !littlefootWanted) return;
         const lf = window.littlefoot;
         const init = lf && (lf.littlefoot || lf.default || lf);
         if (typeof init === 'function') {
           littlefootInitialized = true;
-          littlefootApi = init({ activateOnHover: false, dismissOnUnhover: false });
-          // 触摸首击：初始化会替换掉原来的 <a>，浏览器随后的 click 目标已失效；
-          // 这里在 preventDefault 之后直接激活用户点的那条脚注，保住「首击出气泡」。
+          const footnoteWord = isZhPage ? '脚注' : 'Footnote';
+          const seeFootnote = isZhPage ? '查看脚注' : 'See Footnote';
+          littlefootApi = init({
+            activateOnHover: false,
+            dismissOnUnhover: false,
+            buttonTemplate:
+              '<button class="littlefoot__button" id="<% reference %>" title="' + seeFootnote + ' <%= number %>">' +
+              '<svg role="img" aria-labelledby="title-<% reference %>" viewbox="0 0 31 6" preserveAspectRatio="xMidYMid">' +
+              '<title id="title-<% reference %>">' + footnoteWord + ' <%= number %></title>' +
+              '<circle r="3" cx="3" cy="3" fill="white"></circle><circle r="3" cx="15" cy="3" fill="white"></circle><circle r="3" cx="27" cy="3" fill="white"></circle>' +
+              '</svg></button>',
+          });
           if (pendingFootnote && littlefootApi && typeof littlefootApi.activate === 'function') {
             littlefootApi.activate(pendingFootnote);
           }
@@ -113,11 +173,9 @@ if (body) {
       const loadLittlefoot = () => {
         if (littlefootLoading) return;
         littlefootLoading = true;
-        const lfMeta = document.querySelector('meta[name="sep-littlefoot"]');
-        const baseMeta = document.querySelector('meta[name="sep-base"]');
-        const base = (baseMeta && baseMeta.content ? baseMeta.content : '/').replace(/\/?$/, '/');
         const script = document.createElement('script');
         script.src = lfMeta && lfMeta.content ? lfMeta.content : new URL('js/littlefoot.js', base).href;
+        if (sriMeta && sriMeta.content) script.integrity = sriMeta.content;
         script.addEventListener('load', () => {
           littlefootLoaded = true;
           runLittlefoot();
@@ -147,14 +205,11 @@ if (body) {
         return match ? match[1] : null;
       };
       const onFootnoteIntent = (event) => {
-        // 触摸会在 touchstart 前补发 pointerover；若在这里先初始化，首击就被吞掉。
         if (event.pointerType && event.pointerType !== 'mouse') return;
         if (event.target instanceof Element && event.target.closest('sup.footnote-reference')) {
           startLittlefoot(null);
         }
       };
-      // 触摸首击：脚本已就绪时同步初始化并接管这一击；未就绪则放行原锚点跳转，
-      // 不让等待脚本的网络延迟变成「点了没反应」。
       const onFootnoteTouchStart = (event) => {
         const link =
           event.target instanceof Element
@@ -162,11 +217,9 @@ if (body) {
             : null;
         if (!link) return;
         if (littlefootLoaded) {
-          // 脚本已就绪：接管这一击，初始化后直接激活对应脚注。
           event.preventDefault();
           startLittlefoot(footnoteIdOf(link));
         } else {
-          // 脚本未就绪：放行原锚点，先让读者读到文末脚注；不在加载完成后补弹气泡。
           startLittlefoot(null);
         }
       };
@@ -180,4 +233,17 @@ if (body) {
       }
     }
   }
+
+  // References 列表的「返回原文」：优先保留 builder 已给出的有效 href（如 #fn-<key>），
+  // 否则回落到首次引用 fr-<key>-1；都不存在时保留原链接不删除。
+  Array.from(body.querySelectorAll('.sep-bib-backref[data-key]')).forEach((a) => {
+    if (backLabel) a.setAttribute('aria-label', backLabel);
+    const curHref = a.getAttribute('href') || '';
+    const curId = hashIdOf(curHref);
+    if (curId && document.getElementById(curId)) return;
+    const firstRef = document.getElementById('fr-' + a.dataset.key + '-1');
+    if (firstRef) {
+      a.setAttribute('href', '#fr-' + a.dataset.key + '-1');
+    }
+  });
 }

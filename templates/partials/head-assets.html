@@ -5,22 +5,24 @@
 {% set integrity_default %}{{<sep.default key="integrity" />}}{% endset %}
 {% set sep_cfg = config.extra.sep | default(value={}) %}
 {% set integrity_attr_on = sep_cfg.integrity | default(value=(integrity_default | trim == "true")) %}
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 {# 站点图标组与主题色（可选，全在 [extra.sep.site] 下，缺省不输出任何标签）：
    favicon / icon_svg / apple_touch_icon / manifest / theme_color（字符串或 {light,dark}）。
    路径一律 get_url(path=...)，子路径部署不丢前缀。 #}
-{% set site_cfg = config.extra.sep.site | default(value={}) %}
+{% set site_cfg = site | default(value={}) %}
+{% if not (site_cfg is map) %}{% set site_cfg = config.extra.sep.site | default(value={}) %}{% endif %}
 {% if site_cfg is map %}
 {% set site_icon_svg = site_cfg.icon_svg | default(value="") %}
 {% set site_favicon = site_cfg.favicon | default(value="") %}
 {% set site_apple_touch_icon = site_cfg.apple_touch_icon | default(value="") %}
 {% set site_manifest = site_cfg.manifest | default(value="") %}
 {% set site_theme_color = site_cfg.theme_color | default(value="") %}
-{% if site_icon_svg %}<link rel="icon" type="image/svg+xml" href="{{ get_url(path=site_icon_svg) }}">
-{% endif %}
-{% if site_favicon %}<link rel="icon" href="{{ get_url(path=site_favicon) }}">
+{# icon_svg 优先于 favicon：同一页只输出一个 rel=icon，避免互相竞争；远端 URL 原样使用。 #}
+{% if site_icon_svg and site_icon_svg is string %}
+  <link rel="icon" type="image/svg+xml" href="{% if site_icon_svg is matching(pat="(?i)^https?://") or site_icon_svg is starting_with(pat="//") %}{{ site_icon_svg }}{% else %}{{ get_url(path=site_icon_svg) }}{% endif %}">
+{% elif site_favicon and site_favicon is string %}
+  <link rel="icon" href="{% if site_favicon is matching(pat="(?i)^https?://") or site_favicon is starting_with(pat="//") %}{{ site_favicon }}{% else %}{{ get_url(path=site_favicon) }}{% endif %}">
 {% endif %}
 {% if site_apple_touch_icon %}<link rel="apple-touch-icon" href="{{ get_url(path=site_apple_touch_icon) }}">
 {% endif %}
@@ -38,17 +40,23 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ get_url(path='fonts/sourcesanspro/sourcesanspro-400-latin.woff2') }}">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ get_url(path='fonts/sourcesanspro/sourcesanspro-600-latin.woff2') }}">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ get_url(path='fonts/sourcesanspro/sourcesanspro-700-latin.woff2') }}">
-{# 语法高亮配色由 Zola 生成到输出根（giallo-light.css / giallo-dark.css），
-   不是 static/ 资源，因此取不到 get_hash，也无法走 get_url。它们是产物的一部分，
-   audit --expect-integrity 对这两个文件名有白名单（见 tools/sepctl-core/src/audit.rs）。
-   必须排在 theme-init.js **之前**：初始化脚本要在首帧把不匹配的那张表的 media 关掉，
-   否则会出现"系统浅色 + 用户选深色"时浅色代码块贴在深色页面上。 #}
-{# config.base_url 是否带尾斜杠取决于调用方式：zola.toml 里写了斜杠，`zola build --base-url`
-   传进来的通常没有。直接拼接会得到 `.../zola-sepgiallo-light.css`（CI 首跑实测），
-   所以先 trim 再补一个斜杠。与 util.html / sidebar.html 的取法保持一致。 #}
-{%- set giallo_base = config.base_url | trim_end(pat="/") -%}
-<link rel="stylesheet" href="{{ giallo_base }}/giallo-light.css" media="(prefers-color-scheme: light)" data-sep-giallo="light">
-<link rel="stylesheet" href="{{ giallo_base }}/giallo-dark.css" media="(prefers-color-scheme: dark)" data-sep-giallo="dark">
+{# 语法高亮 CSS 由 Zola 生成到输出根：双 theme 生成 giallo-light.css / giallo-dark.css，
+   单 theme 生成 giallo.css，inline 或缺省 highlighting 不生成文件（不输出死链接）。
+   get_url(cachebust=true) 会按哈希找到 public/ 下刚生成的 CSS（文件名变量传入不影响体积表扫描）。
+   双 theme 保留 data-sep-giallo="light"/"dark" 与 media，供 theme-init.js 首帧同步；单 theme 不加
+   data-sep-giallo，避免 theme-init.js 把 "single" 判为不匹配而关掉样式表。 #}
+{%- set hl_cfg = config.markdown.highlighting | default(value=none) -%}
+{%- if hl_cfg is map and hl_cfg.style == "class" -%}
+  {%- if hl_cfg.light_theme and hl_cfg.dark_theme -%}
+    {%- set giallo_light_name = "giallo-light.css" -%}
+    {%- set giallo_dark_name = "giallo-dark.css" -%}
+    <link rel="stylesheet" href="{{ get_url(path=giallo_light_name, cachebust=true) }}" media="(prefers-color-scheme: light)" data-sep-giallo="light">
+    <link rel="stylesheet" href="{{ get_url(path=giallo_dark_name, cachebust=true) }}" media="(prefers-color-scheme: dark)" data-sep-giallo="dark">
+  {%- elif hl_cfg.theme -%}
+    {%- set giallo_single_name = "giallo.css" -%}
+    <link rel="stylesheet" href="{{ get_url(path=giallo_single_name, cachebust=true) }}">
+  {%- endif -%}
+{%- endif -%}
 <script src="{{ get_url(path='js/theme-init.js', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='js/theme-init.js', sha_type=384, base64=true) }}"{% endif %}></script>
 <link rel="stylesheet" href="{{ get_url(path='css/fonts.css', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='css/fonts.css', sha_type=384, base64=true) }}"{% endif %}>
 <link rel="stylesheet" href="{{ get_url(path='css/tokens.css', cachebust=true) }}"{% if integrity_attr_on %} integrity="sha384-{{ get_hash(path='css/tokens.css', sha_type=384, base64=true) }}"{% endif %}>

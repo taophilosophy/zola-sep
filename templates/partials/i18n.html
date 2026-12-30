@@ -1,0 +1,114 @@
+{# 统一词典合并 helper（base / base-bare / anchor-link / sep.not_found 共用）。
+   调用方式（先给 i18n_lang 赋值）：
+       {%- set i18n_lang = html_lang -%}
+       {%- set i18n_raw %}{% include "partials/i18n.html" %}{% endset -%}
+       {%- set i18n = load_data(literal=i18n_raw, format="json") -%}
+   本片段输出紧凑 JSON；调用方用 load_data(literal=..., format="json") 解析回 map，
+   从而绕开 Tera 2 include 单向作用域与 map 字面量不支持动态键的限制。
+   合并顺序（低→高）：
+     语言链 en → config.default_language → lang 主标签 → 完整 lang（unique 去重保序）；
+     每种语言内：L0 默认词典 → 预设默认词典 → L1 站点旧 sep-i18n/ 文件 →
+     L2 站点根 i18n/ 文件 → L3 [extra.sep.i18n.<lang>]。
+   无 config 的 anchor-link 从站点根 zola.toml 读站点配置与 L3；词典默认值最终回退到
+   partials/i18n-defaults.html（模板内 TOML，不发布）。 #}
+{%- set i18n_lang_eff = i18n_lang | default(value=lang | default(value="en")) -%}
+{%- if not i18n_lang_eff -%}{%- set i18n_lang_eff = "en" -%}{%- endif -%}
+{%- set zola_data = load_data(path="zola.toml", required=false) -%}
+{%- if not (zola_data is map) -%}{%- set zola_data = {} -%}{%- endif -%}
+{%- set z_extra = zola_data.extra | default(value={}) -%}
+{%- if not (z_extra is map) -%}{%- set z_extra = {} -%}{%- endif -%}
+{%- set z_sep = z_extra.sep | default(value={}) -%}
+{%- if not (z_sep is map) -%}{%- set z_sep = {} -%}{%- endif -%}
+{%- set cfg_all = config | default(value={}) -%}
+{%- if not (cfg_all is map) -%}{%- set cfg_all = {} -%}{%- endif -%}
+{%- set default_lang = cfg_all.default_language | default(value=zola_data.default_language | default(value="en")) -%}
+{%- set defaults_all = {} -%}
+{%- set preset_defaults_all = {} -%}
+{%- set cfg_i18n = {} -%}
+{%- set preset = "" -%}
+{%- if config is defined -%}
+  {%- set sep_cfg_eff = config.extra.sep | default(value={}) -%}
+  {%- if not (sep_cfg_eff is map) -%}{%- set sep_cfg_eff = {} -%}{%- endif -%}
+  {%- set defaults_all = config.extra.sep.i18n_defaults | default(value={}) -%}
+  {%- set preset_defaults_all = config.extra.sep.preset_i18n_defaults | default(value={}) -%}
+  {%- set cfg_i18n = sep_cfg_eff.i18n | default(value={}) -%}
+  {%- set preset = sep_cfg_eff.preset | default(value=z_sep.preset | default(value="")) -%}
+{%- else -%}
+  {%- set defaults_all = z_sep.i18n_defaults | default(value={}) -%}
+  {%- set preset_defaults_all = z_sep.preset_i18n_defaults | default(value={}) -%}
+  {%- set cfg_i18n = z_sep.i18n | default(value={}) -%}
+  {%- set preset = z_sep.preset | default(value="") -%}
+{%- endif -%}
+{%- if not (defaults_all is map) -%}{%- set defaults_all = {} -%}{%- endif -%}
+{%- if not (preset_defaults_all is map) -%}{%- set preset_defaults_all = {} -%}{%- endif -%}
+{%- if not (cfg_i18n is map) -%}{%- set cfg_i18n = {} -%}{%- endif -%}
+{%- if defaults_all | length == 0 or preset_defaults_all | length == 0 -%}
+  {%- set fb_raw %}{% include "partials/i18n-defaults.html" %}{% endset -%}
+  {%- set fb = load_data(literal=fb_raw, format="toml") -%}
+  {%- if fb is map -%}
+    {%- if defaults_all | length == 0 -%}{%- set defaults_all = fb.langs | default(value={}) -%}{%- endif -%}
+    {%- if preset_defaults_all | length == 0 -%}{%- set preset_defaults_all = fb.presets | default(value={}) -%}{%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{%- set i18n_primary = i18n_lang_eff | split(pat="-") | first -%}
+{# 不去重：当前语言必须最后合并（即使它与 default_language 或 en 相同），否则 en 页面会被默认语言层盖过。 #}
+{%- set i18n_langs = ["en", default_lang, i18n_primary, i18n_lang_eff] -%}
+{%- set i18n = {} -%}
+{%- set og_locale_own = "" -%}
+{%- for l in i18n_langs -%}
+  {%- set cand = {} -%}
+  {%- set layer = defaults_all | get(key=l, default={}) -%}
+  {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {%- if preset != "" -%}
+    {%- set pl = preset_defaults_all | get(key=preset, default={}) -%}
+    {%- if pl is map -%}
+      {%- set layer = pl | get(key=l, default={}) -%}
+      {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+    {%- endif -%}
+  {%- endif -%}
+  {%- set layer = load_data(path="sep-i18n/" ~ l ~ ".toml", required=false) -%}
+  {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {%- if preset != "" -%}
+    {%- set layer = load_data(path="sep-i18n/presets/" ~ preset ~ "/" ~ l ~ ".toml", required=false) -%}
+    {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {%- endif -%}
+  {%- set layer = load_data(path="i18n/" ~ l ~ ".toml", required=false) -%}
+  {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {%- if preset != "" -%}
+    {%- set layer = load_data(path="i18n/presets/" ~ preset ~ "/" ~ l ~ ".toml", required=false) -%}
+    {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {%- endif -%}
+  {%- set layer = cfg_i18n | get(key=l, default={}) -%}
+  {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {%- if cand.og_locale is defined and (l == i18n_lang_eff or l == i18n_primary) -%}
+    {%- set_global og_locale_own = cand.og_locale -%}
+  {%- endif -%}
+  {%- set_global i18n = {...i18n, ...cand} -%}
+{%- endfor -%}
+{%- set og_locale_final = og_locale_own -%}
+{%- if og_locale_final == "" -%}
+  {%- set lp = i18n_lang_eff | split(pat="-") -%}
+  {%- set base = (lp | first) | lower -%}
+  {%- if lp | length > 1 -%}
+    {%- set sub = lp | last -%}
+    {%- set sub_l = sub | lower -%}
+    {%- if base == "zh" and sub_l == "hans" -%}{%- set og_locale_final = "zh_CN" -%}
+    {%- elif base == "zh" and sub_l == "hant" -%}{%- set og_locale_final = "zh_TW" -%}
+    {%- elif sub_l | length == 2 -%}{%- set og_locale_final = base ~ "_" ~ (sub | upper) -%}
+    {%- else -%}{%- set og_locale_final = base ~ "_" ~ sub -%}{%- endif -%}
+  {%- else -%}
+    {%- if base == "zh" -%}{%- set og_locale_final = "zh_CN" -%}
+    {%- elif base == "en" -%}{%- set og_locale_final = "en_US" -%}
+    {%- elif base == "fr" -%}{%- set og_locale_final = "fr_FR" -%}
+    {%- elif base == "de" -%}{%- set og_locale_final = "de_DE" -%}
+    {%- elif base == "es" -%}{%- set og_locale_final = "es_ES" -%}
+    {%- elif base == "ja" -%}{%- set og_locale_final = "ja_JP" -%}
+    {%- elif base == "ko" -%}{%- set og_locale_final = "ko_KR" -%}
+    {%- elif base == "pt" -%}{%- set og_locale_final = "pt_BR" -%}
+    {%- elif base == "ru" -%}{%- set og_locale_final = "ru_RU" -%}
+    {%- elif base == "it" -%}{%- set og_locale_final = "it_IT" -%}
+    {%- else -%}{%- set og_locale_final = base -%}{%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{%- set i18n = {...i18n, "og_locale": og_locale_final} -%}
+{{ i18n | json_encode | safe }}
