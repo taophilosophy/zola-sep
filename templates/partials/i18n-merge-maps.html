@@ -1,0 +1,26 @@
+{# 递归深合并两张 map，输出紧凑 JSON；调用方用 {% set s %}{{<sep.merge_maps .../>}}{% endset %}
+   捕获后 load_data(literal=s, format="json") 解析回 map（规避 Tera 2 map 字面量不支持变量键
+   以及 include 变量作用域单向的限制）。
+   规则：两边同键且均为 map 时逐字段递归合并；其余情况 b 中显式定义的键覆盖 a（数组显式给出即整体替换）。 #}
+{% component sep.merge_maps(a: map = {}, b: map = {}) -%}
+  {%- set keys_buf = "" -%}
+  {%- for k in a | keys -%}{%- set_global keys_buf = keys_buf ~ "," ~ k -%}{%- endfor -%}
+  {%- for k in b | keys -%}{%- set_global keys_buf = keys_buf ~ "," ~ k -%}{%- endfor -%}
+  {%- set key_list = [] -%}
+  {%- if keys_buf != "" -%}{%- set key_list = keys_buf | trim_start(pat=",") | split(pat=",") | unique -%}{%- endif -%}
+  {{- "{" -}}
+  {%- for k in key_list -%}
+    {%- if not loop.first -%}{{- "," -}}{%- endif -%}
+    {{- k | json_encode | safe -}}{{- ":" -}}
+    {%- set av = a | get(key=k, default=none) -%}
+    {%- set bv = b | get(key=k, default=none) -%}
+    {%- if av is map and bv is map -%}
+      {{<sep.merge_maps a={av} b={bv} />}}
+    {%- elif b[k] is defined -%}
+      {{- bv | json_encode | safe -}}
+    {%- else -%}
+      {{- av | json_encode | safe -}}
+    {%- endif -%}
+  {%- endfor -%}
+  {{- "}" -}}
+{%- endcomponent sep.merge_maps %}

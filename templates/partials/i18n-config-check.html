@@ -1,0 +1,33 @@
+{# 共享 fail-fast 配置校验（base.html 与 base-bare.html 均 include；只抛错、无输出）。
+   校验站点 [extra.sep]、父分区 [extra] 与页面 [extra] 三级的 outline 与 backlinks_limit：
+   - outline：false、整数 2..6、[min] 或 [min,max]（元素为 2..6 的整数且 min<=max）、"deep"；
+     拒绝 [0,99]、99、[]、-3、min>max、非整数等。
+   - backlinks_limit：非负整数（拒绝负数与小数）。 #}
+{%- for vc_scope in [config.extra.sep | default(value={}), fm_parent | default(value={}), fm | default(value={})] -%}
+  {%- if vc_scope is map -%}
+    {%- if vc_scope.backlinks_limit is defined -%}
+      {%- set vc_bl = vc_scope.backlinks_limit -%}
+      {%- if not (vc_bl is integer) or vc_bl < 0 -%}
+        {{ throw(message="[extra.sep] invalid backlinks_limit (expect integer >= 0)") }}
+      {%- endif -%}
+    {%- endif -%}
+    {%- if vc_scope.outline is defined -%}
+      {%- set vc_o = vc_scope.outline -%}
+      {%- set vc_ok = false -%}
+      {%- if vc_o == false or vc_o == "deep" -%}
+        {%- set vc_ok = true -%}
+      {%- elif vc_o is integer and vc_o >= 2 and vc_o <= 6 -%}
+        {%- set vc_ok = true -%}
+      {%- elif vc_o is array and vc_o | length >= 1 and vc_o | length <= 2 -%}
+        {%- set vc_ok = true -%}
+        {%- for vc_v in vc_o -%}
+          {%- if not (vc_v is integer) or vc_v < 2 or vc_v > 6 -%}{%- set_global vc_ok = false -%}{%- endif -%}
+        {%- endfor -%}
+        {%- if vc_ok and vc_o | length == 2 and vc_o[0] > vc_o[1] -%}{%- set vc_ok = false -%}{%- endif -%}
+      {%- endif -%}
+      {%- if not vc_ok -%}
+        {{ throw(message="[extra.sep] invalid outline (expect false | 2..6 | [min,max] in 2..6 with min<=max | \"deep\")") }}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}

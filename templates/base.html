@@ -59,10 +59,7 @@
 {%- if csp_extra_val is string and (csp_extra_val is containing(pat='"') or csp_extra_val is containing(pat="\n") or csp_extra_val is containing(pat="\r")) -%}
   {{ throw(message="[extra.sep] csp_extra must not contain double quotes or line breaks") }}
 {%- endif -%}
-{#- 配置层 outline 在任何页面（含首页／无大纲页）都校验，避免写错值被静默跳过。 -#}
-{%- if sep_cfg.outline is defined and not (sep_cfg.outline is array or sep_cfg.outline == "deep" or sep_cfg.outline == false or sep_cfg.outline is number) -%}
-  {{ throw(message="[extra.sep] invalid outline (expect false | number | [min,max] | \"deep\")") }}
-{%- endif -%}
+{# 配置校验统一放到 fm_parent 计算之后（partials/i18n-config-check.html）。 -#}
 {#- Feed 自动发现（specs/086 T-13）：卷分区开了 generate_feeds → 指向该分区 feed（卷内页继承）；
     否则站点当前语言开了 config.generate_feeds → 指向站点 feed。文件名取 config.feed_filenames[0]。 -#}
 {%- set feed_name = "atom.xml" -%}
@@ -90,11 +87,13 @@
 {%- if page is defined and page.ancestors is defined and page.ancestors | length > 0 -%}
   {%- set ancestor_path = page.ancestors | last -%}
   {%- set ancestor_path = ancestor_path | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
-  {%- set parent_section = get_section(path=ancestor_path, metadata_only=true, lang=html_lang, allow_missing=true) -%}
+  {%- set parent_section = get_section(path=ancestor_path, lang=html_lang, allow_missing=true) -%}
   {%- if parent_section is map and parent_section.extra is defined -%}
     {%- set fm_parent = parent_section.extra -%}
   {%- endif -%}
 {%- endif -%}
+{# 共享 fail-fast 校验：outline 与 backlinks_limit 在配置、父分区、页面三级都检查（base-bare 也做）。 -#}
+{%- include "partials/i18n-config-check.html" -%}
 {%- set layout = fm.layout | default(value="doc") -%}
 {%- set has_navbar = fm.navbar | default(value=true) -%}
 {%- set toc_source = [] -%}
@@ -107,14 +106,19 @@
 {# 侧栏：layout = "page" / "wide"、sidebar = false 与首页关闭（首页只做入口，不显示目录）。
    非首页的正文页默认显示目录，由 partials/sidebar.html 选择数据源。 #}
 {%- set has_sidebar = false -%}
-{%- if (sep_cfg.sidebar | default(value=(sidebar_default | trim == "true"))) and layout != "page" and layout != "wide" and not is_home -%}
-  {%- if fm.sidebar | default(value=true) %}{% set has_sidebar = true %}{% endif -%}
+{%- set want_sidebar = sep_cfg.sidebar | default(value=(sidebar_default | trim == "true")) -%}
+{%- if fm_parent.sidebar is defined %}{% set want_sidebar = fm_parent.sidebar %}{% endif -%}
+{%- if fm.sidebar is defined %}{% set want_sidebar = fm.sidebar %}{% endif -%}
+{%- if want_sidebar and layout != "page" and layout != "wide" and not is_home -%}
+  {%- set has_sidebar = true -%}
 {%- endif -%}
 {# 右栏：首页与 layout = "page" / "wide" 没有；aside 可为 true / false / "left"。 #}
 {%- set has_aside = false -%}
 {%- set aside_left = false -%}
 {%- if not is_home and layout != "page" and layout != "wide" -%}
-  {%- set want_aside = fm.aside | default(value=sep_cfg.aside | default(value=(aside_default | trim == "true"))) -%}
+  {%- set want_aside = sep_cfg.aside | default(value=(aside_default | trim == "true")) -%}
+  {%- if fm_parent.aside is defined %}{% set want_aside = fm_parent.aside %}{% endif -%}
+  {%- if fm.aside is defined %}{% set want_aside = fm.aside %}{% endif -%}
   {%- if want_aside != false -%}
     {%- set has_aside = true -%}
     {%- if want_aside == "left" %}{% set aside_left = true %}{% endif -%}
@@ -132,8 +136,8 @@
   {%- if sep_cfg.outline is defined %}{% set outline = sep_cfg.outline %}{% endif -%}
   {%- if fm_parent.outline is defined %}{% set outline = fm_parent.outline %}{% endif -%}
   {%- if fm.outline is defined %}{% set outline = fm.outline %}{% endif -%}
-  {%- if not (outline is array or outline == "deep" or outline == false or outline is number) -%}
-    {{ throw(message="[extra.sep] invalid outline (expect false | number | [min,max] | \"deep\")") }}
+  {%- if not (outline is array or outline == "deep" or outline == false or (outline is integer and outline >= 2 and outline <= 6)) -%}
+    {{ throw(message="[extra.sep] invalid outline (expect false | integer 2..6 | [min,max] | \"deep\")") }}
   {%- endif -%}
   {%- if outline is array and outline | length > 0 -%}
     {%- set outline_min = outline[0] -%}
@@ -150,8 +154,12 @@
 {%- endif -%}
 {%- set has_outline = outline_max >= outline_min -%}
 {# 文末：编辑链接与更新时间可逐页或全站关闭。 #}
-{%- set show_edit = fm.edit_link | default(value=sep_cfg.edit_link | default(value=(edit_link_default | trim == "true"))) -%}
-{%- set show_updated = fm.last_updated | default(value=sep_cfg.last_updated | default(value=(last_updated_default | trim == "true"))) -%}
+{%- set show_edit = sep_cfg.edit_link | default(value=(edit_link_default | trim == "true")) -%}
+{%- if fm_parent.edit_link is defined %}{% set show_edit = fm_parent.edit_link %}{% endif -%}
+{%- if fm.edit_link is defined %}{% set show_edit = fm.edit_link %}{% endif -%}
+{%- set show_updated = sep_cfg.last_updated | default(value=(last_updated_default | trim == "true")) -%}
+{%- if fm_parent.last_updated is defined %}{% set show_updated = fm_parent.last_updated %}{% endif -%}
+{%- if fm.last_updated is defined %}{% set show_updated = fm.last_updated %}{% endif -%}
 {# 页脚附加信息（GitHub／问题反馈／许可）：站点可一键关闭，只留一句话。 #}
 {%- set footer_meta = sep_cfg.footer_meta | default(value=(footer_meta_default | trim == "true")) -%}
 {# 功能开关：math / lightbox / copy_code / breadcrumbs 走 setting 组件三级覆盖（页面 → 父分区 →
@@ -179,32 +187,54 @@
 {# 站点身份（品牌、导航、仓库与编辑入口）优先取 `zola.toml` 的 `[extra.sep.site]`
    （2.2 起统一配置）；仍自动兼容站点根的 site.toml（2.x）与 sep-site.toml（1.x）。
    三者都没有时品牌取 config.title、页脚取 config.description，主题可零配置使用。 #}
-{%- set site = sep_cfg.site | default(value={}) -%}
-{%- if not (site is map) -%}{%- set site = {} -%}{%- endif -%}
-{%- if not site or site | length == 0 -%}
-  {%- set legacy_site = load_data(path="site.toml", required=false) -%}
-  {%- if not (legacy_site is map) -%}{%- set legacy_site = load_data(path="sep-site.toml", required=false) -%}{%- endif -%}
-  {%- if legacy_site is map -%}{%- set site = legacy_site -%}{%- endif -%}
-{%- endif -%}
+{%- set legacy_site = load_data(path="site.toml", required=false) -%}
+{%- if not (legacy_site is map) -%}{%- set legacy_site = {} -%}{%- endif -%}
+{%- set legacy_sep_site = load_data(path="sep-site.toml", required=false) -%}
+{%- if not (legacy_sep_site is map) -%}{%- set legacy_sep_site = {} -%}{%- endif -%}
+{%- set extra_site = sep_cfg.site | default(value={}) -%}
+{%- if not (extra_site is map) -%}{%- set extra_site = {} -%}{%- endif -%}
+{%- set site = {} -%}
+{%- for layer in [legacy_sep_site, legacy_site, extra_site] -%}
+  {%- if layer is map and layer | length > 0 -%}
+    {%- set site_merged_raw %}{{<sep.merge_maps a={site} b={layer} />}}{%- endset -%}
+    {%- set_global site = load_data(literal=site_merged_raw, format="json") -%}
+  {%- endif -%}
+{%- endfor -%}
 {%- if not (site is map) -%}{%- set site = {} -%}{%- endif -%}
 {%- set site_lang_labels = site.language_labels | default(value={}) -%}
 {%- if not (site_lang_labels is map) -%}{%- set site_lang_labels = {} -%}{%- endif -%}
+{%- set site_lang_primary = html_lang | split(pat="-") | first -%}
 {%- set site_brand = "" -%}
 {%- if site.brand is defined -%}
-  {%- set site_brand = site.brand | get(key=html_lang, default="") -%}
-  {%- if site_brand == "" -%}{%- set site_brand = site.brand | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- if site.brand is string -%}
+    {%- set site_brand = site.brand -%}
+  {%- elif site.brand is map -%}
+    {%- set site_brand = site.brand | get(key=html_lang, default="") -%}
+    {%- if site_brand == "" -%}{%- set site_brand = site.brand | get(key=site_lang_primary, default="") -%}{%- endif -%}
+    {%- if site_brand == "" -%}{%- set site_brand = site.brand | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- endif -%}
 {%- endif -%}
-{%- if site_brand == "" -%}{%- set site_brand = config.title -%}{%- endif -%}
+{%- if site_brand == "" -%}{%- set site_brand = config.title | default(value="") -%}{%- endif -%}
 {%- set site_tagline = "" -%}
 {%- if site.tagline is defined -%}
-  {%- set site_tagline = site.tagline | get(key=html_lang, default="") -%}
-  {%- if site_tagline == "" -%}{%- set site_tagline = site.tagline | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- if site.tagline is string -%}
+    {%- set site_tagline = site.tagline -%}
+  {%- elif site.tagline is map -%}
+    {%- set site_tagline = site.tagline | get(key=html_lang, default="") -%}
+    {%- if site_tagline == "" -%}{%- set site_tagline = site.tagline | get(key=site_lang_primary, default="") -%}{%- endif -%}
+    {%- if site_tagline == "" -%}{%- set site_tagline = site.tagline | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- endif -%}
 {%- endif -%}
-{%- if site_tagline == "" -%}{%- set site_tagline = config.description -%}{%- endif -%}
+{%- if site_tagline == "" -%}{%- set site_tagline = config.description | default(value="") -%}{%- endif -%}
 {%- set site_description = "" -%}
 {%- if site.description is defined -%}
-  {%- set site_description = site.description | get(key=html_lang, default="") -%}
-  {%- if site_description == "" -%}{%- set site_description = site.description | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- if site.description is string -%}
+    {%- set site_description = site.description -%}
+  {%- elif site.description is map -%}
+    {%- set site_description = site.description | get(key=html_lang, default="") -%}
+    {%- if site_description == "" -%}{%- set site_description = site.description | get(key=site_lang_primary, default="") -%}{%- endif -%}
+    {%- if site_description == "" -%}{%- set site_description = site.description | get(key=config.default_language, default="") -%}{%- endif -%}
+  {%- endif -%}
 {%- endif -%}
 {%- if doc_description == "" and site_description != "" %}{% set doc_description = site_description %}{% endif -%}
 {%- set site_logo = site.logo | default(value="") -%}
@@ -230,9 +260,11 @@
   {%- if html_lang != config.default_language and key_for_switch is starting_with(pat=html_lang ~ "/") -%}
     {%- set key_for_switch = key_for_switch | trim_start(pat=html_lang ~ "/") -%}
   {%- endif -%}
+  {%- set doc_key_pattern_default %}{{<sep.default key="doc_key_pattern" />}}{% endset -%}
+  {%- set doc_key_pattern = sep_cfg.doc_key_pattern | default(value=doc_key_pattern_default | trim) -%}
   {%- if key_for_switch != "" and key_for_switch != "_index" -%}
     {%- set first_for_switch = key_for_switch | split(pat="/") | first -%}
-    {%- if first_for_switch is matching(pat="^[A-Za-z0-9][A-Za-z0-9_-]*$") -%}{%- set doc_key_for_switch = first_for_switch -%}{%- endif -%}
+    {%- if first_for_switch is matching(pat=doc_key_pattern) -%}{%- set doc_key_for_switch = first_for_switch -%}{%- endif -%}
   {%- endif -%}
   {%- if doc_key_for_switch -%}
     {%- set probe_catalog = load_data(path="toc.catalog." ~ doc_key_for_switch ~ "." ~ html_lang ~ ".json", required=false) -%}
@@ -245,6 +277,7 @@
 <!DOCTYPE html>
 <html lang="{{ html_lang }}" dir="{{ text_direction() }}" data-theme="light" data-copy-code="{{ copy_code_on }}" data-copy-code-label="{{ i18n.copy_code_label | default(value='') }}" data-copied-label="{{ i18n.copied_label | default(value='') }}"{% if has_navbar %} class="has-local-nav"{% endif %}>
 <head>
+  <meta charset="utf-8">
   {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
   {# 标题与 head-assets 直接在 base 内展开（head.html 只含其余 head 标签）：
@@ -260,7 +293,10 @@
   {% if config.title and doc_title != config.title %}
     {% set doc_head = doc_title | split(pat=" — ") | first %}
     {% set cfg_head = config.title | split(pat=" — ") | first %}
-    {% if not (doc_head is containing(pat=cfg_head)) and not (cfg_head is containing(pat=doc_head)) %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
+    {% set doc_norm = doc_head | lower | trim %}
+    {% set cfg_norm = cfg_head | lower | trim %}
+    {% set full_norm = doc_title | lower | trim %}
+    {% if doc_norm != cfg_norm and not (full_norm is starting_with(pat=cfg_norm ~ " — ")) and not (full_norm is ending_with(pat=" — " ~ cfg_norm)) and not (full_norm is containing(pat=" — " ~ cfg_norm ~ " — ")) %}{% set page_title = doc_title ~ " — " ~ config.title %}{% endif %}
   {% endif %}
   {% include "partials/head-assets.html" %}
   <title>{{ page_title }}</title>

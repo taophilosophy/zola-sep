@@ -10,15 +10,30 @@
    把它转成真布尔，避免再写一份字面量 true 变成第二真源。 #}
 {%- set integrity_default %}{{<sep.default key="integrity" />}}{% endset -%}
 {%- set integrity_attr_on = sep_cfg.integrity | default(value=(integrity_default | trim == "true")) -%}
+{%- include "partials/i18n-config-check.html" -%}
 {%- set pagefind_default %}{{<sep.default key="pagefind" />}}{% endset -%}
 {%- set pagefind_on = sep_cfg.pagefind | default(value=(pagefind_default | trim == "true")) -%}
 {# 界面文案：与 base.html 同一合并 helper（搜索弹窗、404 按钮等全部读取站点覆盖层）。 #}
 {%- set i18n_lang = config.default_language -%}
 {%- set i18n_raw %}{% include "partials/i18n.html" %}{% endset -%}
 {%- set i18n = load_data(literal=i18n_raw, format="json") -%}
+{%- set site = {} -%}
+{%- set legacy_site_b = load_data(path="site.toml", required=false) -%}
+{%- if not (legacy_site_b is map) -%}{%- set legacy_site_b = {} -%}{%- endif -%}
+{%- set legacy_sep_site_b = load_data(path="sep-site.toml", required=false) -%}
+{%- if not (legacy_sep_site_b is map) -%}{%- set legacy_sep_site_b = {} -%}{%- endif -%}
+{%- set extra_site_b = sep_cfg.site | default(value={}) -%}
+{%- if not (extra_site_b is map) -%}{%- set extra_site_b = {} -%}{%- endif -%}
+{%- for layer in [legacy_sep_site_b, legacy_site_b, extra_site_b] -%}
+  {%- if layer is map and layer | length > 0 -%}
+    {%- set site_merged_raw_b %}{{<sep.merge_maps a={site} b={layer} />}}{%- endset -%}
+    {%- set_global site = load_data(literal=site_merged_raw_b, format="json") -%}
+  {%- endif -%}
+{%- endfor -%}
 <!DOCTYPE html>
 <html lang="{{ config.default_language }}" dir="{{ text_direction() }}" data-theme="light">
 <head>
+  <meta charset="utf-8">
   {% include "partials/csp.html" %}
   {% block head_start %}{% endblock head_start %}
   {% include "partials/head-assets.html" %}
