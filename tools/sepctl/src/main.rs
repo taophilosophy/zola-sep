@@ -501,6 +501,12 @@ enum Command {
         citation: Option<std::path::PathBuf>,
     },
 
+    /// 构建缓存预算检查与安全清理（tools/target；clean 默认 dry-run，--apply 才删除）
+    Cache {
+        #[command(subcommand)]
+        action: cmd::cache::CacheAction,
+    },
+
     /// 站点一站式命令（init / build；GitBook、SEP-CN 或普通 Zola 站点）。
     Site {
         #[command(subcommand)]
@@ -541,6 +547,7 @@ fn run_cli() -> u8 {
 /// 子命令分发。
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
+        Command::Cache { action } => cmd::cache::run(action, format),
         Command::Site { command } => cmd::sitecmd::run(command, format),
         Command::AssetsSync { root } => cmd::assets_sync::run(root.as_deref(), format),
         Command::GalleryCheck { root } => cmd::gallery::run(root.as_deref(), format),

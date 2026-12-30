@@ -780,6 +780,18 @@ $S prune --target public --mathjax --yes    # 真删（目标必须是构建产�
 
 注意 `math = false` 只关掉脚本加载，Zola 仍会复制主题的 `static/`；要减体积必须跑 prune。
 
+构建缓存预算与清理（`tools/target`，预算表 `tools/cache-budget.toml`）：
+
+```sh
+$S cache check                         # 按预算检查 tools/target；超限退出 1
+$S cache clean                         # 默认 dry-run：列出将清理的 debug/覆盖率缓存
+$S cache clean --profile dev --apply   # 真删（release 仅在 --profile release|all 时纳入）
+```
+
+`cache check` 分别核对总占用、`debug`/`release`/`llvm-cov-target` 单目录与单个产物大小；
+`cache clean` 默认 dry-run，且拒绝删除包含当前运行中 `sepctl` 的目录（请改用 release 版或先
+`cargo clean`）。
+
 演示站内容覆盖了提示块、徽标、图片组件、逐页开关、整页布局与分组折叠，可作为写法参照。
 
 ## 信任边界（安全）

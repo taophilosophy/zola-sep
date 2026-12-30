@@ -7,6 +7,7 @@
 pub mod assets_sync;
 pub mod audit;
 pub mod browser;
+pub mod cache;
 pub mod docs;
 pub mod fixtures;
 pub mod gallery;

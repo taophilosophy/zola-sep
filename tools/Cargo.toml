@@ -31,5 +31,11 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 
+[profile.dev]
+# 只保留行号表并关闭 incremental：避免 tools/target/debug 膨胀到数 GB；
+# 预算与清理由 `sepctl cache check|clean` 验收（tools/cache-budget.toml）。
+debug = "line-tables-only"
+incremental = false
+
 [profile.release]
 strip = "symbols"

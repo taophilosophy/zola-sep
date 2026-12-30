@@ -48,6 +48,14 @@ jobs:
         with:
           toolchain: stable
 
+      # 画廊检查要编译 tools workspace（release 只跑一次，命中缓存时可省去冷编译）。
+      # 与 gates.yml / visual.yml 同一钉版 SHA 与缓存键规范（cache-budget 见 tools/cache-budget.toml）。
+      - name: 缓存 Rust 产物
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "tools -> target"
+          shared-key: release
+
       - name: 校验 tag、main 祖先、版本一致与远端 tag 状态（不写远端）
         id: meta
         shell: bash

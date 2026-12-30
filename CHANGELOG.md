@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### 工具链
+
+- **构建缓存预算与清理**：`tools/Cargo.toml` 新增 slim `[profile.dev]`
+  （`debug = "line-tables-only"`、关闭 incremental，避免 `tools/target/debug` 膨胀）；
+  新增 `tools/cache-budget.toml`（总 2048 MiB、debug/release 各 1024 MiB、覆盖率 512 MiB、
+  单产物 64 MiB）与 `sepctl cache check`（超限退出 1）/`sepctl cache clean`
+  （默认 dry-run，`--apply` 才删除；默认只清 debug 与覆盖率缓存，`release` 需显式
+  `--profile release|all`；拒绝删除包含当前运行中 `sepctl` 的目录）。用法见
+  `content/docs/reference.md`。
+- **发布工作流缓存**：`release.yml` 的画廊检查前接入 `Swatinem/rust-cache@v2.9.3`
+  （与 `gates.yml`/`visual.yml` 同一钉版 SHA，`workspaces: "tools -> target"`、
+  `shared-key: release`）；逐工作流核对全部 `cargo` 调用均已带 `--locked`。
+  `pages.yml` 与 `deploy-pages.yml` 仍按信任边界显式关闭共享缓存
+  （`cache-enabled: "false"`）。
+
 ### 测试
 
 - **浏览器回归断言：顶栏语言按钮悬停态对比度**（`tools/sepctl-browser/src/contrast.rs`）：
