@@ -23,9 +23,9 @@ inputs:
     required: false
     default: "1.6.0"
   cache-enabled:
-    description: 是否启用 Rust 产物缓存（"false" 时整步跳过；调用方按“仅受信 main push 才缓存”控制）
+    description: 是否请求启用 Rust 产物缓存（默认关闭；仅当本 action 内条件 github.event_name == 'push' 且 github.ref == 'refs/heads/main' 且该输入为 'true' 时才读写缓存）
     required: false
-    default: "true"
+    default: "false"
   pagefind-sha256:
     description: pagefind_extended 资产 SHA-256（与版本同步升级）
     required: false
@@ -34,8 +34,10 @@ inputs:
 runs:
   using: composite
   steps:
+    # zola 经钉版 taiki-e/install-action 安装：install-action 内置各工具发布包的 SHA-256 校验清单，
+    # 版本由 inputs.zola-version 固定（默认 0.23.6，与 theme.toml min_version 对齐）。
     - name: 安装 Zola
-      uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
       with:
         tool: zola@${{ inputs.zola-version }}
 
@@ -44,12 +46,13 @@ runs:
       with:
         toolchain: stable
 
-    # 2026-12-30 审计 S-07／CodeQL #268/#271/#272：缓存步骤可被调用方关闭。
-    # 本 action 被带 `inputs.ref` 的可复用工作流调用时，检出对象可能来自任意 SHA；
-    # 共享缓存条目一旦被此类运行写入，后续 main 运行会读到被污染的 target/。
-    # 因此约定：只有受信的 main push 才允许写缓存，其余路径整步跳过（连恢复也不做）。
+    # 缓存安全边界（CodeQL actions/cache-poisoning）：
+    # 缓存读写的唯一生效条件直接写在缓存步骤自身的 `if:` 上——事件必须是 push、
+    # 分支必须是 refs/heads/main、且调用方显式传 cache-enabled: "true"（默认 "false"）。
+    # 因此 pull_request / workflow_dispatch / workflow_run 等上下文即使误传 true，
+    # 也会因前两个条件不成立而整步跳过（既不恢复缓存也不写入缓存），静态分析可直接看到边界。
     - name: 缓存 Rust 产物
-      if: inputs.cache-enabled != 'false'
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.cache-enabled == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: ${{ inputs.theme-path }}/tools -> target

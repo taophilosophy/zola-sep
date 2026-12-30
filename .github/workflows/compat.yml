@@ -64,8 +64,19 @@ jobs:
           VERSION: ${{ needs.upstream.outputs.version }}
         shell: bash
         run: |
-          gh issue create \
-            --title "上游兼容警告：$VERSION 下构建或链接检查失败" \
+          set -euo pipefail
+          # 幂等确保标签存在（CI-05：标签不存在会让 gh issue create --label 直接失败）。
+          gh label create compatibility --repo "$GITHUB_REPOSITORY" \
+            --color "1d76db" --description "上游 Zola 兼容性巡检告警" --force
+          title="上游兼容警告：$VERSION 下构建或链接检查失败"
+          # 查重：同标题 open issue 已存在时不重复开单刷屏。
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --label compatibility \
+              --limit 100 --json title --jq '.[].title' | grep -Fxq "$title"; then
+            echo "已存在相同标题的 open issue，跳过创建：$title"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "$title" \
             --body "每周 compat 作业在 $VERSION 下失败。详见本次 workflow 日志。请先对比 COMPATIBILITY.md 的支持矩阵，再决定是否升级 min_version 或修模板。" \
             --label "compatibility"
 
@@ -104,7 +115,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh issue create \
-            --title "线上站点冒烟失败（每周巡检）" \
+          set -euo pipefail
+          gh label create live-site --repo "$GITHUB_REPOSITORY" \
+            --color "b60205" --description "线上站点存活巡检失败" --force
+          title="线上站点冒烟失败（每周巡检）"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --label live-site \
+              --limit 100 --json title --jq '.[].title' | grep -Fxq "$title"; then
+            echo "已存在相同标题的 open issue，跳过创建"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "$title" \
             --body "演示站或主阅读站的关键 URL 非 200。详见本次 workflow 日志。注意：本作业只做 HTTP 存活检查，控制台与 axe 的全量远程矩阵仍需 \`sepctl browser --target remote\` 落地后纳入。" \
             --label "live-site"
