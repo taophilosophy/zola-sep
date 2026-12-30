@@ -119,6 +119,8 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].site` | 表 | `{}` | 站点身份（brand/nav/github/build 等），新站点首选 |
 | `[extra.sep].nav_mode` | 字符串 | `"auto"` | `auto`/`data`（TOC 数据）/`section`（section 树） |
 | `[extra.sep].toc_per_doc` | 布尔 | `true` | 优先按卷读取 `toc.doc.<doc_key>.json` |
+| `[extra.sep].doc_key_pattern` | 字符串 | — | 顶层目录名推导 doc_key 的正则（默认 ASCII 兼容旧行为，可放宽为非 ASCII） |
+| `[extra.sep].toc_skip_key` | 字符串 | `"summary"` | 序言组在该 current_key 页面跳过（`""` 关闭） |
 | `[extra.sep].breadcrumbs` | 布尔 | `true` | 面包屑 |
 | `[extra.sep].catalog_switch` | 布尔 | `true` | 有第二套目录时显示原版/分类切换 |
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚 GitHub/反馈/许可信息 |
@@ -134,6 +136,7 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].og_image` | 字符串 | `""` | 页面分享图缺省值 |
 | `[extra.sep].sidebar_source` | 字符串 | `""` | 侧栏全树片段前缀（如 `nav`） |
 | `[extra.sep].csp` | 布尔 | `false` | 输出 meta CSP（GitHub Pages 无响应头） |
+| `[extra.sep].sitemap_stylesheet` | 布尔 | `true` | sitemap.xml 输出 `<?xml-stylesheet?>` 引用 sitemap.xsl |
 | `[extra.sep].allowed_schemes` | 字符串 | `"https?,mailto,tel"` | 链接 scheme 白名单 |
 | `[extra.sep].search_result_limit` | 整数 | `20` | 搜索结果上限 |
 | `[extra.sep].search_max_pages` | 整数 | `10` | 单次查询取页上限 |

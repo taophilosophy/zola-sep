@@ -74,6 +74,8 @@ preset = "sep-cn"
 # 导航
 nav_mode = "auto"
 toc_per_doc = true
+doc_key_pattern = "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+toc_skip_key = "summary"
 
 # 文档页脚
 edit_link = true
@@ -98,6 +100,7 @@ reading_time = "auto"
 
 # 安全：演示站启用 CSP，CI 的浏览器测试会据此检查脚本/样式/字体/搜索是否被误拦。
 csp = true
+sitemap_stylesheet = true
 # 链接 scheme 白名单、搜索参数与 CSP 追加指令（演示站取默认值）。
 allowed_schemes = "https?,mailto,tel"
 search_result_limit = 20

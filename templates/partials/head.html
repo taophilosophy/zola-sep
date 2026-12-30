@@ -4,8 +4,9 @@
 {% set page_author = site_author | default(value="") %}{% if not page_author %}{% set page_author = config.author | default(value="") %}{% endif %}
 {% if page_author %}<meta name="author" content="{{ page_author }}">
 {% endif %}
-{% if site_license_url %}<link rel="license" href="{{ site_license_url }}">
-<link rel="icon" href="{{ get_url(path='logo.svg') }}" type="image/svg+xml">
+{# 许可链接与 favicon 解绑：无站点图标时不强塞主题 logo.svg（图标统一由 head-assets.html 输出，
+   仅一个 rel=icon）。license_url 拒绝控制字符与非 http(s)/mailto/tel 的其它 scheme。 #}
+{% if site_license_url and not (site_license_url is matching(pat="[[:cntrl:]]")) and ((site_license_url is matching(pat="(?i)^https?://")) or (site_license_url is matching(pat="(?i)^(mailto|tel):")) or not (site_license_url is matching(pat="^[a-z][a-z0-9+.-]*:"))) %}<link rel="license" href="{{ site_license_url }}">
 {% endif %}
 {# 抓取策略：`[extra].noindex`、构建器写入的 `[extra].stub`（仅标题、尚无正文的占位词条）
    与 hidden（原生 `hidden = true` 或旧写法 `[extra].hidden`，见 base.html 的 is_hidden）
@@ -30,23 +31,34 @@
 {# Open Graph 与 Twitter 卡片。说明：分享预览标签由本站自身实现。
    og:type 首页为 website，其余为 article；图片取本页 [extra].image，其次 site.toml 的 og_image，
    最后主题配置 [extra.sep].og_image。 #}
-{% set og_image = fm.image | default(value="") %}
-{% if not og_image %}{% set og_image = site_og_image %}{% endif %}
-{% if not og_image %}{% set og_image_default %}{{<sep.default key="og_image" />}}{% endset %}{% set og_image = sep_cfg.og_image | default(value=og_image_default) %}{% endif %}
-{% if og_image and not (og_image is starting_with(pat="http")) and not (og_image is starting_with(pat="//")) %}{% set og_image = get_url(path=og_image) %}{% endif %}
+{% set og_image_raw = fm.image | default(value="") %}
+{% if not og_image_raw %}{% set og_image_raw = site_og_image %}{% endif %}
+{% if not og_image_raw %}{% set og_image_default %}{{<sep.default key="og_image" />}}{% endset %}{% set og_image_raw = sep_cfg.og_image | default(value=og_image_default) %}{% endif %}
+{% set og_image = og_image_raw %}
+{% set og_image_remote = false %}
+{% set og_image_meta = none %}
+{% if og_image_raw and (og_image_raw is matching(pat="(?i)^https?://") or og_image_raw is starting_with(pat="//")) %}{% set og_image_remote = true %}
+{% elif og_image_raw %}{% set og_image_meta = get_image_metadata(path=og_image_raw, allow_missing=true) %}{% set og_image = get_url(path=og_image_raw) %}{% endif %}
 {% set og_type = "website" %}
 {% if is_page %}{% set og_type = "article" %}{% endif %}
 <meta property="og:type" content="{{ og_type }}">
 <meta property="og:title" content="{{ doc_title }}">
+{% if is_page and page is defined and page.date %}<meta property="article:published_time" content="{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}">
+{% endif %}{% if is_page and page is defined and (page.updated or page.date) %}<meta property="article:modified_time" content="{% if page.updated %}{{ page.updated | date(format="%Y-%m-%dT%H:%M:%S%:z") }}{% else %}{{ page.date | date(format="%Y-%m-%dT%H:%M:%S%:z") }}{% endif %}">
+{% endif %}
 {% if doc_description %}<meta property="og:description" content="{{ doc_description }}">{% endif %}
 <meta property="og:url" content="{{ current_url | default(value=config.base_url) }}">
 <meta property="og:site_name" content="{{ site_brand }}">
 {% if og_image %}<meta property="og:image" content="{{ og_image }}">
-<meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
+{% set og_image_alt = fm.image_alt | default(value=doc_title) %}<meta property="og:image:alt" content="{{ og_image_alt }}">
+{% if og_image_meta is map and og_image_meta.width %}<meta property="og:image:width" content="{{ og_image_meta.width }}">
+<meta property="og:image:height" content="{{ og_image_meta.height }}">
+{% endif %}<meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
 {% if i18n.og_locale %}<meta property="og:locale" content="{{ i18n.og_locale }}">{% endif %}
 <meta name="twitter:title" content="{{ doc_title }}">
 {% if doc_description %}<meta name="twitter:description" content="{{ doc_description }}">{% endif %}
-{% if og_image %}<meta name="twitter:image" content="{{ og_image }}">{% endif %}
+{% if og_image %}<meta name="twitter:image" content="{{ og_image }}">
+<meta name="twitter:image:alt" content="{{ fm.image_alt | default(value=doc_title) }}">{% endif %}
 
 <meta name="sep-base" content="{{ config.base_url }}">
 <meta name="sep-mathjax" content="{{ get_url(path='mathjax/tex-svg.js', cachebust=true) }}">

@@ -45,6 +45,9 @@
 {%- elif key == "search_max_pages" -%}10
 {%- elif key == "csp_extra" -%}
 {%- elif key == "csp" -%}false
+{%- elif key == "sitemap_stylesheet" -%}true
+{%- elif key == "toc_skip_key" -%}summary
+{%- elif key == "doc_key_pattern" -%}^[A-Za-z0-9][A-Za-z0-9_-]*$
 {%- else -%}__UNKNOWN_KEY__
 {%- endif -%}
 {% endcomponent sep.default %}

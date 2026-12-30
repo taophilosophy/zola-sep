@@ -28,13 +28,18 @@
 {% if current_scope == current_key %}{% set current_scope = "" %}{% endif %}
 
 {% set doc_key = "" %}
+{% set doc_key_pattern_default %}{{<sep.default key="doc_key_pattern" />}}{% endset %}
+{% set doc_key_pattern = sep_cfg.doc_key_pattern | default(value=doc_key_pattern_default | trim) %}
 {% if current_key != "_index" %}
   {% set parts = current_key | split(pat="/") %}
   {% if parts | length > 0 %}
     {% set first = parts[0] %}
-    {% if first is matching(pat="^[A-Za-z0-9][A-Za-z0-9_-]*$") %}{% set doc_key = first %}{% endif %}
+    {% if first is matching(pat=doc_key_pattern) %}{% set doc_key = first %}{% endif %}
   {% endif %}
 {% endif %}
+{# 序言组跳过开关：默认 "summary"（旧行为），设为 "" 关闭跳过。 #}
+{% set toc_skip_key_default %}{{<sep.default key="toc_skip_key" />}}{% endset %}
+{% set toc_skip_key = sep_cfg.toc_skip_key | default(value=toc_skip_key_default | trim) %}
 
 {# 默认值单点：见 partials/sep-defaults.html。 #}
 {% set nav_mode_default %}{{<sep.default key="nav_mode" />}}{% endset %}
@@ -93,7 +98,7 @@
   <div class="sep-sidebar-panel" data-catalog-panel="summary">
     {# /summary/ 自己就是全站目录：序言组（分类目录／版权说明／术语表等）在这页
        正是「A 上方那堆标题」，整组跳过（2026-12-27 裁定 2.7）；其它页面保留，
-       否则术语表／人名表就失去侧栏入口。 #}{{<sep.sidebar_data groups={summary_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" skip_preamble={current_key == "summary"} />}}
+       否则术语表／人名表就失去侧栏入口。 #}{{<sep.sidebar_data groups={summary_data.groups} current={current_key} scope={current_scope} expand_all={false} label={i18n.catalog} book={summary_data.book | default(value="")} uid="summary" skip_preamble={toc_skip_key != "" and current_key == toc_skip_key} />}}
   </div>
   {% endif %}
   {% if catalog_data %}

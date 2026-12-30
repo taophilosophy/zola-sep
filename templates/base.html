@@ -60,26 +60,33 @@
   {{ throw(message="[extra.sep] csp_extra must not contain double quotes or line breaks") }}
 {%- endif -%}
 {# 配置校验统一放到 fm_parent 计算之后（partials/i18n-config-check.html）。 -#}
-{#- Feed 自动发现（specs/086 T-13）：卷分区开了 generate_feeds → 指向该分区 feed（卷内页继承）；
-    否则站点当前语言开了 config.generate_feeds → 指向站点 feed。文件名取 config.feed_filenames[0]。 -#}
+{#- Feed 自动发现（specs/086 T-13）：分区页自身或页面最近祖先分区开了 generate_feeds 且分区有
+    正文页（空分区 feed 不输出链接，避免指向空 feed）→ 指向该分区 feed；否则当前语言站点
+    开了 config.generate_feeds → 站点当前语言 feed（get_url 显式传 lang，非默认语言才是 /en/atom.xml）。
+    文件名取当前语言 options 的 config.feed_filenames[0]。 -#}
 {%- set feed_name = "atom.xml" -%}
 {%- if config.feed_filenames is defined and config.feed_filenames | length > 0 -%}{%- set feed_name = config.feed_filenames[0] -%}{%- endif -%}
 {%- set feed_url = "" -%}
 {%- set feed_title = config.title | default(value="") -%}
-{%- if section is defined and section.generate_feeds -%}
+{%- if section is defined and section.generate_feeds and section.pages is defined and section.pages | length > 0 -%}
   {%- set feed_url = section.permalink ~ feed_name -%}
   {%- if section.title %}{%- set feed_title = feed_title ~ " - " ~ section.title -%}{%- endif -%}
 {%- elif page is defined and page.ancestors is defined and page.ancestors | length > 0 -%}
-  {%- set feed_ancestor_path = page.ancestors | last -%}
-  {%- set feed_ancestor_path = feed_ancestor_path | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
-  {%- set feed_ancestor = get_section(path=feed_ancestor_path, metadata_only=true, lang=html_lang, allow_missing=true) -%}
-  {%- if feed_ancestor is map and feed_ancestor.generate_feeds -%}
-    {%- set feed_url = feed_ancestor.permalink ~ feed_name -%}
-    {%- if feed_ancestor.title %}{%- set feed_title = feed_title ~ " - " ~ feed_ancestor.title %}{%- endif -%}
-  {%- endif -%}
+  {%- set feed_found = false -%}
+  {%- for feed_anc in page.ancestors | reverse -%}
+    {%- if not feed_found -%}
+      {%- set feed_anc_path = feed_anc | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
+      {%- set feed_ancestor = get_section(path=feed_anc_path, lang=html_lang, allow_missing=true) -%}
+      {%- if feed_ancestor is map and feed_ancestor.generate_feeds and feed_ancestor.pages is defined and feed_ancestor.pages | length > 0 -%}
+        {%- set_global feed_url = feed_ancestor.permalink ~ feed_name -%}
+        {%- set_global feed_found = true -%}
+        {%- if feed_ancestor.title %}{%- set_global feed_title = feed_title ~ " - " ~ feed_ancestor.title -%}{%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
 {%- endif -%}
 {%- if feed_url == "" and config.generate_feeds -%}
-  {%- set feed_url = get_url(path=feed_name) -%}
+  {%- set feed_url = get_url(path=feed_name, lang=html_lang) -%}
 {%- endif -%}
 {# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。
    math / lightbox / copy_code 走 components/setting.html 的同一套顺序。 #}

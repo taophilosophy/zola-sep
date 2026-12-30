@@ -30,6 +30,12 @@ preset = ""
 nav_mode = "auto"
 # 优先按顶层目录读 toc.doc.<doc_key>[.<lang>].json；false 则只用全站文件。
 toc_per_doc = true
+# 顶层目录名作为 doc_key 的正则；默认只认 ASCII 字母数字/下划线/连字符开头。
+# 需要中文等非 ASCII 目录名时可改为如 "^[^/]+$"（保持旧默认兼容）。
+doc_key_pattern = "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+# 侧栏序言组（无 title、无 key）在哪个页面的 current_key 下跳过；默认 "summary"（旧行为）。
+# 设为 "" 关闭该跳过行为。
+toc_skip_key = "summary"
 
 # 布局 ------------------------------------------------------------------------
 # 页内大纲级别：false、单个层级（2–6）、[min, max] 或 "deep"（2–6）。
@@ -106,6 +112,10 @@ csp_extra = ""
 # 页面不再有内联 <style>）；math 开启时保留 'unsafe-inline'（MathJax 写内联样式）。
 # script-src 含 'wasm-unsafe-eval'（Pagefind 检索需要）；站点若不需要搜索可用响应头另行收紧。
 csp = false
+
+# sitemap.xml 是否输出 <?xml-stylesheet?> 引用站点 static/sitemap.xsl（默认 true；
+# 不需要浏览器样式渲染的站点设 false 即可关闭，无需覆盖模板）。
+sitemap_stylesheet = true
 
 # 界面文案覆盖（键集声明） ------------------------------------------------------
 # 这里是**空表**：不写任何默认文案，只把“i18n 是 [extra.sep] 的一个键”显式声明出来，
