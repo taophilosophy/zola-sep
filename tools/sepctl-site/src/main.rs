@@ -2084,7 +2084,12 @@ fn transform_references(body: &str, lang: &str, build: &BuildConfig) -> String {
     let mut reachable: HashSet<String> = HashSet::new();
     let mut queue: Vec<String> = Vec::new();
     for line in &kept {
-        if footnote_def_key(line).is_none() {
+        // 文献定义行会被搬到 References 列表（可见内容），其正文里的 `[^note-N]`
+        // 是真实引用；只扫定义正文，不把文献键自身标成可达（未引用的文献定义仍按
+        // 原规则裁掉，避免 Zola 生成悬空回链）。
+        if let Some((_, text)) = bibliography_def(line) {
+            collect_footnote_refs(&text, &defs, &mut reachable, &mut queue);
+        } else if footnote_def_key(line).is_none() {
             collect_footnote_refs(line, &defs, &mut reachable, &mut queue);
         }
     }
@@ -4172,6 +4177,16 @@ mod tests {
         assert_eq!(a["authors"][0]["name"], "Peter Aczel");
         assert!(a["authors"][0]["zh"].is_null(), "只有英文括注时不带中文名");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn footnote_ref_inside_bibliography_definition_keeps_note_def() {
+        let body = "## References（引用注释）\n\nText (Author 2000)[^author-2000].\n\n[^author-2000]: Author, 2000. See [^note-79].\n\n[^note-79]: Note body.\n";
+        let out = transform_references(body, "en", &BuildConfig::default());
+        assert!(
+            out.contains("[^note-79]:"),
+            "文献定义里的脚注引用被误裁：{out}"
+        );
     }
 
     #[test]
