@@ -148,7 +148,7 @@ jobs:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
-          live_json="$(curl -fsSL --max-time 15 https://taophilosophy.github.io/zola-sep/build-info.json || true)"
+          live_json="$(curl -fsSL --proto '=https' --proto-redir '=https' --max-time 15 https://taophilosophy.github.io/zola-sep/build-info.json || true)"
           live_sha="$(printf '%s' "${live_json}" | sed -n 's/.*"sha":"\([0-9a-f]\{40\}\)".*/\1/p')"
           if [ -n "${live_sha}" ]; then
             if ! git cat-file -e "${live_sha}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "${live_sha}" "${TARGET_SHA}"; then

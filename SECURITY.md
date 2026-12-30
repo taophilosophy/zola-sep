@@ -30,3 +30,4 @@
 
 - 主题不读取内容仓的 `zh/`/`en/`/`baseline/`；内容由站点构建器注入 front matter。
 - 演示内容为自写占位文本，不含 SEP 原文。
+- `githubactions:S7631`（`.github/workflows/pages.yml` 的 `workflow_run` 作业 checkout）：该作业仅 `build` 工作流 `conclusion=success && event=push` 才进入，`pull_request`/fork 运行进不来；checkout 固定 `ref: main`、`persist-credentials: false`，作业权限仅 `contents: read`/`pages: read`，不执行任何 PR 代码。SonarCloud 规则按模式报警，经审计确认不可利用，已通过 SonarCloud 项目级设置 `sonar.issue.ignore.multicriteria`（`ruleKey=githubactions:S7631`，`resourceKey=.github/workflows/pages.yml`）排除（2026-12-30）。

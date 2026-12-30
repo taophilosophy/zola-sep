@@ -12,6 +12,15 @@
   `summary.contrast_failed` 与逐页 `contrast[]`，`sepctl browser` 人读／Markdown／JUnit 与
   `browser-merge` 汇总同步；`docs/reference.md` 浏览器级测试说明补该断言。
 
+### CI
+
+- **SonarCloud Code Analysis 清理**：`pages.yml` 的线上 `build-info.json` 探针 `curl` 加
+  `--proto '=https' --proto-redir '=https'`（清除 `githubactions:S6506`）；`workflow_run`
+  作业 checkout 的 `githubactions:S7631` 经审计确认不可利用（固定 `ref: main`、只读权限、
+  仅 push 成功事件进入），在 SonarCloud 项目级设置
+  `sonar.issue.ignore.multicriteria` 中按文件排除，理由记于 `SECURITY.md` 与
+  `.sonarcloud.properties` 注释。
+
 ## [3.2.1] - 2026-12-30
 
 ### 修复
