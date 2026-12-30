@@ -305,9 +305,15 @@ jobs:
                 echo "error: ${MAJOR} 现指向 ${old_v}，不是 ${TARGET_SHA} 的祖先；拒绝回退可动标签" >&2
                 exit 1
               fi
+              # GitHub 对"已存在 tag 的更新"即使祖先快进也按非快进拒收（already exists）。
+              # 祖先校验已在上面显式完成；这里用 --force-with-lease 把"远端旧值必须仍是
+              # ${old_v}"交给租约：既不回退，也不会覆盖并发写入的新值。
+              git tag -f "${MAJOR}" "${TARGET_SHA}"
+              git push --force-with-lease="refs/tags/${MAJOR}:${old_v}" origin "refs/tags/${MAJOR}"
+            else
+              git tag "${MAJOR}" "${TARGET_SHA}"
+              git push origin "refs/tags/${MAJOR}"
             fi
-            # 不带 + 的 push：由 git 协议原生拒绝任何非快进（防并发竞态），绝不使用 --force。
-            git push origin "${TARGET_SHA}:refs/tags/${MAJOR}"
             echo "主版本标签 ${MAJOR} 已快进到 ${TARGET_SHA}"
           else
             echo "预发布版本 ${TAG} 不推进主版本浮动标签 ${MAJOR}"

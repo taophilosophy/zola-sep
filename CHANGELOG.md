@@ -24,9 +24,15 @@
   身份深合并与字符串品牌兼容，`outline` 补父分区继承校验；侧栏与作者数据加 `data/` 优先回退；
   移除主题自带的 `security.txt` 静态文件污染。
 - **CI 与治理**：新增 `cargo-deny` 配置（`tools/deny.toml`）并接入钉版全项供应链门禁；
-  `release.yml` 改为"只读校验与精确 commit CI 全绿后才写远端"，先建 Release 再原生快进主版本
-  标签；Pages 与复合构建收紧缓存与检出边界；门禁清单新增 `test` 门禁（`cargo test --workspace`），
-  clippy 扩到全 workspace 并启用 `sepctl/browser` feature（`EXPECTED_GATE_COUNT` 21 → 22）；`release.yml` 补装 Rust stable 工具链步骤（发布前 `gallery-check` 需 `cargo run`，runner 自带 rustc 低于 rust-version 时会在写远端前失败），发布前置检查只认本仓 CI（排除第三方 SonarCloud 质量门在基线提交上即红的噪声，其余检查失败仍拦截；windows 腿按 gates.toml 设计必然 skipped 的 browser 占位作业不计为「核心门禁被跳过」）。
+  `release.yml` 改为「只读校验与精确 commit CI 全绿后才写远端」，先建 Release 再推进主版本
+  标签（祖先校验 + `--force-with-lease`：GitHub 对已存在 tag 的更新即使快进也拒收，租约保证
+  不回退、不改写并发新值）；Pages 与复合构建收紧缓存与检出边界；门禁清单新增 `test` 门禁
+  （`cargo test --workspace`），clippy 扩到全 workspace 并启用 `sepctl/browser` feature
+  （`EXPECTED_GATE_COUNT` 21 → 22）。
+  `release.yml` 其余三处修正：补装 Rust stable 工具链（发布前 `gallery-check` 需 `cargo run`，
+  runner 自带 rustc 1.100 低于 `rust-version` 1.101）；发布前置只认本仓 CI（第三方 SonarCloud
+  质量门在基线提交上即红，不作发布判据）；windows 腿按 `gates.toml` 设计必然 skipped 的
+  browser 占位作业不计为「核心门禁被跳过」。
 - **演示站不再夹带 security.txt**：主题 `static/security.txt` 与 `static/.well-known/security.txt` 已移除
   （Zola 会把主题 static 无条件发布到下游站点根，等于把主题仓的安全联系入口强加给所有站点）；
   演示站部署烟雾断言同步撤下该用例（源站级 `security.txt` 由根域壳仓的部署链负责，主题仓入口为
