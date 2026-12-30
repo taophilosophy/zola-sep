@@ -38,6 +38,13 @@ jobs:
           persist-credentials: true
           fetch-depth: 0
 
+      # 画廊合规检查要跑 `cargo run … sepctl -- gallery-check`；runner 自带 rustc 可能低于
+      # workspace 的 rust-version（1.101），必须显式装 stable（与 ci/gates 工作流同一钉版动作）。
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
       - name: 校验 tag、main 祖先、版本一致与远端 tag 状态（不写远端）
         id: meta
         shell: bash
