@@ -96,9 +96,11 @@ contains = ["站点身份", "ScholarlyArticle"]
 path = "404.html"
 contains = ["noindex", "SEP CN 主题"]
 
-# 安全联系入口（2026-12-30 审计 S-08，ADR-0172）：必须随产物发布。
-# 为什么断言根路径而不是 `/.well-known/`：GitHub Pages 不发布点目录（实测 404），
-# 故两处都落盘、以根路径为 Canonical；这里守住“根路径真的上线了”这一条。
-[[case]]
-path = "/security.txt"
-contains = ["Contact: https://github.com/taophilosophy/zola-sep/security/advisories/new", "Canonical: https://taophilosophy.github.io/zola-sep/security.txt"]
+# 演示站不发布 security.txt（2026-12-30 审计整改）：
+# 主题曾把 security.txt 放进 static/，Zola 会把主题 static 无条件复制到下游站点根，
+# 变成所有使用本主题的站点都被迫带上「属于主题仓」的安全联系入口（站点事实硬编码）。
+# 该文件已从主题 static 移除；按 RFC 9116，security.txt 属于**源站**（根域），
+# 本演示站是 `taophilosophy.github.io/zola-sep/` 子路径，源站级入口由根域壳仓
+# 自己的部署链发布（`https://taophilosophy.github.io/security.txt`），
+# 主题仓的安全报告入口是仓库 `SECURITY.md`。页面上限见 `.github/workflows/pages.yml`
+# （`include-hidden-files: false`，演示产物不发布任何点目录）。
