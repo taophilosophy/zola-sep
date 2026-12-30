@@ -8,17 +8,24 @@ name: Pages
 # 部署权限按作业级授予（SonarCloud S8233）。
 
 on:
-  # 2026-12-30 审计 S-05：演示站只在 CI（build）成功后部署，避免“CI 红仍上线”。
+  # 演示站只在 CI（build）成功后部署，避免“CI 红仍上线”。
   workflow_run:
     workflows: ["build"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "要部署的 main 或 main 祖先的 40 位提交 SHA（main 表示 main 最新提交）"
+        required: false
+        default: "main"
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
+  # 串行排队且绝不取消正在进行的 Pages 部署，避免两个部署交叉上传产物。
   group: pages
   cancel-in-progress: false
 
@@ -31,7 +38,7 @@ env:
 jobs:
   build:
     name: 构建演示站
-    # workflow_run 只有 CI 成功且事件为 push 时才部署；手动 dispatch 始终可重放。
+    # workflow_run 只有 CI 成功且事件为 push 时才部署；workflow_dispatch 先校验提交范围与 CI。
     if: >-
       github.event_name == 'workflow_dispatch'
       || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
@@ -41,12 +48,62 @@ jobs:
       contents: read
       pages: read
     steps:
-      - name: 检出代码（workflow_run 用被 CI 验证的提交）
+      # 只 checkout 固定常量分支 main（不 checkout 任何事件载荷里的 ref/head_sha），
+      # 随后在工作树内校验并分离检出已验证的 40 位提交（CodeQL #19/#20）。
+      - name: 检出 main 分支历史
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: main
           persist-credentials: false
           fetch-depth: 0
+
+      - name: 校验并固定部署提交
+        id: target
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          WF_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WF_EVENT: ${{ github.event.workflow_run.event }}
+          WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          DISPATCH_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          if [ "${EVENT_NAME}" = "workflow_run" ]; then
+            if [ "${WF_EVENT}" != "push" ] || [ "${WF_CONCLUSION}" != "success" ]; then
+              echo "error: workflow_run 不是 push 成功事件" >&2
+              exit 1
+            fi
+            candidate="${WF_HEAD_SHA}"
+          else
+            candidate="${DISPATCH_REF:-main}"
+            if [ "${candidate}" = "main" ]; then
+              candidate="$(git rev-parse origin/main)"
+            fi
+          fi
+          if ! [[ "${candidate}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "error: 部署目标必须是 40 位小写提交 SHA（或 main）：${candidate}" >&2
+            exit 1
+          fi
+          # 必须已合并进 main（origin/main 的祖先），拒绝任何分支/PR/fork 未合并提交。
+          if ! git merge-base --is-ancestor "${candidate}" origin/main; then
+            echo "error: ${candidate} 不是 origin/main 的祖先，拒绝部署" >&2
+            exit 1
+          fi
+          # 手动触发非 main 最新提交时，额外核对该精确提交的 CI 检查全部完成且无失败。
+          tip_sha="$(git rev-parse origin/main)"
+          if [ "${EVENT_NAME}" != "workflow_run" ] && [ "${candidate}" != "${tip_sha}" ]; then
+            summary="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${candidate}/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name | startswith("release") | not)] as $c | "total=\($c | length) bad=\($c | map(select(.status != "completed" or (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))) | length) ok=\($c | map(select(.conclusion == "success")) | length)"')"
+            echo "目标提交检查汇总：${summary}"
+            if [ "${summary}" = "total=0 bad=0 ok=0" ] || ! [[ "${summary}" =~ bad=0\ ok=[1-9] ]]; then
+              echo "error: ${candidate} 缺少成功完成的 CI 检查或存在未完成/失败检查" >&2
+              exit 1
+            fi
+          fi
+          git checkout --quiet --detach "${candidate}"
+          echo "sha=${candidate}" >> "$GITHUB_OUTPUT"
 
       - name: 配置 Pages
         id: pages
@@ -70,11 +127,14 @@ jobs:
           base-url: ${{ steps.base.outputs.url }}
           pagefind-version: ${{ env.PAGEFIND_VERSION }}
           pagefind-sha256: ${{ env.PAGEFIND_SHA256 }}
+          # 本工作流触发事件为 workflow_run / workflow_dispatch，不属于受信 push main，
+          # 显式关闭缓存读写（action 内也有事件与 ref 的双重限定，双保险）。
+          cache-enabled: "false"
 
       - name: 记录构建 SHA（线上可溯源）
         shell: bash
         env:
-          SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ steps.target.outputs.sha }}
           REF: ${{ github.ref_name }}
           EVENT: ${{ github.event_name }}
         run: |
@@ -82,10 +142,29 @@ jobs:
           printf '{"sha":"%s","ref":"%s","event":"%s"}\n' "${SHA}" "${REF}" "${EVENT}" > public/build-info.json
           cat public/build-info.json
 
+      - name: 拒绝用落后提交覆盖线上站点
+        shell: bash
+        env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          live_json="$(curl -fsSL --max-time 15 https://taophilosophy.github.io/zola-sep/build-info.json || true)"
+          live_sha="$(printf '%s' "${live_json}" | sed -n 's/.*"sha":"\([0-9a-f]\{40\}\)".*/\1/p')"
+          if [ -n "${live_sha}" ]; then
+            if ! git cat-file -e "${live_sha}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "${live_sha}" "${TARGET_SHA}"; then
+              echo "error: 线上版本 ${live_sha} 不是待部署 ${TARGET_SHA} 的祖先，拒绝回退线上站点" >&2
+              exit 1
+            fi
+          fi
+
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: public
+          # 真实根因：upload-pages-artifact 默认打包排除点文件/点目录（include-hidden-files 默认 false）。
+          # 演示站显式保持 false：演示产物不需要隐藏文件；域级 security.txt 由根域壳站负责，
+          # 主题仓库的安全报告入口为仓库 SECURITY.md。
+          include-hidden-files: false
 
   deploy:
     name: 部署到 GitHub Pages

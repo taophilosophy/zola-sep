@@ -176,13 +176,41 @@ jobs:
       contents: read
       pages: read
     steps:
-      - name: 检出站点仓库与子模块（固定 sync 输出提交，无二次解析）
+      # 先按 github.sha 默认检出（不在 actions/checkout 的 ref 上传入 job output 表达式，
+      # 消除 CodeQL actions/untrusted-checkout #18），再校验 sync 产出的 SHA 血缘后固定。
+      - name: 检出站点仓库（默认触发提交，稍后校验并固定 sync 提交）
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.sync.outputs.sha || github.sha }}
           submodules: recursive
           fetch-depth: 0
           persist-credentials: false
+
+      - name: 固定并校验 sync 输出提交
+        if: ${{ needs.sync.result == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_SHA: ${{ needs.sync.outputs.sha }}
+          BASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SYNC_SHA}" ] || [ "${SYNC_SHA}" = "${BASE_SHA}" ]; then
+            echo "sync 未推进提交，沿用触发提交 ${BASE_SHA}"
+            exit 0
+          fi
+          if ! [[ "${SYNC_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "error: sync 输出 SHA 格式非法：${SYNC_SHA}" >&2
+            exit 1
+          fi
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet "${remote}" "${SYNC_SHA}"
+          if ! git merge-base --is-ancestor "${BASE_SHA}" "${SYNC_SHA}"; then
+            echo "error: sync 提交 ${SYNC_SHA} 不是触发提交 ${BASE_SHA} 的后代，拒绝检出" >&2
+            exit 1
+          fi
+          git checkout --quiet --detach "${SYNC_SHA}"
+          git submodule sync --recursive
+          git submodule update --init --recursive
 
       - name: 校验主题子模块
         shell: bash
@@ -231,7 +259,7 @@ jobs:
 
       - name: 构建站点（注册复合 action）
         # 同仓自引用（$/ 语法）：解析到本工作流所在仓库的运行提交，天然钉死、
-        # 也无需把标签（v2）换成会随发版漂移的 SHA。
+        # 也无需把标签（v3）换成会随发版漂移的 SHA。
         uses: $/.github/actions/site-build
         with:
           theme-path: ${{ inputs.theme-path }}
@@ -240,6 +268,8 @@ jobs:
           zola-version: ${{ env.ZOLA_VERSION }}
           pagefind-version: ${{ env.PAGEFIND_VERSION }}
           pagefind-sha256: ${{ env.PAGEFIND_SHA256 }}
+          # 可复用工作流上下文可能是手动触发或自定义 ref，显式不读写共享缓存。
+          cache-enabled: "false"
 
       - name: 站点预算（可选）
         if: ${{ inputs.site-budgets != '' }}
@@ -266,6 +296,9 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: public
+          # upload-pages-artifact 默认打包排除点文件/点目录（非 Pages 平台限制）；
+          # 显式声明 false：站点若需隐藏文件应显式开启并自行审计。
+          include-hidden-files: false
 
   deploy:
     name: 部署到 GitHub Pages
