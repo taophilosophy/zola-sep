@@ -50,23 +50,32 @@
 {% set summary_data = false %}
 {% set catalog_data = false %}
 {% if nav_mode != "section" %}
+  {# 优先读站点根 data/（load_data 首查站点根且不发布到 public/），旧 static/ 与 content/ 路径保留回退。 #}
   {% if doc_key and toc_per_doc %}
-    {% set candidate = load_data(path="toc.doc." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}
+    {% set candidate = load_data(path="data/toc.doc." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="data/toc.doc." ~ doc_key ~ ".json", required=false) %}{% endif %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="toc.doc." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}{% endif %}
     {% if not (candidate is map) %}{% set candidate = load_data(path="toc.doc." ~ doc_key ~ ".json", required=false) %}{% endif %}
     {% if candidate is map and candidate.version is defined and candidate.version == 1 and candidate.groups is defined and candidate.groups | length > 0 %}{% set summary_data = candidate %}{% endif %}
   {% endif %}
   {% if not summary_data %}
-    {% set candidate = load_data(path="toc." ~ html_lang ~ ".json", required=false) %}
+    {% set candidate = load_data(path="data/toc." ~ html_lang ~ ".json", required=false) %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="data/toc.json", required=false) %}{% endif %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="toc." ~ html_lang ~ ".json", required=false) %}{% endif %}
     {% if not (candidate is map) %}{% set candidate = load_data(path="toc.json", required=false) %}{% endif %}
     {% if candidate is map and candidate.version is defined and candidate.version == 1 and candidate.groups is defined and candidate.groups | length > 0 %}{% set summary_data = candidate %}{% endif %}
   {% endif %}
   {% if doc_key and toc_per_doc %}
-    {% set candidate = load_data(path="toc.catalog." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}
+    {% set candidate = load_data(path="data/toc.catalog." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="data/toc.catalog." ~ doc_key ~ ".json", required=false) %}{% endif %}
+    {% if not (candidate is map) %}{% set candidate = load_data(path="toc.catalog." ~ doc_key ~ "." ~ html_lang ~ ".json", required=false) %}{% endif %}
     {% if not (candidate is map) %}{% set candidate = load_data(path="toc.catalog." ~ doc_key ~ ".json", required=false) %}{% endif %}
     {% if candidate is map and candidate.version is defined and candidate.version == 1 and candidate.groups is defined and candidate.groups | length > 0 %}{% set catalog_data = candidate %}{% endif %}
   {% endif %}
   {% if not summary_data and not catalog_data %}
-    {% set legacy = load_data(path="sidebar." ~ html_lang ~ ".json", required=false) %}
+    {% set legacy = load_data(path="data/sidebar." ~ html_lang ~ ".json", required=false) %}
+    {% if not (legacy is map) %}{% set legacy = load_data(path="data/sidebar.json", required=false) %}{% endif %}
+    {% if not (legacy is map) %}{% set legacy = load_data(path="sidebar." ~ html_lang ~ ".json", required=false) %}{% endif %}
     {% if not (legacy is map) %}{% set legacy = load_data(path="sidebar.json", required=false) %}{% endif %}
     {% if legacy is map and legacy.groups is defined and legacy.groups | length > 0 %}{% set summary_data = legacy %}{% endif %}
   {% endif %}

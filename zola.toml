@@ -1,24 +1,22 @@
 base_url = "https://taophilosophy.github.io/zola-sep/"
 default_language = "zh"
 
-# 主题与站点都用原生 CSS，没有 sass/ 源文件；Zola 仍会编译主题目录下的 Sass（0.23.6）
+# 本主题无 sass/ 目录，无需编译 Sass；Zola 0.23.6 只要主题存在 sass/ 目录便无视该开关编译主题 Sass。
 compile_sass = false
 # 演示站保留可读的产物，便于对照结构与调试；生产站可改为 true。
 minify_html = false
-# 搜索由 Pagefind 在构建后生成（中文分词）；Zola 内置 elasticlunr 无中文词干
+# 搜索由 Pagefind 在构建后生成（支持中文分词）；Zola 官方预编译包默认未启用 elasticlunr 的 indexing-zh feature（需自行编译开启 jieba），故不用内置搜索索引。
 build_search_index = false
-# 阅读站不提供 feed；如需启用，顶层与每个 [languages.*] 都要 generate_feeds = true（0.23.6 实测）
+# 阅读站不提供 feed。0.23.6 顶层 generate_feeds = true 只并入默认语言；非默认语言须在各自
+# [languages.xx] 写 generate_feeds = true。默认 feed_filenames = ["atom.xml"]，只产 Atom 不自动产 RSS。
 generate_feeds = false
 generate_sitemap = true
 generate_robots_txt = true
-# 构建期 TOC 数据（static/toc.*.json 与过渡期 content/toc.*.json）只供模板
-# load_data 读取，不随站点发布。两处都必须写 `**/`：Zola 用**完整路径**匹配 glob，
-# 裸 `toc.*.json` 只能整串匹配根层字面名（2026-12-25 实测：线上 toc.doc.a.zh.json
-# 被公开）。ignored_content 管 content/ 侧（过渡双写），ignored_static 管 static/ 侧
-# （主路径，specs/086 T-21；2026-12-27 实测 `**/toc.*.json` 同时覆盖根层与嵌套层）。
-# site build 另会在渲染后清理一次产物，三层叠加。
-ignored_content = ["**/toc.*.json", "**/sidebar*.json"]
-ignored_static = ["**/toc.*.json", "**/toc.json", "**/sidebar*.json"]
+# 构建期 TOC/authors 数据（推荐放站点根 data/，或过渡期 static/ 与 content/）只供模板
+# load_data 读取，不随站点发布。glob 必须写 `**/` 前缀并用 `**/toc.json` 覆盖裸 toc.json：
+# Zola 用完整路径匹配 glob，`toc.*.json` 不匹配无点号的 `toc.json`。
+ignored_content = ["**/toc.*.json", "**/toc.json", "**/authors.json", "**/sidebar*.json"]
+ignored_static = ["**/toc.*.json", "**/toc.json", "**/authors.json", "**/sidebar*.json"]
 # 演示站正文使用 Tera 组件（badge / image / figure），因此不能跳过内容模板化。
 # 不写该键即全部求值；正文含 {{ 字面量的生产站需要自行排除（见 README 正文约定）。
 

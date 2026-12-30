@@ -4,7 +4,8 @@
    数据来自构建器聚合的 content/authors.json（词条 extra.authors ＋ zh/ren-ming-biao.md 归一）；
    文件缺失时（例如只装了主题、未跑构建器）给出空状态提示，不报错。 #}
 {% block content %}
-{% set data = load_data(path="content/authors.json", required=false) %}
+{% set data = load_data(path="data/authors.json", required=false) %}
+{% if not (data is map) %}{% set data = load_data(path="authors.json", required=false) %}{% endif %}
 {% set has_authors = false %}
 {% if data is map %}
   {% if data.groups is defined and data.groups | length > 0 %}{% set has_authors = true %}{% endif %}

@@ -12,10 +12,10 @@ homepage = "https://github.com/taophilosophy"
 
 # 主题默认值 -------------------------------------------------------------------
 # 下表是主题的全部行为选项。站点在 zola.toml 的 [extra.sep] 覆盖同名键即可：
-# Zola 会把本表与站点 [extra] 递归合并，不必整份复制。
-# 这些值同时是模板的内置回退——把 templates/ 直接复制进站点（不装成主题）时，
+# 站点设置 theme = "zola-sep" 时，Zola 会把本表与站点 [extra] 递归合并，不必整份复制。
+# 这些值同时是模板的内置回退——主题演示站自身不设 theme（或把 templates/ 直接复制进站点）时，
 # theme.toml 不参与合并，模板仍按同一组默认值工作。
-# 站点身份（品牌、导航、仓库、编辑入口、分享图、语言显示名）不在本表，见站点根 site.toml（1.x 兼容名 sep-site.toml）。
+# 站点身份首选写在站点 zola.toml 的 [extra.sep.site]；站点根 site.toml 仍兼容并逐字段深合并（sep-site.toml 为 deprecated 兼容回退）。
 
 [extra.sep]
 # 预设 ------------------------------------------------------------------------
@@ -59,7 +59,7 @@ sidebar_source = ""
 
 # 功能开关 --------------------------------------------------------------------
 # 数学公式：math.js 在正文检测到 .sep-math 或 $...$ 后才加载 MathJax。
-# 页面/分区 [extra].math 可覆盖。通用站点默认关闭（MathJax 6.3 MB，SEP 预设按需开）。
+# 页面/分区 [extra].math 可覆盖。通用站点默认关闭（MathJax 约 17.58 MB 十进制 / 16.76 MiB，SEP 预设按需开）。
 math = false
 # 图片缩放（medium-zoom）；链接图片与 data-no-zoom 不接管，页面/分区可覆盖。
 lightbox = true
