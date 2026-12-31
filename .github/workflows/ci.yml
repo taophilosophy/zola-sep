@@ -30,7 +30,7 @@ jobs:
 
   smoke:
     name: 结构冒烟
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -76,7 +76,7 @@ jobs:
 
   deny:
     name: 供应链策略（cargo-deny 全项）
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -100,7 +100,7 @@ jobs:
 
   release-guard:
     name: 发布工作流静态护栏
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read

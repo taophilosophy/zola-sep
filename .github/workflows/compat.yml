@@ -18,7 +18,7 @@ permissions:
 jobs:
   upstream:
     name: 最新 Zola 兼容性
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     # 本作业安装并运行不钉版的上游 Zola：只持 contents: read；开 issue 的
     # issues: write 另放 upstream-alert 作业（不运行上游二进制）。
@@ -51,7 +51,7 @@ jobs:
   upstream-alert:
     name: 上游兼容失败开 issue
     needs: upstream
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -82,7 +82,7 @@ jobs:
 
   live-sites:
     name: 线上站点存活与关键资源
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read

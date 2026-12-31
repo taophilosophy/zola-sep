@@ -49,7 +49,7 @@ env:
 jobs:
   plan:
     name: plan (${{ inputs.leg }})
-    runs-on: ${{ inputs.leg == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.leg == 'windows' && 'windows-latest' || 'ubuntu-26.04' }}
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -112,7 +112,7 @@ jobs:
   gates:
     name: gate ${{ matrix.id }} (${{ inputs.leg }})
     needs: plan
-    runs-on: ${{ inputs.leg == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.leg == 'windows' && 'windows-latest' || 'ubuntu-26.04' }}
     timeout-minutes: ${{ matrix.timeout_min }}
     # 一条红不该让其余门禁不跑：PR 上要能一次看到全部问题。
     # 注意这里**没有** `continue-on-error`：canary 也不许静默失败（ARCH §5.3）。
@@ -214,7 +214,7 @@ jobs:
     name: browser shard ${{ matrix.shard }}
     needs: plan
     if: inputs.browser && inputs.leg == 'linux'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -286,7 +286,7 @@ jobs:
     name: merge browser reports
     needs: browser
     if: inputs.browser && inputs.leg == 'linux'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

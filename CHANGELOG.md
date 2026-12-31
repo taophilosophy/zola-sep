@@ -39,6 +39,11 @@
 
 ### CI
 
+- **CI 运行器与超时基线**：全部 workflow 的 Ubuntu 腿由 `ubuntu-latest` 显式钉到 `ubuntu-26.04`
+  （GitHub-hosted Ubuntu 26.04 已 GA，`ubuntu-latest` 于 2026-11-19 完成迁移）；
+  `tools/sepctl-core/src/gates.rs` 的 `Leg::runner` 映射与单测同步。全部 job 已有 job 级
+  `timeout-minutes`（`ci.yml` 的两个可复用工作流调用 job 按 GitHub 语法不能写，
+  超时由 `gates.yml` 内各 job 承担），历史审计文档同步。
 - **SonarCloud Code Analysis 清理**：`pages.yml` 的线上 `build-info.json` 探针 `curl` 加
   `--proto '=https' --proto-redir '=https'`（清除 `githubactions:S6506`）；`workflow_run`
   作业 checkout 的 `githubactions:S7631` 经审计确认不可利用（固定 `ref: main`、只读权限、

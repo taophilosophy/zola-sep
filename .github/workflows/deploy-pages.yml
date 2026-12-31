@@ -77,7 +77,7 @@ jobs:
   sync:
     name: 同步子模块指针
     if: ${{ inputs.sync-submodules }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
     permissions:
       contents: write
@@ -170,7 +170,7 @@ jobs:
     name: 构建并上传 Pages 产物
     needs: [sync]
     if: ${{ !cancelled() && (needs.sync.result == 'success' || needs.sync.result == 'skipped') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -303,7 +303,7 @@ jobs:
   deploy:
     name: 部署到 GitHub Pages
     needs: [build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       pages: write

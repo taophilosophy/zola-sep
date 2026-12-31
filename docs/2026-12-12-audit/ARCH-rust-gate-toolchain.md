@@ -660,13 +660,13 @@ concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   linux:
     uses: ./.github/workflows/gates.yml
-    with: { leg: linux, runner: ubuntu-latest, pre-step: pagefind }
+    with: { leg: linux, runner: ubuntu-26.04, pre-step: pagefind }
   windows:
     uses: ./.github/workflows/gates.yml
     with: { leg: windows, runner: windows-latest }
   manifest-compare:
     needs: [linux, windows]     # P1-02 跨平台产物清单比对
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/download-artifact@<SHA> # 待工程师取（v?）
         with: { pattern: manifest-*, path: m }
@@ -690,7 +690,7 @@ permissions: { contents: read, issues: write }  # 仅此 workflow 拿 issues: wr
 jobs:
   canary:
     uses: ./.github/workflows/gates.yml
-    with: { leg: canary, runner: ubuntu-latest, zola-tool: zola }
+    with: { leg: canary, runner: ubuntu-26.04, zola-tool: zola }
   open-issue-on-failure:
     needs: canary
     if: failure()

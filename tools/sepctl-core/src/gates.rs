@@ -60,7 +60,7 @@ impl Leg {
     pub fn runner(self) -> &'static str {
         match self {
             Self::Windows => "windows-latest",
-            Self::Linux | Self::Canary => "ubuntu-latest",
+            Self::Linux | Self::Canary => "ubuntu-26.04",
         }
     }
 }
@@ -843,6 +843,8 @@ timeout_min = 1
             assert_eq!(Leg::parse(leg.as_str()), Some(*leg));
         }
         assert_eq!(Leg::parse("macos"), None);
+        assert_eq!(Leg::Linux.runner(), "ubuntu-26.04");
         assert_eq!(Leg::Windows.runner(), "windows-latest");
+        assert_eq!(Leg::Canary.runner(), "ubuntu-26.04");
     }
 }
