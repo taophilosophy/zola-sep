@@ -32,6 +32,11 @@
     `gates.yml` 补 `rustfmt` 组件并统一 `cargo fmt`（5 文件 12 处差异）；`ci.yml` 新增
     `msrv` 作业（Rust 1.101.0，`RUSTUP_TOOLCHAIN` 强制）与 `coverage` 作业（cargo-llvm-cov
     0.9.4，`--fail-under-lines 69 --fail-under-functions 69`，与 `test` 门禁同口径）。
+- **补遗（首推后 CI 复核）**：`sepctl-site/tests/sec084_a.rs`（`#[cfg(unix)]`）的
+  `map_unwrap_or` 改为 `map_or(0, …)`，并以 `--target x86_64-unknown-linux-gnu` 跑通
+  workspace 全目标 clippy（Linux 专属代码不再漏检）；`report_merge` 的 `environment`
+  比较把 `chrome_version` 放宽到同主版本（GitHub runner 镜像滚动导致两片拿到
+  `159.0.8154.112` / `159.0.8154.58` 时不再误判环境不一致），补单测覆盖。
 - **构建缓存预算与清理**：`tools/Cargo.toml` 新增 slim `[profile.dev]`
   （`debug = "line-tables-only"`、关闭 incremental，避免 `tools/target/debug` 膨胀）；
   新增 `tools/cache-budget.toml`（口径对齐 SEP-CN ADR-0111 Q7 C 从宽档：总 4096 MiB、
