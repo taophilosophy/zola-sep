@@ -116,7 +116,7 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.4
       # 与 gates.toml 的 test 门禁同口径（cargo test --workspace，默认 features）。
-      # 基线（2027-01-01 实测）：行 70.70%、函数 69.71%；门槛 69% 留约 0.7–1.7 点缓冲。
+      # 基线（2027-01-01 补遗后实测）：行 70.74%、函数 69.75%；门槛 69% 留约 0.7–1.7 点缓冲。
       - name: 覆盖率门槛（行 69% / 函数 69%）
         run: cargo llvm-cov --locked --manifest-path tools/Cargo.toml --workspace --summary-only --fail-under-lines 69 --fail-under-functions 69
 
