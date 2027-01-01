@@ -29,7 +29,7 @@
 | 维护工具链 | Rust stable 滚动（当前 1.101.0；edition 2024／resolver 3）；Windows 为 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（不用 MSVC、不引入 GNU 工具） |
 | 搜索钉值 | Pagefind 1.6.0 extended（SHA-256 校验；`sepctl vendor-pins --check` 守一致） |
 | 最近人工核验日期 | 2027-01-01 |
-| 核验方式 | `zola build`、`zola check --skip-external-links`、32 个契约 fixture（195 断言 / 42 次构建）、浏览器矩阵（38 个 HTML 页 × 6 视口/主题组合 = 456 次加载；同页变体串行、跨页并发） |
+| 核验方式 | `zola build`、`zola check --skip-external-links`、32 个契约 fixture（200 断言 / 43 次构建）、浏览器矩阵（38 个 HTML 页 × 6 视口/主题组合 = 456 次加载；同页变体串行、跨页并发） |
 | 上游发布分支 | <https://github.com/getzola/zola/releases> |
 
 ## 版本升级时要检查什么

@@ -52,7 +52,7 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标 |
 | 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
 | 被引用 | 文末「被以下条目引用」区块读 Zola 0.23 的 `page.backlinks`（空则不输出）；`backlinks` 取 `true`／`false`／`"auto"`（默认跟随预设），`backlinks_limit` 默认 50，超出显示「其余 N 条略」。SEP-CN 构建器把站内页面链接写成 `@/<staged>.md`（目标页不存在的锚点回退为原站内 URL，避免 `zola check` 锚点校验失败）；站点级导航/目录页（隐藏的 SUMMARY 与分类目录 `mu-lu-s.md`）不改写成 `@/`，不作为反链来源；只有 `@/` 链接计入反链 |
-| 阅读时长与字数 | 标题下输出 `page.reading_time`（按语言语速）与 `page.word_count`（zh/ja 按字符数、其余按 unicode 词数），格式如“约 3 分钟 · 1200 字”/“3 min read · 1200 words”；`reading_time` 取 `true`／`false`／`"auto"`（默认跟随预设），文案 `reading_time`／`word_count` 用 `$NUMBER` 占位 |
+| 阅读时长与字数 | 标题下输出 `page.reading_time`（按语言语速）与 `page.word_count`（zh/ja 按字符数、其余按 unicode 词数），格式如“约 3 分钟 · 1200 字”/“3 min read · 1,200 words”；数字经 Zola 内置 `num_format` 加千分位（英文页显式 `locale="en"`，其余跟随站点默认语言）；`reading_time` 取 `true`／`false`／`"auto"`（默认跟随预设），文案 `reading_time`／`word_count` 用 `$NUMBER` 占位，英文 `word_count` 默认文案用可选 `$PLURAL` 占位（Tera `pluralize`：1 为单数） |
 | Atom / RSS feed | 卷分区 `_index.md` 设 `generate_feeds = true` → 该卷 `/atom.xml` 与 `/rss.xml`，卷首页与卷内页的 head 输出两条 `<link rel="alternate">`（卷分区 feed 优先）；站点 `generate_feeds = true` → 全站 feed（`feed_limit` 限流）。`feed_filenames = ["atom.xml", "rss.xml"]` 同时产出两种格式（非默认语言的 `feed_filenames` 不继承顶层，须在 `[languages.xx]` 也写一次）。`templates/atom.xml` 与 `templates/rss.xml` 覆盖内置模板：作者优先读 `[extra].authors`（SEP-CN 构建器写法），回退顶层 `authors` 与 `config.author`（RSS 用 `<dc:creator>` 承载作者名，避免 RSS 2.0 `<author>` 要求邮箱的规范冲突）；link/id 用绝对 URL；条目用纯文本摘要（去标签截断 280 字；有 `<!-- more -->` 时用其 HTML 摘要）而非整页 HTML，控制 feed 体积 |
 | 样式（Sass） | 样式源在 `sass/css/*.scss`（tokens/base/layout/components/a11y/print/fonts/littlefoot + `_mixins.scss` 断点与通用 mixin）；Zola 内置 grass 构建期以 `OutputStyle::Compressed` 输出 `public/css/*.css`，无 Node／npm 打包；`compile_sass` 只控制站点自身 `sass/`，主题 `sass/` 总会被 Zola 无条件编译；站点仍可用 `static/css/<同名>.css` 覆盖（Zola 最后复制 static，静态文件优先于编译产物） |
 | sitemap 阈值预警 | `sepctl sitemap-budget [DIR] [--content content]` 统计内容条目数（解析 front matter 的 hidden/render/draft，与 Zola 拆分判据一致；无内容目录时退回 `sitemap.xml` 的 `<loc>`，注意主题模板会过滤 stub 导致低估）：≥24,000 报 warn、≥30,000 或出现 `sitemap1.xml`（Zola 拆分态）报 error；独立 gate（带 `--content content`）与 `sepctl site build --check` 都会跑 |
@@ -344,7 +344,7 @@ CSS 注入防线；模板输出由 Tera 转义）；官方层中不属于主题�
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚附加信息（GitHub／问题反馈／许可）；`false` 只留 tagline |
 | `[extra.sep].backlinks` | 布尔/字符串 | `"auto"` | 文末「被以下条目引用」区块（Zola 0.23 的 `page.backlinks`，空则不输出）；`true` 开、`false` 关、`"auto"` 跟随预设（`sep-cn` 开、通用站关） |
 | `[extra.sep].backlinks_limit` | 整数 | `50` | 被引用列表最多列几条；超出部分只显示「其余 N 条略」（i18n 键 `backlinks_more`） |
-| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 标题下阅读时长与字数（`page.reading_time` + `page.word_count`；i18n 键 `reading_time`／`word_count`，`$NUMBER` 占位）；`"auto"` 跟随预设 |
+| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 标题下阅读时长与字数（`page.reading_time` + `page.word_count`，数字千分位格式化；i18n 键 `reading_time`／`word_count`，`$NUMBER` 与英文可选 `$PLURAL` 占位）；`"auto"` 跟随预设 |
 | `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别：`false`、数字、`[min, max]` 或 `"deep"`；逐页 `[extra].outline` 优先 |
 | `[extra.sep].sidebar` | 布尔 | `true` | 全站关闭左栏目录；逐页 `[extra].sidebar = false` 关闭单页 |
 | `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏页内大纲；`"left"` 放到正文左侧，`false` 关闭 |
@@ -698,7 +698,7 @@ $S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言（p
 $S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查（同时应用站点 zola.toml [link_checker] 的 skip_prefixes）
 $S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml --out reports/metrics.json  # 站点内容级体积指标（禁止写进 public/）
 $S snapshot                      # 结构片段快照（--update 重写）
-$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 32 个用例（195 断言 / 42 次构建）
+$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 32 个用例（200 断言 / 43 次构建）
 $S jsonld                        # JSON-LD 转义
 $S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源（含 E16 扩展契约、E17 开关体积表、E18 @/ 字面量）
 $S assets-sync                   # 模板与 sass/css 引用的静态资源存在性（get_url 不报错，故需旁证）

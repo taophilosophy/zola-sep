@@ -108,24 +108,28 @@
   `feed_filenames = ["atom.xml", "rss.xml"]`、`feed_limit = 50`）并为 26 个演示正文页补 `date`。
   F22 夹具扩到 2 阶段 30 断言（新增 RSS 描述/条目/guid/atom:link/排除项/祖先分支/空 feed_filenames 阶段）。
 - **阅读时长行并入字数**：`page.html` 输出 `page.reading_time` 与 `page.word_count`（如
-  “约 3 分钟 · 1200 字”／“3 min read · 1200 words”）；`theme.toml` 与 `i18n-defaults.html`
-  增 `word_count` 键；F20 增断言（含精确文案与占位符检查）。
+  “约 3 分钟 · 1200 字”／“3 min read · 1,200 words”）；`theme.toml` 与 `i18n-defaults.html`
+  增 `word_count` 键；数字经 Zola 内置 `num_format` 加千分位（英文显式 `locale="en"`，其余跟随
+  默认语言），英文默认文案 `$NUMBER word$PLURAL` 由 Tera `pluralize` 处理单复数（`1 word`／
+  `1,000 words`）；F20 增英语阶段（5 阶段 21 断言，含精确文案、单复数与 `$NUMBER`/`$PLURAL`
+  占位符检查）。
 - **官方 `[translations]` 层（L4）**：`partials/i18n.html` 在自建词典合并链顶部接入
   `[translations]`（默认语言）与 `[languages.<code>.translations]`（`zola.toml` 缺失时回退
   `config.toml`）；`sepctl i18n` 校验主题已知键的值类型与安全字符、未知官方键仅 warn（Zola 官方
   翻译表允许站点自有键），并对非表 `translations`/`languages.*.translations` 报错、支持 `config.toml`
-  回退；F20 增官方层覆盖阶段（带 L3 对照，4 阶段 16 断言）。`i18n` 门禁统计 53 核心键 + 12 预设键、
-  模板引用 61 个。
+  回退；F20 增官方层覆盖阶段（带 L3 对照）与英语格式化阶段（5 阶段 21 断言）。`i18n` 门禁统计
+  53 核心键 + 12 预设键、模板引用 61 个。
 - **sitemap 阈值预警**：新增 `sepctl sitemap-budget [DIR] [--content DIR]`：优先按 `content/`
   内容条目计数（解析 front matter 的 hidden/render/draft，与 Zola `find_entries` 拆分判据一致；
   主题模板过滤 stub 后的 `<loc>` 会低估，仅作无内容目录时回退），≥24,000 warn、≥30,000 或出现
   `sitemap1.xml` error；与同名门禁（本审计 +1；与并行 Rust 加固新增的 `doc` 门禁合计 24 条）
-  及 `sepctl site build --check` 同步执行（关闭 `generate_sitemap` 的站点跳过）。
+  及 `sepctl site build --check` 同步执行（关闭 `generate_sitemap` 的站点跳过）；CLI 集成测试
+  覆盖 JSON 错误路径（输入目录缺失时 stdout 仍为单一 JSON 对象、stderr 为空、`status=error`）。
 - **审计文档与文档固化**：`docs/reference.md` 增「Zola 内置能力取舍（2027-01-01 审计）」表，
   修正 `docs/2026-12-12-audit/PRD-full-audit-remediation.md` A1.5 把 `smart_punctuation` 误记为已依赖；
   `docs/configuration.md` 增未发布变更节并把 3.2 历史节恢复为仅 Atom；`standards.md`、
   `COMPATIBILITY.md`（核验日期/456 次加载）、`NOTICE`、`MIGRATION-3.2.md` 同步。
-  Fixtures 合计 32 用例 / 195 断言 / 42 次构建。
+  Fixtures 合计 32 用例 / 200 断言 / 43 次构建。
 - **构建器站内链接改写成 `@/`（反链落地）**：`sepctl-site` 预扫描 `docs/{zh,en}` 建立
   URL→暂存路径映射，把 Markdown 页面链接（含相对 `.md`、参考式定义与绝对站内 URL，保留锚点）
   改写为 Zola `@/<staged>.md`；目标页不存在的锚点（本批 33 处）回退为原站内 URL，保证

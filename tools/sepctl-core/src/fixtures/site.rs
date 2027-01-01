@@ -686,6 +686,83 @@ reading_time = \"官方层 · 约 $NUMBER 分钟\"
 word_count = \"$NUMBER 字（官方层）\"
 ";
 
+/// F20 英语补测：`languages.en` 下展示单复数与千分位格式化。
+pub const F20_ZOLA_EN: &str = "\
+base_url = \"https://example.com/\"
+title = \"Backlinks Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[languages.en]
+title = \"Backlinks Fixture EN\"
+
+[extra.sep]
+preset = \"sep-cn\"
+";
+
+/// F20 英语首页（满足语言内容检查）。
+pub const F20_EN_HOME: &str = "+++\ntitle = \"Home EN\"\n+++\n";
+
+/// F20 英语单数页：正文恰好 1 个词。
+pub const F20_EN_WORD: &str = "\
++++
+title = \"One Word\"
++++
+Hello
+";
+
+macro_rules! f20_words10 {
+    ($word:literal) => {
+        concat!(
+            $word, " ", $word, " ", $word, " ", $word, " ", $word, " ", $word, " ", $word, " ",
+            $word, " ", $word, " ", $word, " "
+        )
+    };
+}
+
+macro_rules! f20_words100 {
+    ($word:literal) => {
+        concat!(
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word),
+            f20_words10!($word)
+        )
+    };
+}
+
+macro_rules! f20_words1000 {
+    ($word:literal) => {
+        concat!(
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word),
+            f20_words100!($word)
+        )
+    };
+}
+
+/// F20 英语千分位页：正文恰好 1000 个词（渲染为 `1,000 words`）。
+pub const F20_EN_THOUSAND: &str = concat!(
+    "+++\ntitle = \"Many Words\"\n+++\n",
+    f20_words1000!("alpha"),
+    "\n"
+);
+
 /// F20 的 Alpha 页（引用 Beta）。
 pub const F20_ALPHA: &str = "\
 +++

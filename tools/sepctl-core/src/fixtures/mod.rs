@@ -1056,6 +1056,43 @@ pub const CASES: &[CaseSpec] = &[
                     ),
                 ]
             ),
+            phase!(
+                &[
+                    text("zola.toml", site::F20_ZOLA_EN),
+                    text("content/_index.en.md", site::F20_EN_HOME),
+                    text("content/word.en.md", site::F20_EN_WORD),
+                    text("content/thousand.en.md", site::F20_EN_THOUSAND),
+                ],
+                true,
+                [
+                    a(
+                        "F20-⑰",
+                        Assert::Contains(
+                            "public/en/word/index.html",
+                            "sep-entry-reading\">1 min read · 1 word</p>"
+                        )
+                    ),
+                    a(
+                        "F20-⑱",
+                        Assert::NotContains("public/en/word/index.html", "1 words")
+                    ),
+                    a(
+                        "F20-⑲",
+                        Assert::Contains(
+                            "public/en/thousand/index.html",
+                            "sep-entry-reading\">5 min read · 1,000 words</p>"
+                        )
+                    ),
+                    a(
+                        "F20-⑳",
+                        Assert::NotContains("public/en/thousand/index.html", "$PLURAL")
+                    ),
+                    a(
+                        "F20-㉑",
+                        Assert::NotContains("public/en/thousand/index.html", "$NUMBER")
+                    ),
+                ]
+            ),
         ],
     },
     // F21：hidden 双读与 noindex（T-10）。三类页在 section 列表／sitemap／search 的差异。
@@ -2112,7 +2149,7 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// stub 页面必须从 sitemap 排除，同时仍渲染并带 `noindex, follow`。
 /// 086 任务（W1/W2）加 **F17「head 元数据」**（11 断言）与 **F18「代码块属性」**（3 断言）；
 /// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
-/// `reading_time`」**（4 阶段 / 16 断言 / 4 build）、**F21「hidden 双读与 noindex」**
+/// `reading_time`」**（5 阶段 / 21 断言 / 5 build）、**F21「hidden 双读与 noindex」**
 /// （17 断言 / 1 build）、**F22「Atom/RSS feed 与自动发现」**（2 阶段 / 30 断言 / 2 build）、
 /// **F23「作者单页」**（2 阶段 / 13 断言 / 2 build）；W4 加 **F24「CSP 分档」**
 /// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）、
@@ -2121,13 +2158,13 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// 2026-12-29 加 **F29「宽版布局」**（4 断言 / 1 build）。
 pub const FIXTURES_CASE_COUNT: usize = 32;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 195;
+pub const FIXTURES_ASSERTION_COUNT: usize = 200;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 42;
+pub const TOTAL_BUILD_COUNT: usize = 43;
 
 #[cfg(test)]
 mod tests {

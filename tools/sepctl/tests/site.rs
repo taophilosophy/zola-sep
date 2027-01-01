@@ -171,6 +171,36 @@ fn json_mode_emits_single_object() {
     );
 }
 
+/// sitemap-budget 的 JSON 错误路径：出现 `sitemap1.xml` 拆分态时 stdout 仍只有一个合法
+/// JSON 对象，诊断在对象里、stderr 为空、退出码为 1，`findings[0]` 给出 `sitemap/split`。
+#[test]
+fn sitemap_budget_json_error_emits_single_object() {
+    use std::process::Command as Process;
+    let scratch = Scratch::new("sitemap-json");
+    scratch.write("public/sitemap.xml", "<urlset></urlset>");
+    scratch.write("public/sitemap1.xml", "<urlset></urlset>");
+    let output = Process::new(BIN)
+        .current_dir(&scratch.dir)
+        .args(["--format", "json", "sitemap-budget", "public"])
+        .output()
+        .expect("sepctl 应能启动");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        output.stderr.is_empty(),
+        "json 模式不应写 stderr：{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("stdout 必须是单一合法 JSON 对象");
+    assert_eq!(value["status"], serde_json::json!("fail"));
+    assert_eq!(value["error_count"], serde_json::json!(1));
+    assert_eq!(
+        value["findings"][0]["code"],
+        serde_json::json!("sitemap/split")
+    );
+    assert_eq!(value["findings"][0]["level"], serde_json::json!("error"));
+}
+
 /// analytics 的大小写有意放宽（ARCH §9-10）：`Google` 必须通过。
 #[test]
 fn analytics_service_is_case_insensitive() {

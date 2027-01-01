@@ -241,7 +241,7 @@ fn suite_name(suite: Suite) -> &'static str {
 const _: () = {
     // 编译期提醒：期望值与 core 必须同源，改一处忘另一处会在这里红。
     assert!(fixtures::FIXTURES_CASE_COUNT == 32);
-    assert!(fixtures::FIXTURES_ASSERTION_COUNT == 195);
+    assert!(fixtures::FIXTURES_ASSERTION_COUNT == 200);
     assert!(fixtures::JSONLD_ASSERTION_COUNT == 4);
     assert!(EXIT_SKIPPED == 3 && EXIT_INTERNAL == 4);
 };
