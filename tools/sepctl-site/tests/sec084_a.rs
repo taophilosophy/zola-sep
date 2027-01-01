@@ -16,8 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 fn temp_root(name: &str) -> PathBuf {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_nanos());
     let root = std::env::temp_dir().join(format!(
         "sep-gitbook-sec084-{name}-{}-{stamp}",
         std::process::id()

@@ -8,8 +8,10 @@
 //! 所以合并必须能失败：
 //! - 两个分片的视口集合有交集 → 失败（说明分片规则写错了）
 //! - 同一 `(route, viewport, theme)` 出现两次 → 失败（说明有片重复跑）
-//! - `environment` 不一致（Chrome 版本 / `base_url` / `fail_on`）→ 失败（说明两片
-//!   不是同一套条件，合并后的数字没有意义）
+//! - `environment` 不一致（Chrome 主版本 / `base_url` / `fail_on` / `chrome_path` / `mode`）→ 失败
+//!   （说明两片不是同一套条件，合并后的数字没有意义）。Chrome 只比较主版本：
+//!   GitHub 托管 runner 镜像滚动时，两个并行分片可能拿到同主版本但不同补丁号的 Chrome
+//!   （实测 `159.0.8154.112` 与 `159.0.8154.58`），补丁级差异不阻断合并，主版本不同仍拒绝。
 //!
 //! 合并后的 `summary` 全部重算，不做加法：加法会把"重复的失败"算两遍。
 
@@ -175,6 +177,42 @@ fn count(page: &Value, key: &str) -> usize {
     page.get(key).and_then(Value::as_array).map_or(0, Vec::len)
 }
 
+/// 取 Chrome 版本号的主版本（`Chrome/159.0.8154.112` → `159`）。
+fn chrome_major(value: &Value) -> Option<&str> {
+    value.as_str()?.rsplit('/').next()?.split('.').next()
+}
+
+/// 环境等价判定：`chrome_version` 只比主版本，其余字段严格相等。
+fn environment_equivalent(left: &Value, right: &Value) -> bool {
+    if left == right {
+        return true;
+    }
+    let (Some(left_obj), Some(right_obj)) = (left.as_object(), right.as_object()) else {
+        return false;
+    };
+    if left_obj.len() != right_obj.len() {
+        return false;
+    }
+    for (key, left_value) in left_obj {
+        let Some(right_value) = right_obj.get(key) else {
+            return false;
+        };
+        if key == "chrome_version"
+            && let (Some(left_major), Some(right_major)) =
+                (chrome_major(left_value), chrome_major(right_value))
+        {
+            if left_major != right_major {
+                return false;
+            }
+            continue;
+        }
+        if left_value != right_value {
+            return false;
+        }
+    }
+    true
+}
+
 /// 合并若干报告文件。
 ///
 /// # Errors
@@ -205,7 +243,7 @@ pub fn merge(paths: &[std::path::PathBuf]) -> Result<Merged, String> {
         match &environment {
             None => environment = Some(env),
             Some(existing) => {
-                if existing != &env {
+                if !environment_equivalent(existing, &env) {
                     return Err(format!(
                         "两片的 environment 不一致，合并后的数字没有意义：\n  基准 {}：{}\n  {}：{}",
                         "第一片", existing, shard_name, env
@@ -503,6 +541,31 @@ mod tests {
         std::fs::write(&second, drifted.to_string()).expect("写");
         let error = merge(&[first, second]).expect_err("环境不一致必须失败");
         assert!(error.contains("environment 不一致"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn accepts_chrome_patch_drift_within_same_major() {
+        let dir =
+            std::env::temp_dir().join(format!("sepctl-merge-env-patch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        let first = dir.join("a.json");
+        let second = dir.join("b.json");
+        std::fs::write(
+            &first,
+            report(&[page("/a@375", "375x667", false)]).to_string(),
+        )
+        .expect("写");
+        let mut patched = report(&[page("/b@1280", "1280x900", false)]);
+        patched["environment"]["chrome_version"] = json!("Chrome/158.0.8154.112");
+        std::fs::write(&second, patched.to_string()).expect("写");
+        let merged = merge(&[first, second]).expect("同主版本补丁差异不应失败");
+        assert_eq!(
+            merged.report["shards"]
+                .as_array()
+                .map_or(0, std::vec::Vec::len),
+            2
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
