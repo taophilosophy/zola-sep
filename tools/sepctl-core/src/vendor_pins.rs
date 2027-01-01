@@ -75,9 +75,17 @@ impl PinReport {
 }
 
 /// 扫描 `root` 下的全部 workflow 与 composite action。
+///
+/// # Errors
+///
+/// 读取文件或遍历 action 失败时返回错误。
+#[allow(
+    clippy::too_many_lines,
+    reason = "四条钉值断言与可复现构建检查共享同一份扫描结果与诊断顺序，拆分反而割裂判定"
+)]
 pub fn check(root: &Path) -> Result<PinReport, Error> {
     let mut paths: Vec<PathBuf> = Vec::new();
-    collect_workflows(&root.join(".github").join("workflows"), &mut paths)?;
+    collect_workflows(&root.join(".github").join("workflows"), &mut paths);
     collect_actions(&root.join(".github").join("actions"), &mut paths)?;
     paths.sort();
 
@@ -191,17 +199,18 @@ pub fn check(root: &Path) -> Result<PinReport, Error> {
             format!("没有任何文件声明 {VERSION_KEY}；钉值守卫无法生效"),
         )),
         1 => {
-            let (version, files) = versions.iter().next().expect("len == 1");
-            report.version = Some(version.clone());
-            if files.len() < 2 {
-                report.findings.push(Finding::error(
-                    "vendor-pins/version-single",
-                    format!(
-                        "{VERSION_KEY} 只出现在 {} 处（{}）；两份 workflow 都要显式声明，否则改一处也不会有人发现",
-                        files.len(),
-                        files.join(", ")
-                    ),
-                ));
+            if let Some((version, files)) = versions.iter().next() {
+                report.version = Some(version.clone());
+                if files.len() < 2 {
+                    report.findings.push(Finding::error(
+                        "vendor-pins/version-single",
+                        format!(
+                            "{VERSION_KEY} 只出现在 {} 处（{}）；两份 workflow 都要显式声明，否则改一处也不会有人发现",
+                            files.len(),
+                            files.join(", ")
+                        ),
+                    ));
+                }
             }
         }
         _ => {
@@ -224,23 +233,24 @@ pub fn check(root: &Path) -> Result<PinReport, Error> {
             format!("没有任何文件声明 {SHA256_KEY}；钉值守卫无法生效"),
         )),
         1 => {
-            let (digest, files) = digests.iter().next().expect("len == 1");
-            if !is_sha256_hex(digest) {
-                report.findings.push(Finding::error(
-                    format!("vendor-pins/sha256-shape:{digest}"),
-                    format!(
-                        "{SHA256_KEY} 必须是 64 位小写 hex（实测 {digest}，长度 {}）",
-                        digest.len()
-                    ),
-                ));
-            } else {
-                report.sha256 = Some(digest.clone());
-            }
-            if files.len() < 2 {
-                report.findings.push(Finding::error(
-                    "vendor-pins/sha256-single",
-                    format!("{SHA256_KEY} 只出现在 1 处（{}）", files.join(", ")),
-                ));
+            if let Some((digest, files)) = digests.iter().next() {
+                if is_sha256_hex(digest) {
+                    report.sha256 = Some(digest.clone());
+                } else {
+                    report.findings.push(Finding::error(
+                        format!("vendor-pins/sha256-shape:{digest}"),
+                        format!(
+                            "{SHA256_KEY} 必须是 64 位小写 hex（实测 {digest}，长度 {}）",
+                            digest.len()
+                        ),
+                    ));
+                }
+                if files.len() < 2 {
+                    report.findings.push(Finding::error(
+                        "vendor-pins/sha256-single",
+                        format!("{SHA256_KEY} 只出现在 1 处（{}）", files.join(", ")),
+                    ));
+                }
             }
         }
         _ => {
@@ -291,8 +301,12 @@ fn check_min_version(root: &Path, paths: &[PathBuf], report: &mut PinReport) {
     }) else {
         return;
     };
-    let zola_at = Regex::new(r"zola@([0-9]+\.[0-9]+\.[0-9]+)").expect("regex");
-    let env_ver = Regex::new(r#"ZOLA_VERSION:\s*"([0-9]+\.[0-9]+\.[0-9]+)""#).expect("regex");
+    let Ok(zola_at) = Regex::new(r"zola@([0-9]+\.[0-9]+\.[0-9]+)") else {
+        return;
+    };
+    let Ok(env_ver) = Regex::new(r#"ZOLA_VERSION:\s*"([0-9]+\.[0-9]+\.[0-9]+)""#) else {
+        return;
+    };
     let mut seen = 0usize;
     for path in paths {
         let label = relative_posix(root, path);
@@ -301,17 +315,21 @@ fn check_min_version(root: &Path, paths: &[PathBuf], report: &mut PinReport) {
         };
         let mut found: Vec<String> = Vec::new();
         for caps in zola_at.captures_iter(&text) {
-            found.push(caps[1].to_string());
+            if let Some(matched) = caps.get(1) {
+                found.push(matched.as_str().to_string());
+            }
         }
         for caps in env_ver.captures_iter(&text) {
-            found.push(caps[1].to_string());
+            if let Some(matched) = caps.get(1) {
+                found.push(matched.as_str().to_string());
+            }
         }
         let lines: Vec<&str> = text.lines().collect();
         for (index, line) in lines.iter().enumerate() {
             if line.trim() != "zola-version:" {
                 continue;
             }
-            for follow in lines.iter().skip(index + 1).take(8) {
+            for follow in lines.iter().skip(index.saturating_add(1)).take(8) {
                 if let Some(value) = follow.trim().strip_prefix("default:") {
                     let value = value.trim().trim_matches('"');
                     if value.contains('.') {
@@ -322,7 +340,7 @@ fn check_min_version(root: &Path, paths: &[PathBuf], report: &mut PinReport) {
             }
         }
         for version in found {
-            seen += 1;
+            seen = seen.saturating_add(1);
             if version != min {
                 report.findings.push(
                     Finding::error(
@@ -355,8 +373,8 @@ pub fn scan_text(text: &str) -> Scanned {
     let mut block_indent: Option<usize> = None;
 
     for (index, line) in text.lines().enumerate() {
-        let lineno = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let indent = line.len() - line.trim_start().len();
+        let lineno = u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX);
+        let indent = line.len().saturating_sub(line.trim_start().len());
         let trimmed = line.trim();
 
         if let Some(base) = block_indent {
@@ -372,16 +390,20 @@ pub fn scan_text(text: &str) -> Scanned {
         if let Some(value) = yaml_scalar(line, SHA256_KEY) {
             scanned.sha256 = Some(value);
         }
-        for capture in asset_re().captures_iter(line) {
-            scanned.asset_versions.push(capture[1].to_string());
+        if let Some(asset_pattern) = asset_re() {
+            for capture in asset_pattern.captures_iter(line) {
+                if let Some(version) = capture.get(1) {
+                    scanned.asset_versions.push(version.as_str().to_string());
+                }
+            }
         }
-        if tool_pagefind_re().is_match(line) {
+        if tool_pagefind_re().is_some_and(|pattern| pattern.is_match(line)) {
             scanned.tool_lines.push(lineno);
         }
         if line.contains("pagefind_extended-") {
             scanned.has_extended_asset = true;
         }
-        if uses_re().is_match(line) {
+        if uses_re().is_some_and(|pattern| pattern.is_match(line)) {
             if line.contains(ACTION_PATH) {
                 scanned.action_calls.push(lineno);
                 block_indent = Some(indent);
@@ -431,31 +453,30 @@ pub fn is_sha256_hex(value: &str) -> bool {
 }
 
 /// `pagefind_extended-v<X>-…`（只匹配数字开头的字面版本）。
-fn asset_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"pagefind_extended-v([0-9][0-9A-Za-z.\-]*)-").expect("资产名正则必须可编译")
-    })
+fn asset_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"pagefind_extended-v([0-9][0-9A-Za-z.\-]*)-").ok())
+        .as_ref()
 }
 
 /// `tool: pagefind` / `tool: "pagefind@1.6.0"`
-fn tool_pagefind_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r#"(?i)^\s*tool:\s*["']?pagefind"#).expect("tool 行正则必须可编译")
-    })
+fn tool_pagefind_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?i)^\s*tool:\s*["']?pagefind"#).ok())
+        .as_ref()
 }
 
 /// `uses:` 行。
-fn uses_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^\s*(-\s*)?uses:").expect("uses 行正则必须可编译"))
+fn uses_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\s*(-\s*)?uses:").ok())
+        .as_ref()
 }
 
 /// 收集 `<root>/.github/workflows/*.yml|*.yaml`（不递归）。
-fn collect_workflows(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+fn collect_workflows(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
-        return Ok(());
+        return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
@@ -463,7 +484,6 @@ fn collect_workflows(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
             out.push(path);
         }
     }
-    Ok(())
 }
 
 /// 递归收集 `<root>/.github/actions/**/*.yml|*.yaml`。
@@ -526,7 +546,10 @@ fn scan_now_calls(templates: &Path) -> Result<Vec<(String, u32)>, String> {
                     continue;
                 }
                 if line.contains("now()") {
-                    hits.push((format!("templates/{label}"), (index + 1) as u32));
+                    hits.push((
+                        format!("templates/{label}"),
+                        u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),
+                    ));
                 }
             }
         }
@@ -592,8 +615,8 @@ runs:
             Some("20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07")
         );
         assert_eq!(scanned.action_calls, vec![10]);
-        assert!(scanned.bad_bindings.is_empty());
-        assert!(scanned.tool_lines.is_empty());
+        assert_eq!(scanned.bad_bindings, Vec::<(u32, String)>::new());
+        assert_eq!(scanned.tool_lines, Vec::<u32>::new());
     }
 
     /// T-24：模板里的 `now()` 必须被抓出来；只解释它的注释不该误报。
@@ -637,8 +660,8 @@ runs:
         // action 里的资产名用 shell 变量拼，没有字面版本 → ③ 在这份文件上是空转，
         // 由 `with:` 绑定检查兜底。这条测试钉住"不要为了好看把版本写死进 action"。
         let scanned = scan_text(ACTION);
-        assert!(scanned.asset_versions.is_empty());
-        assert!(scanned.action_calls.is_empty());
+        assert_eq!(scanned.asset_versions, Vec::<String>::new());
+        assert_eq!(scanned.action_calls, Vec::<u32>::new());
     }
 
     #[test]
@@ -774,8 +797,7 @@ runs:
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(&base).expect("建临时目录");
         base

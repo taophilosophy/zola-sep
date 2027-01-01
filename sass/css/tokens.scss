@@ -4,6 +4,8 @@
    版面令牌（2026-12-05 起）取自 FreeBSD-ask 仓库阅读站主题：
    纯 rem 制，不用视口百分比——侧栏宽是唯一杠杆，顶栏、正文让位都由它推导。 */
 
+@use "mixins" as *;
+
 :root {
   color-scheme: light;
 
@@ -145,26 +147,26 @@ html[data-theme="dark"] {
   --sep-c-caution-soft: rgba(240, 141, 139, 0.14);
 }
 
-@media (min-width: 75rem) {
+@include media-up($bp-lg) {
   :root {
     --sep-sidebar-w: 18rem;
   }
 }
 
-@media (min-width: 90rem) {
+@include media-up($bp-xl) {
   :root {
     --sep-sidebar-w: clamp(18rem, 15vw, 22rem);
   }
 }
 
-@media (min-width: 120rem) {
+@include media-up($bp-xxl) {
   :root {
     --sep-layout-max: 110rem;
     --sep-side-margin: 7.5%;
   }
 }
 
-@media (min-width: 160rem) {
+@include media-up($bp-xxxl) {
   :root {
     --sep-layout-max: 130rem;
   }

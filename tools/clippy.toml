@@ -1,0 +1,10 @@
+# Clippy 配置（clippy 从 CARGO_MANIFEST_DIR 向上查找，本文件在 tools/ 下对四个成员生效）。
+#
+# 阈值类键全部保持默认（不放宽）；仅豁免测试代码的四项健壮性 lint。
+# arithmetic_side_effects 没有对应的测试豁免项：由各 crate 根
+# #![cfg_attr(test, allow(clippy::arithmetic_side_effects))] 与集成测试文件顶部
+# #![allow(clippy::arithmetic_side_effects)] 处理。
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

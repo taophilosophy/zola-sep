@@ -24,8 +24,16 @@
 {% set_global x_default = current_url | default(value=config.base_url) %}
 {% for t in trs %}{% set tl = t.lang %}{% if tl == "" %}{% set tl = config.default_language %}{% endif %}{% if tl == config.default_language %}{% set_global x_default = t.permalink %}{% endif %}{% endfor %}
 <link rel="alternate" hreflang="x-default" href="{{ <sep.href href={x_default} /> }}">
-{# Feed 自动发现（T-13）：base.html 已按「卷分区 feed 优先，其次站点 feed」算好 feed_url。 #}
-{% if feed_url %}<link rel="alternate" type="application/atom+xml" title="{{ feed_title }}" href="{{ feed_url }}">
+{# Feed 自动发现（T-13）：base.html 已按「term/卷分区 feed 优先，其次站点 feed」算好 feed_base_url / feed_title。
+   按 config.feed_filenames 逐个输出（显式空数组不输出任何 link），MIME 按文件名分派
+   （atom.xml → application/atom+xml，rss.xml → application/rss+xml，其它 → application/xml）。 #}
+{% if (feed_base_url or config.generate_feeds) and feed_filenames | length > 0 %}
+{% for feed_file in feed_filenames %}
+{% set feed_href = "" %}
+{% if feed_base_url %}{% set feed_href = feed_base_url ~ feed_file %}{% else %}{% set feed_href = get_url(path=feed_file, lang=html_lang) %}{% endif %}
+{% if feed_file == "rss.xml" %}{% set feed_type = "application/rss+xml" %}{% elif feed_file == "atom.xml" %}{% set feed_type = "application/atom+xml" %}{% else %}{% set feed_type = "application/xml" %}{% endif %}
+<link rel="alternate" type="{{ feed_type }}" title="{{ feed_title }}" href="{{ feed_href }}">
+{% endfor %}
 {% endif %}
 
 {# Open Graph 与 Twitter 卡片。说明：分享预览标签由本站自身实现。
@@ -67,5 +75,5 @@
 {# 首帧主题初始化已移到 static/js/theme-init.js，在 head-assets 顶部加载；
    这样 CSP 只需要 script-src 'self'，不必维护内联脚本哈希。 #}
 
-{# 提示块标题文案已移到 static/css/components.css 的静态 :lang() 规则（specs/086 T-16）：
+{# 提示块标题文案已移到 sass/css/components.scss 的静态 :lang() 规则（specs/086 T-16）：
    这里不再输出内联 <style>，math=false 的站点可去掉 style-src 'unsafe-inline'。 #}

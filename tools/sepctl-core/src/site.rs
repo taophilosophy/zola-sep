@@ -90,6 +90,10 @@ impl SiteReport {
 ///
 /// 路径前置检查（`..`、后缀、存在性、可读性）与旧脚本同序同文案；
 /// 任何一项失败都返回 `Err`，由子命令映射成 `1`（旧脚本这几条也是 `return 1`）。
+///
+/// # Errors
+///
+/// 路径含 `..`、后缀不是 `.toml`、文件不存在、读取失败或 TOML 非法时返回错误。
 pub fn check_file(arg: &Path) -> Result<SiteReport, Error> {
     if arg
         .components()
@@ -153,6 +157,10 @@ pub fn zola_has_site(text: &str) -> bool {
 }
 
 /// 校验一段 TOML 文本（夹具 F7/F13 直接喂字符串，不起子进程）。
+///
+/// # Errors
+///
+/// TOML 解析失败时返回错误。
 pub fn parse_and_validate(text: &str) -> Result<SiteReport, Error> {
     let data: Value = toml::from_str(text).map_err(|error| Error::parse("site.toml", error))?;
     Ok(validate(&data))
@@ -304,7 +312,7 @@ fn split_scheme(raw: &str) -> Option<(&str, &str)> {
     }
     for (index, ch) in chars {
         if ch == ':' {
-            return Some((&raw[..index], &raw[index + 1..]));
+            return Some((&raw[..index], &raw[index.saturating_add(1)..]));
         }
         if ch.is_ascii_alphanumeric() || ch == '+' || ch == '.' || ch == '-' {
             continue;
@@ -346,6 +354,10 @@ fn check_localized(value: &Value, path: &str, findings: &mut Vec<Finding>) {
 }
 
 /// 校验 `[[nav]]` 数组（含嵌套 `items`）。
+#[allow(
+    clippy::too_many_lines,
+    reason = "导航项逐字段校验与错误消息必须与旧脚本逐条对齐，拆分反而割裂判定顺序"
+)]
 fn check_nav(items: &Value, path: &str, findings: &mut Vec<Finding>) {
     let Some(array) = items.as_array() else {
         findings.push(Finding::error(
@@ -401,12 +413,8 @@ fn check_nav(items: &Value, path: &str, findings: &mut Vec<Finding>) {
                 format!("{here}.path 必须以 @/ 开头（Zola 内容路径）"),
             ));
         }
-        if has_url {
-            check_url(
-                table.get("url").expect("has_url 已确认存在"),
-                &format!("{here}.url"),
-                findings,
-            );
+        if has_url && let Some(url) = table.get("url") {
+            check_url(url, &format!("{here}.url"), findings);
         }
 
         if let Some(labels) = table.get("labels") {
@@ -470,11 +478,7 @@ fn check_nav(items: &Value, path: &str, findings: &mut Vec<Finding>) {
         }
         if let Some(pattern) = table.get("active_match") {
             match pattern.as_str() {
-                None => findings.push(Finding::error(
-                    format!("site/nav-active-match:{here}"),
-                    format!("{here}.active_match 必须是非空字符串"),
-                )),
-                Some("") => findings.push(Finding::error(
+                None | Some("") => findings.push(Finding::error(
                     format!("site/nav-active-match:{here}"),
                     format!("{here}.active_match 必须是非空字符串"),
                 )),

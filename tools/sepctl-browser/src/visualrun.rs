@@ -46,7 +46,7 @@ pub struct VisualOptions {
 /// 一次巡检的结果。
 #[derive(Debug, Clone)]
 pub struct VisualReport {
-    /// 目标 base_url。
+    /// 目标 `base_url`。
     pub base_url: String,
     /// Chrome 版本。
     pub chrome_version: String,
@@ -83,6 +83,15 @@ impl VisualReport {
 }
 
 /// 跑一次视觉回归与性能预算巡检（定时任务用；失败只报告）。
+///
+/// # Errors
+///
+/// 没有任何视觉用例、产物目录不存在、静态服务器启动失败、找不到 Chrome、
+/// 浏览器启动失败或 profile 目录创建失败时返回错误。
+#[allow(
+    clippy::too_many_lines,
+    reason = "视觉巡检主循环需串联截图、基线比对、预算判定与多路累计状态，拆分需共享可变计数器"
+)]
 pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunError> {
     use crate::{launch, server};
 
@@ -119,8 +128,7 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
     let version = browser
         .version()
         .await
-        .map(|value| value.product)
-        .unwrap_or_else(|_| "unknown".to_string());
+        .map_or_else(|_| "unknown".to_string(), |value| value.product);
 
     let mut results: Vec<CaseResult> = Vec::with_capacity(options.cases.len());
     let mut changed = 0usize;
@@ -152,23 +160,23 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                 if let Err(error) = visual::write_bitmap_png(&bitmap, &out_path) {
                     result.status = "error";
                     result.detail = error;
-                    errors += 1;
+                    errors = errors.saturating_add(1);
                 } else if bitmap.is_blank() {
                     // 纯色截图 = 没截到内容（白屏／CSP 全拦），如实登记而不是当"没变化"。
                     result.status = "error";
                     result.detail = "截图为纯色（页面可能白屏）".to_string();
-                    errors += 1;
+                    errors = errors.saturating_add(1);
                 } else if options.update_baseline {
                     match visual::write_bitmap_png(&bitmap, &base_path) {
                         Ok(()) => {
                             result.status = "baseline";
                             result.detail = format!("已写入基线 {}", base_path.display());
-                            new_baselines += 1;
+                            new_baselines = new_baselines.saturating_add(1);
                         }
                         Err(error) => {
                             result.status = "error";
                             result.detail = error;
-                            errors += 1;
+                            errors = errors.saturating_add(1);
                         }
                     }
                 } else if !base_path.is_file() {
@@ -177,7 +185,7 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                         "首跑：无基线 {}（用 --update-baseline 生成）",
                         base_path.display()
                     );
-                    new_baselines += 1;
+                    new_baselines = new_baselines.saturating_add(1);
                 } else {
                     match tokio::fs::read(&base_path)
                         .await
@@ -195,7 +203,7 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                                         diff.ratio * 100.0,
                                         options.diff_ratio * 100.0
                                     );
-                                    changed += 1;
+                                    changed = changed.saturating_add(1);
                                 } else {
                                     result.status = "same";
                                     result.detail = format!(
@@ -210,13 +218,13 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
                             Err(error) => {
                                 result.status = "error";
                                 result.detail = error;
-                                errors += 1;
+                                errors = errors.saturating_add(1);
                             }
                         },
                         Err(error) => {
                             result.status = "error";
                             result.detail = error;
-                            errors += 1;
+                            errors = errors.saturating_add(1);
                         }
                     }
                 }
@@ -241,7 +249,7 @@ pub async fn run_visual(options: &VisualOptions) -> Result<VisualReport, RunErro
             Err(error) => {
                 result.status = "error";
                 result.detail = error;
-                errors += 1;
+                errors = errors.saturating_add(1);
             }
         }
         results.push(result);
@@ -323,18 +331,49 @@ async fn capture(
     };
     // 截图前把滚动位置归零：页面若有滚动记忆，第二次运行会截到不同位置。
     let _ = page.evaluate("window.scrollTo(0, 0); void 0").await;
-    // 渲染健全性：样式表必须真的加载进来。产物若用线上 base_url 构建而本地服务，
-    // CSS 全 404，截出来是无样式裸 HTML——有像素、有体积、看着"跑通了"，却和真实
-    // 渲染无关。宁可这一页报 error，也不能让它变成一张假的基线。
+    ensure_stylesheets_loaded(&page).await?;
+    tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+    let bytes = page
+        .screenshot(ScreenshotParams {
+            cdp_params: CaptureScreenshotParams::builder()
+                .format(CaptureScreenshotFormat::Png)
+                .build(),
+            full_page: Some(false),
+            omit_background: Some(false),
+        })
+        .await
+        .map_err(|error| format!("截图失败：{error}"))?;
+    let bitmap = visual::decode_png(&bytes)?;
+    let _ = page.close().await;
+    let _ = options;
+    Ok((bitmap, sample))
+}
+
+/// 渲染健全性探针：样式表必须真的加载进来。产物若用线上 `base_url` 构建而本地服务，
+/// CSS 全 404，截出来是无样式裸 HTML——有像素、有体积、看着“跑通了”，却和真实
+/// 渲染无关。宁可这一页报 error，也不能让它变成一张假的基线。
+async fn ensure_stylesheets_loaded(page: &chromiumoxide::page::Page) -> Result<(), String> {
     let probe = page
         .evaluate(perf::render_probe_script())
         .await
         .map_err(|error| format!("渲染探针失败：{error}"))?;
     let probe = probe.value().cloned().unwrap_or_default();
-    let css_links = probe["cssLinks"].as_f64().unwrap_or(0.0);
-    let sheets = probe["sheets"].as_f64().unwrap_or(0.0);
-    let loaded = probe["loaded"].as_f64().unwrap_or(0.0);
-    let cross_origin = probe["crossOrigin"].as_f64().unwrap_or(0.0);
+    let css_links = probe
+        .get("cssLinks")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(0.0);
+    let sheets = probe
+        .get("sheets")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(0.0);
+    let loaded = probe
+        .get("loaded")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(0.0);
+    let cross_origin = probe
+        .get("crossOrigin")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(0.0);
     if cross_origin > 0.0 {
         return Err(format!(
             "样式表跨源（{cross_origin}/{css_links} 张不在当前站点源内）：\
@@ -351,21 +390,7 @@ async fn capture(
     if sheets <= 0.0 {
         return Err("页面没有任何样式表：产物缺少主题资源，截图无法用于视觉回归".to_string());
     }
-    tokio::time::sleep(std::time::Duration::from_millis(120)).await;
-    let bytes = page
-        .screenshot(ScreenshotParams {
-            cdp_params: CaptureScreenshotParams::builder()
-                .format(CaptureScreenshotFormat::Png)
-                .build(),
-            full_page: Some(false),
-            omit_background: Some(false),
-        })
-        .await
-        .map_err(|error| format!("截图失败：{error}"))?;
-    let bitmap = visual::decode_png(&bytes)?;
-    let _ = page.close().await;
-    let _ = options;
-    Ok((bitmap, sample))
+    Ok(())
 }
 
 /// 基线目录的默认位置（相对仓库根）。

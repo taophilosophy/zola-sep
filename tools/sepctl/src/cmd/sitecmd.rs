@@ -1,7 +1,7 @@
 //! `sepctl site`：主题的一站式站点命令（init / build）。
 //!
 //! 目标是把部署复杂度从几百行 GitHub Action 收进主题：
-//! - `site build` 自动识别 GitBook 结构（`.gitbook.yaml`/`SUMMARY.md`）、
+//! - `site build` 自动识别 `GitBook` 结构（`.gitbook.yaml`/`SUMMARY.md`）、
 //!   SEP-CN 旧布局（`docs/zh` + `docs/en`）或纯 Zola 站点，完成暂存 → 渲染 →
 //!   Pagefind → 首图去 lazy → 可选链接/锚点与烟雾检查；
 //! - `site init` 生成最小 `zola.toml` 与 Pages 工作流（已生成的配置不覆盖）。
@@ -16,12 +16,12 @@ use std::process::Command;
 /// `sepctl site` 的子命令。
 #[derive(Debug, Subcommand)]
 pub enum SiteCommand {
-    /// 构建站点（自动识别 GitBook / SEP-CN / Zola 布局）。
+    /// 构建站点（自动识别 `GitBook` / SEP-CN / Zola 布局）。
     Build {
         /// 站点根目录（含 zola.toml 与 content/themes）。
         #[arg(long, default_value = ".")]
         root: PathBuf,
-        /// 内容源目录；缺省自动探测 `docs/` 或根目录 GitBook。
+        /// 内容源目录；缺省自动探测 `docs/` 或根目录 `GitBook`。
         #[arg(long)]
         source: Option<PathBuf>,
         /// 暂存输出目录（相对站点根）。
@@ -91,7 +91,12 @@ pub fn run(command: SiteCommand, _format: OutputFormat) -> u8 {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::fn_params_excessive_bools,
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    reason = "站点构建入口集中透传 CLI 开关，拆分会割裂参数到行为的对应关系"
+)]
 fn build(
     root: &Path,
     source: Option<&Path>,
@@ -131,11 +136,9 @@ fn build(
         .map(|path| root.join(path))
         .or_else(|| detected_sep.then(|| sep_docs.clone()))
         .unwrap_or_else(|| root.clone());
-    let is_sep = source
-        .map(|_| {
-            source_dir.join("zh").join("SUMMARY.md").is_file() && source_dir.join("en").is_dir()
-        })
-        .unwrap_or(detected_sep);
+    let is_sep = source.map_or(detected_sep, |_| {
+        source_dir.join("zh").join("SUMMARY.md").is_file() && source_dir.join("en").is_dir()
+    });
     let is_gitbook = !is_sep
         && (source.is_some() || detected_gitbook)
         && (source_dir.join(".gitbook.yaml").is_file() || source_dir.join("SUMMARY.md").is_file());
@@ -309,6 +312,38 @@ fn run_checks(root: &Path, public: &Path, base_override: Option<&str>) -> Result
             return Err(EXIT_FAIL);
         }
     }
+    // sitemap 30k 拆分阈值预警：与独立 gate 同口径，`site build --check` 时也跑（部署链默认带 --check）。
+    // 站点显式关闭 generate_sitemap 时跳过，避免无意义的 missing warn 噪声。
+    if site_sitemap_enabled(root) {
+        let content_dir = root.join("content");
+        let content_arg = content_dir.is_dir().then_some(content_dir.as_path());
+        match sepctl_core::sitemap::check(public, content_arg) {
+            Ok(report) => {
+                println!(
+                    "sitemap-budget: entries={} source={} urls={} warn_at={} split_at={}",
+                    report.entries,
+                    report.source,
+                    report.urls,
+                    sepctl_core::sitemap::WARN_THRESHOLD,
+                    sepctl_core::sitemap::ZOLA_SPLIT_THRESHOLD
+                );
+                for finding in &report.findings {
+                    if finding.level == sepctl_core::format::Level::Error {
+                        eprintln!("  sitemap-budget: {}", finding.message);
+                    } else {
+                        println!("  sitemap-budget warn: {}", finding.message);
+                    }
+                }
+                if report.has_errors() {
+                    return Err(EXIT_FAIL);
+                }
+            }
+            Err(error) => {
+                eprintln!("error: sitemap-budget 失败：{error}");
+                return Err(EXIT_FAIL);
+            }
+        }
+    }
     let smoke = root.join("tests").join("deploy-smoke.toml");
     if smoke.is_file() {
         match sepctl_core::sitecheck::check_smoke(public, &smoke) {
@@ -329,6 +364,22 @@ fn run_checks(root: &Path, public: &Path, base_override: Option<&str>) -> Result
         }
     }
     Ok(())
+}
+
+/// 站点配置是否启用 sitemap（`generate_sitemap = false` 时跳过 sitemap-budget 检查）。
+fn site_sitemap_enabled(root: &Path) -> bool {
+    for name in ["zola.toml", "config.toml"] {
+        let Ok(text) = std::fs::read_to_string(root.join(name)) else {
+            continue;
+        };
+        if text
+            .lines()
+            .any(|line| line.trim() == "generate_sitemap = false")
+        {
+            return false;
+        }
+    }
+    true
 }
 
 /// 语言完整性：返回「声明了但没有内容的语言」个数（0 即通过）；诊断打到 stderr。
@@ -474,7 +525,7 @@ dark_theme = "github-dark"
 # labels = { zh = "首页", en = "Home" }
 "#;
 
-const INIT_WORKFLOW: &str = r#"name: Deploy site
+const INIT_WORKFLOW: &str = r"name: Deploy site
 
 # 薄调用工作流：部署逻辑全部在主题仓注册的可复用工作流里
 # （checkout 子模块 → 解析 Pages 地址 → 注册复合 action site-build → 上传并部署）。
@@ -501,7 +552,7 @@ jobs:
     with:
       theme-path: themes/zola-sep
       args: --minify --check
-"#;
+";
 
 fn init(root: &Path, force: bool) -> u8 {
     let root = root.to_path_buf();
@@ -543,8 +594,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         fs::create_dir_all(&dir).expect("建临时站点根");
         dir

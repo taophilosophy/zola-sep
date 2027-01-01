@@ -8,12 +8,16 @@
    合并顺序（低→高）：
      语言链 en → config.default_language → lang 主标签 → 完整 lang（unique 去重保序）；
      每种语言内：L0 默认词典 → 预设默认词典 → L1 站点旧 sep-i18n/ 文件 →
-     L2 站点根 i18n/ 文件 → L3 [extra.sep.i18n.<lang>]。
-   无 config 的 anchor-link 从站点根 zola.toml 读站点配置与 L3；词典默认值最终回退到
-   partials/i18n-defaults.html（模板内 TOML，不发布）。 #}
+     L2 站点根 i18n/ 文件 → L3 [extra.sep.i18n.<lang>] →
+     L4 Zola 官方 [translations]（默认语言）与 [languages.<lang>.translations]。
+   L4 是最高优先覆盖层，键名与主题词典一致（值须为字符串）；Zola 原生 trans() 缺键不回退、
+   主题也无法随包携带默认译文，故模板仍消费本 helper 合并后的词典，而非裸调 trans()。
+   无 config 的 anchor-link 从站点根 zola.toml（缺失时回退 config.toml）读站点配置、L3 与 L4；
+   词典默认值最终回退到 partials/i18n-defaults.html（模板内 TOML，不发布）。 #}
 {%- set i18n_lang_eff = i18n_lang | default(value=lang | default(value="en")) -%}
 {%- if not i18n_lang_eff -%}{%- set i18n_lang_eff = "en" -%}{%- endif -%}
 {%- set zola_data = load_data(path="zola.toml", required=false) -%}
+{%- if not (zola_data is map) -%}{%- set zola_data = load_data(path="config.toml", required=false) -%}{%- endif -%}
 {%- if not (zola_data is map) -%}{%- set zola_data = {} -%}{%- endif -%}
 {%- set z_extra = zola_data.extra | default(value={}) -%}
 {%- if not (z_extra is map) -%}{%- set z_extra = {} -%}{%- endif -%}
@@ -80,6 +84,24 @@
   {%- endif -%}
   {%- set layer = cfg_i18n | get(key=l, default={}) -%}
   {%- if layer is map -%}{%- set cand = {...cand, ...layer} -%}{%- endif -%}
+  {#- L4：Zola 官方 [translations]（默认语言）与 [languages.<l>.translations]，最高优先覆盖层。
+      与 Zola 配置语义一致：顶层 [translations] 属默认语言；各语言取自己的 languages.<code>.translations。
+      注意 Zola 0.23.6 的默认语言不允许顶层与 [languages.<default>.translations] 同时出现（会报重复定义）；
+      这里同时读取两者只是防御性合并，正常站点不会触发。 -#}
+  {%- set z_trans = {} -%}
+  {%- if l == default_lang -%}
+    {%- set layer = zola_data.translations | default(value={}) -%}
+    {%- if layer is map -%}{%- set z_trans = {...z_trans, ...layer} -%}{%- endif -%}
+  {%- endif -%}
+  {%- set z_langs = zola_data.languages | default(value={}) -%}
+  {%- if z_langs is map -%}
+    {%- set z_lang = z_langs | get(key=l, default={}) -%}
+    {%- if z_lang is map -%}
+      {%- set layer = z_lang.translations | default(value={}) -%}
+      {%- if layer is map -%}{%- set z_trans = {...z_trans, ...layer} -%}{%- endif -%}
+    {%- endif -%}
+  {%- endif -%}
+  {%- if z_trans | length > 0 -%}{%- set cand = {...cand, ...z_trans} -%}{%- endif -%}
   {%- if cand.og_locale is defined and (l == i18n_lang_eff or l == i18n_primary) -%}
     {%- set_global og_locale_own = cand.og_locale -%}
   {%- endif -%}

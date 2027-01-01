@@ -73,7 +73,7 @@ pub fn run_linkcheck(dir: &Path, ignore: &Path, _format: OutputFormat) -> u8 {
             let mut reasons: Vec<(&str, usize)> = Vec::new();
             for (_, _, reason) in &report.broken {
                 match reasons.iter_mut().find(|(r, _)| r == reason) {
-                    Some((_, n)) => *n += 1,
+                    Some((_, n)) => *n = n.saturating_add(1),
                     None => reasons.push((reason, 1)),
                 }
             }
@@ -89,7 +89,7 @@ pub fn run_linkcheck(dir: &Path, ignore: &Path, _format: OutputFormat) -> u8 {
                 println!("  [{reason}] {page} -> {raw}");
             }
             if report.broken.len() > 40 {
-                println!("  … 其余 {} 条", report.broken.len() - 40);
+                println!("  … 其余 {} 条", report.broken.len().saturating_sub(40));
             }
             EXIT_FAIL
         }

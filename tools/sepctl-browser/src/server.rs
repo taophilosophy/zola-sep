@@ -59,11 +59,11 @@ impl InFlight {
         let mut active = self
             .active
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if *active >= MAX_HANDLERS {
             return false;
         }
-        *active += 1;
+        *active = active.saturating_add(1);
         true
     }
 
@@ -72,7 +72,7 @@ impl InFlight {
         let mut active = self
             .active
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *active = active.saturating_sub(1);
     }
 
@@ -81,7 +81,7 @@ impl InFlight {
         *self
             .active
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -142,8 +142,12 @@ pub struct StaticServer {
 impl StaticServer {
     /// 在 `127.0.0.1:port` 上启动，服务 `root`。
     ///
-    /// 端口被占用时**直接报错**而不自动换端口：`--build` 会把 base_url 写成
+    /// 端口被占用时**直接报错**而不自动换端口：`--build` 会把 `base_url` 写成
     /// `http://127.0.0.1:<port>/`，端口一变产物里的绝对 URL 就全错了（ARCH §4.7）。
+    ///
+    /// # Errors
+    ///
+    /// 服务根目录不存在、监听地址非法或端口无法绑定时返回错误。
     pub fn start(root: &Path, port: u16) -> Result<Self, String> {
         if !root.is_dir() {
             return Err(format!("服务根目录不存在或不是目录：{}", root.display()));
@@ -186,7 +190,7 @@ impl StaticServer {
                                 handle(&root, &state, request);
                             }
                         }
-                        Ok(None) => continue,
+                        Ok(None) => {}
                         Err(_) => break,
                     }
                 }
@@ -214,8 +218,7 @@ impl StaticServer {
         self.state
             .mime_fallbacks
             .lock()
-            .map(|guard| guard.clone())
-            .unwrap_or_default()
+            .map_or_default(|guard| guard.clone())
     }
 
     /// 按去查询串路径统计的已收请求数。
@@ -224,8 +227,7 @@ impl StaticServer {
         self.state
             .received
             .lock()
-            .map(|guard| guard.clone())
-            .unwrap_or_default()
+            .map_or_default(|guard| guard.clone())
     }
 
     /// `respond` 写响应失败次数。
@@ -246,8 +248,9 @@ impl Drop for StaticServer {
         // 场景里，这一步保证不会把「写了一半的响应」当成服务器故障。
         // 用「短暂持锁读一次 + sleep」轮询而不是 `wait_timeout`：只关心最终归零，
         // 不需要精确唤醒，省掉 PoisonError 的嵌套处理。
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while self.in_flight.active() > 0 && std::time::Instant::now() < deadline {
+        let started = std::time::Instant::now();
+        let timeout = std::time::Duration::from_secs(5);
+        while self.in_flight.active() > 0 && started.elapsed() < timeout {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }
@@ -259,24 +262,36 @@ impl Drop for StaticServer {
 pub fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' && index + 2 < bytes.len() {
-            let high = (bytes[index + 1] as char).to_digit(16);
-            let low = (bytes[index + 2] as char).to_digit(16);
-            if let (Some(high), Some(low)) = (high, low) {
-                out.push((high * 16 + low) as u8);
-                index += 3;
-                continue;
-            }
+    let mut index = 0usize;
+    while let Some(&byte) = bytes.get(index) {
+        let digit = |offset: usize| -> Option<u8> {
+            bytes
+                .get(index.saturating_add(offset))
+                .copied()
+                .and_then(|value| char::from(value).to_digit(16))
+                .and_then(|digit| u8::try_from(digit).ok())
+        };
+        if byte == b'%'
+            && let (Some(high), Some(low)) = (digit(1), digit(2))
+            && let Some(value) = high
+                .checked_mul(16)
+                .and_then(|value| value.checked_add(low))
+        {
+            out.push(value);
+            index = index.saturating_add(3);
+            continue;
         }
-        out.push(bytes[index]);
-        index += 1;
+        out.push(byte);
+        index = index.saturating_add(1);
     }
     String::from_utf8_lossy(&out).into_owned()
 }
 
 /// 把请求路径映射到磁盘路径；返回 `Err(status)` 表示应当这么回应。
+///
+/// # Errors
+///
+/// 路径含穿越/非法组件或拼接结果越出服务根目录时返回 400。
 pub fn resolve(root: &Path, raw_path: &str) -> Result<PathBuf, u16> {
     let path_only = raw_path.split(['?', '#']).next().unwrap_or("/");
     let decoded = percent_decode(path_only);
@@ -314,7 +329,8 @@ fn handle(root: &Path, state: &Arc<ServerState>, request: Request) {
     let url = request.url().to_string();
     let path_key = url.split(['?', '#']).next().unwrap_or("/").to_string();
     if let Ok(mut guard) = state.received.lock() {
-        *guard.entry(path_key).or_insert(0) += 1;
+        let entry = guard.entry(path_key).or_insert(0);
+        *entry = entry.saturating_add(1);
     }
     if request.method() != &Method::Get && request.method() != &Method::Head {
         let _ = request.respond(Response::empty(StatusCode(405)));
@@ -350,46 +366,55 @@ fn handle(root: &Path, state: &Arc<ServerState>, request: Request) {
         .find(|header| header.field.equiv("Range"))
         .and_then(|header| parse_range(header.value.as_str(), total));
 
-    let mut headers = vec![
-        header("Content-Type", content_type),
-        header("Cache-Control", "no-store"),
-        header("Accept-Ranges", "bytes"),
-    ];
-    let response = match range {
-        Some((start, end)) => {
-            let slice = bytes[start..=end].to_vec();
-            headers.push(header(
-                "Content-Range",
-                &format!("bytes {start}-{end}/{total}"),
-            ));
-            let length = slice.len();
-            Response::new(
-                StatusCode(206),
-                headers,
-                Cursor::new(slice),
-                Some(length),
-                None,
-            )
-        }
-        None => {
-            let length = bytes.len();
-            Response::new(
-                StatusCode(200),
-                headers,
-                Cursor::new(bytes),
-                Some(length),
-                None,
-            )
-        }
+    let mut headers = Vec::with_capacity(4);
+    for (name, value) in [
+        ("Content-Type", content_type),
+        ("Cache-Control", "no-store"),
+        ("Accept-Ranges", "bytes"),
+    ] {
+        let Some(item) = header(name, value) else {
+            let _ = request.respond(Response::empty(StatusCode(500)));
+            return;
+        };
+        headers.push(item);
+    }
+    let response = if let Some((start, end)) = range {
+        let Some(slice) = bytes.get(start..=end).map(<[u8]>::to_vec) else {
+            let _ = request.respond(Response::empty(StatusCode(416)));
+            return;
+        };
+        let Some(content_range) = header("Content-Range", &format!("bytes {start}-{end}/{total}"))
+        else {
+            let _ = request.respond(Response::empty(StatusCode(500)));
+            return;
+        };
+        headers.push(content_range);
+        let length = slice.len();
+        Response::new(
+            StatusCode(206),
+            headers,
+            Cursor::new(slice),
+            Some(length),
+            None,
+        )
+    } else {
+        let length = bytes.len();
+        Response::new(
+            StatusCode(200),
+            headers,
+            Cursor::new(bytes),
+            Some(length),
+            None,
+        )
     };
     if request.respond(response).is_err() {
         state.respond_errors.fetch_add(1, Ordering::Relaxed);
     }
 }
 
-/// 构造响应头。
-fn header(name: &str, value: &str) -> Header {
-    Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("静态服务器响应头必须合法")
+/// 构造响应头（名称/值非法时返回 `None`）。
+fn header(name: &str, value: &str) -> Option<Header> {
+    Header::from_bytes(name.as_bytes(), value.as_bytes()).ok()
 }
 
 /// 解析 `Range: bytes=a-b`，返回闭区间与是否命中的标记。
@@ -407,10 +432,11 @@ pub fn parse_range(value: &str, total: usize) -> Option<(usize, usize)> {
     if total == 0 || start >= total {
         return None;
     }
+    let last = total.saturating_sub(1);
     let end = if end.trim().is_empty() {
-        total - 1
+        last
     } else {
-        end.trim().parse::<usize>().ok()?.min(total - 1)
+        end.trim().parse::<usize>().ok()?.min(last)
     };
     if end < start {
         return None;
@@ -421,6 +447,7 @@ pub fn parse_range(value: &str, total: usize) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
 
     #[test]
     fn percent_decode_handles_basic_escapes() {
@@ -491,8 +518,7 @@ mod tests {
     fn existing_directory_without_trailing_slash_maps_to_index() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|delta| delta.as_nanos())
-            .unwrap_or_default();
+            .map_or_default(|delta| delta.as_nanos());
         let dir = std::env::temp_dir().join(format!(
             "sepctl-server-index-{}-{stamp}",
             std::process::id()
@@ -662,8 +688,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(dir.join("css")).expect("建目录");
         std::fs::write(dir.join("css/tokens.css"), b"0123456789").expect("写 css");
@@ -696,14 +721,13 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(&dir).expect("建临时目录");
         dir
     }
 
-    /// 用裸 TcpStream 发一个 HTTP/1.1 GET，返回状态码（只读响应头）。
+    /// 用裸 `TcpStream` 发一个 HTTP/1.1 GET，返回状态码（只读响应头）。
     fn raw_get_status(
         port: u16,
         path: &str,
@@ -728,7 +752,7 @@ mod tests {
             format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         if let Some(headers) = headers {
             for (name, value) in headers {
-                request.push_str(&format!("{name}: {value}\r\n"));
+                let _ = write!(request, "{name}: {value}\r\n");
             }
         }
         request.push_str("\r\n");
@@ -769,7 +793,7 @@ mod tests {
         }
     }
 
-    /// 借助 tiny_http 自己的客户端发一个 GET。
+    /// 借助 `tiny_http` 自己的客户端发一个 GET。
     fn ureq_get(url: &str) -> (u16, String, String) {
         ureq_get_with(url, &[])
     }
@@ -783,7 +807,7 @@ mod tests {
         let mut request =
             format!("GET /{path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n");
         for (name, value) in headers {
-            request.push_str(&format!("{name}: {value}\r\n"));
+            let _ = write!(request, "{name}: {value}\r\n");
         }
         request.push_str("\r\n");
         std::io::Write::write_all(&mut stream, request.as_bytes()).expect("发请求");
@@ -800,8 +824,7 @@ mod tests {
         let content_type = head
             .lines()
             .find(|line| line.to_ascii_lowercase().starts_with("content-type:"))
-            .map(|line| line["content-type:".len()..].trim().to_string())
-            .unwrap_or_default();
+            .map_or_default(|line| line["content-type:".len()..].trim().to_string());
         (status, content_type, body.to_string())
     }
 }

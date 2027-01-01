@@ -13,14 +13,14 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT_REUSE: &str = "REUSE.toml";
 
 /// 执行 `sepctl reuse`。
-pub fn run(reuse: Option<PathBuf>, spdx_allow: Option<PathBuf>, format: OutputFormat) -> u8 {
+pub fn run(reuse: Option<PathBuf>, spdx_allow: Option<&Path>, format: OutputFormat) -> u8 {
     let reuse_path = reuse.unwrap_or_else(|| PathBuf::from(DEFAULT_REUSE));
     // 参数合法性先定死：文件必须存在，否则是用法错误（`2`）而不是内部错误。
     if !Path::new(&reuse_path).is_file() {
         eprintln!("error: 找不到 {}", reuse_path.display());
         return EXIT_USAGE;
     }
-    if let Some(allow) = &spdx_allow
+    if let Some(allow) = spdx_allow
         && !allow.is_file()
     {
         eprintln!("error: 找不到 {}", allow.display());
@@ -37,7 +37,7 @@ pub fn run(reuse: Option<PathBuf>, spdx_allow: Option<PathBuf>, format: OutputFo
             json!({
                 "status": "unimplemented",
                 "reuse": reuse_path.display().to_string(),
-                "spdx_allow": spdx_allow.as_ref().map(|path| path.display().to_string()),
+                "spdx_allow": spdx_allow.map(|path| path.display().to_string()),
             })
         );
     }

@@ -7,7 +7,7 @@
 //!    唯一可行的取法是 `PerformanceObserver` + `addScriptToEvaluateOnNewDocument`。
 //! 2. **观测器必须在文档解析前注册**：LCP 发生在首屏，导航后再 `evaluate` 注册
 //!    观测器，buffered 也补不回"观测器创建前已 finalized 的候选"。
-//! 3. **CLS 用稳定窗口，不用固定 5 s**：MathJax 页等 5 s 是白等（每秒都在跑长任务），
+//! 3. **CLS 用稳定窗口，不用固定 5 s**：`MathJax` 页等 5 s 是白等（每秒都在跑长任务），
 //!    普通页等 5 s 又会让整个矩阵慢一倍。判据是「连续 1000 ms 无新增 layout-shift
 //!    且无 longtask」，上限 5000 ms（ARCH §4.6）。
 //!
@@ -46,7 +46,7 @@ pub struct PerfSample {
 /// 某个条目类型在旧 Chrome 上不支持时，其余指标仍要能测。
 #[must_use]
 pub fn observer_script() -> String {
-    r##"(() => {
+    r"(() => {
   const perf = { lcp: 0, cls: 0, longTasks: [], shifts: 0 };
   window.__sepctl_perf = perf;
   try {
@@ -70,7 +70,7 @@ pub fn observer_script() -> String {
       }
     }).observe({ type: 'longtask', buffered: true });
   } catch (error) { /* 同上 */ }
-})();"##
+})();"
         .to_string()
 }
 
@@ -81,11 +81,11 @@ pub fn observer_script() -> String {
 #[must_use]
 pub fn collect_script() -> String {
     format!(
-        r##"(async () => {{
+        r#"(async () => {{
   const perf = window.__sepctl_perf;
   if (!perf) return {{ ok: false, reason: "observer_missing" }};
-  const idle = {idle};
-  const cap = {cap};
+  const idle = {IDLE_MS};
+  const cap = {CAP_MS};
   const started = performance.now();
   let lastCount = -1;
   let lastChange = started;
@@ -106,9 +106,7 @@ pub fn collect_script() -> String {
     shifts: perf.shifts,
     window_ms: Math.round(performance.now() - started),
   }};
-}})()"##,
-        idle = IDLE_MS,
-        cap = CAP_MS
+}})()"#
     )
 }
 
@@ -146,8 +144,9 @@ pub fn parse(value: &Value, throttle: &str) -> Option<PerfSample> {
         lcp_ms: value["lcp"].as_f64(),
         cls: value["cls"].as_f64().unwrap_or_default(),
         tbt_ms: value["tbt"].as_f64().unwrap_or_default(),
-        long_tasks: value["long_tasks"].as_u64().unwrap_or_default() as usize,
-        shifts: value["shifts"].as_u64().unwrap_or_default() as usize,
+        long_tasks: usize::try_from(value["long_tasks"].as_u64().unwrap_or_default())
+            .unwrap_or(usize::MAX),
+        shifts: usize::try_from(value["shifts"].as_u64().unwrap_or_default()).unwrap_or(usize::MAX),
         window_ms: value["window_ms"].as_u64().unwrap_or_default(),
         throttle: throttle.to_string(),
     })

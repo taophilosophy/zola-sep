@@ -2,6 +2,7 @@
 title = "示例词条：阅读版式"
 description = "展示题区、作者行、版本钉、右栏 TOC 与三栏阅读。"
 weight = 10
+date = 2026-12-03
 [extra]
 lang = "zh"
 authors = ["示例作者"]

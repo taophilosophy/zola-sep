@@ -7,6 +7,8 @@
 //! 都要一次 round-trip，六七次往返在 372 次加载上就是几万次 IPC；而且分开写容易
 //! 忘记"末帧两次 rAF"。合成一个 Promise 后，超时语义也只在一个地方。
 
+use std::fmt::Write as _;
+
 /// L1 文档事件的上限。
 pub const L1_TIMEOUT_MS: u64 = 20_000;
 /// L2 网络空闲窗口。
@@ -19,7 +21,8 @@ pub const L3_TIMEOUT_MS: u64 = 8_000;
 /// L3 的等待脚本。
 ///
 /// 返回 `{ok, reason, fonts, mathjax, pagefind, frames}`：`reason` 说明哪一条没等到，
-/// 便于报告里直接看出"是字体没就绪还是 MathJax 没起来"。
+/// 便于报告里直接看出"是字体没就绪还是 `MathJax` 没起来"。
+#[must_use]
 pub fn wait_script() -> String {
     format!(
         r#"(async () => {{
@@ -36,7 +39,7 @@ pub fn wait_script() -> String {
   if (document.readyState !== "complete") {{
     const waited = await withTimeout(
       new Promise((resolve) => window.addEventListener("load", resolve, {{ once: true }})),
-      {l3}, "readyState"
+      {L3_TIMEOUT_MS}, "readyState"
     );
     if (waited && waited.ok === false) {{
       out.docComplete = false;
@@ -64,7 +67,7 @@ pub fn wait_script() -> String {
   if (document.querySelector(".sep-math") && mathReady) {{
     const started = await withTimeout(
       Promise.resolve(mathReady).then(() => true),
-      {l3}, "mathjax"
+      {L3_TIMEOUT_MS}, "mathjax"
     );
     out.mathjax = started && started.ok === false ? started.reason : "ready";
   }} else if (document.querySelector(".sep-math")) {{
@@ -74,7 +77,7 @@ pub fn wait_script() -> String {
   // Pagefind：wasm 懒加载，早读会 404
   if (document.querySelector("[data-search-open]") && window.pagefind) {{
     try {{
-      await withTimeout(window.pagefind.options(), {l3}, "pagefind");
+      await withTimeout(window.pagefind.options(), {L3_TIMEOUT_MS}, "pagefind");
       out.pagefind = "ready";
     }} catch (error) {{
       out.pagefind = "error: " + String(error);
@@ -109,8 +112,7 @@ pub fn wait_script() -> String {
   }};
   out.ok = true;
   return out;
-}})()"#,
-        l3 = L3_TIMEOUT_MS
+}})()"#
     )
 }
 
@@ -180,10 +182,11 @@ impl Stall {
             self.ready_state.as_deref().unwrap_or("unknown")
         );
         if self.defects > 0 {
-            line.push_str(&format!(
-                "；另有 {0} 条下游计数（在未完成文档上测得，需复测确认）",
+            let _ = write!(
+                line,
+                "；另有 {} 条下游计数（在未完成文档上测得，需复测确认）",
                 self.defects
-            ));
+            );
         }
         line
     }

@@ -10,7 +10,7 @@
 
 | 主题版本 | 需要的最低 Zola | 支持窗口 | 相对上一版的 Zola 依赖变化 |
 | --- | --- | --- | --- |
-| 3.2.x（当前，Unreleased） | 0.23.6 | 现行维护版 | 新增：`resize_image`（T-22 响应式图片）、`ignored_static`（T-21）；行为变更见 `MIGRATION-3.2.md` |
+| 3.2.x（当前，Unreleased） | 0.23.6 | 现行维护版 | 新增：`resize_image`（T-22 响应式图片）、`ignored_static`（T-21）、`sass/css/*.scss` 样式源（grass 编译）、`templates/rss.xml` 摘要版 RSS、官方 `[translations]` 覆盖层；行为变更见 `MIGRATION-3.2.md` |
 | 3.1.x | 0.23.6 | 仍可用，只接安全修复 | `[markdown.highlighting]` class 模式、`get_hash`、原生 `hidden`、`page.backlinks`／`reading_time` |
 | 3.0.x | 0.23.6 | 已停止功能更新 | Tera 2 组件语法（`{% component %}`）、`load_data` |
 | 2.x | 0.19.x–0.22.x | 已停止维护 | 无 Tera 2 组件；`zola.toml` 用 `site.toml`／`sep-site.toml` 声明站点身份 |
@@ -28,8 +28,8 @@
 | `theme.toml` 的 `min_version` | 0.23.6 |
 | 维护工具链 | Rust stable 滚动（当前 1.101.0；edition 2024／resolver 3）；Windows 为 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（不用 MSVC、不引入 GNU 工具） |
 | 搜索钉值 | Pagefind 1.6.0 extended（SHA-256 校验；`sepctl vendor-pins --check` 守一致） |
-| 最近人工核验日期 | 2026-12-26 |
-| 核验方式 | `zola build`、`zola check --skip-external-links`、18 个契约 fixture、浏览器矩阵（全量 372 次加载；同页变体串行、跨页并发） |
+| 最近人工核验日期 | 2027-01-01 |
+| 核验方式 | `zola build`、`zola check --skip-external-links`、32 个契约 fixture（195 断言 / 42 次构建）、浏览器矩阵（38 个 HTML 页 × 6 视口/主题组合 = 456 次加载；同页变体串行、跨页并发） |
 | 上游发布分支 | <https://github.com/getzola/zola/releases> |
 
 ## 版本升级时要检查什么

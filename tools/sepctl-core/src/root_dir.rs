@@ -6,7 +6,7 @@
 //! 哪些文件是发布面必需的。
 //!
 //! 规则写在 `CONTRIBUTING.md` 的「根目录纪律」一节（人读），本模块是它的机器镜像
-//! （CI 读）。两处必须一起改——这就是 [`WHITELIST`] 与文档重复的唯一理由：机器不能
+//! （CI 读）。两处必须一起改——这就是 [`WHITELIST_FILES`]／[`WHITELIST_DIRS`] 与文档重复的唯一理由：机器不能
 //! 解析自然语言，但**白名单必须显式**，否则"禁止散件"会退化成"看起来像散件才禁"。
 //!
 //! 判定只做两件事：
@@ -41,12 +41,15 @@ pub const WHITELIST_FILES: &[&str] = &[
     "REUSE.toml",
     "THIRD-PARTY.lock",
     "budgets.toml",
+    // Rust 工具链（Rust stable 滚动 + components/targets；仓库根才能被 cwd 向上发现）
+    "rust-toolchain.toml",
     // 画廊要求（官方 generate_docs.py 断言 2000×1000）
     "screenshot.png",
     // 点文件
     ".gitattributes",
     ".gitignore",
     ".sonarcloud.properties",
+    ".editorconfig",
 ];
 
 /// `MIGRATION-<版本>.md` 前缀（每个破坏性版本一份，只追加，所以不能逐字列）。
@@ -58,6 +61,7 @@ pub const WHITELIST_DIRS: &[&str] = &[
     "content",
     "contracts",
     "docs",
+    "sass",
     "static",
     "templates",
     "tests",
@@ -116,6 +120,10 @@ pub fn dir_allowed(name: &str) -> bool {
 /// 检查仓库根目录。
 ///
 /// 返回 `Report`；IO 失败走 `Error`（目录读不到是环境问题，不是"根目录脏"）。
+///
+/// # Errors
+///
+/// 目录不可读或遍历条目失败时返回 IO 错误。
 pub fn check(root: &Path) -> Result<Report, Error> {
     let mut report = Report::default();
     let entries = std::fs::read_dir(root).map_err(|error| Error::io(root, error))?;
@@ -130,7 +138,7 @@ pub fn check(root: &Path) -> Result<Report, Error> {
             .file_type()
             .map_err(|error| Error::io(entry.path(), error))?;
         if file_type.is_dir() {
-            report.dirs += 1;
+            report.dirs = report.dirs.saturating_add(1);
             if !dir_allowed(&name) {
                 report.findings.push(
                     Finding::error(
@@ -144,7 +152,7 @@ pub fn check(root: &Path) -> Result<Report, Error> {
                 );
             }
         } else {
-            report.files += 1;
+            report.files = report.files.saturating_add(1);
             if !file_allowed(&name) {
                 report.findings.push(
                     Finding::error(
@@ -212,8 +220,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         std::fs::create_dir_all(&dir).expect("建临时目录");
         std::fs::write(dir.join("README.md"), "ok").expect("写白名单文件");

@@ -1,0 +1,31 @@
+# 仓库根 Cargo 配置（Cargo 按当前工作目录向上发现：仓库根与 tools/ 下调用都生效）。
+# LLVM 原生 Windows 工具链（ADR-0134）：x86_64-pc-windows-gnullvm +
+# llvm-mingw（clang 驱动 + lld）。不使用 MSVC 工具链，也不引入 GNU 工具
+# （gcc/binutils/MSYS2）；llvm-mingw 的 gcc/ar 等名字均为 LLVM 工具的别名。
+[build]
+# 本地包 lint 警告升为错误（1.97+；非 lint 警告不受影响），与 CI clippy -D warnings 同严。
+warnings = "deny"
+# 文档告警（含 intra-doc link 失效）当错误，本地与 CI 的 cargo doc 同严。
+rustdocflags = ["-D", "warnings"]
+
+[target.x86_64-pc-windows-gnullvm]
+linker = "x86_64-w64-mingw32-clang"
+rustflags = ["-C", "link-arg=-Wl,/Brepro", "-C", "control-flow-guard"]
+
+[target.x86_64-unknown-linux-gnu]
+# Full RELRO：立即绑定 + 只读重定位。
+rustflags = ["-C", "link-arg=-Wl,-z,relro,-z,now"]
+
+[env]
+CC_x86_64_pc_windows_gnullvm = "x86_64-w64-mingw32-clang"
+CXX_x86_64_pc_windows_gnullvm = "x86_64-w64-mingw32-clang++"
+AR_x86_64_pc_windows_gnullvm = "x86_64-w64-mingw32-ar"
+
+[registry]
+# 供应链冷却：发布未满 7 天的新版本解析时忽略（已在 Cargo.lock 中的不受影响）。
+global-min-publish-age = "7 days"
+
+[http]
+# Windows 校验 TLS 证书吊销；TLS 下限 1.2（仍允许 1.3）。
+check-revoke = true
+ssl-version = { min = "tlsv1.2" }

@@ -70,17 +70,17 @@ pub fn run(
             );
             println!(
                 "  主题 CSS {:.0} KB（gzip {:.0} KB）  JS {:.0} KB（gzip {:.0} KB）",
-                measured.css as f64 / 1024.0,
+                super::u64_to_f64(measured.css) / 1024.0,
                 measured.css_gzip_kb(),
-                measured.js as f64 / 1024.0,
+                super::u64_to_f64(measured.js) / 1024.0,
                 measured.js_gzip_kb()
             );
             println!(
                 "  字体 {:.2} MB  MathJax {:.2} MB  Pagefind {:.2} MB  HTML {:.0} KB",
                 measured.fonts_mb(),
                 measured.mathjax_mb(),
-                measured.pagefind as f64 / 1_048_576.0,
-                measured.html as f64 / 1024.0
+                super::u64_to_f64(measured.pagefind) / 1_048_576.0,
+                super::u64_to_f64(measured.html) / 1024.0
             );
         }
     }
@@ -178,19 +178,22 @@ fn read_metrics(path: &Path) -> Result<Metrics, String> {
             .unwrap_or(0.0)
     };
     Ok(Metrics {
-        files: value
-            .get("files")
-            .and_then(serde_json::Value::as_u64)
-            .unwrap_or(0) as usize,
-        total: (number("total_mb") * 1_048_576.0) as u64,
-        html: (number("html_kb") * 1024.0) as u64,
-        css: (number("css_kb") * 1024.0) as u64,
-        css_gzip: (number("css_gzip_kb") * 1024.0) as u64,
-        js: (number("js_kb") * 1024.0) as u64,
-        js_gzip: (number("js_gzip_kb") * 1024.0) as u64,
-        fonts: (number("fonts_mb") * 1_048_576.0) as u64,
-        images: (number("images_kb") * 1024.0) as u64,
-        mathjax: (number("mathjax_mb") * 1_048_576.0) as u64,
-        pagefind: (number("pagefind_mb") * 1_048_576.0) as u64,
+        files: usize::try_from(
+            value
+                .get("files")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0),
+        )
+        .unwrap_or(usize::MAX),
+        total: super::f64_to_u64(number("total_mb") * 1_048_576.0),
+        html: super::f64_to_u64(number("html_kb") * 1024.0),
+        css: super::f64_to_u64(number("css_kb") * 1024.0),
+        css_gzip: super::f64_to_u64(number("css_gzip_kb") * 1024.0),
+        js: super::f64_to_u64(number("js_kb") * 1024.0),
+        js_gzip: super::f64_to_u64(number("js_gzip_kb") * 1024.0),
+        fonts: super::f64_to_u64(number("fonts_mb") * 1_048_576.0),
+        images: super::f64_to_u64(number("images_kb") * 1024.0),
+        mathjax: super::f64_to_u64(number("mathjax_mb") * 1_048_576.0),
+        pagefind: super::f64_to_u64(number("pagefind_mb") * 1_048_576.0),
     })
 }

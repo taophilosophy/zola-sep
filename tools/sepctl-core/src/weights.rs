@@ -23,16 +23,22 @@
 //!
 //! ## 体积怎么算
 //!
-//! 原始字节取 `static/` 下同名文件的大小；gzip 用单文件独立压缩（`flate2`，
-//! best 级别）。这不是 HTTP 的实测传输量（不含头、不含 h2 帧、不含 TLS），
-//! 但用于"哪个开关更贵"的横向比较与预算跟踪足够，且完全可复现。
+//! 原始字节：优先取 `static/` 下同名文件（Zola 最后复制 static，会覆盖编译产物）；
+//! CSS 若无 `static/` 覆盖，且存在 `sass/css/<name>.scss`，用与 Zola 相同的 grass 选项
+//! （`OutputStyle::Compressed`）在内存里编译后取产物字节（与线上 `public/css/<name>.css`
+//! 一致）。每个文件只计一次：模板里 `get_url(path='x')` 与 `get_hash(path='x')` 会同时
+//! 引用同一资产，重复引用不能重复累计。
+//! gzip 用单文件独立压缩（`flate2`，best 级别）。这不是 HTTP 的实测传输量
+//! （不含头、不含 h2 帧、不含 TLS），但用于"哪个开关更贵"的横向比较与预算跟踪足够，
+//! 且完全可复现。
 
 use crate::Error;
 use crate::format::Finding;
 use crate::sitemetrics::gzip_bytes;
 use regex::Regex;
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
 /// 已登记的开关：条件变量名 → 对外展示名。
@@ -68,8 +74,8 @@ pub struct Weight {
 
 impl Weight {
     fn add(&mut self, path: &str, bytes: u64, gzip: u64) {
-        self.bytes += bytes;
-        self.gzip += gzip;
+        self.bytes = self.bytes.saturating_add(bytes);
+        self.gzip = self.gzip.saturating_add(gzip);
         if !self.files.iter().any(|existing| existing == path) {
             self.files.push(path.to_string());
             self.files.sort();
@@ -83,8 +89,13 @@ impl Weight {
     }
 }
 
+/// 把 `u64` 精确转成 `f64`（经十进制字符串解析，结果与标准转换一致且无 `as` 截断）。
+fn u64_to_f64(value: u64) -> f64 {
+    value.to_string().parse::<f64>().unwrap_or(0.0)
+}
+
 fn kb(bytes: u64) -> f64 {
-    (bytes as f64 / 1024.0 * 10.0).round() / 10.0
+    (u64_to_f64(bytes) / 1024.0 * 10.0).round() / 10.0
 }
 
 /// 一张表的一行。
@@ -118,6 +129,10 @@ impl Report {
 }
 
 /// 量一遍开关与资产的关系。
+///
+/// # Errors
+///
+/// 读取模板或静态资产、gzip 压缩失败时返回错误。
 pub fn measure(root: &Path) -> Result<Report, Error> {
     let static_dir = root.join("static");
     let mut report = Report::default();
@@ -132,6 +147,7 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
     insert("base", &mut rows);
 
     let partials = root.join("templates").join("partials");
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     for name in ["scripts.html", "head-assets.html"] {
         let path = partials.join(name);
         if !path.is_file() {
@@ -152,7 +168,7 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
                         ),
                     )
                     .at_path(&label)
-                    .at_line(line as u32),
+                    .at_line(u32::try_from(line).unwrap_or(u32::MAX)),
                 );
             }
             let owner = match &switch {
@@ -163,27 +179,34 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
                 None => "base".to_string(),
             };
             insert(&owner, &mut rows);
-            let resolved = static_dir.join(raw.replace('/', std::path::MAIN_SEPARATOR_STR));
-            // 体积与 gzip 都从**归一化换行后**的内容算：检出时的行尾状态（LF／CRLF）
-            // 不该改变表里的数字，否则同一提交在不同机器上量出两个值，E17 必红
-            // （见 sitemetrics::read_uniform 的注释）。
-            let data = match crate::sitemetrics::read_uniform(&resolved) {
+            // `get_url(path='x')` 与 `get_hash(path='x')` 会同时引用同一资产：按
+            // (owner, 路径) 去重，只计量一次；同一资产在不同开关下仍各归属一次。
+            if !seen.insert((owner.clone(), raw.clone())) {
+                continue;
+            }
+            let data = match load_asset(root, &static_dir, &raw) {
                 Ok(data) => data,
-                Err(_) => {
+                Err(error) => {
+                    let code = match error {
+                        AssetError::Missing(_) => "weights/missing-asset",
+                        AssetError::SassCompile(_) => "weights/sass-compile",
+                    };
                     report.findings.push(
                         Finding::error(
-                            format!("weights/missing-asset:{label}:{line}"),
-                            format!("{label}:{line} 引用的 static/{raw} 不存在，体积无法计量"),
+                            format!("{code}:{label}:{line}"),
+                            format!("{label}:{line} {error}"),
                         )
                         .at_path(&label)
-                        .at_line(line as u32),
+                        .at_line(u32::try_from(line).unwrap_or(u32::MAX)),
                     );
                     continue;
                 }
             };
-            let bytes = data.len() as u64;
+            let bytes = u64::try_from(data.len()).unwrap_or(u64::MAX);
             let gzip = gzip_bytes(&data).map_err(Error::Other)?;
-            let row = rows.get_mut(&owner).expect("已插入");
+            let Some(row) = rows.get_mut(&owner) else {
+                continue;
+            };
             if raw.starts_with("js/") {
                 row.js.add(&raw, bytes, gzip);
             } else if raw.starts_with("css/") {
@@ -214,6 +237,86 @@ pub fn measure(root: &Path) -> Result<Report, Error> {
     Ok(report)
 }
 
+/// 资产读取失败原因：区分“文件缺失/非法路径”与“SCSS 编译失败”，便于门禁给出不同错误码。
+enum AssetError {
+    Missing(String),
+    SassCompile(String),
+}
+
+impl std::fmt::Display for AssetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing(message) | Self::SassCompile(message) => f.write_str(message),
+        }
+    }
+}
+
+/// 校验并规范化模板里的相对资产路径：拒绝绝对路径、反斜杠、`.`/`..` 分量。
+fn clean_relative(raw: &str) -> Option<PathBuf> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains('\\') {
+        return None;
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        return None;
+    }
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    (!out.as_os_str().is_empty()).then_some(out)
+}
+
+/// 取一条静态引用的真实产物字节：先读 `static/`（Zola 最后复制 static，覆盖 Sass 编译产物），
+/// 不存在时对 `css/x.css` 用 `sass/css/x.scss` 按 Zola 的 grass 选项（`OutputStyle::Compressed`）
+/// 编译；行尾归一化避免 LF／CRLF 让不同机器量出两个值（见 `sitemetrics::read_uniform` 的注释）。
+fn load_asset(root: &Path, static_dir: &Path, raw: &str) -> Result<Vec<u8>, AssetError> {
+    let Some(rel) = clean_relative(raw) else {
+        return Err(AssetError::Missing(format!(
+            "资产路径非法（含 ..、.、反斜杠或为绝对路径）：{raw}"
+        )));
+    };
+    let static_path = static_dir.join(&rel);
+    if static_path.is_file() {
+        return crate::sitemetrics::read_uniform(&static_path).map_err(|_| {
+            AssetError::Missing(format!("引用的 static/{raw} 无法读取，体积无法计量"))
+        });
+    }
+    if let Some(stem) = raw
+        .strip_prefix("css/")
+        .and_then(|value| value.strip_suffix(".css"))
+        && let Some(stem_rel) = clean_relative(stem)
+    {
+        let sass_rel = format!("css/{stem}.scss");
+        let descriptors = stem_rel.to_string_lossy().replace('\\', "/");
+        let sass_path = root
+            .join("sass")
+            .join("css")
+            .join(format!("{descriptors}.scss"));
+        if sass_path.is_file() {
+            let options = grass::Options::default().style(grass::OutputStyle::Compressed);
+            return grass::from_path(&sass_path, &options)
+                .map(String::into_bytes)
+                .map_err(|error| {
+                    AssetError::SassCompile(format!(
+                        "sass/{sass_rel} 编译失败，体积无法计量：{error}"
+                    ))
+                });
+        }
+        return Err(AssetError::Missing(format!(
+            "引用的 static/{raw} 与 sass/css/{stem}.scss 均不存在，体积无法计量"
+        )));
+    }
+    Err(AssetError::Missing(format!(
+        "引用的 static/{raw} 不存在，体积无法计量"
+    )))
+}
+
 /// 渲染成 markdown 表（写进 `content/docs/reference.md` 的标记段内）。
 #[must_use]
 pub fn render_table(report: &Report) -> String {
@@ -241,11 +344,12 @@ pub fn render_table(report: &Report) -> String {
                     .join("、")
             }
         };
-        out.push_str(&format!(
-            "| {label} | {} | {} | {files} |\n",
+        let _ = writeln!(
+            out,
+            "| {label} | {} | {} | {files} |",
             row.js.render(),
             row.css.render()
-        ));
+        );
     }
     out
 }
@@ -258,7 +362,7 @@ pub const WEIGHTS_END: &str = "<!-- switch-weights:end -->";
 /// 定位标记段；缺任一标记返回 `None`。
 #[must_use]
 pub fn weights_section(text: &str) -> Option<&str> {
-    let start = text.find(WEIGHTS_START)? + WEIGHTS_START.len();
+    let start = text.find(WEIGHTS_START)?.checked_add(WEIGHTS_START.len())?;
     let rest = &text[start..];
     let end = rest.find(WEIGHTS_END)?;
     Some(&rest[..end])
@@ -268,7 +372,10 @@ pub fn weights_section(text: &str) -> Option<&str> {
 #[must_use]
 pub fn literal_references(text: &str) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    for captures in reference_re().captures_iter(text) {
+    let Some(ref_pat) = reference_re() else {
+        return out;
+    };
+    for captures in ref_pat.captures_iter(text) {
         let Some(quoted) = captures.get(1).or_else(|| captures.get(2)) else {
             continue;
         };
@@ -295,7 +402,10 @@ pub fn enabled_conditions(text: &str, line: usize) -> Vec<String> {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for captures in condition_re().captures_iter(source) {
+    let Some(cond_pat) = condition_re() else {
+        return out;
+    };
+    for captures in cond_pat.captures_iter(source) {
         let Some(name) = captures.get(1) else {
             continue;
         };
@@ -325,17 +435,26 @@ pub fn references_with_switch(text: &str) -> Vec<(usize, String, Option<String>)
         Close,
         Reference(String),
     }
+    let Some(tag_pat) = tag_re() else {
+        return Vec::new();
+    };
+    let Some(cond_pat) = condition_re() else {
+        return Vec::new();
+    };
+    let Some(ref_pat) = reference_re() else {
+        return Vec::new();
+    };
     let mut events: Vec<(usize, Event)> = Vec::new();
-    for token in tag_re().find_iter(text) {
+    for token in tag_pat.find_iter(text) {
         let tag = token.as_str();
         if tag.starts_with("{% endif") || tag.starts_with("{%- endif") {
             events.push((token.start(), Event::Close));
-        } else if let Some(captures) = condition_re().captures(tag) {
+        } else if let Some(captures) = cond_pat.captures(tag) {
             let variable = captures.get(1).map(|matched| matched.as_str().to_string());
             events.push((token.start(), Event::Open(variable)));
         }
     }
-    for captures in reference_re().captures_iter(text) {
+    for captures in ref_pat.captures_iter(text) {
         let Some(quoted) = captures.get(1).or_else(|| captures.get(2)) else {
             continue;
         };
@@ -376,26 +495,26 @@ pub fn references_with_switch(text: &str) -> Vec<(usize, String, Option<String>)
     out
 }
 
-fn tag_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\{%[^%]*%\}").expect("模板标签正则必须可编译"))
+fn tag_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\{%[^%]*%\}").ok()).as_ref()
 }
 
-fn reference_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
+fn reference_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
             r#"(?:get_url|get_hash)\s*\(\s*path\s*=\s*'([^'"{}~%]+)'|(?:get_url|get_hash)\s*\(\s*path\s*=\s*"([^'"{}~%]+)""#,
         )
-        .expect("开关体积正则必须可编译")
+        .ok()
     })
+    .as_ref()
 }
 
-fn condition_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"\{%-?\s*if\s+(?:not\s+)?([A-Za-z0-9_]+)").expect("if 正则必须可编译")
-    })
+fn condition_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\{%-?\s*if\s+(?:not\s+)?([A-Za-z0-9_]+)").ok())
+        .as_ref()
 }
 
 #[cfg(test)]
@@ -409,8 +528,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(root.join("templates/partials")).expect("建模板");
         std::fs::create_dir_all(root.join("static/js")).expect("建 static");
@@ -462,6 +580,127 @@ mod tests {
             .find(|row| row.name == "lightbox")
             .expect("有 lightbox 行");
         assert_eq!(lightbox.js.bytes, 0, "0 字节文件也应出现在行里");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn measures_compiled_sass_when_static_css_absent() {
+        let root = scaffold("sass");
+        std::fs::remove_file(root.join("static/css/base.css")).expect("删 static css");
+        std::fs::create_dir_all(root.join("sass/css")).expect("建 sass");
+        std::fs::write(
+            root.join("sass/css/base.scss"),
+            "$w: 10px;\n.base { width: $w; }\n",
+        )
+        .expect("写 scss");
+        std::fs::write(
+            root.join("templates/partials/head-assets.html"),
+            "<link rel=\"stylesheet\" href=\"{{ get_url(path='css/base.css') }}\">\n",
+        )
+        .expect("写 head 模板");
+        let report = measure(&root).expect("测量");
+        assert!(!report.has_errors(), "{:?}", report.findings);
+        let base = report
+            .rows
+            .iter()
+            .find(|row| row.name == "base")
+            .expect("有 base 行");
+        assert!(base.css.bytes > 0, "应量到编译后的 CSS 字节");
+        assert_eq!(base.css.files, vec!["css/base.css".to_string()]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn duplicate_get_url_and_get_hash_counted_once() {
+        let root = scaffold("dedupe");
+        std::fs::write(
+            root.join("templates/partials/head-assets.html"),
+            concat!(
+                "<link rel=\"stylesheet\" href=\"{{ get_url(path='css/base.css') }}\" ",
+                "integrity=\"{{ get_hash(path='css/base.css') }}\">\n",
+            ),
+        )
+        .expect("写 head 模板");
+        let report = measure(&root).expect("测量");
+        assert!(!report.has_errors(), "{:?}", report.findings);
+        let base = report
+            .rows
+            .iter()
+            .find(|row| row.name == "base")
+            .expect("有 base 行");
+        assert_eq!(
+            base.css.bytes, 500,
+            "同一资产被 get_url + get_hash 引用只计一次"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn static_css_overrides_sass_in_weights() {
+        let root = scaffold("static-first");
+        std::fs::create_dir_all(root.join("sass/css")).expect("建 sass");
+        std::fs::write(root.join("sass/css/base.scss"), "a { width: 1px; }\n").expect("写 scss");
+        std::fs::write(
+            root.join("templates/partials/head-assets.html"),
+            "<link rel=\"stylesheet\" href=\"{{ get_url(path='css/base.css') }}\">\n",
+        )
+        .expect("写 head 模板");
+        let report = measure(&root).expect("测量");
+        let base = report
+            .rows
+            .iter()
+            .find(|row| row.name == "base")
+            .expect("有 base 行");
+        assert_eq!(
+            base.css.bytes, 500,
+            "Zola 最后复制 static，静态 CSS 覆盖 Sass 产物"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sass_compile_error_uses_separate_code() {
+        let root = scaffold("sass-err");
+        std::fs::remove_file(root.join("static/css/base.css")).expect("删 static css");
+        std::fs::create_dir_all(root.join("sass/css")).expect("建 sass");
+        std::fs::write(root.join("sass/css/base.scss"), ".x { color: $missing; }\n")
+            .expect("写坏 scss");
+        std::fs::write(
+            root.join("templates/partials/head-assets.html"),
+            "<link rel=\"stylesheet\" href=\"{{ get_url(path='css/base.css') }}\">\n",
+        )
+        .expect("写 head 模板");
+        let report = measure(&root).expect("测量");
+        assert!(report.has_errors(), "{:?}", report.findings);
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|finding| finding.code.starts_with("weights/sass-compile")),
+            "{:?}",
+            report.findings
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn invalid_relative_path_is_rejected() {
+        let root = scaffold("traversal");
+        std::fs::write(root.join("evil.css"), "x").expect("写根目录诱饵");
+        std::fs::write(
+            root.join("templates/partials/head-assets.html"),
+            "<link rel=\"stylesheet\" href=\"{{ get_url(path='css/../../evil.css') }}\">\n",
+        )
+        .expect("写 head 模板");
+        let report = measure(&root).expect("测量");
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|finding| finding.code.contains("missing-asset")),
+            "{:?}",
+            report.findings
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

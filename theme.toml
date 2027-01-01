@@ -88,7 +88,7 @@ footer_meta = true
 backlinks = "auto"
 # 「被以下条目引用」最多列几条；超出部分只给「其余 N 条略」。
 backlinks_limit = 50
-# 阅读时长（Zola 的 page.reading_time，按语言语速算）。
+# 阅读时长与字数（Zola 的 page.reading_time 按语言语速算，page.word_count 按语言计字/词）。
 # 取值 true／false／"auto"；"auto"（默认）跟随预设：sep-cn 开、通用站关。
 reading_time = "auto"
 
@@ -188,6 +188,7 @@ git_hub = "GitHub"
 backlinks = "被以下条目引用"
 backlinks_more = "其余 $NUMBER 条略"
 reading_time = "约 $NUMBER 分钟"
+word_count = "$NUMBER 字"
 authors_index = "字母索引"
 authors_summary = "共 $AUTHORS 位作者 · $ENTRIES 个条目"
 authors_empty = "暂无作者数据。"
@@ -242,6 +243,7 @@ git_hub = "GitHub"
 backlinks = "Referenced by"
 backlinks_more = "and $NUMBER more"
 reading_time = "$NUMBER min read"
+word_count = "$NUMBER words"
 authors_index = "Alphabetical index"
 authors_summary = "$AUTHORS authors · $ENTRIES entries"
 authors_empty = "No author data yet."

@@ -127,7 +127,7 @@ impl std::fmt::Display for Viewport {
     }
 }
 
-/// 默认视口集：ARCH §4.7 的六个（31 页 × 6 × 2 主题 = 372，与 DoD #6 的口径一致）。
+/// 默认视口集：ARCH §4.7 的六个（31 页 × 6 × 2 主题 = 372，与 `DoD` #6 的口径一致）。
 ///
 /// 375x667 是 iPhone SE、390x844 是 iPhone 12/13/14——两者都留，是因为最小两台手机的
 /// 宽度只差 15 px，而断点常压在中间。1024x768 被去掉：它与 768x1024 同档平板，
@@ -218,6 +218,10 @@ pub fn expand(
 ///
 /// 空输入 = 全部六档默认视口。重复项去重（同一档跑两次没有意义，只会让报告
 /// 出现两行同名结果）。这条通路是 CI 分片的前提：一个进程只跑一片视口。
+///
+/// # Errors
+///
+/// 某项不是 `WxH` 格式，或过滤后没有任何视口时返回错误。
 pub fn parse_viewports(values: &[String]) -> Result<Vec<Viewport>, String> {
     if values.is_empty() {
         return Ok(DEFAULT_VIEWPORTS.to_vec());
@@ -287,11 +291,25 @@ pub fn perf_tasks(pages: &[PageRoute], sample: usize) -> Vec<LoadTask> {
         return Vec::new();
     }
     let count = sample.min(pages.len());
+    let page_count = pages.len();
     let mut chosen: Vec<&PageRoute> = Vec::new();
     for index in 0..count {
         // 四舍五入的等距取点：count == pages.len() 时恰好每个都取一次。
-        let position = (index as f64 * pages.len() as f64 / count as f64).round() as usize;
-        let page = &pages[position.min(pages.len() - 1)];
+        // 用整数有理数运算实现 (index * page_count / count).round()，避免浮点精度与溢出。
+        let numerator = u128::try_from(index)
+            .unwrap_or_default()
+            .saturating_mul(u128::try_from(page_count).unwrap_or_default())
+            .saturating_mul(2)
+            .saturating_add(u128::try_from(count).unwrap_or_default());
+        let denominator = u128::try_from(count).unwrap_or_default().saturating_mul(2);
+        let position = numerator
+            .checked_div(denominator)
+            .and_then(|value| usize::try_from(value).ok())
+            .unwrap_or(usize::MAX);
+        let last = page_count.saturating_sub(1);
+        let Some(page) = pages.get(position.min(last)) else {
+            continue;
+        };
         if !chosen.iter().any(|existing| existing.route == page.route) {
             chosen.push(page);
         }
@@ -331,7 +349,7 @@ pub fn matches_only(route: &str, filter: &str) -> bool {
     route.starts_with(&format!("{filter}/"))
 }
 
-/// 规范化线上目标 base_url：只接受 http/https，去掉查询与片段，确保路径以 `/` 结尾。
+/// 规范化线上目标 `base_url：只接受` http/https，去掉查询与片段，确保路径以 `/` 结尾。
 ///
 /// # Errors
 ///
@@ -354,7 +372,7 @@ pub fn normalize_base_url(input: &str) -> Result<String, String> {
     Ok(parsed.to_string())
 }
 
-/// 取 base_url 的 authority（`host[:port]`，不含默认端口），用于同源范围判定。
+/// 取 `base_url` 的 authority（`host[:port]`，不含默认端口），用于同源范围判定。
 ///
 /// # Errors
 ///
@@ -373,14 +391,14 @@ pub fn authority_of(base_url: &str) -> Result<String, String> {
 
 /// 解析线上页面清单：`sitemap.xml`（含 `<loc>`）或每行一个 URL/路径。
 ///
-/// - 支持绝对 URL（必须与 base_url 同源，否则报错——跨站页面会让"全量测试"悄悄跑偏）；
+/// - 支持绝对 URL（必须与 `base_url` 同源，否则报错——跨站页面会让"全量测试"悄悄跑偏）；
 /// - 支持站内相对路径（`/a/x/` 或 `a/x/`）；
 /// - 去重并按 route 排序，保证 `--perf-sample` 均匀抽样的可复现；
 /// - 空清单、非法 URL、跨源均显式报错，不静默跳过。
 ///
 /// # Errors
 ///
-/// base_url 非法、清单为空、条目不是合法 URL 或跨源时返回错误。
+/// `base_url` 非法、清单为空、条目不是合法 URL 或跨源时返回错误。
 pub fn parse_urls(text: &str, base_url: &str) -> Result<Vec<PageRoute>, String> {
     let base = url::Url::parse(base_url)
         .map_err(|error| format!("base_url 不是合法 URL：{base_url:?}（{error}）"))?;
@@ -590,7 +608,7 @@ mod tests {
         assert!(viewports.contains(&"390x844".to_string()));
         assert!(viewports.contains(&"1440x900".to_string()));
         assert!(tasks.iter().all(|task| task.theme == Theme::Light));
-        assert!(perf_tasks(&pages, 0).is_empty());
+        assert_eq!(perf_tasks(&pages, 0), Vec::<LoadTask>::new());
     }
 
     #[test]
@@ -701,8 +719,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(&dir).expect("建临时目录");
         dir

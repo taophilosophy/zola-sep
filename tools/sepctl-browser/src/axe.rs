@@ -76,12 +76,7 @@ impl Threshold {
                 serious: usize::MAX,
                 moderate: usize::MAX,
             },
-            "moderate" => Self {
-                critical: 0,
-                serious: 0,
-                moderate: 0,
-            },
-            "any" => Self {
+            "moderate" | "any" => Self {
                 critical: 0,
                 serious: 0,
                 moderate: 0,
@@ -132,20 +127,40 @@ pub fn inject_script(axe_source: &str) -> String {
 pub fn normalize(values: &[Value]) -> Vec<Violation> {
     let mut out: Vec<Violation> = Vec::new();
     for value in values {
-        let rule = value["id"].as_str().unwrap_or_default().to_string();
-        let impact = value["impact"].as_str().unwrap_or("minor").to_string();
-        let tags = value["tags"]
-            .as_array()
-            .map(|items| {
+        let rule = value
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let impact = value
+            .get("impact")
+            .and_then(Value::as_str)
+            .unwrap_or("minor")
+            .to_string();
+        let tags = value
+            .get("tags")
+            .and_then(Value::as_array)
+            .map_or_default(|items| {
                 items
                     .iter()
                     .filter_map(|item| item.as_str().map(ToString::to_string))
                     .collect::<Vec<_>>()
-            })
+            });
+        let help = value
+            .get("help")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let help_url = value
+            .get("helpUrl")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let nodes = value
+            .get("nodes")
+            .and_then(Value::as_array)
+            .cloned()
             .unwrap_or_default();
-        let help = value["help"].as_str().unwrap_or_default().to_string();
-        let help_url = value["helpUrl"].as_str().unwrap_or_default().to_string();
-        let nodes = value["nodes"].as_array().cloned().unwrap_or_default();
         if nodes.is_empty() {
             out.push(Violation {
                 rule,
@@ -159,21 +174,21 @@ pub fn normalize(values: &[Value]) -> Vec<Violation> {
             continue;
         }
         for node in nodes {
-            let target = node["target"]
-                .as_array()
-                .map(|items| {
+            let target = node
+                .get("target")
+                .and_then(Value::as_array)
+                .map_or_default(|items| {
                     items
                         .iter()
                         .filter_map(|item| item.as_str())
                         .collect::<Vec<_>>()
                         .join(" ")
-                })
-                .unwrap_or_default();
+                });
             if let Some(existing) = out
                 .iter_mut()
                 .find(|item| item.rule == rule && item.target == target)
             {
-                existing.occurrences += 1;
+                existing.occurrences = existing.occurrences.saturating_add(1);
                 continue;
             }
             out.push(Violation {

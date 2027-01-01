@@ -55,6 +55,10 @@ pub const REQUIRED_THEME_KEYS: &[&str] =
 pub const SUGGESTED_THEME_KEYS: &[&str] = &["tags", "demo"];
 
 /// 执行画廊合规自检。
+///
+/// # Errors
+///
+/// `theme.toml` 无法解析为 TOML 时返回错误。
 pub fn check(root: &Path) -> Result<Report, Error> {
     let mut report = Report::default();
 
@@ -163,11 +167,15 @@ pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() < 24 {
         return None;
     }
-    if &bytes[..8] != b"\x89PNG\r\n\x1a\n" || &bytes[12..16] != b"IHDR" {
+    let signature: &[u8] = b"\x89PNG\r\n\x1a\n";
+    let ihdr: &[u8] = b"IHDR";
+    if bytes.get(..8) != Some(signature) || bytes.get(12..16) != Some(ihdr) {
         return None;
     }
-    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    let width_bytes: [u8; 4] = bytes.get(16..20)?.try_into().ok()?;
+    let height_bytes: [u8; 4] = bytes.get(20..24)?.try_into().ok()?;
+    let width = u32::from_be_bytes(width_bytes);
+    let height = u32::from_be_bytes(height_bytes);
     Some((width, height))
 }
 
@@ -208,8 +216,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(&root).expect("建目录");
         root

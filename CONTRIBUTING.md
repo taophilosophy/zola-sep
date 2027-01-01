@@ -44,12 +44,12 @@ cargo run --locked --manifest-path tools/Cargo.toml -p sepctl -- gates --leg lin
 - 开源与治理固定件：`README.md`、`LICENSE`、`NOTICE`、`CHANGELOG.md`、`CONTRIBUTING.md`、
   `SECURITY.md`、`GOVERNANCE.md`、`CODE_OF_CONDUCT.md`、`CITATION.cff`、`COMPATIBILITY.md`
 - Zola 与主题运行必需：`theme.toml`、`zola.toml`
-- 工具与合规数据：`REUSE.toml`、`THIRD-PARTY.lock`、`budgets.toml`
+- 工具与合规数据：`REUSE.toml`、`THIRD-PARTY.lock`、`budgets.toml`、`rust-toolchain.toml`
 - 画廊要求：`screenshot.png`（官方要求 2000×1000）
 - 版本迁移：`MIGRATION-<版本>.md`（每个破坏性版本一份，只追加）
-- 点文件：`.gitattributes`、`.gitignore`、`.sonarcloud.properties`
+- 点文件：`.gitattributes`、`.gitignore`、`.sonarcloud.properties`、`.editorconfig`
 
-**根目录允许的目录**：`.github`、`content`、`contracts`、`docs`、`static`、`templates`、
+**根目录允许的目录**：`.github`、`content`、`contracts`、`docs`、`sass`、`static`、`templates`、
 `tests`、`tools`（以及已忽略的 `public`、`reports`、`themes`、`script` 与任意点目录）。
 这份清单由 `sepctl root-dir` 机器校验（门禁 `root-dir`），与本节逐字对应。
 

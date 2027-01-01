@@ -2,6 +2,7 @@
 title = "GitBook 布局"
 description = "GitBook、SEP-CN 预设布局与普通 Zola 站点的暂存规则。"
 weight = 4
+date = 2026-11-04
 +++
 
 `sepctl site build` 在 `zola build` 之前自动识别源布局并暂存到 `content/` 与 `static/`。

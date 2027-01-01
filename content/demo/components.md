@@ -2,6 +2,7 @@
 title = "提示块、徽标与图片"
 description = "github_alerts 提示块、badge 徽标、figure 组件、深浅色双图与外链图标。"
 weight = 30
+date = 2026-12-05
 [extra]
 lang = "zh"
 +++

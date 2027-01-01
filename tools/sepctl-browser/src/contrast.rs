@@ -55,16 +55,12 @@ pub fn parse_css_color(text: &str) -> Option<(u8, u8, u8, f64)> {
     if parts.len() != 3 && parts.len() != 4 {
         return None;
     }
-    let channel = |part: &str| {
-        part.parse::<f64>()
-            .ok()
-            .map(|value| value.round().clamp(0.0, 255.0) as u8)
-    };
-    let r = channel(parts[0])?;
-    let g = channel(parts[1])?;
-    let b = channel(parts[2])?;
+    let channel = |part: &str| part.parse::<f64>().ok().map(crate::f64_to_u8_round);
+    let r = channel(parts.first()?)?;
+    let g = channel(parts.get(1)?)?;
+    let b = channel(parts.get(2)?)?;
     let alpha = if parts.len() == 4 {
-        let raw = parts[3];
+        let raw = parts.get(3)?;
         if let Some(percent) = raw.strip_suffix('%') {
             (percent.parse::<f64>().ok()? / 100.0).clamp(0.0, 1.0)
         } else {
@@ -160,7 +156,7 @@ pub fn judge(sample: &Value) -> Option<ContrastFailure> {
 }
 
 /// 步骤一：定位语言触发按钮中心（找不到/不适用时返回 `skip`）。
-pub const TARGET_SCRIPT: &str = r#"(() => {
+pub const TARGET_SCRIPT: &str = r"(() => {
   const el = document.querySelector('.sep-lang-trigger');
   if (!el) return { skip: 'no-trigger' };
   const cs = getComputedStyle(el);
@@ -174,13 +170,13 @@ pub const TARGET_SCRIPT: &str = r#"(() => {
   if (rect.width <= 0 || rect.height <= 0) return { skip: 'no-box' };
   if (rect.bottom < 0 || rect.top > window.innerHeight) return { skip: 'offscreen' };
   return { skip: '', x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-})()"#;
+})()";
 
 /// 步骤二：鼠标移动后等两帧，让 `:hover` 样式落定。
 pub const SETTLE_SCRIPT: &str = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))";
 
 /// 步骤三：读悬停态计算样式。
-pub const MEASURE_SCRIPT: &str = r#"(() => {
+pub const MEASURE_SCRIPT: &str = r"(() => {
   const el = document.querySelector('.sep-lang-trigger');
   if (!el) return { skip: 'no-trigger' };
   const cs = getComputedStyle(el);
@@ -192,7 +188,7 @@ pub const MEASURE_SCRIPT: &str = r#"(() => {
     at_top: document.documentElement.classList.contains('sep-at-top')
       || !!document.querySelector('.sep-header.sep-at-top'),
   };
-})()"#;
+})()";
 
 #[cfg(test)]
 mod tests {

@@ -15,21 +15,70 @@
 resolver = "3"
 members = ["sepctl-core", "sepctl", "sepctl-browser", "sepctl-site"]
 
-# 注：成员 crate（sepctl-core / sepctl / sepctl-browser）仍以 rust-version.workspace = true
-# 继承 rust-version；在成员声明移除前不能删本字段，否则 cargo metadata 直接报继承失败。
+# 四个成员均以 *.workspace = true 继承以下字段；改版本只需改这里。
 [workspace.package]
-version = "1.0.0"
+version = "2.0.0"
 edition = "2024"
 rust-version = "1.101"
 license = "BSD-2-Clause"
 repository = "https://github.com/taophilosophy/zola-sep"
+homepage = "https://taophilosophy.github.io/zola-sep/"
+readme = "../README.md"
+
+# 全量依赖单一版本来源；成员用 { workspace = true } 继承，可按需追加 features/optional。
+[workspace.dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+chromiumoxide = { version = "0.9.1", default-features = false }
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+futures-util = "0.3.34"
+grass = { version = "0.13", default-features = false, features = ["random"] }
+percent-encoding = "2"
+regex = "1.13.2"
+scraper = "0.29.0"
+sepctl-browser = { path = "sepctl-browser" }
+sepctl-core = { path = "sepctl-core" }
+sepctl-site = { path = "sepctl-site" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+similar = "3.3.0"
+tempfile = "3.27.0"
+tiny_http = "0.12.0"
+tokio = "1.55.0"
+toml = "1.2.3"
+url = "2.5.9"
+walkdir = "3.1.1"
 
 # 门禁工具不需要 unsafe；写死在 workspace 层，避免逐个 crate 声明时漏掉一个。
+# 其余三项在将来若有人放宽 unsafe_code 时仍约束 unsafe 的书写方式。
 [workspace.lints.rust]
 unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "forbid"
+missing_unsafe_on_extern = "forbid"
+unsafe_attr_outside_unsafe = "forbid"
+future_incompatible = { level = "deny", priority = -1 }
+unused_must_use = "deny"
+missing_docs = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+arithmetic_side_effects = "warn"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+allow_attributes_without_reason = "warn"
+# 传递依赖多版本在 Rust 生态客观存在（18 个重复均来自上游 crate 的不同 major 需求），
+# 与 tools/deny.toml 的 multiple-versions = "allow" 同一口径；cargo 组其余 lint 生效。
+multiple_crate_versions = "allow"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
 
 [profile.dev]
 # 只保留行号表并关闭 incremental：避免 tools/target/debug 膨胀到数 GB；
@@ -39,3 +88,9 @@ incremental = false
 
 [profile.release]
 strip = "symbols"
+# 溢出即显式失败，不静默回绕（门禁工具的正确性优先于少量性能）。
+overflow-checks = true
+# 不计成本的最高优化配置；trim-paths 去除构建机绝对路径（1.101 稳定）。
+lto = "fat"
+codegen-units = 1
+trim-paths = "all"

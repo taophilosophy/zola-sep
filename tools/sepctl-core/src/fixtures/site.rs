@@ -28,6 +28,7 @@ pub const PIXEL_PNG: &[u8] = &[
 
 // ── F1：主题目录改名 + 无 sep-site.toml ─────────────────────────────────────────
 
+/// F1 夹具的 `zola.toml`（主题目录改名、无 `sep-site.toml`）。
 pub const F1_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Fixture\"
@@ -39,6 +40,7 @@ build_search_index = false
 
 // ── F2：RTL 双语 + 站点 i18n 差量覆盖 ───────────────────────────────────────────
 
+/// F2 夹具的 `zola.toml`（RTL 双语与站点 i18n 差量覆盖）。
 pub const F2_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 theme = \"zola-sep\"
@@ -50,14 +52,18 @@ build_search_index = false
 title = \"اختبار\"
 ";
 
+/// F2 的中文 i18n 差量覆盖。
 pub const F2_I18N_ZH: &str = "toc = \"检索\"\n";
 
+/// F2 的阿拉伯语首页。
 pub const F2_HOME_AR: &str = "+++\ntitle = \"الرئيسية\"\n+++\nنص.\n";
 
+/// F2 的正文页。
 pub const F2_PAGE: &str = "+++\ntitle = \"正文页\"\n+++\n## 小节\n\n正文。\n";
 
 // ── F3：Analytics 最小配置 ──────────────────────────────────────────────────────
 
+/// F3 夹具的 `zola.toml`（Analytics 最小配置）。
 pub const F3_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Analytics Fixture\"
@@ -67,6 +73,7 @@ compile_sass = false
 build_search_index = false
 ";
 
+/// F3 的 `sep-site.toml`（Analytics 站点配置）。
 pub const F3_SITE: &str = "\
 [brand]
 zh = \"Analytics Fixture\"
@@ -78,6 +85,7 @@ id = \"G-TEST123456\"
 
 // ── F4a：config.extra 回退 ──────────────────────────────────────────────────────
 
+/// F4a 夹具的 `zola.toml`（`config.extra` 回退）。
 pub const F4A_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Analytics Edge\"
@@ -93,6 +101,7 @@ id = \"G-EXTRA123456\"
 
 // ── F4b：站点优先、非法 ID 不回退 ───────────────────────────────────────────────
 
+/// F4b 的 `sep-site.toml`（站点优先、非法 ID 不回退）。
 pub const F4B_SITE: &str = "\
 [brand]
 zh = \"Analytics Edge\"
@@ -118,6 +127,7 @@ send_page_view = false
 
 // ── F4d：CSP 与 GA 共存 ────────────────────────────────────────────────────────
 
+/// F4d 夹具的 `zola.toml`（CSP 与 GA 共存）。
 pub const F4D_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Analytics CSP\"
@@ -130,6 +140,7 @@ build_search_index = false
 csp = true
 ";
 
+/// F4d 的 `sep-site.toml`。
 pub const F4D_SITE: &str = "\
 [brand]
 zh = \"Analytics CSP\"
@@ -141,6 +152,7 @@ id = \"G-CSP123456\"
 
 // ── F5：组件属性白名单 ─────────────────────────────────────────────────────────
 
+/// F5 夹具的 `zola.toml`（组件属性白名单）。
 pub const F5_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Components Fixture\"
@@ -162,6 +174,7 @@ title = \"组件\"
 
 // ── F6：javascript: 图片地址 ────────────────────────────────────────────────────
 
+/// F6 夹具的 `zola.toml`（`javascript:` 图片地址）。
 pub const F6_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Bad Image Fixture\"
@@ -171,6 +184,7 @@ compile_sass = false
 build_search_index = false
 ";
 
+/// F6 的首页（含 `javascript:` 图片）。
 pub const F6_HOME: &str = "\
 +++
 title = \"首页\"
@@ -180,6 +194,7 @@ title = \"首页\"
 
 // ── F7：站点身份 URL scheme ────────────────────────────────────────────────────
 
+/// F7 夹具的 `zola.toml`（身份 URL scheme）。
 pub const F7_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Bad URL Fixture\"
@@ -189,6 +204,7 @@ compile_sass = false
 build_search_index = false
 ";
 
+/// F7 的 `sep-site.toml`（含非法身份 URL scheme）。
 pub const F7_SITE: &str = "\
 github = \"javascript:alert(document.domain)\"
 
@@ -203,6 +219,7 @@ labels = { zh = \"首页\" }
 
 // ── F8：功能开关 ────────────────────────────────────────────────────────────────
 
+/// F8 夹具的 `zola.toml`（功能开关关闭）。
 pub const F8_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Switch Fixture\"
@@ -218,6 +235,7 @@ lightbox = false
 pagefind = false
 ";
 
+/// F8 的分区页。
 pub const F8_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
 
 /// 页面级 `math = true` 必须能压过站点级 `math = false`。
@@ -232,6 +250,7 @@ math = true
 
 // ── F9：界面文案配置层 ──────────────────────────────────────────────────────────
 
+/// F9 夹具的 `zola.toml`（界面文案配置层）。
 pub const F9_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"i18n Extra\"
@@ -246,6 +265,7 @@ skip = \"跳到主要内容\"
 
 // ── F10：导航 href 的 scheme 白名单 ─────────────────────────────────────────────
 
+/// F10 夹具的 `zola.toml`（导航 href 的 scheme 白名单）。
 pub const F10_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Nav Scheme\"
@@ -255,6 +275,7 @@ compile_sass = false
 build_search_index = false
 ";
 
+/// F10 的 `sep-site.toml`（含 `javascript:` 导航）。
 pub const F10_SITE: &str = "\
 [brand]
 zh = \"Nav Scheme\"
@@ -270,6 +291,7 @@ url = \"https://example.com/\"
 
 // ── F11：父分区 [extra] 覆盖 ───────────────────────────────────────────────────
 
+/// F11 夹具的 `zola.toml`（父分区 `extra` 覆盖）。
 pub const F11_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Section Setting\"
@@ -279,8 +301,10 @@ compile_sass = false
 build_search_index = false
 ";
 
+/// F11 的首页。
 pub const F11_HOME: &str = "+++\ntitle = \"首页\"\n+++\n";
 
+/// F11 的父分区（`copy_code = false`）。
 pub const F11_SECTION: &str = "\
 +++
 title = \"分区\"
@@ -289,10 +313,12 @@ copy_code = false
 +++
 ";
 
+/// F11 的子页。
 pub const F11_PAGE: &str = "+++\ntitle = \"子页\"\n+++\n正文。\n";
 
 // ── F12：数据驱动侧栏 ──────────────────────────────────────────────────────────
 
+/// F12 夹具的 `zola.toml`（数据驱动侧栏）。
 pub const F12_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 theme = \"zola-sep\"
@@ -323,6 +349,7 @@ pub const F12_SIDEBAR: &str = r#"{
 }
 "#;
 
+/// F12 的英文侧栏数据 `sidebar.en.json`。
 pub const F12_SIDEBAR_EN: &str = r#"{
   "groups": [
     { "title": "Data contents", "key": "root", "items": [
@@ -335,16 +362,21 @@ pub const F12_SIDEBAR_EN: &str = r#"{
 }
 "#;
 
+/// F12 的首页。
 pub const F12_HOME: &str = "+++\ntitle = \"首页\"\n+++\n";
 
+/// F12 的分区页。
 pub const F12_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
 
+/// F12 的正文页。
 pub const F12_PAGE: &str = "+++\ntitle = \"页\"\n+++\n正文。\n";
 
+/// F12 的英文正文页。
 pub const F12_PAGE_EN: &str = "+++\ntitle = \"Page\"\n+++\nBody.\n";
 
 // ── F13：控制字符走私 scheme ───────────────────────────────────────────────────
 
+/// F13 夹具的 `zola.toml`（控制字符走私 scheme）。
 pub const F13_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Control Scheme\"
@@ -383,6 +415,7 @@ build_search_index = false
 
 // ── F16：sitemap 过滤 stub/noindex ───────────────────────────────────────────
 
+/// F16 夹具的 `zola.toml`（sitemap 过滤 stub/noindex）。
 pub const F16_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Sitemap Fixture\"
@@ -393,8 +426,10 @@ build_search_index = false
 generate_sitemap = true
 ";
 
+/// F16 的普通保留页。
 pub const F16_KEEP: &str = "+++\ntitle = \"Keep\"\n+++\n正文。\n";
 
+/// F16 的 `stub = true` 页面。
 pub const F16_STUB: &str = "\
 +++
 title = \"Stub\"
@@ -404,6 +439,7 @@ stub = true
 正文。
 ";
 
+/// F16 的 `noindex = true` 页面。
 pub const F16_NOINDEX: &str = "\
 +++
 title = \"Noindex\"
@@ -415,6 +451,7 @@ noindex = true
 
 // ── F14：JSON-LD 转义 ─────────────────────────────────────────────────────────
 
+/// F14 夹具的 `zola.toml`（JSON-LD 转义）。
 pub const F14_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"JSON-LD Fixture\"
@@ -428,8 +465,10 @@ build_search_index = false
 preset = \"sep-cn\"
 ";
 
+/// F14 的分区页。
 pub const F14_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
 
+/// F14 的恶意标题页面（`</script>` 注入测试）。
 pub const F14_BAD: &str = "\
 +++
 title = \"</script><script>alert(1)</script>\"
@@ -441,6 +480,7 @@ weight = 1
 
 // ── F17：head 元数据与站点图标组（T-02／T-03／T-04） ─────────────────────────
 
+/// F17 夹具的 `zola.toml`（head 元数据与站点图标）。
 pub const F17_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Head Fixture\"
@@ -460,8 +500,10 @@ manifest = \"site.webmanifest\"
 theme_color = { light = \"#ffffff\", dark = \"#18181b\" }
 ";
 
+/// F17 的正文页。
 pub const F17_PAGE: &str = "+++\ntitle = \"Page\"\n+++\n正文。\n";
 
+/// F17 的 stub 页面。
 pub const F17_STUB: &str = "\
 +++
 title = \"Stub\"
@@ -474,6 +516,7 @@ stub = true
 // F17B：只配 favicon、不配 icon_svg —— 此时唯一的 rel=icon 必须指向 favicon
 // （F17 同时配了 icon_svg 与 favicon，按"同一页只输出一个 rel=icon、icon_svg 优先"
 // 判 F17-⑥ 断言 favicon 链接**不**出现）。
+/// F17B 夹具的 `zola.toml`（仅配置 favicon）。
 pub const F17B_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Favicon Fixture\"
@@ -488,6 +531,7 @@ favicon = \"favicon.ico\"
 
 // ── F18：代码块官方属性 data-copy／data-name（T-05） ────────────────────────
 
+/// F18 夹具的 `zola.toml`（代码块官方属性）。
 pub const F18_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Code Fixture\"
@@ -503,6 +547,7 @@ dark_theme = \"github-dark\"
 data_attr_position = \"pre\"
 ";
 
+/// F18 的代码块展示页。
 pub const F18_PAGE: &str = "\
 +++
 title = \"Code\"
@@ -558,7 +603,7 @@ build_search_index = false
 outline = \"wide\"
 ";
 
-/// csp_extra 含双引号（TOML 转义后值里有 `"`）→ base.html throw。
+/// `csp_extra` 含双引号（TOML 转义后值里有 `"`）→ base.html throw。
 pub const F19_ZOLA_CSP: &str = "\
 base_url = \"https://example.com/\"
 title = \"Config Failfast Fixture\"
@@ -571,6 +616,7 @@ build_search_index = false
 csp_extra = \"script-src 'self' \\\"https://example.com\\\"\"
 ";
 
+/// F19 的正文页。
 pub const F19_PAGE: &str = "+++\ntitle = \"Page\"\n+++\n## 小节\n\n正文。\n";
 
 // ── F20：backlinks 与 reading_time（T-11／T-12） ─────────────────────────────
@@ -619,6 +665,28 @@ backlinks_limit = 1
 reading_time = false
 ";
 
+/// 接入 Zola 官方 `[translations]`（L4 最高优先覆盖层）：应盖过主题默认与 L3。
+pub const F20_ZOLA_OFFICIAL: &str = "\
+base_url = \"https://example.com/\"
+title = \"Backlinks Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+
+[extra.sep]
+preset = \"sep-cn\"
+
+[extra.sep.i18n.zh]
+reading_time = \"L3层 · 约 $NUMBER 分钟\"
+word_count = \"$NUMBER 字（L3层）\"
+
+[translations]
+reading_time = \"官方层 · 约 $NUMBER 分钟\"
+word_count = \"$NUMBER 字（官方层）\"
+";
+
+/// F20 的 Alpha 页（引用 Beta）。
 pub const F20_ALPHA: &str = "\
 +++
 title = \"Alpha Page\"
@@ -626,6 +694,7 @@ title = \"Alpha Page\"
 参见 [Beta 页](@/beta.md)。
 ";
 
+/// F20 的 Gamma 页（引用 Beta）。
 pub const F20_GAMMA: &str = "\
 +++
 title = \"Gamma Page\"
@@ -633,6 +702,7 @@ title = \"Gamma Page\"
 参见 [Beta 页](@/beta.md)。
 ";
 
+/// F20 的 Beta 页（被引用目标）。
 pub const F20_BETA: &str = "\
 +++
 title = \"Beta Page\"
@@ -642,6 +712,7 @@ title = \"Beta Page\"
 
 // ── F21：hidden 双读与 noindex（T-10） ───────────────────────────────────────
 
+/// F21 夹具的 `zola.toml`（hidden 双读与 noindex）。
 pub const F21_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Hidden Fixture\"
@@ -652,8 +723,10 @@ build_search_index = false
 generate_sitemap = true
 ";
 
+/// F21 的分区页。
 pub const F21_SECTION: &str = "+++\ntitle = \"分区\"\n+++\n";
 
+/// F21 的普通页。
 pub const F21_NORMAL: &str = "+++\ntitle = \"Normal Entry\"\n+++\n正文。\n";
 
 /// 原生 hidden（Zola 0.23 起）：渲染但不进 section 列表／sitemap／search。
@@ -665,7 +738,7 @@ hidden = true
 正文。
 ";
 
-/// 旧写法 [extra].hidden：模板双读，行为与原生 hidden 对齐。
+/// 旧写法 `[extra].hidden`：模板双读，行为与原生 hidden 对齐。
 pub const F21_EXTRA_HIDDEN: &str = "\
 +++
 title = \"Extra Hidden\"
@@ -685,9 +758,9 @@ noindex = true
 正文。
 ";
 
-// ── F22：Atom feed 与 head 自动发现（T-13） ─────────────────────────────────
+// ── F22：Atom/RSS feed 与 head 自动发现（T-13） ─────────────────────────────
 
-/// 站点级 feed 开启＋限流 2；卷分区另开 section feed。
+/// 站点级 feed 开启＋限流 `2；feed_filenames` 同时列 Atom 与 RSS；卷分区另开 section feed。
 pub const F22_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Feed Fixture\"
@@ -697,9 +770,23 @@ default_language = \"zh\"
 compile_sass = false
 build_search_index = false
 generate_feeds = true
+feed_filenames = [\"atom.xml\", \"rss.xml\"]
 feed_limit = 2
 ";
 
+/// F22 的显式空 `feed_filenames`：Zola 不产出任何 feed，head 不得输出自动发现链接。
+pub const F22_ZOLA_EMPTY: &str = "\
+base_url = \"https://example.com/\"
+title = \"Feed Fixture\"
+theme = \"zola-sep\"
+default_language = \"zh\"
+compile_sass = false
+build_search_index = false
+generate_feeds = true
+feed_filenames = []
+";
+
+/// F22 的卷一分区（开启分区 feed）。
 pub const F22_SECTION: &str = "\
 +++
 title = \"卷一\"
@@ -708,6 +795,7 @@ generate_feeds = true
 卷一说明。
 ";
 
+/// F22 的旧文（2026-01-01）。
 pub const F22_OLD: &str = "\
 +++
 title = \"Old Entry\"
@@ -716,6 +804,7 @@ date = 2026-01-01
 旧文。
 ";
 
+/// F22 的中期文（2026-02-01）。
 pub const F22_MID: &str = "\
 +++
 title = \"Mid Entry\"
@@ -724,6 +813,7 @@ date = 2026-02-01
 中文。
 ";
 
+/// F22 的新文（2026-03-01）。
 pub const F22_NEW: &str = "\
 +++
 title = \"New Entry\"
@@ -752,7 +842,7 @@ title = \"No Date Entry\"
 
 // ── F23：作者单页 /authors/（T-15） ─────────────────────────────────────────
 
-/// 构建器生成的作者页 front matter（与 write_authors 输出同形）。
+/// 构建器生成的作者页 front matter（与 `write_authors` 输出同形）。
 pub const F23_AUTHORS_MD: &str = "\
 +++
 title = \"作者列表\"
@@ -773,6 +863,7 @@ pub const F23_AUTHORS_JSON: &str = r#"{"count":2,"entry_count":3,"groups":[{"let
 
 // ── F24：CSP 分档与提示块静态文案（T-16） ───────────────────────────────────
 
+/// F24 的 `zola.toml`（CSP 开启、math 关闭）。
 pub const F24_ZOLA_MATH_OFF: &str = "\
 base_url = \"https://example.com/\"
 title = \"CSP Fixture\"
@@ -789,6 +880,7 @@ csp = true
 math = false
 ";
 
+/// F24 的 `zola.toml`（CSP 开启、math 开启）。
 pub const F24_ZOLA_MATH_ON: &str = "\
 base_url = \"https://example.com/\"
 title = \"CSP Fixture\"
@@ -805,6 +897,7 @@ csp = true
 math = true
 ";
 
+/// F24 的 `zola.toml`（CSP 与 math 均关闭）。
 pub const F24_ZOLA_CSP_OFF: &str = "\
 base_url = \"https://example.com/\"
 title = \"CSP Fixture\"
@@ -821,6 +914,7 @@ csp = false
 math = false
 ";
 
+/// F24 的提示块与数学公式页面。
 pub const F24_PAGE: &str = "\
 +++
 title = \"CSP Page\"
@@ -833,6 +927,7 @@ title = \"CSP Page\"
 
 // ── F25：404 搜索入口（specs/086 T-20） ───────────────────────────────────────
 
+/// F25 的 `zola.toml`（pagefind 开启）。
 pub const F25_ZOLA_PAGEFIND_ON: &str = "\
 base_url = \"https://example.com/\"
 title = \"404 Fixture\"
@@ -845,6 +940,7 @@ build_search_index = false
 pagefind = true
 ";
 
+/// F25 的 `zola.toml`（pagefind 关闭）。
 pub const F25_ZOLA_PAGEFIND_OFF: &str = "\
 base_url = \"https://example.com/\"
 title = \"404 Fixture\"
@@ -857,6 +953,7 @@ build_search_index = false
 pagefind = false
 ";
 
+/// F25 的首页。
 pub const F25_HOME: &str = "\
 +++
 title = \"首页\"
@@ -867,6 +964,7 @@ title = \"首页\"
 
 // ── F26：响应式图片（specs/086 T-22） ─────────────────────────────────────────
 
+/// F26 夹具的 `zola.toml`（响应式图片）。
 pub const F26_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Image Fixture\"
@@ -889,6 +987,7 @@ title = \"图片页\"
 {{<image src=\"pic.svg\" alt=\"矢量图\" widths={[16]} format=\"webp\" />}}
 ";
 
+/// F26 的 SVG 测试素材。
 pub const F26_SVG: &str = "\
 <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\">\
 <rect width=\"200\" height=\"100\" fill=\"#336\"/></svg>
@@ -981,6 +1080,7 @@ layout = \"wide\"
 
 // ── F27：正文组件的 markdown-safe 约束（specs/086 T-30） ──────────────────────
 
+/// F27 夹具的 `zola.toml`（markdown-safe 约束）。
 pub const F27_ZOLA: &str = "\
 base_url = \"https://example.com/\"
 title = \"Markdown Safe Fixture\"
@@ -1036,11 +1136,13 @@ pub const fn f27_assets() -> [Write; 1] {
 // ── 便捷构造：把常量包成 Write ─────────────────────────────────────────────────
 
 /// F5 的 `static/pixel.png`（二进制写入）。
+#[must_use]
 pub fn pixel_png() -> Write {
     bytes("static/pixel.png", PIXEL_PNG)
 }
 
 /// 把一个文本常量包成 Write（路径 + 内容）。
+#[must_use]
 pub const fn w(path: &'static str, body: &'static str) -> Write {
     text(path, body)
 }

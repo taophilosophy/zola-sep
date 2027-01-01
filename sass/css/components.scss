@@ -1,4 +1,6 @@
-/* 组件：按钮、卡片、搜索、导航下拉与导航屏、页内大纲下拉、提示块、徽标、图片、脚注 */
+// 组件：按钮、卡片、搜索、导航下拉与导航屏、页内大纲下拉、提示块、徽标、图片、脚注
+
+@use "mixins" as *;
 
 /* ———————————————————————————————— 按钮与卡片 ———————————————————————————————— */
 
@@ -255,7 +257,7 @@ html[data-theme="dark"] .sep-btn-primary {
   }
 }
 
-@media (min-width: 48rem) {
+@include media-up($bp-sm) {
   .sep-nav-screen {
     display: none;
   }
@@ -372,13 +374,13 @@ html[data-theme="dark"] .sep-btn-primary {
   font-family: var(--sep-font-sans);
 }
 
-@media (min-width: 48rem) {
+@include media-up($bp-sm) {
   .sep-outline-panel {
     inset-inline: 2rem;
   }
 }
 
-@media (min-width: 60rem) {
+@include media-up($bp-md) {
   .sep-outline-panel {
     inset-inline: auto 2rem;
     width: 20rem;
@@ -699,7 +701,7 @@ html[data-theme="dark"] .sep-entry-body img.light {
   gap: 1rem;
 }
 
-@media (max-width: 47.99rem) {
+@include media-down($bp-max-sm) {
   .sep-search {
     width: 100vw;
     height: 100vh;
@@ -739,7 +741,7 @@ html[data-theme="dark"] .sep-entry-body img.light {
   color: var(--sep-ink-faint);
 }
 
-@media (max-width: 47.99rem) {
+@include media-down($bp-max-sm) {
   .sep-search-bar {
     padding: 0 0.5rem;
   }
@@ -761,7 +763,7 @@ html[data-theme="dark"] .sep-entry-body img.light {
   }
 }
 
-@media (min-width: 48rem) {
+@include media-up($bp-sm) {
   .sep-search-actions-before {
     display: none;
   }
@@ -807,7 +809,7 @@ html[lang="en"] .sep-search input[type="search"] {
   font-family: var(--sep-font-en);
 }
 
-@media (max-width: 47.99rem) {
+@include media-down($bp-max-sm) {
   .sep-search input[type="search"] {
     padding: 0.375rem 0.25rem;
   }
@@ -873,7 +875,7 @@ html[lang="en"] .sep-search input[type="search"] {
   overflow: hidden;
 }
 
-@media (max-width: 47.99rem) {
+@include media-down($bp-max-sm) {
   .sep-search-result > div {
     margin: 0.5rem;
   }
@@ -975,7 +977,7 @@ html[lang="en"] .sep-search input[type="search"] {
   gap: 0.25rem;
 }
 
-@media (max-width: 47.99rem) {
+@include media-down($bp-max-sm) {
   .sep-search-keys {
     display: none;
   }

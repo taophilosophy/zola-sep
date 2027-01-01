@@ -76,6 +76,10 @@ pub enum CacheAction {
 }
 
 /// 预算表（单位 MiB）。
+#[allow(
+    clippy::struct_field_names,
+    reason = "字段都带 _mb 单位后缀，与 cache-budget.toml 键名和展示口径一致"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Budget {
     total_mb: u64,
@@ -114,8 +118,7 @@ fn load_budget(path: &Path) -> Result<Budget, String> {
         table
             .get(key)
             .and_then(toml::Value::as_integer)
-            .filter(|value| *value >= 0)
-            .map(|value| value as u64)
+            .and_then(|value| u64::try_from(value).ok())
             .ok_or_else(|| format!("{} 缺少非负整数键 budget.{key}", path.display()))
     };
     Ok(Budget {
@@ -145,8 +148,12 @@ fn dir_size(path: &Path) -> Result<(u64, u64), String> {
             if meta.is_dir() {
                 stack.push(entry.path());
             } else if meta.is_file() {
-                bytes += meta.len();
-                files += 1;
+                bytes = bytes
+                    .checked_add(meta.len())
+                    .ok_or_else(|| format!("统计 {} 的字节数溢出", entry.path().display()))?;
+                files = files
+                    .checked_add(1)
+                    .ok_or_else(|| format!("统计 {} 的文件数溢出", entry.path().display()))?;
             }
         }
     }
@@ -319,14 +326,14 @@ fn run_check(root: &Path, budget_path: &Path, format: OutputFormat) -> u8 {
         println!(
             "cache budget ({}, total {:.1} MiB / limit {} MiB):",
             target.display(),
-            total as f64 / (1024.0 * 1024.0),
+            super::u64_to_f64(total) / (1024.0 * 1024.0),
             budget.total_mb
         );
         for dir in &dirs {
             println!(
                 "  {:<18} {:>8.1} MiB  {:>6} files",
                 dir.name,
-                dir.bytes as f64 / (1024.0 * 1024.0),
+                super::u64_to_f64(dir.bytes) / (1024.0 * 1024.0),
                 dir.files
             );
         }
@@ -360,7 +367,7 @@ fn run_check(root: &Path, budget_path: &Path, format: OutputFormat) -> u8 {
     reporter.finish(
         &format!(
             "缓存预算通过：total {:.1} MiB / limit {} MiB，{} 个顶层目录",
-            total as f64 / (1024.0 * 1024.0),
+            super::u64_to_f64(total) / (1024.0 * 1024.0),
             budget.total_mb,
             dirs.len()
         ),
@@ -448,13 +455,13 @@ fn run_clean_with_exe(
                 "{} {:<48} {:>8.1} MiB  {:>6} files",
                 if apply { "remove" } else { "would remove" },
                 dir.display(),
-                *bytes as f64 / (1024.0 * 1024.0),
+                super::u64_to_f64(*bytes) / (1024.0 * 1024.0),
                 files
             );
         }
         println!(
             "total: {:.1} MiB（{}）",
-            total as f64 / (1024.0 * 1024.0),
+            super::u64_to_f64(total) / (1024.0 * 1024.0),
             if apply {
                 "已清理"
             } else {
@@ -484,7 +491,7 @@ fn run_clean_with_exe(
         &format!(
             "cache clean 完成：profile={}，共 {:.1} MiB（{}）{}",
             profile.label(),
-            total as f64 / (1024.0 * 1024.0),
+            super::u64_to_f64(total) / (1024.0 * 1024.0),
             if apply {
                 "已删除"
             } else {
@@ -555,7 +562,7 @@ mod tests {
     #[test]
     fn budget_passes_under_limits() {
         let dirs = vec![dir("debug", 10), dir("release", 5)];
-        assert!(evaluate(&budget(), &dirs, &[]).is_empty());
+        assert_eq!(evaluate(&budget(), &dirs, &[]), Vec::<Violation>::new());
     }
 
     #[test]

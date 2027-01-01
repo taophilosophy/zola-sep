@@ -44,6 +44,10 @@ const CJK_FONTS: &[Target] = &[
 ];
 
 /// 执行 `sepctl prune`。
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "mathjax/cjk-fonts/dry-run/yes 四个开关直接对应 clap 参数与安全语义"
+)]
 pub fn run(
     target: &Path,
     mathjax: bool,
@@ -95,8 +99,8 @@ pub fn run(
     for target_entry in targets {
         let path = target.join(target_entry.rel);
         let (files, bytes) = measure(&path);
-        total_files += files;
-        total_bytes += bytes;
+        total_files = total_files.saturating_add(files);
+        total_bytes = total_bytes.saturating_add(bytes);
         plan.push(json!({
             "path": target_entry.rel,
             "label": target_entry.label,
@@ -163,9 +167,9 @@ fn measure(path: &Path) -> (u64, u64) {
             continue;
         };
         if entry.file_type().is_file() {
-            files += 1;
+            files = files.saturating_add(1);
             if let Ok(meta) = entry.metadata() {
-                bytes += meta.len();
+                bytes = bytes.saturating_add(meta.len());
             }
         }
     }
@@ -182,7 +186,7 @@ pub fn looks_like_repo_root(path: &Path) -> bool {
 #[must_use]
 pub fn human_bytes(bytes: u64) -> String {
     const KB: f64 = 1024.0;
-    let value = bytes as f64;
+    let value = super::u64_to_f64(bytes);
     if value >= KB * KB * KB {
         format!("{:.1} GB", value / (KB * KB * KB))
     } else if value >= KB * KB {
@@ -213,8 +217,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(dir.join("templates")).expect("建 templates");
         assert!(!looks_like_repo_root(&dir), "只有 templates/ 不算仓库根");
@@ -230,8 +233,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(dir.join("sub")).expect("建目录");
         std::fs::write(dir.join("a.js"), b"12345").expect("写 a");

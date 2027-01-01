@@ -1,4 +1,4 @@
-//! 通用 GitBook 结构适配：`.gitbook.yaml` + `SUMMARY.md` + `README.md` 风格项目
+//! 通用 `GitBook` 结构适配：`.gitbook.yaml` + `SUMMARY.md` + `README.md` 风格项目
 //! → Zola `content/` + `static/` + TOC v1 (`toc.json`)。
 //!
 //! 只做结构适配与保守的 Markdown 规范化（不带 SEP-CN 词条语义）：
@@ -10,6 +10,7 @@
 
 use regex::Regex;
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -52,7 +53,7 @@ fn parse_book_config(source: &Path) -> Result<BookConfig, String> {
         if line.trim().is_empty() {
             continue;
         }
-        let indent = line.len() - line.trim_start().len();
+        let indent = line.len().saturating_sub(line.trim_start().len());
         let trimmed = line.trim();
         if indent == 0 {
             in_structure = trimmed == "structure:";
@@ -183,7 +184,7 @@ fn walk_files(root: &Path) -> Result<Vec<PathBuf>, String> {
             .map_err(|error| format!("读 {} 失败：{error}", dir.display()))?
             .filter_map(Result::ok)
             .collect();
-        entries.sort_by_key(|entry| entry.file_name());
+        entries.sort_by_key(std::fs::DirEntry::file_name);
         for entry in entries {
             let path = entry.path();
             let file_name = entry.file_name();
@@ -302,7 +303,7 @@ fn parse_yaml_front_matter(raw: &str) -> Option<(String, Option<String>, String)
         .or_else(|| raw.strip_prefix("---\r\n"))?;
     let mut end = None;
     for (offset, _line) in rest.match_indices("\n---") {
-        let after = &rest[offset + 4..];
+        let after = &rest[offset.saturating_add(4)..];
         if after.is_empty() || after.starts_with('\n') || after.starts_with("\r\n") {
             end = Some((offset, after.trim_start_matches(['\r', '\n'])));
             break;
@@ -333,10 +334,7 @@ fn rewrite_links(body: &str, current_rel: &str, existing: &BTreeSet<String>) -> 
     let Ok(re) = Regex::new(r"(\!?\[[^\]]*\]\()([^)\s]+)([^)]*\))") else {
         return body.to_string();
     };
-    let current_dir = current_rel
-        .rsplit_once('/')
-        .map(|(dir, _)| dir)
-        .unwrap_or("");
+    let current_dir = current_rel.rsplit_once('/').map_or("", |(dir, _)| dir);
     re.replace_all(body, |caps: &regex::Captures<'_>| {
         let prefix = caps.get(1).map_or("", |m| m.as_str());
         let target = caps.get(2).map_or("", |m| m.as_str());
@@ -364,7 +362,7 @@ fn rewrite_links(body: &str, current_rel: &str, existing: &BTreeSet<String>) -> 
             return format!("{prefix}{target}{suffix}");
         };
         let normalized = normalized.to_string_lossy().replace('\\', "/");
-        let replacement = if normalized.ends_with(".md") {
+        let replacement = if normalized.strip_suffix(".md").is_some() {
             let mut url = url_for(&normalized);
             if let Some(fragment) = fragment {
                 url.push('#');
@@ -412,7 +410,10 @@ fn write_under(root: &Path, rel: &Path, content: &[u8]) -> Result<(), String> {
     fs::write(&dest, content).map_err(|error| format!("写 {} 失败：{error}", dest.display()))
 }
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "保留旧 Summary 解析结构，供后续目录迁移与测试复用"
+)]
 struct SummaryItem {
     indent: usize,
     title: String,
@@ -420,7 +421,10 @@ struct SummaryItem {
     key: Option<String>,
 }
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "保留旧 Summary 解析实现，供后续目录迁移与测试复用"
+)]
 fn parse_summary(markdown: &str) -> Vec<SummaryItem> {
     let link_re = Regex::new(r#"\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#).ok();
     let mut items = Vec::new();
@@ -436,7 +440,7 @@ fn parse_summary(markdown: &str) -> Vec<SummaryItem> {
             continue;
         }
         let trimmed = line.trim_start();
-        let indent = line.len() - trimmed.len();
+        let indent = line.len().saturating_sub(trimmed.len());
         let bullet = trimmed
             .strip_prefix("* ")
             .or_else(|| trimmed.strip_prefix("- "))
@@ -467,7 +471,7 @@ fn parse_summary(markdown: &str) -> Vec<SummaryItem> {
         }
         let path = target.split('#').next().unwrap_or(target);
         let normalized = path.trim_start_matches("./");
-        let href = if normalized.ends_with(".md") {
+        let href = if normalized.strip_suffix(".md").is_some() {
             url_for(normalized)
         } else if normalized.ends_with('/') {
             format!("/{normalized}")
@@ -485,6 +489,10 @@ fn parse_summary(markdown: &str) -> Vec<SummaryItem> {
     items
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "SUMMARY 缩进列表到嵌套 TOC JSON 的单遍状态机，拆分会打乱栈与分组状态"
+)]
 fn build_toc_items(markdown: &str) -> Vec<serde_json::Value> {
     use serde_json::{Value, json};
     // 以标题分节，再按缩进挂树。
@@ -514,7 +522,7 @@ fn build_toc_items(markdown: &str) -> Vec<serde_json::Value> {
             continue;
         }
         let trimmed = raw.trim_start();
-        let indent = raw.len() - trimmed.len();
+        let indent = raw.len().saturating_sub(trimmed.len());
         let bullet = trimmed
             .strip_prefix("* ")
             .or_else(|| trimmed.strip_prefix("- "))
@@ -533,7 +541,7 @@ fn build_toc_items(markdown: &str) -> Vec<serde_json::Value> {
             || target.starts_with("tel:");
         let href = if is_external {
             target.to_string()
-        } else if target.ends_with(".md") {
+        } else if target.strip_suffix(".md").is_some() {
             url_for(target.trim_start_matches("./"))
         } else if target.ends_with('/') {
             format!("/{}", target.trim_start_matches("./"))
@@ -556,8 +564,8 @@ fn build_toc_items(markdown: &str) -> Vec<serde_json::Value> {
             "collapsed": true,
             "children": []
         });
-        if let Value::String(k) = key {
-            node["key"] = Value::String(k);
+        if let (Value::String(k), Some(obj)) = (key, node.as_object_mut()) {
+            obj.insert("key".to_string(), Value::String(k));
         }
         while let Some((level, _)) = stack.last() {
             if *level >= indent {
@@ -581,35 +589,43 @@ fn build_toc_items(markdown: &str) -> Vec<serde_json::Value> {
     }
     flush_group(&mut current_group, &mut roots);
     // 去掉尾部空 children 字段（叶子节点更干净）。
-    fn clean(value: &mut Value) {
-        if let Some(obj) = value.as_object_mut() {
-            let empty = obj
-                .get("children")
-                .and_then(Value::as_array)
-                .map(|arr| arr.is_empty())
-                .unwrap_or(true);
-            if empty && obj.contains_key("children") && obj.contains_key("href") {
-                obj.remove("children");
-            }
-            if let Some(arr) = obj.get_mut("children").and_then(Value::as_array_mut) {
-                for child in arr {
-                    clean(child);
-                }
-            }
-        }
-    }
     for node in &mut roots {
-        clean(node);
+        clean_toc_value(node);
     }
     let _ = parse_summary(markdown);
     roots
 }
 
-/// 暂存一个 GitBook 结构项目。
+/// 去掉尾部空 children 字段（叶子节点更干净）。
+fn clean_toc_value(value: &mut serde_json::Value) {
+    if let Some(obj) = value.as_object_mut() {
+        let empty = obj
+            .get("children")
+            .and_then(serde_json::Value::as_array)
+            .is_none_or(std::vec::Vec::is_empty);
+        if empty && obj.contains_key("children") && obj.contains_key("href") {
+            obj.remove("children");
+        }
+        if let Some(arr) = obj
+            .get_mut("children")
+            .and_then(serde_json::Value::as_array_mut)
+        {
+            for child in arr {
+                clean_toc_value(child);
+            }
+        }
+    }
+}
+
+/// 暂存一个 `GitBook` 结构项目。
 ///
 /// # Errors
 ///
 /// 源目录/输出目录非法、符号链接、路径越界或读写失败时返回错误。
+#[allow(
+    clippy::too_many_lines,
+    reason = "GitBook 暂存流程按校验、清理、资产、Markdown、section、TOC 顺序线性推进，顺序不可打乱"
+)]
 pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(), String> {
     let source = fs::canonicalize(source)
         .map_err(|error| format!("源目录 {} 无法解析：{error}", source.display()))?;
@@ -655,7 +671,7 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
         if rel == summary_display {
             continue;
         }
-        if rel.ends_with(".md") {
+        if rel.strip_suffix(".md").is_some() {
             markdown_rels.push(rel);
         } else {
             asset_rels.push(rel);
@@ -714,7 +730,9 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
             description = yaml_desc;
             body = rest;
         }
-        if !has_front_matter {
+        if has_front_matter {
+            body = rewrite_links(&body, rel, &existing);
+        } else {
             let is_readme = rel.as_str() == readme_display;
             if let Some((h1, rest)) = first_h1(&body) {
                 title = h1;
@@ -726,12 +744,10 @@ pub fn stage_gitbook(source: &Path, out: &Path, static_dir: &Path) -> Result<(),
             }
             let mut front = format!("+++\ntitle = \"{}\"\n", toml_escape(&title));
             if let Some(desc) = description {
-                front.push_str(&format!("description = \"{}\"\n", toml_escape(&desc)));
+                let _ = writeln!(front, "description = \"{}\"", toml_escape(&desc));
             }
             front.push_str("+++\n\n");
             body = format!("{front}{}", rewrite_links(&body, rel, &existing));
-        } else {
-            body = rewrite_links(&body, rel, &existing);
         }
         let dest_rel = staged_rel(rel);
         let dest_path = safe_staged_path(Path::new(&dest_rel))
@@ -853,8 +869,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|d| d.as_nanos())
         ));
         fs::create_dir_all(&dir).expect("建临时目录");
         dir
@@ -903,8 +918,7 @@ mod tests {
         let root = fs::canonicalize(tmp("write-under")).expect("解析临时根");
         let root_name = root
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         let escape = format!("../{root_name}-escape.md");
         let error = write_under(&root, Path::new(&escape), b"x").expect_err("越界写入必须失败");
         assert!(

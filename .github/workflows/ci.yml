@@ -74,6 +74,52 @@ jobs:
           ! grep -q "<script>" public/index.html
           ! grep -q "<script>" public/404.html
 
+  msrv:
+    name: MSRV（Rust 1.101.0）
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: 检出
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: 安装 Rust 1.101.0
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: "1.101.0"
+      # 仓库根 rust-toolchain.toml 的 channel = "stable" 会按 cwd 优先于 rustup default，
+      # 故显式 RUSTUP_TOOLCHAIN 强制 1.101.0，避免 MSRV 校验退化成 stable 自证。
+      - name: 校验 rust-version = 1.101
+        env:
+          RUSTUP_TOOLCHAIN: "1.101.0"
+        run: cargo check --locked --manifest-path tools/Cargo.toml --workspace --all-targets --features sepctl/browser
+
+  coverage:
+    name: 覆盖率门槛（cargo-llvm-cov）
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - name: 检出
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: llvm-tools
+      # 工具版本钉死（CI-06），避免随时间静默漂移。
+      - name: 安装 cargo-llvm-cov（钉版）
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      # 与 gates.toml 的 test 门禁同口径（cargo test --workspace，默认 features）。
+      # 基线（2027-01-01 实测）：行 70.70%、函数 69.71%；门槛 69% 留约 0.7–1.7 点缓冲。
+      - name: 覆盖率门槛（行 69% / 函数 69%）
+        run: cargo llvm-cov --locked --manifest-path tools/Cargo.toml --workspace --summary-only --fail-under-lines 69 --fail-under-functions 69
+
   deny:
     name: 供应链策略（cargo-deny 全项）
     runs-on: ubuntu-26.04

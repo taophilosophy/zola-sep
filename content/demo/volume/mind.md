@@ -2,6 +2,7 @@
 title = "示例：心身问题"
 description = "子卷内的一篇占位词条。"
 weight = 1
+date = 2026-12-13
 [extra]
 lang = "zh"
 authors = ["示例作者"]

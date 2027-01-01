@@ -2,6 +2,7 @@
 title = "Layout page"
 description = "layout = page: content only, no sidebar, aside or footer."
 weight = 50
+date = 2026-12-09
 [extra]
 lang = "en"
 layout = "page"

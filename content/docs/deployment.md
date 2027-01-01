@@ -2,6 +2,7 @@
 title = "部署"
 description = "GitHub Actions 标准部署：可复用工作流、注册复合 action、分支与 Pages 设置。"
 weight = 3
+date = 2026-11-03
 +++
 
 zola-sep 的标准部署是 GitHub Actions：主题仓提供**注册的可复用工作流**与**注册的复合
@@ -24,9 +25,11 @@ rustup toolchain install stable --profile minimal --component clippy,rustfmt,llv
 # 把 llvm-mingw 的 bin 加入 PATH（钉版 20261104，SHA-256 见 .github/workflows/gates.yml）
 ```
 
-`tools/.cargo/config.toml` 已固定 `x86_64-w64-mingw32-clang` 链接器、`-Wl,/Brepro` 与
-`CC/CXX/AR_x86_64_pc_windows_gnullvm`；CI 的 `gates.yml` 在 Windows 腿先切换 default-host
-到 gnullvm，再安装钉版 llvm-mingw 并校验 SHA-256。Linux 腿使用默认 stable。
+仓库根 `.cargo/config.toml` 已固定 `x86_64-w64-mingw32-clang` 链接器、`-Wl,/Brepro`、
+`-C control-flow-guard`、Linux Full RELRO 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm`；
+仓库根 `rust-toolchain.toml` 声明 stable 滚动通道、components 与 gnullvm target；
+CI 的 `gates.yml` 在 Windows 腿先切换 default-host 到 gnullvm，再安装钉版 llvm-mingw 并校验
+SHA-256。Linux 腿使用默认 stable。
 
 ## 仓库互作的注册物
 

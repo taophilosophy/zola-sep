@@ -7,12 +7,12 @@
 use sepctl_core::exit::{EXIT_FAIL, EXIT_OK};
 use sepctl_core::format::OutputFormat;
 use sepctl_core::report_merge;
-use serde_json::json;
-use std::path::PathBuf;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 
 /// 执行 `sepctl browser-merge`。
-pub fn run(files: Vec<PathBuf>, out: PathBuf, format: OutputFormat) -> u8 {
-    let merged = match report_merge::merge(&files) {
+pub fn run(files: &[PathBuf], out: &Path, format: OutputFormat) -> u8 {
+    let merged = match report_merge::merge(files) {
         Ok(merged) => merged,
         Err(error) => {
             eprintln!("error: {error}");
@@ -42,20 +42,27 @@ pub fn run(files: Vec<PathBuf>, out: PathBuf, format: OutputFormat) -> u8 {
             return EXIT_FAIL;
         }
     }
-    let summary = &merged.report["summary"];
+    let summary = merged.report.get("summary");
     match format {
         OutputFormat::Json => {
-            println!(
-                "{}",
-                json!({ "merged": merged.report["summary"], "out": out })
-            );
+            println!("{}", json!({ "merged": summary, "out": out }));
         }
         OutputFormat::Human => {
             println!(
                 "合并完成：{} 次加载，{} 次失败（分片 {} 份）",
-                summary["loads"].as_u64().unwrap_or(0),
-                summary["failed"].as_u64().unwrap_or(0),
-                merged.report["shards"].as_array().map_or(0, Vec::len)
+                summary
+                    .and_then(|value| value.get("loads"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0),
+                summary
+                    .and_then(|value| value.get("failed"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0),
+                merged
+                    .report
+                    .get("shards")
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len)
             );
             println!("  {}", json_path.display());
             println!("  {}", md_path.display());

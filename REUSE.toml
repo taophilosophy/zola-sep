@@ -5,7 +5,17 @@
 version = 1
 
 [[annotations]]
-path = ["templates/**", "static/css/**", "static/js/**", "scripts/**", "tools/**", "content/**"]
+path = [
+  "templates/**",
+  "sass/**",
+  "static/js/**",
+  "scripts/**",
+  "tools/**",
+  "content/**",
+  "rust-toolchain.toml",
+  ".cargo/**",
+  ".editorconfig",
+]
 SPDX-FileCopyrightText = "2026 ykla and contributors"
 SPDX-License-Identifier = "BSD-2-Clause"
 
@@ -29,7 +39,7 @@ SPDX-License-Identifier = "Apache-2.0"
 
 # littlefoot：MIT
 [[annotations]]
-path = ["static/js/littlefoot.js", "static/css/littlefoot.css"]
+path = ["static/js/littlefoot.js", "sass/css/littlefoot.scss"]
 SPDX-FileCopyrightText = "Chris Sauve"
 SPDX-License-Identifier = "MIT"
 

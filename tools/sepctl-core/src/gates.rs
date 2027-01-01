@@ -130,9 +130,11 @@ impl Gate {
 /// 17 是加的 `clippy`（Rust lint 门禁，三腿同跑）；18 是 specs/086 T-27 加的
 /// `assets-sync`（模板／CSS 引用的静态资源存在性）；19 是 T-32 加的 `gallery-check`
 /// （官方画廊收录条件）；20 是 `root-dir`；21 是 `fmt`（`cargo fmt --check`）；22 是
-/// 本轮新增的 `test`（`cargo test --workspace`，与 clippy 同扩到全 workspace）。
+/// 本轮新增的 `test`（`cargo test --workspace`，与 clippy 同扩到全 workspace）；
+/// 23 是 `sitemap-budget`（30k URL 拆分阈值预警）；24 是 `doc`（`cargo doc --no-deps`，
+/// 三腿同跑，配合 `rustdocflags = ["-D", "warnings"]`）。
 /// 增减门禁时这条常量与 `tools/gates.toml` 头部注释必须一起改，`gates --verify` 会守。
-pub const EXPECTED_GATE_COUNT: usize = 22;
+pub const EXPECTED_GATE_COUNT: usize = 24;
 
 /// 允许作为 `run[0]` 的可执行文件。
 ///
@@ -190,6 +192,10 @@ pub const EXPECTED_LEG_DIFF: &[&str] = &["browser"];
 
 impl Manifest {
     /// 读取并解析 `gates.toml`。
+    ///
+    /// # Errors
+    ///
+    /// 文件不可读或 TOML 解析失败时返回错误。
     pub fn load(path: &Path) -> Result<Self, Error> {
         let text = std::fs::read_to_string(path).map_err(|error| Error::io(path, error))?;
         let manifest: Manifest =
@@ -252,14 +258,14 @@ impl Manifest {
                 )),
                 Some(_) => {}
             }
-            if gate.run.is_empty() {
+            let Some(first_token) = gate.run.first() else {
                 findings.push(Finding::error(
                     format!("gates/empty-run:{}", gate.id),
                     format!("{} 的 run 为空", gate.id),
                 ));
                 continue;
-            }
-            let head = gate.run[0].as_str();
+            };
+            let head = first_token.as_str();
             if !ALLOWED_EXECUTABLES.contains(&head) {
                 findings.push(Finding::error(
                     format!("gates/run-head:{}", gate.id),
@@ -273,8 +279,7 @@ impl Manifest {
             for token in &gate.run {
                 let bare = std::path::Path::new(token)
                     .file_stem()
-                    .map(|stem| stem.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| token.clone());
+                    .map_or_else(|| token.clone(), |stem| stem.to_string_lossy().into_owned());
                 if FORBIDDEN_EXECUTABLES.contains(&bare.as_str())
                     || FORBIDDEN_EXECUTABLES.contains(&token.as_str())
                 {
@@ -295,7 +300,7 @@ impl Manifest {
         // 只输出无序对：差集是对称信息（only_in_left / only_in_right 各存一份），
         // 有序对会把同一组差异打印两遍，读的人会以为有两处不一致。
         for (index, left) in Leg::ALL.iter().enumerate() {
-            for right in Leg::ALL.iter().skip(index + 1) {
+            for right in Leg::ALL.iter().skip(index.saturating_add(1)) {
                 let left_ids = self.gate_ids(*left);
                 let right_ids = self.gate_ids(*right);
                 diffs.push(LegDiff {
@@ -337,6 +342,10 @@ impl Manifest {
     ///   * `only = Some(id)` 必须命中该腿上的某条 gate；写错、不在该腿、id 非法都报错；
     ///   * `only` 命中的 gate 又被 `except` 排除也报错（避免"指定了却静默跑 0 条"）；
     ///   * 未给 `only` 时只应用 `except`。
+    ///
+    /// # Errors
+    ///
+    /// `--only` 形状非法、不在该腿或已被 `--except` 排除时返回错误文本。
     pub fn select_for_run(
         &self,
         leg: Leg,
@@ -399,7 +408,7 @@ impl Manifest {
                 .map_or_else(|| "?".to_string(), |value| value.to_string());
             lines.push(format!(
                 "{:>2}. {:<16} {} min  {}",
-                index + 1,
+                index.saturating_add(1),
                 gate.id,
                 timeout,
                 gate.run.join(" ")
@@ -423,7 +432,7 @@ impl Manifest {
                 .map_or_else(|| "?".to_string(), |value| format!("{value} min"));
             lines.push(format!(
                 "| {} | `{}` | {} | `{}` |",
-                index + 1,
+                index.saturating_add(1),
                 gate.id,
                 timeout,
                 gate.run.join(" ")
@@ -566,7 +575,7 @@ timeout_min = 8
             .find(|diff| diff.left == Leg::Linux && diff.right == Leg::Windows)
             .expect("必须存在 linux→windows");
         assert_eq!(linux_windows.only_in_left, vec!["browser".to_string()]);
-        assert!(linux_windows.only_in_right.is_empty());
+        assert_eq!(linux_windows.only_in_right, Vec::<String>::new());
         assert!(manifest.unexpected_diffs().is_empty());
     }
 

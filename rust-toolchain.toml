@@ -1,0 +1,10 @@
+# 仓库根工具链文件（rustup 按当前工作目录向上发现：仓库根与 tools/ 下运行 cargo/rustc 都生效）。
+# channel 保持 stable 滚动，不钉版本号；CI 的 dtolnay 安装同样用 stable，声明下限
+# rust-version = "1.101" 由 ci.yml 的 msrv 作业单独验证。
+# components/targets 会在 rustup 代理选中工具链时自动补装。
+# 本机宿主为 x86_64-pc-windows-gnullvm（LLVM 原生，见 .cargo/config.toml）。
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt", "llvm-tools"]
+targets = ["x86_64-pc-windows-gnullvm"]
+profile = "minimal"

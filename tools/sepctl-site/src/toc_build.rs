@@ -35,9 +35,9 @@ pub fn collect_pages(out: &Path, lang: &str) -> Result<PageScan, String> {
     while let Some(dir) = stack.pop() {
         let mut entries: Vec<_> = fs::read_dir(&dir)
             .map_err(|e| format!("读 {} 失败: {e}", dir.display()))?
-            .filter_map(|e| e.ok())
+            .filter_map(std::result::Result::ok)
             .collect();
-        entries.sort_by_key(|e| e.file_name());
+        entries.sort_by_key(std::fs::DirEntry::file_name);
         for entry in entries {
             let path = entry.path();
             let ft = entry.file_type().map_err(|e| e.to_string())?;
@@ -51,9 +51,8 @@ pub fn collect_pages(out: &Path, lang: &str) -> Result<PageScan, String> {
             if path.extension().and_then(|s| s.to_str()) != Some("md") {
                 continue;
             }
-            let rel = match path.strip_prefix(&root) {
-                Ok(rel) => rel,
-                Err(_) => continue,
+            let Ok(rel) = path.strip_prefix(&root) else {
+                continue;
             };
             let rel_str = rel.to_string_lossy().replace('\\', "/");
             // 按语言后缀筛选：zh 走无后缀文件，en 走 `.en.md`。
@@ -88,17 +87,17 @@ pub fn collect_pages(out: &Path, lang: &str) -> Result<PageScan, String> {
 /// 暂存文件名 → 语言无关键：去掉 `.en.md` 与 `en/` 前缀、`.md` 后缀。
 fn logical_key(lang: &str, rel: &str) -> Result<String, String> {
     let mut name = rel.to_string();
-    if lang != DEFAULT_LANGUAGE {
-        let suffix = format!(".{lang}.md");
-        if !name.ends_with(&suffix) {
-            return Err(format!("{name} 缺少语言后缀 {suffix}"));
-        }
-        name.truncate(name.len() - suffix.len());
-    } else {
+    if lang == DEFAULT_LANGUAGE {
         let Some(stripped) = name.strip_suffix(".md") else {
             return Err(format!("{name} 不是 Markdown"));
         };
         name = stripped.to_string();
+    } else {
+        let suffix = format!(".{lang}.md");
+        if !name.ends_with(&suffix) {
+            return Err(format!("{name} 缺少语言后缀 {suffix}"));
+        }
+        name.truncate(name.len().saturating_sub(suffix.len()));
     }
     if name.is_empty() {
         return Err(format!("{rel} 归一化后为空"));
@@ -116,7 +115,7 @@ fn safe_volume(value: &str) -> bool {
         && !value.chars().any(char::is_control)
 }
 
-/// 语言无关键 → 站内 URL（与 builder 的 url_for 保持一致）。
+/// 语言无关键 → 站内 URL（与 builder 的 `url_for` 保持一致）。
 fn url_for_key(lang: &str, key: &str) -> String {
     let mut url = String::from("/");
     if lang != DEFAULT_LANGUAGE {
@@ -231,11 +230,19 @@ pub fn write_all(
         let (summary_toc, report) = toc::build_summary_toc(volume, lang, summary, pages, aliases);
         // 前言组不注入卷目录：它在卷页上就是「A 上方那堆标题」（2.3／2.7 裁定）。
         write_toc(dirs, &format!("toc.doc.{volume}.{lang}.json"), &summary_toc)?;
-        report_total.missing_pages += report.missing_pages;
-        report_total.aliases_resolved += report.aliases_resolved;
-        report_total.aliases_ambiguous += report.aliases_ambiguous;
-        report_total.aliases_unresolved += report.aliases_unresolved;
-        report_total.extra_pages += report.extra_pages;
+        report_total.missing_pages = report_total
+            .missing_pages
+            .saturating_add(report.missing_pages);
+        report_total.aliases_resolved = report_total
+            .aliases_resolved
+            .saturating_add(report.aliases_resolved);
+        report_total.aliases_ambiguous = report_total
+            .aliases_ambiguous
+            .saturating_add(report.aliases_ambiguous);
+        report_total.aliases_unresolved = report_total
+            .aliases_unresolved
+            .saturating_add(report.aliases_unresolved);
+        report_total.extra_pages = report_total.extra_pages.saturating_add(report.extra_pages);
 
         let (catalog_toc, report) =
             toc::build_catalog_toc(volume, "mu-lu-s", catalog_markdown, pages);
@@ -244,8 +251,10 @@ pub fn write_all(
             &format!("toc.catalog.{volume}.{lang}.json"),
             &catalog_toc,
         )?;
-        report_total.missing_pages += report.missing_pages;
-        report_total.extra_pages += report.extra_pages;
+        report_total.missing_pages = report_total
+            .missing_pages
+            .saturating_add(report.missing_pages);
+        report_total.extra_pages = report_total.extra_pages.saturating_add(report.extra_pages);
     }
     println!(
         "toc.lang={lang} volumes={} aliases_found={} aliases_ambiguous={} aliases_unresolved={} missing={} extra={}",
@@ -260,7 +269,7 @@ pub fn write_all(
 }
 
 fn write_toc(dirs: TocDirs<'_>, name: &str, toc: &Toc) -> Result<(), String> {
-    let body = toc::to_json(toc);
+    let body = toc::to_json(toc).map_err(|e| format!("序列化 {name} 失败: {e}"))?;
     // 主路径：static/（`load_data` 优先读这里，且用 `ignored_static` 精确排除）。
     // 目录可能还没建（`copy_assets` 在这之后才跑），所以先按需创建。
     fs::create_dir_all(dirs.data)
@@ -336,7 +345,7 @@ fn strip_staged_front_matter(text: &str) -> &str {
     let Some(pos) = rest.find("\n+++") else {
         return text;
     };
-    let after = &rest[pos + 4..];
+    let after = &rest[pos.saturating_add(4)..];
     after.strip_prefix('\n').unwrap_or(after)
 }
 
@@ -392,7 +401,7 @@ fn split_heading_anchor(text: &str) -> (&str, Option<&str>) {
     if text.ends_with('}')
         && let Some(pos) = text.rfind("{#")
     {
-        let id = &text[pos + 2..text.len() - 1];
+        let id = &text[pos.saturating_add(2)..text.len().saturating_sub(1)];
         if !id.is_empty() && !id.chars().any(char::is_whitespace) {
             return (text[..pos].trim_end(), Some(id));
         }

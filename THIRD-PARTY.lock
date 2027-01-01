@@ -86,7 +86,7 @@ source = https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4
 upstream = https://github.com/goblindegook/littlefoot
 check = github-release:goblindegook/littlefoot
 count = 1
-sha256 = 65f01b17e5814f7927faac3a9ac6ee653f227c004203a0afb706c66667944ede
+sha256 = a4cfd57ca1ab568d8314ef61e72e8ff2f28d0440c7a52ea69adf1b276e82e60d
 
 [medium-zoom]
 version = 1.1.2

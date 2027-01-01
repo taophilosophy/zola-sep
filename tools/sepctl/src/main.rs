@@ -1,3 +1,11 @@
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::arithmetic_side_effects,
+        reason = "单元测试直接使用算术算式构造测试数据，失败即测试失败"
+    )
+)]
 //! sepctl —— zola-sep 主题的唯一 CLI（D1：`scripts/` 里的门禁全部由它取代）。
 //!
 //! 本轮（工作包 A + B 的一部分）落地的子命令：
@@ -12,7 +20,10 @@ mod cmd;
 // `proc` 的完整入口（超时、PATH 净化、`which`）是给 T06/T07/T10 备的；
 // 本波只有 `docs --check-no-legacy` 用到其中一个，其余在编译期看似"未使用"。
 // 逐个函数打 `#[allow(dead_code)]` 只会让后续任务删注释时漏掉，故整模块放宽。
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "proc 的部分函数留给后续子命令接入，整模块暂不逐个标注死代码"
+)]
 mod proc;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -58,10 +69,13 @@ struct Cli {
 }
 
 /// sepctl 的子命令（ARCH §2.2 起，新增项见各分支注释）。
-#[allow(clippy::large_enum_variant)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "Command 由 clap derive 生成，变体大小差异来自各子命令参数形状"
+)]
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// 静态资源同步：模板与 CSS 引用的文件必须在 static/ 里存在（get_url 不报错，故需旁证）
+    /// 静态资源同步：模板与 CSS 引用的文件必须在 static/ `里存在（get_url` 不报错，故需旁证）
     AssetsSync {
         /// 仓库根；默认当前目录。
         #[arg(long)]
@@ -92,6 +106,16 @@ enum Command {
         root: Option<std::path::PathBuf>,
     },
 
+    /// sitemap 条目数 → Zola 30k 拆分阈值预警（2.4 万 warn / 3 万 error）
+    SitemapBudget {
+        /// 产物目录；默认 public。
+        #[arg(default_value = "public")]
+        dir: std::path::PathBuf,
+        /// 站点内容目录（content/）：存在时按内容条目计数（Zola 拆分判据），否则退回 sitemap `<loc>`。
+        #[arg(long)]
+        content: Option<std::path::PathBuf>,
+    },
+
     /// 校验 site.toml 契约（原 scripts/check-site.py）。
     CheckSite {
         /// 站点身份文件；默认 site.toml（缺失时回退 sep-site.toml）。
@@ -106,7 +130,7 @@ enum Command {
         dir: std::path::PathBuf,
     },
 
-    /// 数据驱动烟雾断言（[[case]] path/contains/absent）。
+    /// 数据驱动烟雾断言（`[[case]]` 的 path/contains/absent）。
     Smoke {
         /// 产物目录；默认 public。
         #[arg(default_value = "public")]
@@ -147,7 +171,7 @@ enum Command {
         /// 用当前 public/ 重写快照。
         #[arg(long)]
         update: bool,
-        /// 替代产物目录（兼容旧的 SEPSNAP_PUBLIC）。
+        /// 替代产物目录（兼容旧的 `SEPSNAP_PUBLIC`）。
         #[arg(long)]
         public: Option<std::path::PathBuf>,
     },
@@ -209,7 +233,7 @@ enum Command {
         /// 产物目录；默认 public。
         #[arg(default_value = "public")]
         dir: std::path::PathBuf,
-        /// 站点 base_url；默认从 zola.toml 读。
+        /// 站点 `base_url；默认从` zola.toml 读。
         #[arg(long = "base-url")]
         base_url: Option<String>,
         /// 要求本地样式表与脚本带 integrity。
@@ -380,7 +404,7 @@ enum Command {
         /// 浏览器 allowlist 路径；默认 tests/browser/allowlist.toml。
         #[arg(long)]
         allowlist: Option<std::path::PathBuf>,
-        /// 线上目标 base_url（--target online 时必填，如 https://taophilosophy.github.io/）。
+        /// 线上目标 base_url（--target online 时必填，如 <https://taophilosophy.github.io>/）。
         #[arg(long = "base-url")]
         base_url: Option<String>,
         /// 线上页面清单文件（sitemap.xml 或每行一个 URL/路径；--target online 时必填）。
@@ -438,7 +462,7 @@ enum Command {
         /// 只跑浅色或深色。
         #[arg(long)]
         theme: Option<String>,
-        /// 不重建产物，直接用 --public 指向的目录（仅当该目录是本地 base_url 构建时才有意义）。
+        /// 不重建产物，直接用 --public 指向的目录（仅当该目录是本地 `base_url` 构建时才有意义）。
         #[arg(long = "no-build")]
         no_build: bool,
     },
@@ -460,10 +484,10 @@ enum Command {
         /// 输出各腿的差集。
         #[arg(long = "diff-legs")]
         diff_legs: bool,
-        /// 自检：条数 / timeout_min / 可执行文件白名单 / id / run 元字符。
+        /// 自检：条数 / `timeout_min` / 可执行文件白名单 / id / run 元字符。
         #[arg(long)]
         verify: bool,
-        /// 输出 Markdown 表格（追加到 $GITHUB_STEP_SUMMARY）。
+        /// 输出 Markdown 表格（追加到 $`GITHUB_STEP_SUMMARY`）。
         #[arg(long)]
         summary: bool,
     },
@@ -545,6 +569,10 @@ fn run_cli() -> u8 {
 }
 
 /// 子命令分发。
+#[allow(
+    clippy::too_many_lines,
+    reason = "集中分发全部 clap 子命令，拆散后不利于核对命令覆盖是否完整"
+)]
 fn dispatch(command: Command, format: OutputFormat) -> u8 {
     match command {
         Command::Cache { action } => cmd::cache::run(action, format),
@@ -552,6 +580,9 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
         Command::AssetsSync { root } => cmd::assets_sync::run(root.as_deref(), format),
         Command::GalleryCheck { root } => cmd::gallery::run(root.as_deref(), format),
         Command::RootDir { root } => cmd::root_dir::run(root.as_deref(), format),
+        Command::SitemapBudget { dir, content } => {
+            cmd::sitemap::run(&dir, content.as_deref(), format)
+        }
         Command::CheckSite { file } => cmd::site::run(&file, format),
         Command::EagerFirstImage { dir } => cmd::sitecheck::run_eager(&dir, format),
         Command::Smoke { dir, cases } => cmd::sitecheck::run_smoke(&dir, &cases, format),
@@ -583,15 +614,12 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             verify,
             summary,
         } => {
-            let skip: Vec<String> = except
-                .as_deref()
-                .map(|raw| {
-                    raw.split(',')
-                        .map(|item| item.trim().to_string())
-                        .filter(|item| !item.is_empty())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let skip: Vec<String> = except.as_deref().map_or_default(|raw| {
+                raw.split(',')
+                    .map(|item| item.trim().to_string())
+                    .filter(|item| !item.is_empty())
+                    .collect()
+            });
             if run {
                 let Some(leg_name) = leg.as_deref() else {
                     eprintln!("error: --run 需要 --leg <linux|windows|canary>");
@@ -621,7 +649,9 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             concurrency,
             timeout,
         } => cmd::links::run(allowlist, concurrency, timeout, format),
-        Command::Reuse { reuse, spdx_allow } => cmd::reuse::run(reuse, spdx_allow, format),
+        Command::Reuse { reuse, spdx_allow } => {
+            cmd::reuse::run(reuse, spdx_allow.as_deref(), format)
+        }
         Command::Browser {
             target,
             build,
@@ -649,7 +679,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             no_axe,
             no_dom,
         } => cmd::browser::run(
-            cmd::browser::Args {
+            &cmd::browser::Args {
                 target,
                 build,
                 profile,
@@ -693,7 +723,7 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             theme,
             no_build,
         } => cmd::visual::run(
-            cmd::visual::Args {
+            &cmd::visual::Args {
                 public,
                 port,
                 chrome_path,
@@ -731,14 +761,14 @@ fn dispatch(command: Command, format: OutputFormat) -> u8 {
             }
         }
         Command::Jsonld { keep, zola, root } => cmd::fixtures::run_jsonld(keep, zola, root, format),
-        Command::BrowserMerge { files, out } => cmd::merge::run(files, out, format),
+        Command::BrowserMerge { files, out } => cmd::merge::run(&files, &out, format),
         Command::ThemeContract {
             theme,
             templates,
             readme,
             update_extension_contract,
         } => cmd::theme::run(
-            cmd::theme::Overrides {
+            &cmd::theme::Overrides {
                 theme,
                 templates,
                 readme,

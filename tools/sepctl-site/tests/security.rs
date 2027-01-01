@@ -1,3 +1,11 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "集成测试中允许直接使用断言与固定偏移"
+)]
 //! 构建器输入边界回归：输出路径、符号链接、docs/public 命名空间。
 //! 用最小 docs fixture 验证拒绝路径在写源码/删目录之前生效。
 
@@ -9,8 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 fn temp_site(name: &str) -> PathBuf {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_nanos());
     let root =
         std::env::temp_dir().join(format!("sep-builder-{name}-{}-{stamp}", std::process::id()));
     fs::create_dir_all(&root).expect("创建临时目录");

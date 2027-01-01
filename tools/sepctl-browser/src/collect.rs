@@ -208,7 +208,7 @@ pub struct Verdict {
     pub log_errors: Vec<LogEntry>,
     /// 全部 `Log.entryAdded` 条目（含 verbose/info/warning/error 与全部 source，供告警审计）。
     pub log_all: Vec<LogEntry>,
-    /// Chrome DevTools Issues（`Audits.issueAdded`）原样记录。
+    /// Chrome `DevTools` Issues（`Audits.issueAdded`）原样记录。
     pub issues: Vec<serde_json::Value>,
     /// 异常。
     pub exceptions: Vec<String>,
@@ -296,7 +296,7 @@ mod tests {
             blocked_reason: String::new(),
             resource_type: "Font".to_string(),
         });
-        assert!(finalize(&samples).is_empty());
+        assert_eq!(finalize(&samples), Vec::<NetworkFailure>::new());
     }
 
     #[test]
@@ -382,11 +382,6 @@ mod tests {
         let json = verdict.to_json();
         assert_eq!(json["csp_violations"][0]["source"], json!("security"));
         assert_eq!(json["failed"], json!(true));
-        assert!(
-            json["network"]["failed"]
-                .as_array()
-                .expect("数组")
-                .is_empty()
-        );
+        assert_eq!(json["network"]["failed"], json!([]));
     }
 }

@@ -85,6 +85,7 @@ impl Budgets {
 }
 
 /// 从 TOML 解析预算段的 `[budgets]` 表；缺项按"不判定"。
+#[must_use]
 pub fn parse_budgets(table: &toml::Value) -> Budgets {
     let get = |key: &str| {
         table
@@ -96,7 +97,7 @@ pub fn parse_budgets(table: &toml::Value) -> Budgets {
                     .get("budgets")
                     .and_then(|budgets| budgets.get(key))
                     .and_then(toml::Value::as_integer)
-                    .map(|value| value as f64)
+                    .map(crate::i64_as_f64)
             })
     };
     Budgets {
@@ -138,13 +139,13 @@ pub fn parse_visual_settings(table: &toml::Value) -> (u8, f64) {
     let tolerance = section
         .and_then(|visual| visual.get("tolerance"))
         .and_then(toml::Value::as_integer)
-        .map(|value| u8::try_from(value.clamp(0, 255)).unwrap_or(DEFAULT_TOLERANCE))
-        .unwrap_or(DEFAULT_TOLERANCE);
+        .map_or(DEFAULT_TOLERANCE, |value| {
+            u8::try_from(value.clamp(0, 255)).unwrap_or(DEFAULT_TOLERANCE)
+        });
     let ratio = section
         .and_then(|visual| visual.get("diff_ratio_percent"))
         .and_then(toml::Value::as_float)
-        .map(|percent| percent / 100.0)
-        .unwrap_or(DEFAULT_DIFF_RATIO);
+        .map_or(DEFAULT_DIFF_RATIO, |percent| percent / 100.0);
     (tolerance, ratio)
 }
 
@@ -202,15 +203,89 @@ impl Bitmap {
     }
 }
 
+/// 读取大端 `u32`（越界返回 `None`）。
+fn be_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    let end = offset.checked_add(4)?;
+    let slice = bytes.get(offset..end)?;
+    let array: [u8; 4] = slice.try_into().ok()?;
+    Some(u32::from_be_bytes(array))
+}
+
+/// 解析 IHDR 数据块并校验长度与非隔行约束。
+fn parse_ihdr(body: &[u8]) -> Result<(u32, u32, u8, u8), String> {
+    let ihdr = body.get(..13).ok_or_else(|| "IHDR 长度不足".to_string())?;
+    let width = be_u32(ihdr, 0).ok_or_else(|| "IHDR 长度不足".to_string())?;
+    let height = be_u32(ihdr, 4).ok_or_else(|| "IHDR 长度不足".to_string())?;
+    let bit_depth = *ihdr.get(8).ok_or_else(|| "IHDR 长度不足".to_string())?;
+    let color_type = *ihdr.get(9).ok_or_else(|| "IHDR 长度不足".to_string())?;
+    if ihdr.get(12).copied() != Some(0) {
+        return Err("不支持隔行 PNG".to_string());
+    }
+    Ok((width, height, bit_depth, color_type))
+}
+
+/// 把一行解码后的像素按通道数展开到 RGBA8 输出缓冲。
+fn expand_pixel(
+    current: &[u8],
+    source: usize,
+    channels: usize,
+    pixels: &mut [u8],
+    target: usize,
+) -> Result<(), String> {
+    match channels {
+        4 => {
+            let src = current
+                .get(source..source.saturating_add(4))
+                .ok_or_else(|| "PNG 像素数据不足".to_string())?;
+            let dst = pixels
+                .get_mut(target..target.saturating_add(4))
+                .ok_or_else(|| "PNG 像素缓冲不足".to_string())?;
+            dst.copy_from_slice(src);
+        }
+        3 => {
+            let src = current
+                .get(source..source.saturating_add(3))
+                .ok_or_else(|| "PNG 像素数据不足".to_string())?;
+            let dst = pixels
+                .get_mut(target..target.saturating_add(3))
+                .ok_or_else(|| "PNG 像素缓冲不足".to_string())?;
+            dst.copy_from_slice(src);
+            if let Some(alpha) = pixels.get_mut(target.saturating_add(3)) {
+                *alpha = 255;
+            }
+        }
+        _ => {
+            let value = *current
+                .get(source)
+                .ok_or_else(|| "PNG 像素数据不足".to_string())?;
+            for channel in 0..3 {
+                if let Some(slot) = pixels.get_mut(target.saturating_add(channel)) {
+                    *slot = value;
+                }
+            }
+            if let Some(alpha) = pixels.get_mut(target.saturating_add(3)) {
+                *alpha = 255;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// PNG 解码（最小实现：8 位、非隔行；覆盖 Chrome `Page.captureScreenshot` 的输出）。
 ///
 /// 为什么自己写：只为比对，不需要完整的 PNG 能力；引入 `png`/`image` 会让浏览器子系统
 /// 多一个依赖面，而 Chrome 的输出格式是固定的（RGBA8、非隔行、filter 0–4）。
+///
+/// # Errors
+///
+/// 签名不符、数据块越界、IHDR 非法、位深/颜色类型不支持、解压失败或像素数据不足时
+/// 返回错误说明。
 pub fn decode_png(bytes: &[u8]) -> Result<Bitmap, String> {
     use flate2::read::ZlibDecoder;
     use std::io::Read;
 
-    if bytes.len() < 8 || bytes[..8] != [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a] {
+    const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    if !bytes.starts_with(&SIGNATURE) {
         return Err("不是 PNG（签名不符）".to_string());
     }
     let mut offset = 8usize;
@@ -219,38 +294,34 @@ pub fn decode_png(bytes: &[u8]) -> Result<Bitmap, String> {
     let mut color_type = 0u8;
     let mut bit_depth = 0u8;
     let mut idat = Vec::new();
-    while offset + 8 <= bytes.len() {
-        let length = u32::from_be_bytes([
-            bytes[offset],
-            bytes[offset + 1],
-            bytes[offset + 2],
-            bytes[offset + 3],
-        ]) as usize;
-        let kind = &bytes[offset + 4..offset + 8];
-        let start = offset + 8;
+    while bytes.len().saturating_sub(offset) >= 8 {
+        let length_bytes: [u8; 4] = bytes
+            .get(offset..offset.saturating_add(4))
+            .and_then(|slice| slice.try_into().ok())
+            .unwrap_or([0; 4]);
+        let length = u32::from_be_bytes(length_bytes);
+        let length = usize::try_from(length).unwrap_or(usize::MAX);
+        let kind = bytes
+            .get(offset.saturating_add(4)..offset.saturating_add(8))
+            .unwrap_or_default();
+        let start = offset.saturating_add(8);
         let end = start.saturating_add(length);
-        if end > bytes.len() {
+        let Some(body) = bytes.get(start..end) else {
             return Err("PNG 数据块越界".to_string());
-        }
-        let body = &bytes[start..end];
+        };
         match kind {
             b"IHDR" => {
-                if body.len() < 13 {
-                    return Err("IHDR 长度不足".to_string());
-                }
-                width = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
-                height = u32::from_be_bytes([body[4], body[5], body[6], body[7]]);
-                bit_depth = body[8];
-                color_type = body[9];
-                if body[12] != 0 {
-                    return Err("不支持隔行 PNG".to_string());
-                }
+                let (parsed_width, parsed_height, parsed_depth, parsed_color) = parse_ihdr(body)?;
+                width = parsed_width;
+                height = parsed_height;
+                bit_depth = parsed_depth;
+                color_type = parsed_color;
             }
             b"IDAT" => idat.extend_from_slice(body),
             b"IEND" => break,
             _ => {}
         }
-        offset = end + 4; // 跳过 CRC
+        offset = end.saturating_add(4); // 跳过 CRC
     }
     if width == 0 || height == 0 {
         return Err("PNG 缺少 IHDR".to_string());
@@ -264,51 +335,85 @@ pub fn decode_png(bytes: &[u8]) -> Result<Bitmap, String> {
         0 => 1,      // 灰度
         other => return Err(format!("不支持的 PNG 颜色类型 {other}")),
     };
-    let stride = width as usize * channels;
+    let width_px = usize::try_from(width).map_err(|_| "PNG 宽度超出平台范围".to_string())?;
+    let height_px = usize::try_from(height).map_err(|_| "PNG 高度超出平台范围".to_string())?;
+    let stride = width_px
+        .checked_mul(channels)
+        .ok_or_else(|| "PNG 行宽溢出".to_string())?;
+    let row_bytes = stride
+        .checked_add(1)
+        .ok_or_else(|| "PNG 行宽溢出".to_string())?;
+    let expected = row_bytes
+        .checked_mul(height_px)
+        .ok_or_else(|| "PNG 尺寸溢出".to_string())?;
     let mut raw = Vec::new();
-    ZlibDecoder::new(&idat[..])
+    ZlibDecoder::new(idat.as_slice())
         .read_to_end(&mut raw)
         .map_err(|error| format!("PNG 解压失败：{error}"))?;
-    if raw.len() < (stride + 1) * height as usize {
+    if raw.len() < expected {
         return Err(format!(
-            "PNG 像素数据不足（期望 {}，实际 {}）",
-            (stride + 1) * height as usize,
+            "PNG 像素数据不足（期望 {expected}，实际 {}）",
             raw.len()
         ));
     }
-    let mut pixels = vec![0u8; width as usize * height as usize * 4];
-    let mut previous = vec![0u8; stride];
-    let mut current = vec![0u8; stride];
-    for row in 0..height as usize {
-        let base = row * (stride + 1);
-        let filter = raw[base];
-        current.copy_from_slice(&raw[base + 1..base + 1 + stride]);
-        unfilter_row(filter, &mut current, &previous, channels)?;
-        for column in 0..width as usize {
-            let source = column * channels;
-            let target = (row * width as usize + column) * 4;
-            match channels {
-                4 => pixels[target..target + 4].copy_from_slice(&current[source..source + 4]),
-                3 => {
-                    pixels[target..target + 3].copy_from_slice(&current[source..source + 3]);
-                    pixels[target + 3] = 255;
-                }
-                _ => {
-                    let value = current[source];
-                    pixels[target] = value;
-                    pixels[target + 1] = value;
-                    pixels[target + 2] = value;
-                    pixels[target + 3] = 255;
-                }
-            }
-        }
-        previous.copy_from_slice(&current);
-    }
+    let pixels = decode_pixels(&raw, width_px, height_px, channels, stride, row_bytes)?;
     Ok(Bitmap {
         width,
         height,
         pixels,
     })
+}
+
+/// 反滤波并展开全部扫描行到 RGBA8 缓冲。
+fn decode_pixels(
+    raw: &[u8],
+    width_px: usize,
+    height_px: usize,
+    channels: usize,
+    stride: usize,
+    row_bytes: usize,
+) -> Result<Vec<u8>, String> {
+    let pixel_bytes = width_px
+        .checked_mul(height_px)
+        .and_then(|count| count.checked_mul(4))
+        .ok_or_else(|| "PNG 尺寸溢出".to_string())?;
+    let mut pixels = vec![0u8; pixel_bytes];
+    let mut previous = vec![0u8; stride];
+    let mut current = vec![0u8; stride];
+    for row in 0..height_px {
+        let base = row
+            .checked_mul(row_bytes)
+            .ok_or_else(|| "PNG 行偏移溢出".to_string())?;
+        let filter = *raw
+            .get(base)
+            .ok_or_else(|| "PNG 像素数据不足".to_string())?;
+        let line_start = base.saturating_add(1);
+        let line_end = line_start.saturating_add(stride);
+        let line = raw
+            .get(line_start..line_end)
+            .ok_or_else(|| "PNG 像素数据不足".to_string())?;
+        current.copy_from_slice(line);
+        unfilter_row(filter, &mut current, &previous, channels)?;
+        let row_target_base = row
+            .checked_mul(width_px)
+            .and_then(|value| value.checked_mul(4))
+            .ok_or_else(|| "PNG 行偏移溢出".to_string())?;
+        for column in 0..width_px {
+            let source = column
+                .checked_mul(channels)
+                .ok_or_else(|| "PNG 像素偏移溢出".to_string())?;
+            let target = row_target_base
+                .checked_add(
+                    column
+                        .checked_mul(4)
+                        .ok_or_else(|| "PNG 像素偏移溢出".to_string())?,
+                )
+                .ok_or_else(|| "PNG 像素偏移溢出".to_string())?;
+            expand_pixel(&current, source, channels, &mut pixels, target)?;
+        }
+        previous.copy_from_slice(&current);
+    }
+    Ok(pixels)
 }
 
 /// 反滤波（PNG 规范 9.2：None/Sub/Up/Average/Paeth）。
@@ -320,35 +425,59 @@ fn unfilter_row(filter: u8, row: &mut [u8], previous: &[u8], bpp: usize) -> Resu
         0 => {}
         1 => {
             for index in bpp..row.len() {
-                row[index] = row[index].wrapping_add(row[index - bpp]);
+                let left = row.get(index.saturating_sub(bpp)).copied().unwrap_or(0);
+                let Some(slot) = row.get_mut(index) else {
+                    break;
+                };
+                *slot = slot.wrapping_add(left);
             }
         }
         2 => {
             for index in 0..row.len() {
-                row[index] = row[index].wrapping_add(previous[index]);
+                let up = previous.get(index).copied().unwrap_or(0);
+                let Some(slot) = row.get_mut(index) else {
+                    break;
+                };
+                *slot = slot.wrapping_add(up);
             }
         }
         3 => {
             for index in 0..row.len() {
                 let left = if index >= bpp {
-                    u16::from(row[index - bpp])
+                    u16::from(row.get(index.saturating_sub(bpp)).copied().unwrap_or(0))
                 } else {
                     0
                 };
-                let up = u16::from(previous[index]);
-                row[index] = row[index].wrapping_add(((left + up) / 2) as u8);
+                let up = u16::from(previous.get(index).copied().unwrap_or(0));
+                let average = u16::midpoint(left, up);
+                let average = u8::try_from(average).unwrap_or(u8::MAX);
+                let Some(slot) = row.get_mut(index) else {
+                    break;
+                };
+                *slot = slot.wrapping_add(average);
             }
         }
         4 => {
             for index in 0..row.len() {
-                let left = if index >= bpp { row[index - bpp] } else { 0 };
-                let up = previous[index];
-                let up_left = if index >= bpp {
-                    previous[index - bpp]
+                let left = if index >= bpp {
+                    row.get(index.saturating_sub(bpp)).copied().unwrap_or(0)
                 } else {
                     0
                 };
-                row[index] = row[index].wrapping_add(paeth(left, up, up_left));
+                let up = previous.get(index).copied().unwrap_or(0);
+                let up_left = if index >= bpp {
+                    previous
+                        .get(index.saturating_sub(bpp))
+                        .copied()
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+                let predictor = paeth(left, up, up_left);
+                let Some(slot) = row.get_mut(index) else {
+                    break;
+                };
+                *slot = slot.wrapping_add(predictor);
             }
         }
         other => return Err(format!("未知 PNG 滤波器 {other}")),
@@ -358,10 +487,16 @@ fn unfilter_row(filter: u8, row: &mut [u8], previous: &[u8], bpp: usize) -> Resu
 
 /// Paeth 预测器。
 fn paeth(left: u8, up: u8, up_left: u8) -> u8 {
-    let p = i16::from(left) + i16::from(up) - i16::from(up_left);
-    let pa = (p - i16::from(left)).abs();
-    let pb = (p - i16::from(up)).abs();
-    let pc = (p - i16::from(up_left)).abs();
+    let p = i16::from(left)
+        .checked_add(i16::from(up))
+        .and_then(|sum| sum.checked_sub(i16::from(up_left)))
+        .unwrap_or(0);
+    let pa = p.checked_sub(i16::from(left)).unwrap_or(0).unsigned_abs();
+    let pb = p.checked_sub(i16::from(up)).unwrap_or(0).unsigned_abs();
+    let pc = p
+        .checked_sub(i16::from(up_left))
+        .unwrap_or(0)
+        .unsigned_abs();
     if pa <= pb && pa <= pc {
         left
     } else if pb <= pc {
@@ -385,6 +520,10 @@ pub struct Diff {
 }
 
 /// 比对两张位图；尺寸不同直接判"不可比"（说明视口或产物变了）。
+///
+/// # Errors
+///
+/// 两图宽高不同，或位图尺寸/像素缓冲不一致时返回错误。
 pub fn compare(base: &Bitmap, current: &Bitmap, tolerance: u8) -> Result<Diff, String> {
     if base.width != current.width || base.height != current.height {
         return Err(format!(
@@ -392,31 +531,53 @@ pub fn compare(base: &Bitmap, current: &Bitmap, tolerance: u8) -> Result<Diff, S
             base.width, base.height, current.width, current.height
         ));
     }
-    let total = base.width as usize * base.height as usize;
+    let width = usize::try_from(base.width).map_err(|_| "位图宽度超出平台范围".to_string())?;
+    let height = usize::try_from(base.height).map_err(|_| "位图高度超出平台范围".to_string())?;
+    let total = width
+        .checked_mul(height)
+        .ok_or_else(|| "位图尺寸溢出".to_string())?;
     let mut changed = 0usize;
     let mut max_delta = 0u8;
     for index in 0..total {
-        let offset = index * 4;
+        let offset = index
+            .checked_mul(4)
+            .ok_or_else(|| "位图像素偏移溢出".to_string())?;
         let mut delta = 0u8;
         for channel in 0..4 {
-            let left = base.pixels[offset + channel];
-            let right = current.pixels[offset + channel];
+            let at = offset.saturating_add(channel);
+            let left = *base
+                .pixels
+                .get(at)
+                .ok_or_else(|| "位图像素数据不足".to_string())?;
+            let right = *current
+                .pixels
+                .get(at)
+                .ok_or_else(|| "位图像素数据不足".to_string())?;
             delta = delta.max(left.abs_diff(right));
         }
         max_delta = max_delta.max(delta);
         if delta > tolerance {
-            changed += 1;
+            changed = changed.saturating_add(1);
         }
     }
+    let ratio = if total == 0 {
+        0.0
+    } else {
+        crate::usize_as_f64(changed) / crate::usize_as_f64(total)
+    };
     Ok(Diff {
         changed,
         total,
-        ratio: changed as f64 / total as f64,
+        ratio,
         max_delta,
     })
 }
 
 /// 把当前截图写到文件（基线或产物）。
+///
+/// # Errors
+///
+/// 建目录失败、位图尺寸溢出或写文件失败时返回错误。
 pub fn write_bitmap_png(bitmap: &Bitmap, path: &Path) -> Result<(), String> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
@@ -432,12 +593,30 @@ pub fn write_bitmap_png(bitmap: &Bitmap, path: &Path) -> Result<(), String> {
         body.extend_from_slice(&[8, 6, 0, 0, 0]);
         body
     };
-    push_chunk(&mut out, b"IHDR", &ihdr);
-    let mut raw = Vec::with_capacity(bitmap.pixels.len() + bitmap.height as usize);
-    for row in 0..bitmap.height as usize {
+    push_chunk(&mut out, *b"IHDR", &ihdr);
+    let width = usize::try_from(bitmap.width).map_err(|_| "位图宽度超出平台范围".to_string())?;
+    let height = usize::try_from(bitmap.height).map_err(|_| "位图高度超出平台范围".to_string())?;
+    let line_bytes = width
+        .checked_mul(4)
+        .ok_or_else(|| "位图行宽溢出".to_string())?;
+    let max_raw = line_bytes
+        .checked_mul(height)
+        .and_then(|bytes| bytes.checked_add(height))
+        .ok_or_else(|| "位图尺寸溢出".to_string())?;
+    let mut raw = Vec::with_capacity(max_raw.max(bitmap.pixels.len().saturating_add(height)));
+    for row in 0..height {
         raw.push(0);
-        let start = row * bitmap.width as usize * 4;
-        raw.extend_from_slice(&bitmap.pixels[start..start + bitmap.width as usize * 4]);
+        let start = row
+            .checked_mul(line_bytes)
+            .ok_or_else(|| "位图行偏移溢出".to_string())?;
+        let end = start
+            .checked_add(line_bytes)
+            .ok_or_else(|| "位图行偏移溢出".to_string())?;
+        let line = bitmap
+            .pixels
+            .get(start..end)
+            .ok_or_else(|| "位图像素数据不足".to_string())?;
+        raw.extend_from_slice(line);
     }
     let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
     {
@@ -449,17 +628,18 @@ pub fn write_bitmap_png(bitmap: &Bitmap, path: &Path) -> Result<(), String> {
     let idat = encoder
         .finish()
         .map_err(|error| format!("PNG 压缩失败：{error}"))?;
-    push_chunk(&mut out, b"IDAT", &idat);
-    push_chunk(&mut out, b"IEND", &[]);
+    push_chunk(&mut out, *b"IDAT", &idat);
+    push_chunk(&mut out, *b"IEND", &[]);
     std::fs::write(path, out).map_err(|error| format!("写 {} 失败：{error}", path.display()))
 }
 
-fn push_chunk(out: &mut Vec<u8>, kind: &[u8; 4], body: &[u8]) {
-    out.extend_from_slice(&(body.len() as u32).to_be_bytes());
-    out.extend_from_slice(kind);
+fn push_chunk(out: &mut Vec<u8>, kind: [u8; 4], body: &[u8]) {
+    let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+    out.extend_from_slice(&length.to_be_bytes());
+    out.extend_from_slice(&kind);
     out.extend_from_slice(body);
-    let mut crc_input = Vec::with_capacity(4 + body.len());
-    crc_input.extend_from_slice(kind);
+    let mut crc_input = Vec::with_capacity(body.len().saturating_add(4));
+    crc_input.extend_from_slice(&kind);
     crc_input.extend_from_slice(body);
     out.extend_from_slice(&crc32(&crc_input).to_be_bytes());
 }
@@ -546,7 +726,10 @@ mod tests {
             cls: Some(0.1),
             tbt_ms: Some(200.0),
         };
-        assert!(budgets.check(Some(1800.0), 0.05, 150.0).is_empty());
+        assert_eq!(
+            budgets.check(Some(1800.0), 0.05, 150.0),
+            Vec::<String>::new()
+        );
         let violations = budgets.check(Some(2600.0), 0.2, 350.0);
         assert_eq!(violations.len(), 3, "{violations:?}");
         // LCP 观测不到不算超预算（"测不到"≠"太慢"）。
@@ -645,15 +828,15 @@ mod tests {
             body.extend_from_slice(&[8, 2, 0, 0, 0]);
             body
         };
-        push_chunk(&mut bytes, b"IHDR", &ihdr);
+        push_chunk(&mut bytes, *b"IHDR", &ihdr);
         let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
         {
             use std::io::Write;
             encoder.write_all(&raw).expect("压缩");
         }
         let idat = encoder.finish().expect("finish");
-        push_chunk(&mut bytes, b"IDAT", &idat);
-        push_chunk(&mut bytes, b"IEND", &[]);
+        push_chunk(&mut bytes, *b"IDAT", &idat);
+        push_chunk(&mut bytes, *b"IEND", &[]);
         let decoded = decode_png(&bytes).expect("解码");
         assert_eq!(decoded.width, 2);
         assert_eq!(decoded.height, 2);
@@ -676,15 +859,15 @@ mod tests {
             body.extend_from_slice(&[8, 2, 0, 0, 0]);
             body
         };
-        push_chunk(&mut bytes, b"IHDR", &ihdr);
+        push_chunk(&mut bytes, *b"IHDR", &ihdr);
         let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
         {
             use std::io::Write;
             encoder.write_all(&raw).expect("压缩");
         }
         let idat = encoder.finish().expect("finish");
-        push_chunk(&mut bytes, b"IDAT", &idat);
-        push_chunk(&mut bytes, b"IEND", &[]);
+        push_chunk(&mut bytes, *b"IDAT", &idat);
+        push_chunk(&mut bytes, *b"IEND", &[]);
         let decoded = decode_png(&bytes).expect("解码");
         assert_eq!(&decoded.pixels[0..4], &[10, 20, 30, 255]);
         assert_eq!(&decoded.pixels[4..8], &[11, 22, 33, 255]);

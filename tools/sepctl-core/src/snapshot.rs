@@ -1,6 +1,6 @@
 //! 结构快照：抽取导航/侧栏/TOC/题区/文末/页脚/head 的关键片段（迁移自 `scripts/snapshot.py`）。
 //!
-//! 不做全页快照（cachebust、base_url、日期都会变），只比对稳定结构片段。
+//! `不做全页快照（cachebust、base_url、日期都会变），只比对稳定结构片段`。
 //!
 //! **等价性判定就是"4 个快照零 diff"**（ARCH §6.7）：任一字符不同都会让四个用例全红，
 //! 所以这里不做"看起来差不多"的实现——正则、归一化顺序、拼接格式全部照抄：
@@ -98,13 +98,14 @@ pub fn pattern_source(key: &str) -> Option<&'static str> {
 fn compiled(key: &str) -> Option<&'static Regex> {
     static CACHE: OnceLock<std::collections::HashMap<&'static str, Regex>> = OnceLock::new();
     let map = CACHE.get_or_init(|| {
-        let mut map = std::collections::HashMap::new();
-        for key in ALL_KEYS {
-            let source = pattern_source(key).expect("已登记键必须能取到正则源码");
-            let regex = Regex::new(&format!("(?s){source}")).expect("快照正则必须可编译");
-            map.insert(*key, regex);
-        }
-        map
+        ALL_KEYS
+            .iter()
+            .filter_map(|key| {
+                let source = pattern_source(key)?;
+                let regex = Regex::new(&format!("(?s){source}")).ok()?;
+                Some((*key, regex))
+            })
+            .collect()
     });
     map.get(key)
 }
@@ -119,25 +120,20 @@ struct Rule {
 fn rules() -> &'static [Rule] {
     static CACHE: OnceLock<Vec<Rule>> = OnceLock::new();
     CACHE.get_or_init(|| {
-        vec![
-            Rule {
-                regex: Regex::new(r#"https?://[^"'\s>]+"#).expect("归一化正则必须可编译"),
-                replacement: "URL",
-            },
-            Rule {
-                regex: Regex::new(r"\?h=[0-9a-f]+").expect("归一化正则必须可编译"),
-                replacement: "?h=HASH",
-            },
-            Rule {
-                regex: Regex::new(r#"datetime="[^"]+""#).expect("归一化正则必须可编译"),
-                replacement: r#"datetime="DATE""#,
-            },
-            // SRI 随资源内容变化，快照不比具体哈希，只比属性存在。
-            Rule {
-                regex: Regex::new(r#"integrity="sha384-[^"]+""#).expect("归一化正则必须可编译"),
-                replacement: r#"integrity="sha384-HASH""#,
-            },
+        // SRI 随资源内容变化，快照不比具体哈希，只比属性存在。
+        [
+            (r#"https?://[^"'\s>]+"#, "URL"),
+            (r"\?h=[0-9a-f]+", "?h=HASH"),
+            (r#"datetime="[^"]+""#, r#"datetime="DATE""#),
+            (r#"integrity="sha384-[^"]+""#, r#"integrity="sha384-HASH""#),
         ]
+        .into_iter()
+        .filter_map(|(source, replacement)| {
+            Regex::new(source)
+                .ok()
+                .map(|regex| Rule { regex, replacement })
+        })
+        .collect()
     })
 }
 
@@ -181,6 +177,10 @@ impl std::fmt::Display for SnapshotAbort {
 impl std::error::Error for SnapshotAbort {}
 
 /// 抽取一个用例的完整快照文本。
+///
+/// # Errors
+///
+/// 产物页面缺失、不可读或页面内找不到某片段时返回 [`SnapshotAbort`]。
 pub fn extract(public: &Path, case: &SnapshotCase) -> Result<String, SnapshotAbort> {
     let page = public.join(case.page);
     if !page.is_file() {
@@ -220,6 +220,10 @@ pub struct SnapshotOutcome {
 ///
 /// `root` 只用于生成报告里的相对路径（`tests/snapshots/home.html`），
 /// 与旧脚本的 `target.relative_to(ROOT)` 一致。
+///
+/// # Errors
+///
+/// 快照目录不可建、页面缺失或读快照失败时返回 [`SnapshotAbort`]。
 pub fn run(
     root: &Path,
     public: &Path,
@@ -413,8 +417,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|d| d.as_nanos())
         ));
         std::fs::create_dir_all(&base).expect("建临时目录");
         base

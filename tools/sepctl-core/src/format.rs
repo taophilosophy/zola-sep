@@ -264,6 +264,7 @@ impl Reporter {
     /// `fail_line` 是存在 error 时的 stderr 末行，**调用方需自带前导 `\n`**，
     /// 因为旧脚本用 `print(f"\n…")` 制造空行。
     /// `payload` 是 json 模式额外要带的命令专有字段（必须是对象）。
+    #[must_use]
     pub fn finish(&self, ok_line: &str, fail_line: &str, payload: Option<Value>) -> u8 {
         match self.format {
             OutputFormat::Human => {

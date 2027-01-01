@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{#- RSS 2.0 覆盖（specs/086 T-13 续）：与 atom.xml 同口径——作者优先读 `[extra].authors`、摘要为
+   de-tag 后纯文本（280 字截断）或 `<!-- more -->` 的 HTML 摘要（不输出全文，避免 50 条 10 MB+）。
+   RSS 2.0 的 <author> 按规范要求邮箱，站点没有邮箱，故改用 Dublin Core 的 <dc:creator> 承载
+   作者名（RSS 2.0 合法扩展命名空间）；<guid isPermaLink="true"> 用页面 permalink。
+   lastBuildDate / pubDate 用 RFC 822 日期格式；无 last_updated 时用固定纪元时间兜底保证字节稳定。 -#}
+{%- set feed_fallback_updated = "1970-01-01T00:00:00+00:00" -%}
+{%- set feed_link = get_url(path='/', lang=lang, trailing_slash=true) -%}
+{%- if section %}{%- set feed_link = section.permalink -%}{%- elif term %}{%- set feed_link = term.permalink -%}{%- endif -%}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <channel>
+        <title>{{ config.title }}
+        {%- if term %} - {{ term.name }}
+        {%- elif section and section.title %} - {{ section.title }}
+        {%- endif -%}
+        </title>
+        <link>{{ feed_link | escape_xml | safe }}</link>
+        <description>{% if config.description %}{{ config.description }}{% elif config.title %}{{ config.title }}{% else %}{{ config.base_url }}{% endif %}</description>
+        <language>{{ lang }}</language>
+        <generator>Zola</generator>
+        <atom:link rel="self" type="application/rss+xml" href="{{ feed_url | escape_xml | safe }}"/>
+        {%- set last_build = last_updated | default(value=feed_fallback_updated) %}
+        <lastBuildDate>{{ last_build | date(format="%a, %d %b %Y %H:%M:%S %z") }}</lastBuildDate>
+        {%- for page in pages %}
+        <item>
+            <title>{{ page.title }}</title>
+            <link>{{ page.permalink | escape_xml | safe }}</link>
+            <guid isPermaLink="true">{{ page.permalink | escape_xml | safe }}</guid>
+            {%- if page.date %}
+            <pubDate>{{ page.date | date(format="%a, %d %b %Y %H:%M:%S %z") }}</pubDate>
+            {%- endif %}
+            {%- set entry_authors = page.authors %}
+            {%- if page.extra is defined and page.extra.authors is defined and page.extra.authors | length > 0 %}{%- set entry_authors = page.extra.authors %}{%- endif %}
+            {%- for author in entry_authors %}
+            <dc:creator>{{ author }}</dc:creator>
+            {%- else %}
+            <dc:creator>{% if config.author %}{{ config.author }}{% else %}Unknown{% endif %}</dc:creator>
+            {%- endfor %}
+            {%- if page.summary %}
+            <description>{{ page.summary }}</description>
+            {%- else %}
+            {%- set summary_text = page.content | striptags | replace(from="&lt;", to="<") | replace(from="&gt;", to=">") | replace(from="&quot;", to="\"") | replace(from="&#39;", to="'") | replace(from="&#x27;", to="'") | replace(from="&nbsp;", to=" ") | replace(from="&amp;", to="&") %}
+            <description>{{ summary_text | truncate(length=280) }}</description>
+            {%- endif %}
+        </item>
+        {%- endfor %}
+    </channel>
+</rss>

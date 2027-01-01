@@ -1,3 +1,11 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "集成测试直接以断言、索引与算式表达期望，失败即测试失败"
+)]
 //! `sepctl check-site` 的端到端测试（起真进程，断言退出码与**逐字**输出）。
 //!
 //! 为什么用集成测试而不是只在 core 里写单测：等价性的判据是
@@ -22,8 +30,7 @@ impl Scratch {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         fs::create_dir_all(&dir).expect("建临时目录");
         Self { dir }

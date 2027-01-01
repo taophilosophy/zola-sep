@@ -2,6 +2,7 @@
 title = "Sample Entry: Reading Layout"
 description = "A demo page for the three-column reading layout."
 weight = 11
+date = 2026-12-03
 [extra]
 lang = "en"
 authors = ["Demo Author"]

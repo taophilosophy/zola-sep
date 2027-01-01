@@ -106,7 +106,7 @@ needs_artifact = "none"
 # 为什么需要旁证：`get_url(path="不存在")` 在 Zola 0.23.6 上**不会报错**（实测：
 # 构建成功、产物里是一条 404 链接），而 `get_hash` 才会硬失败。所以删掉一个
 # static/ 文件、或改一次文件名，构建照样绿、页面样式全丢。
-# 只扫模板（字面量 `path='…'`）与 static/css 的 `url()`；`static/js` 的地址是运行期
+# 只扫模板（字面量 `path='…'`）与 sass/css/*.scss 的 `url()`；`static/js` 的地址是运行期
 # URL（含构建后才生成的 `pagefind/pagefind.js`），照模板规则扫只会假红。
 [[gate]]
 id = "assets-sync"
@@ -139,12 +139,34 @@ legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"
 
+# sitemap 条目数 → Zola 30k 拆分阈值预警（2.4 万 warn、3 万 error，含已拆分的 sitemap1.xml 检测）。
+# 为什么需要：Zola 在条目达到 30000 时把 sitemap.xml 改成 split_sitemap_index.xml 索引、
+# 条目分到 sitemap1.xml…；主题自定义 sitemap.xml 与 sitemap_stylesheet 会静默失配。
+# 阈值按 content/ 内容条目计数（与 Zola find_entries 口径一致；主题模板过滤 stub 后的 <loc> 会低估）。
+[[gate]]
+id = "sitemap-budget"
+run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "sitemap-budget", "public", "--content", "content"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 5
+needs_artifact = "public"
+desc = "sitemap 30k 条目拆分阈值预警（80% warn / 100% error，按 content 条目计数）"
+
 [[gate]]
 id = "docs"
 run = ["cargo", "run", "--locked", "--manifest-path", "tools/Cargo.toml", "-p", "sepctl", "--", "docs", "--check-commands"]
 legs = ["linux", "windows", "canary"]
 timeout_min = 5
 needs_artifact = "none"
+
+# Rust 文档门禁（三腿）：--no-deps 只检查 workspace 成员文档；配合
+# .cargo/config.toml 的 [build] rustdocflags = ["-D", "warnings"] 把文档告警当错误。
+[[gate]]
+id = "doc"
+run = ["cargo", "doc", "--locked", "--manifest-path", "tools/Cargo.toml", "--workspace", "--no-deps", "--features", "sepctl/browser"]
+legs = ["linux", "windows", "canary"]
+timeout_min = 20
+needs_artifact = "none"
+desc = "Rust 文档（cargo doc --no-deps，RUSTDOCFLAGS -D warnings）"
 
 [[gate]]
 id = "clippy"

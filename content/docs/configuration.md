@@ -2,6 +2,7 @@
 title = "配置参考"
 description = "zola.toml 的站点身份、主题选项、base_url 与搜索配置。"
 weight = 2
+date = 2026-11-02
 +++
 
 原则：**新站点只用一份 `zola.toml`**。
@@ -121,9 +122,29 @@ labels = { zh = "仓库", en = "Repo" }
 完整说明（侧栏数据契约、i18n 合并、页面组件、提示块、分析、安全边界、工具链与开发命令等）
 在[参考手册](@/docs/reference.md)。
 
+## 未发布变更（3.2.x）
+
+- **Sass 样式源**：`static/css/*.css` 迁入 `sass/css/*.scss`（新增 `_mixins.scss` 断点与通用 mixin），
+  `compile_sass = true`；Zola 内置 grass 以压缩模式输出 `public/css/`，无 Node／npm 打包。
+  站点仍可用 `static/css/<同名>.css` 覆盖（Zola 最后复制 static，静态文件优先于 Sass 编译产物）。
+- **Atom / RSS 双 feed**：主题新增 `templates/rss.xml`（RSS 2.0，摘要版，作者用 `<dc:creator>`；
+  channel `<description>` 缺失时回退站点标题/base_url）；`feed_filenames = ["atom.xml", "rss.xml"]`
+  同时产出两种格式，head 按该列表逐个输出自动发现（显式空数组不输出任何 feed 链接）。
+  非默认语言的 `feed_filenames` 不继承顶层，须在 `[languages.xx]` 再写一次。演示站也开启 feed，
+  演示正文页补 `date`（Zola 只收录带 `date` 的页面）。
+- **阅读时长行并入字数**：`reading_time` 开启时标题下输出 `page.word_count`，如
+  “约 3 分钟 · 1200 字”／“3 min read · 1200 words”；i18n 新增 `word_count` 键。
+- **官方翻译层**：站点可用 Zola `[translations]`（默认语言）与 `[languages.<code>.translations]`
+  覆盖界面文案——作为 i18n 合并链的 L4 最高优先层。主题只消费主题词典已知键（值不得含引号/反斜杠/换行；
+  未知键由 `sepctl i18n` 报 warn，不阻断站点自有翻译）；Zola 0.23.6 不允许默认语言同时写
+  `[translations]` 与 `[languages.<default>.translations]`（会报重复定义）。
+- **sitemap 阈值预警**：`sepctl sitemap-budget` 与 `sepctl site build --check` 按内容目录 `content/`
+  条目数（与 Zola 拆分判据一致；无内容目录时退回 sitemap `<loc>`）在 ≥24,000 报 warn、≥30,000 或
+  出现 `sitemap1.xml` 报 error。
+
 ## 3.2 变更（行为差异）
 
-迁移步骤见 `MIGRATION-3.2.md`；影响配置与产物的三处：
+迁移步骤见 `MIGRATION-3.2.md`；影响配置与产物的变更：
 
 - **配置 fail-fast**：未知 `preset`、非法 `outline`（不是 `false`／数字／`[min,max]`／
   `"deep"`）、`csp_extra` 含双引号或换行会让构建直接失败并点名键名，不再静默回退。

@@ -2,6 +2,7 @@
 title = "代码块"
 description = "演示代码块的复制按钮、语言标签与行内代码；脚本与样式均由主题提供。"
 weight = 50
+date = 2026-12-04
 [extra]
 lang = "zh"
 +++

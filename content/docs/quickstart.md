@@ -2,6 +2,7 @@
 title = "快速开始"
 description = "三步把 GitBook 或已有 Zola 站点部署到 GitHub Pages。"
 weight = 1
+date = 2026-11-01
 +++
 
 适用：仓库里已有（或即将有）`README.md` + `SUMMARY.md` + 若干 Markdown 与资源，

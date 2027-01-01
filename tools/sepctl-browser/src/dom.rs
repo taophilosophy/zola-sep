@@ -1,4 +1,4 @@
-//! DOM 结构断言（ARCH §4.10 / DoD #9）。
+//! DOM 结构断言（ARCH §4.10 / `DoD` #9）。
 //!
 //! 四条：每页恰好 1 个 `h1`、1 个 `main`、`nav` 的可访问名互不相同、标题层级不跳级。
 //!
@@ -98,10 +98,11 @@ pub fn check_html(page_label: &str, html: &str, base: &Url) -> Vec<DomFailure> {
     }
     let mut seen_levels: BTreeSet<u32> = BTreeSet::new();
     for level in &levels {
-        if *level > 1 && !seen_levels.contains(&(*level - 1)) {
+        let previous = level.saturating_sub(1);
+        if *level > 1 && !seen_levels.contains(&previous) {
             failures.push(DomFailure {
                 rule: "heading_order".to_string(),
-                detail: format!("出现 h{level} 但此前没有 h{}", level - 1),
+                detail: format!("出现 h{level} 但此前没有 h{previous}"),
             });
             break; // 一条足够，避免同一页刷几十条。
         }
@@ -125,8 +126,7 @@ fn audit_failures(html: &str, base: &Url) -> Vec<DomFailure> {
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|delta| delta.as_nanos())
-            .unwrap_or_default()
+            .map_or_default(|delta| delta.as_nanos())
     ));
     if std::fs::create_dir_all(&dir).is_err() {
         return Vec::new();
@@ -167,8 +167,7 @@ fn audit_failures(html: &str, base: &Url) -> Vec<DomFailure> {
 fn count(document: &Html, selector: &str) -> usize {
     Selector::parse(selector)
         .ok()
-        .map(|selector| document.select(&selector).count())
-        .unwrap_or(0)
+        .map_or(0, |selector| document.select(&selector).count())
 }
 
 /// 检查一个产物文件。

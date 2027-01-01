@@ -24,23 +24,24 @@ use std::sync::OnceLock;
 pub const UNREFERENCED_ALLOW: &[&str] = &["extra_entries"];
 
 /// 模板引用正则：`i18n\.[A-Za-z_][A-Za-z0-9_]*`（对齐 `grep -oE`）。
-fn ref_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"i18n\.[A-Za-z_][A-Za-z0-9_]*").expect("引用正则必须可编译"))
+fn ref_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"i18n\.[A-Za-z_][A-Za-z0-9_]*").ok())
+        .as_ref()
 }
 
 /// `[extra.sep.i18n.<lang>]` 段头。
-fn cfg_section_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^\[extra\.sep\.i18n\.[^]]+\][ \t]*$").expect("段头正则必须可编译")
-    })
+fn cfg_section_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\[extra\.sep\.i18n\.[^]]+\][ \t]*$").ok())
+        .as_ref()
 }
 
 /// 段内合法键行。
-fn cfg_key_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^[A-Za-z0-9_]+[ \t]*=").expect("键行正则必须可编译"))
+fn cfg_key_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^[A-Za-z0-9_]+[ \t]*=").ok())
+        .as_ref()
 }
 
 /// 一次校验的统计数字（用于末行汇总）。
@@ -88,6 +89,14 @@ impl I18nReport {
 /// 无条件发布到下游站点根 `/sep-i18n/*.toml`），改为 `theme.toml` 的
 /// `[extra.sep.i18n_defaults.<lang>]` 与 `[extra.sep.preset_i18n_defaults.<preset>.<lang>]`
 /// （模板侧由 `partials/i18n.html` 合并读取）。门禁因此直接解析 theme.toml 的两张表。
+///
+/// # Errors
+///
+/// 遍历模板或读取 `zola.toml` 失败时返回错误。
+#[allow(
+    clippy::too_many_lines,
+    reason = "词典、模板引用与站点配置三层交叉校验共享同一份 findings 与统计，拆分反而割裂判定顺序"
+)]
 pub fn check(root: &Path) -> Result<I18nReport, Error> {
     let mut findings: Vec<Finding> = Vec::new();
     let sep = load_theme_sep(root, &mut findings);
@@ -199,18 +208,67 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
             known_keys.insert(key.clone());
         }
     }
-    let zola_toml = root.join("zola.toml");
-    if zola_toml.is_file() {
-        let text = std::fs::read(&zola_toml)
+    // Zola 0.23.6 支持 zola.toml，其次回退 config.toml；两者都按同一契约校验。
+    let site_config = [root.join("zola.toml"), root.join("config.toml")]
+        .into_iter()
+        .find(|path| path.is_file());
+    if let Some(site_config) = site_config {
+        let label = site_config
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("zola.toml");
+        let text = std::fs::read(&site_config)
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-            .map_err(|error| Error::io(&zola_toml, error))?;
+            .map_err(|error| Error::io(&site_config, error))?;
         for key in config_i18n_keys(&text) {
             if !known_keys.contains(&key) {
                 findings.push(Finding::error(
                     format!("i18n/config-key:{key}"),
-                    format!("zola.toml [extra.sep.i18n.*] 的键 {key} 不在主题词典中"),
+                    format!("{label} [extra.sep.i18n.*] 的键 {key} 不在主题词典中"),
                 ));
             }
+        }
+        // Zola 官方 [translations] / [languages.<code>.translations] 也是模板消费的文案层（L4，最高优先）：
+        // 与主题词典同名的键必须是字符串且不含会打断 CSS 变量注入的字符；未知键可能是站点自有模板的
+        // 翻译（Zola 官方层是通用表），只 warn 不阻断。
+        match config_translation_entries(&text) {
+            Ok(entries) => {
+                for (section, key, value) in entries {
+                    if !known_keys.contains(&key) {
+                        findings.push(Finding::warn(
+                            format!("i18n/translation-unknown-key:{section}:{key}"),
+                            format!(
+                                "{label} [{section}] 的键 {key} 不在主题词典中；主题模板不消费该键（站点自有模板可用）"
+                            ),
+                        ));
+                        continue;
+                    }
+                    match value.as_str() {
+                        Some(text) => {
+                            if text.contains('"')
+                                || text.contains('\\')
+                                || text.contains('\r')
+                                || text.contains('\n')
+                            {
+                                findings.push(Finding::error(
+                                    format!("i18n/translation-bad-value:{section}:{key}"),
+                                    format!(
+                                        "{label} [{section}] 的键 {key} 的值含双引号、反斜杠或换行，会破坏 CSS 变量注入"
+                                    ),
+                                ));
+                            }
+                        }
+                        None => findings.push(Finding::error(
+                            format!("i18n/translation-bad-value:{section}:{key}"),
+                            format!("{label} [{section}] 的键 {key} 必须是字符串"),
+                        )),
+                    }
+                }
+            }
+            Err(error) => findings.push(Finding::error(
+                "i18n/bad-site-config",
+                format!("{label} 解析失败，无法校验 [translations]：{error}"),
+            )),
         }
     }
 
@@ -221,7 +279,7 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
         if UNREFERENCED_ALLOW.contains(&key.as_str()) {
             continue;
         }
-        warns += 1;
+        warns = warns.saturating_add(1);
         findings.push(Finding::error(
             format!("i18n/unreferenced:{key}"),
             format!(
@@ -230,9 +288,9 @@ pub fn check(root: &Path) -> Result<I18nReport, Error> {
         ));
     }
     for (preset, pzh, _) in &presets {
-        preset_key_count += pzh.len();
+        preset_key_count = preset_key_count.saturating_add(pzh.len());
         for key in pzh.difference(&used_keys) {
-            warns += 1;
+            warns = warns.saturating_add(1);
             findings.push(Finding::error(
                 format!("i18n/unreferenced-preset:{preset}:{key}"),
                 format!("预设 {preset} 的键 {key} 未被模板直接引用"),
@@ -356,6 +414,10 @@ fn dict_keys(
 /// 抽取 `templates/**/*.html` 里的 `i18n.<key>` 引用，返回（相对路径, 键）。
 ///
 /// 顺序对齐旧脚本：文件按路径排序，文件内键按 `LC_ALL=C sort -u` 去重。
+///
+/// # Errors
+///
+/// 遍历模板或读取文件失败时返回错误。
 pub fn collect_refs(root: &Path) -> Result<Vec<(String, String)>, Error> {
     let templates = root.join("templates");
     let mut files: Vec<PathBuf> = Vec::new();
@@ -375,11 +437,14 @@ pub fn collect_refs(root: &Path) -> Result<Vec<(String, String)>, Error> {
     files.sort_by(|a, b| a.as_os_str().cmp(b.as_os_str()));
 
     let mut used: Vec<(String, String)> = Vec::new();
+    let Some(pattern) = ref_re() else {
+        return Ok(used);
+    };
     for file in files {
         let bytes = std::fs::read(&file).map_err(|error| Error::io(&file, error))?;
         let text = String::from_utf8_lossy(&bytes).into_owned();
         let mut keys: BTreeSet<String> = BTreeSet::new();
-        for matched in ref_re().find_iter(&text) {
+        for matched in pattern.find_iter(&text) {
             // 排除文件名/路径里的 `i18n.html`（`{% include "partials/i18n.html" %}`、
             // 注释里的路径等）：前一字符是路径或标识符字符时不是词典键引用。
             let path_like = text[..matched.start()]
@@ -408,10 +473,16 @@ pub fn collect_refs(root: &Path) -> Result<Vec<(String, String)>, Error> {
 #[must_use]
 pub fn config_i18n_keys(text: &str) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
+    let Some(section_re) = cfg_section_re() else {
+        return keys;
+    };
+    let Some(key_re) = cfg_key_re() else {
+        return keys;
+    };
     let mut in_section = false;
     for line in text.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
-        if cfg_section_re().is_match(line) {
+        if section_re.is_match(line) {
             in_section = true;
             continue;
         }
@@ -419,7 +490,7 @@ pub fn config_i18n_keys(text: &str) -> BTreeSet<String> {
             in_section = false;
             continue;
         }
-        if !in_section || !cfg_key_re().is_match(line) {
+        if !in_section || !key_re.is_match(line) {
             continue;
         }
         if let Some(eq) = line.find('=') {
@@ -431,6 +502,49 @@ pub fn config_i18n_keys(text: &str) -> BTreeSet<String> {
         }
     }
     keys
+}
+
+/// 抽取 `zola.toml` 里 Zola 官方翻译表的条目：`[translations]`（默认语言）与
+/// `[languages.<code>.translations]`，返回（段名, 键, 原始值）。
+///
+/// 用完整 TOML 解析而非逐行扫描：翻译段可能含转义或多行字符串，行扫描会把非键行误判为键。
+///
+/// # Errors
+///
+/// `text` 不是合法 TOML 时返回解析错误文本。
+pub fn config_translation_entries(
+    text: &str,
+) -> Result<Vec<(String, String, toml::Value)>, String> {
+    let parsed: toml::Value = toml::from_str(text).map_err(|error| error.to_string())?;
+    let mut entries = Vec::new();
+    if let Some(translations) = parsed.get("translations") {
+        let Some(table) = translations.as_table() else {
+            return Err("[translations] 必须是表".to_string());
+        };
+        for (key, value) in table {
+            entries.push(("translations".to_string(), key.clone(), value.clone()));
+        }
+    }
+    if let Some(languages) = parsed.get("languages") {
+        let Some(languages) = languages.as_table() else {
+            return Err("[languages] 必须是表".to_string());
+        };
+        for (lang, options) in languages {
+            let Some(options) = options.as_table() else {
+                return Err(format!("[languages.{lang}] 必须是表"));
+            };
+            if let Some(translations) = options.get("translations") {
+                let Some(table) = translations.as_table() else {
+                    return Err(format!("[languages.{lang}.translations] 必须是表"));
+                };
+                let section = format!("languages.{lang}.translations");
+                for (key, value) in table {
+                    entries.push((section.clone(), key.clone(), value.clone()));
+                }
+            }
+        }
+    }
+    Ok(entries)
 }
 
 /// 相对 `root` 的 posix 路径（旧脚本 `rel="${rel//\\//}"`）。
@@ -540,10 +654,56 @@ other = 1
     #[test]
     fn reference_extraction_ignores_dynamic_keys() {
         let text = "{{ trans(key=\"i18n.skip\") }}{{ i18n.toc }}{{ i18n[\"lang_\" ~ code] }}";
-        let keys: BTreeSet<&str> = ref_re().find_iter(text).map(|m| m.as_str()).collect();
+        let keys: BTreeSet<&str> = ref_re()
+            .expect("引用正则必须可编译")
+            .find_iter(text)
+            .map(|m| m.as_str())
+            .collect();
         assert_eq!(
             keys.into_iter().collect::<Vec<_>>(),
             vec!["i18n.skip", "i18n.toc"]
+        );
+    }
+
+    #[test]
+    fn official_translations_entries_collect_both_shapes() {
+        let text = r#"
+[translations]
+skip = "跳到正文"
+word_count = "$NUMBER 字"
+
+[languages.en]
+title = "Site"
+
+[languages.en.translations]
+skip = "Skip to content"
+"#;
+        let entries = config_translation_entries(text).expect("TOML 合法");
+        let got: Vec<(String, String, String)> = entries
+            .into_iter()
+            .map(|(section, key, value)| {
+                (section, key, value.as_str().unwrap_or_default().to_string())
+            })
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "translations".to_string(),
+                    "skip".to_string(),
+                    "跳到正文".to_string()
+                ),
+                (
+                    "translations".to_string(),
+                    "word_count".to_string(),
+                    "$NUMBER 字".to_string()
+                ),
+                (
+                    "languages.en.translations".to_string(),
+                    "skip".to_string(),
+                    "Skip to content".to_string()
+                ),
+            ]
         );
     }
 }

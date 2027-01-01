@@ -5,7 +5,7 @@
 //! 退出码语义：0 = 巡检完成（即使有差异／超预算，因为"只报告"）；
 //! 1 = 环境或产物缺失（Chrome 起不来、产物不存在等），那是"没跑成"而不是"有差异"。
 //!
-//! **必须用本地 base_url 重建产物**（`--build`，默认开启）。仓库里的 `public/` 是用
+//! **必须用本地 `base_url` 重建产物**（`--build`，默认开启）。仓库里的 `public/` 是用
 //! `base_url = https://taophilosophy.github.io/zola-sep/` 构建的，直接服务它会让
 //! `<link rel=stylesheet>` 全部指向线上：本机/CI 取不到样式，截出来是一张无样式的
 //! 裸 HTML 图。这种图**看着"跑通了"**（有像素、有差异、体积正常），却和真实渲染无关，
@@ -23,7 +23,13 @@ use std::path::PathBuf;
 /// 字段只在 `browser` 特性的 `run_impl` 里读取；默认构建下 `run` 只打一行提示并返回 2，
 /// 因此按特性精确放行死代码分析，而不是整体 `#[allow(dead_code)]`（那样开着 browser
 /// 特性时也失去检查）。
-#[cfg_attr(not(feature = "browser"), allow(dead_code))]
+#[cfg_attr(
+    not(feature = "browser"),
+    allow(
+        dead_code,
+        reason = "未启用 browser 特性时 Args 只被整体忽略，字段暂不读取"
+    )
+)]
 #[derive(Debug, Clone)]
 pub struct Args {
     /// 产物目录；默认 public（`--build` 时用临时构建目录）。
@@ -55,20 +61,24 @@ pub struct Args {
 }
 
 /// 执行 `sepctl visual`。
-pub fn run(args: Args, format: OutputFormat) -> u8 {
+pub fn run(args: &Args, format: OutputFormat) -> u8 {
     #[cfg(not(feature = "browser"))]
     {
-        let _ = (&args, format);
+        let _ = (args, format);
         let _: u8 = _UNUSED_EXIT_USAGE;
         super::feature_missing("visual", "browser")
     }
     #[cfg(feature = "browser")]
     {
-        run_impl(&args, format)
+        run_impl(args, format)
     }
 }
 
 #[cfg(feature = "browser")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "视觉巡检主流程按预检、构建、用例筛选、运行与报告输出顺序展开"
+)]
 fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     use sepctl_browser::{launch, matrix, visual, visualrun};
 
@@ -125,13 +135,14 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     let (file_tolerance, file_ratio) = visual::parse_visual_settings(&table);
     let themes = match args.theme.as_deref() {
         None => vec![matrix::Theme::Light, matrix::Theme::Dark],
-        Some(text) => match matrix::Theme::parse(text) {
-            Some(theme) => vec![theme],
-            None => {
+        Some(text) => {
+            if let Some(theme) = matrix::Theme::parse(text) {
+                vec![theme]
+            } else {
                 eprintln!("error: --theme 只接受 light / dark；收到 {text:?}");
                 return EXIT_USAGE;
             }
-        },
+        }
     };
     let mut cases = visual::cases(&routes, &themes);
     if let Some(filter) = args.only.as_deref() {
@@ -161,8 +172,7 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         tolerance: args.tolerance.unwrap_or(file_tolerance),
         diff_ratio: args
             .diff_ratio
-            .map(|percent| percent / 100.0)
-            .unwrap_or(file_ratio),
+            .map_or(file_ratio, |percent| percent / 100.0),
         budgets,
     };
 

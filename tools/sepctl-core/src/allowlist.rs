@@ -72,9 +72,10 @@ impl Date {
     /// 解析 `YYYY-MM-DD`（严格：必须是 4 位年、2 位月、2 位日）。
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
-        static RE: OnceLock<Regex> = OnceLock::new();
+        static RE: OnceLock<Option<Regex>> = OnceLock::new();
         let regex = RE
-            .get_or_init(|| Regex::new(r"^(\d{4})-(\d{2})-(\d{2})$").expect("日期正则必须可编译"));
+            .get_or_init(|| Regex::new(r"^(\d{4})-(\d{2})-(\d{2})$").ok())
+            .as_ref()?;
         let captures = regex.captures(text)?;
         let year = captures.get(1)?.as_str().parse::<i64>().ok()?;
         let month = captures.get(2)?.as_str().parse::<u32>().ok()?;
@@ -124,37 +125,70 @@ fn is_leap(year: i64) -> bool {
 
 /// Howard Hinnant `days_from_civil`：公历 → 相对 1970-01-01 的天数。
 fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = if year >= 0 { year } else { year - 399 } / 400;
-    let year_of_era = year - era * 400;
-    let shifted_month = if month > 2 {
-        i64::from(month) - 3
+    let year = if month <= 2 {
+        year.saturating_sub(1)
     } else {
-        i64::from(month) + 9
+        year
     };
-    let day_of_year = (153 * shifted_month + 2) / 5 + i64::from(day) - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
+    let era = if year >= 0 {
+        year
+    } else {
+        year.saturating_sub(399)
+    } / 400;
+    let year_of_era = year.saturating_sub(era.saturating_mul(400));
+    let shifted_month = if month > 2 {
+        i64::from(month).saturating_sub(3)
+    } else {
+        i64::from(month).saturating_add(9)
+    };
+    let day_of_year = 153i64.saturating_mul(shifted_month).saturating_add(2) / 5;
+    let day_of_year = day_of_year.saturating_add(i64::from(day)).saturating_sub(1);
+    let day_of_era = year_of_era
+        .saturating_mul(365)
+        .saturating_add(year_of_era / 4)
+        .saturating_sub(year_of_era / 100)
+        .saturating_add(day_of_year);
+    era.saturating_mul(146_097)
+        .saturating_add(day_of_era)
+        .saturating_sub(719_468)
 }
 
 /// Howard Hinnant `civil_from_days`：天数的逆运算。
 fn civil_from_days(days: i64) -> Date {
-    let days = days + 719_468;
-    let era = if days >= 0 { days } else { days - 146_096 } / 146_097;
-    let day_of_era = days - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let year = year_of_era + era * 400;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
+    let days = days.saturating_add(719_468);
+    let era = if days >= 0 {
+        days
     } else {
-        shifted_month - 9
+        days.saturating_sub(146_096)
+    } / 146_097;
+    let day_of_era = days.saturating_sub(era.saturating_mul(146_097));
+    let year_of_era = day_of_era
+        .saturating_sub(day_of_era / 1460)
+        .saturating_add(day_of_era / 36_524)
+        .saturating_sub(day_of_era / 146_096)
+        / 365;
+    let year = year_of_era.saturating_add(era.saturating_mul(400));
+    let day_of_year = day_of_era.saturating_sub(
+        365i64
+            .saturating_mul(year_of_era)
+            .saturating_add(year_of_era / 4)
+            .saturating_sub(year_of_era / 100),
+    );
+    let shifted_month = 5i64.saturating_mul(day_of_year).saturating_add(2) / 153;
+    let day = day_of_year
+        .saturating_sub(153i64.saturating_mul(shifted_month).saturating_add(2) / 5)
+        .saturating_add(1);
+    let month = if shifted_month < 10 {
+        shifted_month.saturating_add(3)
+    } else {
+        shifted_month.saturating_sub(9)
     };
     Date {
-        year: if month <= 2 { year + 1 } else { year },
+        year: if month <= 2 {
+            year.saturating_add(1)
+        } else {
+            year
+        },
         month: u32::try_from(month).unwrap_or(1),
         day: u32::try_from(day).unwrap_or(1),
     }
@@ -216,11 +250,19 @@ impl Allowlist {
 }
 
 /// 读取并校验一份 allowlist；IO 与 TOML 语法错误返回 `Err`（退出 4）。
+///
+/// # Errors
+///
+/// 文件读取失败或 TOML 解析失败时返回错误。
 pub fn load(path: &Path, kind: AllowlistKind) -> Result<Allowlist, Error> {
     load_at(path, kind, Date::today())
 }
 
 /// 同上，但"今天"由调用方给定（单测用）。
+///
+/// # Errors
+///
+/// 文件读取失败或 TOML 解析失败时返回错误。
 pub fn load_at(path: &Path, kind: AllowlistKind, today: Date) -> Result<Allowlist, Error> {
     let text = std::fs::read_to_string(path).map_err(|error| Error::io(path, error))?;
     parse(&text, path, kind, today)
@@ -230,6 +272,10 @@ pub fn load_at(path: &Path, kind: AllowlistKind, today: Date) -> Result<Allowlis
 ///
 /// 结构约定：顶层一个 `[[allow]]` 数组（与 ARCH §6.5 的两份示例一致）。
 /// 缺失 `[[allow]]` 视为空表——占位文件就是这种形态。
+///
+/// # Errors
+///
+/// TOML 解析失败或顶层不是表时返回错误。
 pub fn parse(
     text: &str,
     path: &Path,
@@ -309,7 +355,7 @@ pub fn parse(
                     ));
                     continue;
                 }
-                Some(date) => date,
+                Some(parsed_date) => parsed_date,
             },
         };
 

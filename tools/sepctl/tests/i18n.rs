@@ -1,3 +1,11 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "集成测试直接以断言、索引与算式表达期望，失败即测试失败"
+)]
 //! `sepctl i18n` 的端到端测试：在临时仓库骨架里造词典与模板，断言输出数字。
 //!
 //! 三个数字是等价性的判据（ARCH §6.8）：键数、模板引用数、warn 条数。
@@ -25,8 +33,7 @@ impl Scratch {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         fs::create_dir_all(root.join("templates")).expect("建模板目录");
         Self { root }
@@ -225,10 +232,10 @@ fn json_mode_reports_numbers() {
     assert_eq!(value["warnings"], serde_json::json!(0));
 }
 
-/// 仓库真实内容也要能过（等价性基线：52 个键、60 个引用、0 warn）。
-/// 计数随 T-15（新增 `authors_index`／`authors_summary`／`authors_empty`）与
-/// T-16（删除 `alert_*` 五键）变动；改词典或模板引用时两个数必须同步手改——
-/// 这条断言的意义就是"键集变化必须被显式看见"。
+/// 仓库真实内容也要能过（等价性基线：53 个键、61 个引用、0 warn）。
+/// 计数随 T-15（新增 `authors_index`／`authors_summary`／`authors_empty`）、
+/// T-16（删除 `alert_*` 五键）与阅读时长/字数功能（新增 `word_count`）变动；
+/// 改词典或模板引用时两个数必须同步手改——这条断言的意义就是"键集变化必须被显式看见"。
 #[test]
 fn repository_corpus_passes() {
     // 集成测试的 cwd 是 package 目录（tools/sepctl），仓库根要往上两级。
@@ -247,8 +254,49 @@ fn repository_corpus_passes() {
     );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim_end(),
-        "i18n 校验通过：52 个核心键 + 12 个预设键，模板引用 60 个"
+        "i18n 校验通过：53 个核心键 + 12 个预设键，模板引用 61 个"
     );
+}
+
+#[test]
+fn config_toml_fallback_is_validated_like_zola_toml() {
+    let scratch = healthy("cfg-fallback");
+    fs::remove_file(scratch.root.join("zola.toml")).expect("删 zola.toml");
+    scratch.write("config.toml", "[translations]\nskip = \"bad\\\\value\"\n");
+    let (code, _, stderr) = scratch.run();
+    assert_eq!(code, 1, "stderr={stderr}");
+    assert!(
+        stderr.contains("config.toml [translations] 的键 skip 的值含双引号、反斜杠或换行"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn unknown_official_translation_key_is_warning_only() {
+    let scratch = healthy("official-unknown");
+    scratch.write(
+        "zola.toml",
+        "[extra.sep.i18n.zh]\nskip = \"跳到主要内容\"\n\n[translations]\nsite_only_key = \"site own\"\n",
+    );
+    let (code, stdout, stderr) = scratch.run();
+    assert_eq!(code, 0, "stderr={stderr}");
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        combined.contains("site_only_key") && combined.contains("不在主题词典中"),
+        "stdout={stdout} stderr={stderr}"
+    );
+}
+
+#[test]
+fn malformed_translations_table_is_an_error() {
+    let scratch = healthy("bad-table");
+    scratch.write(
+        "zola.toml",
+        "translations = \"not a table\"\n\n[extra.sep.i18n.zh]\nskip = \"跳到主要内容\"\n",
+    );
+    let (code, _, stderr) = scratch.run();
+    assert_eq!(code, 1, "stderr={stderr}");
+    assert!(stderr.contains("必须是表"), "{stderr}");
 }
 
 /// 路径解析不该被 `--root` 之外的噪声影响：给一个不存在的根，要报缺 theme.toml 而不是崩。

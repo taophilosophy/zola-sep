@@ -43,6 +43,7 @@ use crate::Error;
 use crate::format::Finding;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use walkdir::WalkDir;
@@ -126,6 +127,7 @@ pub const DYNAMIC_ALLOW: &[&str] = &["components/setting.html"];
 /// 段内内容由 `render_extension_contract` 生成：手改会被 E16 判红，
 /// 重新生成用 `sepctl theme-contract --update-extension-contract`。
 pub const EXT_CONTRACT_START: &str = "<!-- extension-contract:start -->";
+/// 扩展契约段的结束标记。
 pub const EXT_CONTRACT_END: &str = "<!-- extension-contract:end -->";
 
 /// 扩展契约文档的相对路径（相对仓库根）。
@@ -134,7 +136,7 @@ pub const EXT_CONTRACT_DOC: &str = "content/docs/reference.md";
 /// 从模板单元里抽出 `{% block name %}` 清单：名称 → 定义所在模板（posix、去重、排序）。
 #[must_use]
 pub fn collect_blocks(units: &[Unit]) -> BTreeMap<String, Vec<String>> {
-    collect_named(units, UnitKind::Block, block_re())
+    collect_named(units, &UnitKind::Block, block_re())
 }
 
 /// 从模板单元里抽出 `{% component name(...) %}` 清单：名称 → 定义所在模板。
@@ -144,12 +146,19 @@ pub fn collect_blocks(units: &[Unit]) -> BTreeMap<String, Vec<String>> {
 /// 紧跟名字与 `(`，所以不会把调用点算进来。
 #[must_use]
 pub fn collect_components(units: &[Unit]) -> BTreeMap<String, Vec<String>> {
-    collect_named(units, UnitKind::Block, component_re())
+    collect_named(units, &UnitKind::Block, component_re())
 }
 
-fn collect_named(units: &[Unit], kind: UnitKind, re: &Regex) -> BTreeMap<String, Vec<String>> {
+fn collect_named(
+    units: &[Unit],
+    kind: &UnitKind,
+    re: Option<&Regex>,
+) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for unit in units.iter().filter(|unit| unit.kind == kind) {
+    let Some(re) = re else {
+        return out;
+    };
+    for unit in units.iter().filter(|unit| &unit.kind == kind) {
         let Some(name) = re
             .captures(&unit.body)
             .and_then(|captures| captures.get(1))
@@ -183,28 +192,22 @@ pub fn render_extension_contract(
     out.push_str("**block**（子模板可用 `{{ super() }}` 保留父内容）：\n\n");
     out.push_str("| block | 定义位置 |\n| ---- | ---- |\n");
     for (name, files) in blocks {
-        out.push_str(&format!(
-            "| `{}` | {} |\n",
-            name,
-            files
-                .iter()
-                .map(|f| format!("`{f}`"))
-                .collect::<Vec<_>>()
-                .join("、")
-        ));
+        let cells = files
+            .iter()
+            .map(|f| format!("`{f}`"))
+            .collect::<Vec<_>>()
+            .join("、");
+        let _ = writeln!(out, "| `{name}` | {cells} |");
     }
     out.push_str("\n**component**（Tera 2 组件，模板内以组件调用语法 `{{< … />}}` 使用）：\n\n");
     out.push_str("| 组件 | 定义位置 |\n| ---- | ---- |\n");
     for (name, files) in components {
-        out.push_str(&format!(
-            "| `{}` | {} |\n",
-            name,
-            files
-                .iter()
-                .map(|f| format!("`{f}`"))
-                .collect::<Vec<_>>()
-                .join("、")
-        ));
+        let cells = files
+            .iter()
+            .map(|f| format!("`{f}`"))
+            .collect::<Vec<_>>()
+            .join("、");
+        let _ = writeln!(out, "| `{name}` | {cells} |");
     }
     out.push_str("{% endraw %}\n");
     out
@@ -213,22 +216,24 @@ pub fn render_extension_contract(
 /// 在文档文本里定位扩展契约段；缺任一标记返回 `None`。
 #[must_use]
 pub fn extension_contract_section(text: &str) -> Option<&str> {
-    let start = text.find(EXT_CONTRACT_START)? + EXT_CONTRACT_START.len();
+    let start = text
+        .find(EXT_CONTRACT_START)?
+        .checked_add(EXT_CONTRACT_START.len())?;
     let rest = &text[start..];
     let end = rest.find(EXT_CONTRACT_END)?;
     Some(&rest[..end])
 }
 
-fn block_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\{%-?\s*block\s+([A-Za-z0-9_]+)").expect("block 正则必须可编译"))
+fn block_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\{%-?\s*block\s+([A-Za-z0-9_]+)").ok())
+        .as_ref()
 }
 
-fn component_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"\{%-?\s*component\s+([A-Za-z0-9_.-]+)\s*\(").expect("component 正则必须可编译")
-    })
+fn component_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\{%-?\s*component\s+([A-Za-z0-9_.-]+)\s*\(").ok())
+        .as_ref()
 }
 
 /// 一段结构单元。
@@ -363,7 +368,8 @@ impl Report {
                 .next()
                 .unwrap_or_default()
                 .to_string();
-            *map.entry(code).or_default() += 1;
+            let counter = map.entry(code).or_default();
+            *counter = counter.saturating_add(1);
         }
         map
     }
@@ -396,6 +402,10 @@ impl Paths {
 }
 
 /// 校验仓库根下的主题契约。
+///
+/// # Errors
+///
+/// `theme.toml` 或模板读取、解析失败时返回错误。
 pub fn check(root: &Path) -> Result<Report, Error> {
     check_paths(&Paths::under(root))
 }
@@ -520,20 +530,15 @@ fn check_option_values(
         if let Some(text) = value.as_str() {
             let preset = text.trim();
             if !preset.is_empty() {
-                if !preset_name_is_safe(preset) {
-                    report.findings.push(Finding::error(
-                        format!("theme-contract/E15:preset:{label}"),
-                        format!("E15 {label} 的 preset 名 {preset:?} 只允许 [A-Za-z0-9_-]"),
-                    ));
-                } else {
+                if preset_name_is_safe(preset) {
                     for lang in ["zh", "en"] {
-                        let present = preset_dicts
+                        let has_dict = preset_dicts
                             .and_then(|table| table.get(preset))
                             .and_then(toml::Value::as_table)
                             .and_then(|table| table.get(lang))
                             .and_then(toml::Value::as_table)
                             .is_some_and(|table| !table.is_empty());
-                        if !present {
+                        if !has_dict {
                             report.findings.push(Finding::error(
                                 format!("theme-contract/E15:preset:{label}"),
                                 format!(
@@ -542,6 +547,11 @@ fn check_option_values(
                             ));
                         }
                     }
+                } else {
+                    report.findings.push(Finding::error(
+                        format!("theme-contract/E15:preset:{label}"),
+                        format!("E15 {label} 的 preset 名 {preset:?} 只允许 [A-Za-z0-9_-]"),
+                    ));
                 }
             }
         } else {
@@ -554,6 +564,14 @@ fn check_option_values(
 }
 
 /// 按显式路径校验主题契约。
+///
+/// # Errors
+///
+/// `theme.toml`、模板、演示 `zola.toml` 或 `docs/reference.md` 读取/解析失败时返回错误。
+#[allow(
+    clippy::too_many_lines,
+    reason = "E01–E18 逐条规则共享同一份解析结果与诊断顺序，拆分反而破坏规则表可读性"
+)]
 pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
     let theme_path = &paths.theme;
     let text = std::fs::read_to_string(theme_path).map_err(|error| Error::io(theme_path, error))?;
@@ -917,7 +935,7 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
                     ),
                 )
                 .at_path(label)
-                .at_line(line as u32)
+                .at_line(u32::try_from(line).unwrap_or(u32::MAX))
                 .with_hint("改用 get_url(path=…) 指向 static/ 资源，或由站点在覆盖模板里写 `@/`"),
             );
         }
@@ -931,19 +949,19 @@ pub fn check_paths(paths: &Paths) -> Result<Report, Error> {
 /// 只认这一种形状（含单双引号）：`path=item.path` 这类动态实参无法静态判定，
 /// 而 `trim_start(pat="@/")` 这种**数据处理**里的 `@/` 也不是引用，都不在此列。
 fn at_literal_path(body: &str) -> Option<(usize, String)> {
-    let captures = at_path_re().captures(body)?;
+    let captures = at_path_re()?.captures(body)?;
     let whole = captures.get(0)?;
     let raw = captures.get(1).or_else(|| captures.get(2))?;
     let line = body[..whole.start()].lines().count().max(1);
     Some((line, raw.as_str().to_string()))
 }
 
-fn at_path_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
+fn at_path_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"(?:get_url|get_hash)\s*\(\s*path\s*=\s*(?:'|")(@/[^'"]*)(?:'|")"#)
-            .expect("@/ 字面量正则必须可编译")
+        Regex::new(r#"(?:get_url|get_hash)\s*\(\s*path\s*=\s*(?:'|")(@/[^'"]*)(?:'|")"#).ok()
     })
+    .as_ref()
 }
 
 /// 段内容比较前的归一：去掉首尾空行与行尾空白（生成器与手改的换行差异不算漂移）。
@@ -960,6 +978,10 @@ fn normalize_section(text: &str) -> String {
 ///
 /// 只替换两个标记之间的内容，标记外一字不动；缺任一标记即报错（不整段生成），
 /// 避免在没有锚点的文档里"顺手"插入一大段生成内容。
+///
+/// # Errors
+///
+/// 文档或模板读取失败、缺少扩展契约标记或写回失败时返回错误。
 pub fn update_extension_contract(root: &Path, templates_dir: &Path) -> Result<String, Error> {
     let doc_path = root.join(EXT_CONTRACT_DOC);
     let doc = std::fs::read_to_string(&doc_path).map_err(|error| Error::io(&doc_path, error))?;
@@ -984,9 +1006,20 @@ pub fn update_extension_contract(root: &Path, templates_dir: &Path) -> Result<St
         }
     }
     let rendered = render_extension_contract(&collect_blocks(&units), &collect_components(&units));
-    let start = doc.find(EXT_CONTRACT_START).expect("已确认含开始标记") + EXT_CONTRACT_START.len();
+    let start = doc
+        .find(EXT_CONTRACT_START)
+        .and_then(|offset| offset.checked_add(EXT_CONTRACT_START.len()))
+        .ok_or_else(|| {
+            Error::Other(format!(
+                "{EXT_CONTRACT_DOC} 缺少扩展契约开始标记（{EXT_CONTRACT_START}）"
+            ))
+        })?;
     let rest = &doc[start..];
-    let end = rest.find(EXT_CONTRACT_END).expect("已确认含结束标记");
+    let end = rest.find(EXT_CONTRACT_END).ok_or_else(|| {
+        Error::Other(format!(
+            "{EXT_CONTRACT_DOC} 缺少扩展契约结束标记（{EXT_CONTRACT_END}）"
+        ))
+    })?;
     let replacement = format!("\n{rendered}\n");
     let updated = format!("{}{}{}", &doc[..start], replacement, &rest[end..]);
     std::fs::write(&doc_path, updated).map_err(|error| Error::io(&doc_path, error))?;
@@ -999,6 +1032,7 @@ pub fn update_extension_contract(root: &Path, templates_dir: &Path) -> Result<St
 ///
 /// 丢弃：`{# … #}` 注释（本仓大量注释里有 `sep_cfg.xxx` 的例子，是最容易被忽略的误报源）
 /// 与 `{{ … }}` 输出表达式（`{{ sep_cfg.x }}` 是"直接输出"，不算"读取配置"）。
+#[must_use]
 pub fn scan_template(file: &str, text: &str) -> Vec<Unit> {
     let mut units = Vec::new();
     let mut index = 0usize;
@@ -1040,9 +1074,9 @@ pub fn scan_template(file: &str, text: &str) -> Vec<Unit> {
         let mut chars = rest.chars();
         if let Some(ch) = chars.next() {
             if ch == '\n' {
-                line += 1;
+                line = line.saturating_add(1);
             }
-            index += ch.len_utf8();
+            index = index.saturating_add(ch.len_utf8());
         }
     }
     units
@@ -1051,17 +1085,14 @@ pub fn scan_template(file: &str, text: &str) -> Vec<Unit> {
 /// 从 `from` 起找到 `needle`，返回其后的索引，并推进行号。
 fn advance(text: &str, from: usize, needle: &str, line: &mut usize) -> usize {
     let rest = &text[from..];
-    match rest.find(needle) {
-        Some(offset) => {
-            let end = from + offset + needle.len();
-            *line += text[from..end].matches('\n').count();
-            end
-        }
-        None => {
-            // 未闭合：吃到文末。
-            *line += rest.matches('\n').count();
-            text.len()
-        }
+    if let Some(offset) = rest.find(needle) {
+        let end = from.saturating_add(offset).saturating_add(needle.len());
+        *line = (*line).saturating_add(text[from..end].matches('\n').count());
+        end
+    } else {
+        // 未闭合：吃到文末。
+        *line = (*line).saturating_add(rest.matches('\n').count());
+        text.len()
     }
 }
 
@@ -1098,7 +1129,10 @@ pub fn blank_strings(body: &str) -> String {
 pub fn extract_reads(unit: &Unit) -> Vec<(String, usize, String)> {
     let blanked = blank_strings(&unit.body);
     let mut out = Vec::new();
-    for captures in read_re().captures_iter(&blanked) {
+    let Some(pattern) = read_re() else {
+        return out;
+    };
+    for captures in pattern.captures_iter(&blanked) {
         if let Some(key) = captures.get(1) {
             out.push((unit.file.clone(), unit.line, key.as_str().to_string()));
         }
@@ -1110,7 +1144,7 @@ pub fn extract_reads(unit: &Unit) -> Vec<(String, usize, String)> {
 #[must_use]
 pub fn is_dynamic_access(body: &str) -> bool {
     let blanked = blank_strings(body);
-    dynamic_re().is_match(&blanked)
+    dynamic_re().is_some_and(|pattern| pattern.is_match(&blanked))
 }
 
 /// 从一个 `sep.setting` 组件调用里取 `key="…"`。
@@ -1119,7 +1153,7 @@ pub fn setting_key_of(unit: &Unit) -> Option<String> {
     if !unit.body.contains("sep.setting") {
         return None;
     }
-    setting_key_re()
+    setting_key_re()?
         .captures(&unit.body)
         .and_then(|captures| captures.get(1))
         .map(|matched| matched.as_str().to_string())
@@ -1131,7 +1165,7 @@ fn check_setting_fallback(unit: &Unit) -> Vec<Finding> {
     let Some(key) = setting_key_of(unit) else {
         return findings;
     };
-    let Some(fallback_caps) = fallback_re().captures(&unit.body) else {
+    let Some(fallback_caps) = fallback_re().and_then(|pattern| pattern.captures(&unit.body)) else {
         findings.push(Finding::error(
             format!("theme-contract/E05-missing:{}:{}", unit.file, unit.line),
             format!(
@@ -1176,14 +1210,16 @@ fn check_setting_fallback(unit: &Unit) -> Vec<Finding> {
 #[must_use]
 pub fn parse_defaults(text: &str) -> BTreeMap<String, Literal> {
     let mut map = BTreeMap::new();
+    let Some(pattern) = defaults_branch_re() else {
+        return map;
+    };
     for line in text.lines() {
-        let Some(captures) = defaults_branch_re().captures(line) else {
+        let Some(captures) = pattern.captures(line) else {
             continue;
         };
         let key = captures
             .get(1)
-            .map(|matched| matched.as_str().to_string())
-            .unwrap_or_default();
+            .map_or_default(|matched| matched.as_str().to_string());
         let body = captures.get(2).map_or("", |matched| matched.as_str());
         if key.is_empty() {
             continue;
@@ -1193,7 +1229,7 @@ pub fn parse_defaults(text: &str) -> BTreeMap<String, Literal> {
     map
 }
 
-/// 解析 README 配置表的默认值列（`| \`[extra.sep].key\` | 类型 | \`默认\` | 说明 |`）。
+/// 解析 README 配置表的默认值列（形如 `| [extra.sep].key | 类型 | 默认 | 说明 |`）。
 ///
 /// 只读取能确定为标量的格子（布尔、整数、带引号字符串）；数组、表、`—` 与
 /// 别名行一律跳过（它们在主题侧是数组/表或 1.x 别名，不是可比较字面量）。
@@ -1209,7 +1245,10 @@ pub fn parse_readme_defaults(text: &str) -> BTreeMap<String, Literal> {
         if fields.len() < 4 {
             continue;
         }
-        let key_cell = fields[1].trim().trim_matches('`').trim();
+        let Some(key_cell) = fields.get(1) else {
+            continue;
+        };
+        let key_cell = key_cell.trim().trim_matches('`').trim();
         let Some(rest) = key_cell.strip_prefix("[extra.sep].") else {
             continue;
         };
@@ -1217,7 +1256,10 @@ pub fn parse_readme_defaults(text: &str) -> BTreeMap<String, Literal> {
         if key.is_empty() || key == "i18n" {
             continue;
         }
-        let default = fields[3].trim().trim_matches('`').trim();
+        let Some(default_cell) = fields.get(3) else {
+            continue;
+        };
+        let default = default_cell.trim().trim_matches('`').trim();
         if default.is_empty() || default == "—" {
             continue;
         }
@@ -1226,7 +1268,13 @@ pub fn parse_readme_defaults(text: &str) -> BTreeMap<String, Literal> {
         } else if default == "false" {
             Literal::Bool(false)
         } else if default.starts_with('"') && default.ends_with('"') && default.len() >= 2 {
-            Literal::Str(default[1..default.len() - 1].to_string())
+            Literal::Str(
+                default
+                    .strip_prefix('"')
+                    .and_then(|inner| inner.strip_suffix('"'))
+                    .unwrap_or_default()
+                    .to_string(),
+            )
         } else if let Ok(number) = default.parse::<i64>() {
             Literal::Int(number)
         } else {
@@ -1237,14 +1285,17 @@ pub fn parse_readme_defaults(text: &str) -> BTreeMap<String, Literal> {
     map
 }
 
-/// 解析 README 配置表的键（`| \`[extra.sep].key\` | ...`）。
+/// 解析 README 配置表的键（形如 `| [extra.sep].key | ...`）。
 ///
 /// `[extra.sep].i18n.<lang>` 归一成 `i18n`：那是同一张表，README 用它说明"按语言写"。
 #[must_use]
 pub fn parse_readme_keys(text: &str) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
+    let Some(pattern) = readme_row_re() else {
+        return keys;
+    };
     for line in text.lines() {
-        let Some(captures) = readme_row_re().captures(line) else {
+        let Some(captures) = pattern.captures(line) else {
             continue;
         };
         let raw = captures.get(1).map_or("", |matched| matched.as_str());
@@ -1256,50 +1307,45 @@ pub fn parse_readme_keys(text: &str) -> BTreeSet<String> {
     keys
 }
 
-fn read_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"(?:sep_cfg|config\.extra\.sep)\.([a-z][a-z0-9_]*)")
-            .expect("读取正则必须可编译")
-    })
+fn read_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?:sep_cfg|config\.extra\.sep)\.([a-z][a-z0-9_]*)").ok())
+        .as_ref()
 }
 
-fn dynamic_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"(?:sep_cfg|config\.extra\.sep)\s*\[").expect("动态键正则必须可编译")
-    })
+fn dynamic_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?:sep_cfg|config\.extra\.sep)\s*\[").ok())
+        .as_ref()
 }
 
-fn setting_key_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r#"sep\.setting[^>]*?key\s*=\s*"([a-z0-9_]+)""#)
-            .expect("setting key 正则必须可编译")
-    })
+fn setting_key_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"sep\.setting[^>]*?key\s*=\s*"([a-z0-9_]+)""#).ok())
+        .as_ref()
 }
 
-fn fallback_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
+fn fallback_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r#"fallback\s*=\s*(?:"([^"]*)"|\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}|([A-Za-z_][A-Za-z0-9_]*))"#)
-            .expect("fallback 正则必须可编译")
+            .ok()
     })
+    .as_ref()
 }
 
-fn defaults_branch_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
+fn defaults_branch_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"^\s*\{%-?\s*(?:if|elif)\s+key\s*==\s*"([a-z][a-z0-9_]*)"\s*-?%\}(.*)$"#)
-            .expect("默认值分支正则必须可编译")
+        Regex::new(r#"^\s*\{%-?\s*(?:if|elif)\s+key\s*==\s*"([a-z][a-z0-9_]*)"\s*-?%\}(.*)$"#).ok()
     })
+    .as_ref()
 }
 
-fn readme_row_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^\|\s*`\[extra\.sep\]\.([A-Za-z0-9_.<>]+)`").expect("README 行正则必须可编译")
-    })
+fn readme_row_re() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\|\s*`\[extra\.sep\]\.([A-Za-z0-9_.<>]+)`").ok())
+        .as_ref()
 }
 
 /// 相对 `root` 的 posix 路径。
@@ -1507,8 +1553,11 @@ mod tests {
 
     #[test]
     fn option_value_validators() {
-        assert!(bad_scheme_tokens("https?,mailto,tel").is_empty());
-        assert!(bad_scheme_tokens("http, https , mailto").is_empty());
+        assert_eq!(bad_scheme_tokens("https?,mailto,tel"), Vec::<String>::new());
+        assert_eq!(
+            bad_scheme_tokens("http, https , mailto"),
+            Vec::<String>::new()
+        );
         assert_eq!(
             bad_scheme_tokens("https?,javascript"),
             vec!["javascript".to_string()]

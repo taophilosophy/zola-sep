@@ -4,6 +4,34 @@
 
 ### 工具链
 
+- **Rust TOML 配置全面加固（workspace 版本 1.0.0 → 2.0.0）**：
+  - 配置发现修正：`tools/.cargo/config.toml` 与 `tools/rust-toolchain.toml` 迁到仓库根
+    （Cargo/rustup 按 cwd 向上发现，仓库根与 `tools/` 下运行都生效）；新增 `tools/rustfmt.toml`
+    （28 个稳定键显式固化，`edition`/`style_edition` = 2024、`newline_style = "Unix"`）、
+    `tools/clippy.toml`（仅测试豁免四项健壮性 lint，阈值保持默认）、`.editorconfig`；
+    根目录白名单（`root_dir.rs`、`CONTRIBUTING.md`）与 `REUSE.toml` 同步。
+  - `[profile.release]`：`lto = "fat"`、`codegen-units = 1`、`overflow-checks = true`、
+    `trim-paths = "all"`、`strip = "symbols"`；dev 保持 `debug = "line-tables-only"` +
+    `incremental = false`。
+  - 依赖与元数据：`[workspace.dependencies]` 全量集中（含内部 path 依赖），成员统一
+    `*.workspace = true`；四个成员补 `homepage`/`readme`/`documentation`/`keywords`/`categories`
+    与 `publish = false`（`sepctl-site` 版本改为继承 workspace），workspace 版本升至 2.0.0。
+  - `[workspace.lints]`：rust 新增 unsafe 系列 `forbid`、`future_incompatible = "deny"`（priority -1）、
+    `unused_must_use = "deny"`、`missing_docs = "warn"`；clippy 新增 `pedantic`/`cargo` 组与
+    `unwrap_used`/`expect_used`/`panic`/`indexing_slicing`/`arithmetic_side_effects`/
+    `allow_attributes_without_reason` 与 `todo`/`unimplemented`/`dbg_macro = "deny"`
+    （`multiple_crate_versions = "allow"` 与 `deny.toml` 同口径）；启用
+    `cargo::unused_dependencies = "deny"`；四个 crate 根补 `#![forbid(unsafe_code)]`（测试豁免按
+    `clippy.toml` 四项 + crate 根 `cfg_attr` 处理），全部告警清零。
+  - 构建/传输/供应链加固：`.cargo/config.toml` 增 `[build] warnings = "deny"`、
+    `rustdocflags = ["-D", "warnings"]`、Windows `-C control-flow-guard`、Linux Full RELRO
+    （`-Wl,-z,relro,-z,now`）、`[registry] global-min-publish-age = "7 days"`、
+    `[http] check-revoke = true` / `ssl-version = { min = "tlsv1.2" }`；`tools/deny.toml`
+    增 `yanked = "deny"`、`unmaintained = "all"`、`unsound = "all"`、`unused-ignored-advisory = "deny"`。
+  - 门禁与 CI：新增 `doc` 门禁（`cargo doc --no-deps`，三腿，`EXPECTED_GATE_COUNT` 23→24）；
+    `gates.yml` 补 `rustfmt` 组件并统一 `cargo fmt`（5 文件 12 处差异）；`ci.yml` 新增
+    `msrv` 作业（Rust 1.101.0，`RUSTUP_TOOLCHAIN` 强制）与 `coverage` 作业（cargo-llvm-cov
+    0.9.4，`--fail-under-lines 69 --fail-under-functions 69`，与 `test` 门禁同口径）。
 - **构建缓存预算与清理**：`tools/Cargo.toml` 新增 slim `[profile.dev]`
   （`debug = "line-tables-only"`、关闭 incremental，避免 `tools/target/debug` 膨胀）；
   新增 `tools/cache-budget.toml`（口径对齐 SEP-CN ADR-0111 Q7 C 从宽档：总 4096 MiB、
@@ -50,6 +78,67 @@
   仅 push 成功事件进入），在 SonarCloud 项目级设置
   `sonar.issue.ignore.multicriteria` 中按文件排除，理由记于 `SECURITY.md` 与
   `.sonarcloud.properties` 注释。
+
+### 主题与内容（2027-01-01，Zola 内置能力审计落地）
+
+- **Sass 全量迁移**：`static/css/*.css` 八份样式迁入 `sass/css/*.scss`，新增 `_mixins.scss`
+  （40/48/60/75/80/90/120/160rem 断点令牌、`media-up`/`media-down`/`media-between`、
+  `visually-hidden`/`focus-ring`/`forced-colors-border`）并把基础/布局/组件/令牌/a11y 的媒体查询与
+  重复规则改用变量与 mixin；`fonts.scss`（cn-font-split 生成）与 `littlefoot.scss`（第三方）保持
+  原样。演示站 `zola.toml` 开 `compile_sass = true`，Zola 内置 grass 压缩输出 `public/css/`。
+  工具链同步：`weights` 用 grass 编译 CSS 计量（`tools/sepctl-core` 增 `grass 0.13`），
+  `assets-sync` 扫 `sass/css` 的 `url()` 与编译源引用，`root-dir` 白名单加 `sass`，`REUSE.toml`
+  与 `THIRD-PARTY.lock` 的 littlefoot 路径/哈希更新，`docs/reference.md` 目录树与开关体积表重生成。
+  复核修正：`weights` 按 (owner, 路径) 去重（原先 `get_url` + `get_hash` 双引用把同一资产计 2 次，
+  表格数字减半为 JS 40.4/16.4、CSS 189.7/55.9 KB）；静态 `static/` 优先于 Sass 编译产物（与 Zola
+  复制顺序一致）；SCSS 编译失败用独立错误码 `weights/sass-compile`；资产路径统一校验反斜杠与
+  `..` 穿越。`assets-sync` 跳过 `_*.scss` partial、支持根相对 URL 与 `?`/`#` 后缀、修复带点文件名
+  （`foo.min.css` → `foo.min.scss`）；`budgets.toml` 的 `css_gzip_kb` 按压缩后口径由 80 重校准为 64。
+- **Atom + RSS 双 feed**：新增 `templates/rss.xml`（RSS 2.0；摘要 280 字/`<!-- more -->`、
+  `<dc:creator>` 作者、`lastBuildDate`/`pubDate` RFC 822、无 `last_updated` 用固定纪元兜底、
+  channel `<description>` 缺失回退站点标题/base_url）；`base.html`/`head.html` 按 `feed_filenames`
+  逐个输出 `application/atom+xml` 与 `application/rss+xml` 自动发现（显式空 `feed_filenames`
+  不回退默认且 head 不输出 feed 链接；支持 taxonomy term feed；分区仅在含可入 feed 页面（有 date
+  且 include_in_feeds）时输出链接）；演示站开启 feed（双语 `generate_feeds`、
+  `feed_filenames = ["atom.xml", "rss.xml"]`、`feed_limit = 50`）并为 26 个演示正文页补 `date`。
+  F22 夹具扩到 2 阶段 30 断言（新增 RSS 描述/条目/guid/atom:link/排除项/祖先分支/空 feed_filenames 阶段）。
+- **阅读时长行并入字数**：`page.html` 输出 `page.reading_time` 与 `page.word_count`（如
+  “约 3 分钟 · 1200 字”／“3 min read · 1200 words”）；`theme.toml` 与 `i18n-defaults.html`
+  增 `word_count` 键；F20 增断言（含精确文案与占位符检查）。
+- **官方 `[translations]` 层（L4）**：`partials/i18n.html` 在自建词典合并链顶部接入
+  `[translations]`（默认语言）与 `[languages.<code>.translations]`（`zola.toml` 缺失时回退
+  `config.toml`）；`sepctl i18n` 校验主题已知键的值类型与安全字符、未知官方键仅 warn（Zola 官方
+  翻译表允许站点自有键），并对非表 `translations`/`languages.*.translations` 报错、支持 `config.toml`
+  回退；F20 增官方层覆盖阶段（带 L3 对照，4 阶段 16 断言）。`i18n` 门禁统计 53 核心键 + 12 预设键、
+  模板引用 61 个。
+- **sitemap 阈值预警**：新增 `sepctl sitemap-budget [DIR] [--content DIR]`：优先按 `content/`
+  内容条目计数（解析 front matter 的 hidden/render/draft，与 Zola `find_entries` 拆分判据一致；
+  主题模板过滤 stub 后的 `<loc>` 会低估，仅作无内容目录时回退），≥24,000 warn、≥30,000 或出现
+  `sitemap1.xml` error；与同名门禁（本审计 +1；与并行 Rust 加固新增的 `doc` 门禁合计 24 条）
+  及 `sepctl site build --check` 同步执行（关闭 `generate_sitemap` 的站点跳过）。
+- **审计文档与文档固化**：`docs/reference.md` 增「Zola 内置能力取舍（2027-01-01 审计）」表，
+  修正 `docs/2026-12-12-audit/PRD-full-audit-remediation.md` A1.5 把 `smart_punctuation` 误记为已依赖；
+  `docs/configuration.md` 增未发布变更节并把 3.2 历史节恢复为仅 Atom；`standards.md`、
+  `COMPATIBILITY.md`（核验日期/456 次加载）、`NOTICE`、`MIGRATION-3.2.md` 同步。
+  Fixtures 合计 32 用例 / 195 断言 / 42 次构建。
+- **构建器站内链接改写成 `@/`（反链落地）**：`sepctl-site` 预扫描 `docs/{zh,en}` 建立
+  URL→暂存路径映射，把 Markdown 页面链接（含相对 `.md`、参考式定义与绝对站内 URL，保留锚点）
+  改写为 Zola `@/<staged>.md`；目标页不存在的锚点（本批 33 处）回退为原站内 URL，保证
+  `zola check` 锚点校验通过。生产样本实测：改写 36,020 处页面链接、其中 33 处无效锚点回退，
+  最终落盘 35,987 条 `@/` 链接；`zola check` 0 错；完整构建 4,866 个内容页（产物 7,397 个 HTML）
+  后 4,181 个页面渲染出「被以下条目引用」、站点体积预算仍通过。复核修正：站点级导航/目录页
+  （隐藏 SUMMARY 与 `mu-lu-s.md`）不写成 `@/`、不计入反链（避免污染近 1,900 个词条并挤占
+  `backlinks_limit`）；参考式定义无效锚点同样回退；脚注定义不误当链接；目录组件按 slug 生成
+  回退 URL；锚点采集跳过代码块/行内代码并区分 section 只认标题锚点。
+- **site-metrics CSS 口径修正**：`sass/` 迁移后主题 `static/css` 不再存在，`css_gzip_kb`／
+  `fonts_css_gzip_kb` 改为优先统计产物 `public/css/`（递归含嵌套目录；实际发布字节）；无产物 CSS
+  时回退 `static/css`（兼容测试骨架），两者皆缺/空则报错而非静默归零。生产构建实测
+  `css_gzip_kb=55.9`、`fonts_css_gzip_kb=42.9`（预算内）。
+- **POC 报告**：`docs/performance/2027-01-01/responsive-images-poc.md`（100 张 PNG 实测：94 张可编码、
+  大图 WebP 中位降至原图 20.3%、构建 +1.37 s；6 张 gray/gray+alpha WebP 失败）与
+  `docs/performance/2027-01-01/search-index-poc.md`（官方 Zola 二进制不支持 zh 索引；英文 100 页
+  样本 elasticlunr 27.2 MB（gzip 4.33 MB）/fuse 10.2 MB（gzip 3.18 MB）vs Pagefind 按需 7.9 MB；
+  生产全量 Pagefind 160.7 MB/2,463 页）。
 
 ## [3.2.1] - 2026-12-30
 

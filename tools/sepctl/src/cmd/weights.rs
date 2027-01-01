@@ -67,20 +67,33 @@ fn update_doc(root: &Path, table: &str) -> Result<String, String> {
     let doc = std::fs::read_to_string(&path)
         .map_err(|error| format!("读不到 {}：{error}", path.display()))?;
     if weights::weights_section(&doc).is_none() {
-        return Err(format!(
-            "{} 缺少 switch-weights 标记（{} … {}）",
-            path.display(),
-            weights::WEIGHTS_START,
-            weights::WEIGHTS_END
-        ));
+        return Err(missing_markers(&path));
     }
-    let start =
-        doc.find(weights::WEIGHTS_START).expect("已确认含开始标记") + weights::WEIGHTS_START.len();
-    let rest = &doc[start..];
-    let end = rest.find(weights::WEIGHTS_END).expect("已确认含结束标记");
+    let start_index = doc
+        .find(weights::WEIGHTS_START)
+        .ok_or_else(|| missing_markers(&path))?;
+    let start = start_index
+        .checked_add(weights::WEIGHTS_START.len())
+        .ok_or_else(|| missing_markers(&path))?;
+    let rest = doc.get(start..).ok_or_else(|| missing_markers(&path))?;
+    let end = rest
+        .find(weights::WEIGHTS_END)
+        .ok_or_else(|| missing_markers(&path))?;
+    let prefix = doc.get(..start).ok_or_else(|| missing_markers(&path))?;
+    let suffix = rest.get(end..).ok_or_else(|| missing_markers(&path))?;
     let replacement = format!("\n{table}\n");
-    let updated = format!("{}{}{}", &doc[..start], replacement, &rest[end..]);
+    let updated = format!("{prefix}{replacement}{suffix}");
     std::fs::write(&path, updated)
         .map_err(|error| format!("写 {} 失败：{error}", path.display()))?;
     Ok(format!("已更新 {} 的开关体积表", path.display()))
+}
+
+/// 缺少或被破坏的 switch-weights 标记错误文本。
+fn missing_markers(path: &Path) -> String {
+    format!(
+        "{} 缺少 switch-weights 标记（{} … {}）",
+        path.display(),
+        weights::WEIGHTS_START,
+        weights::WEIGHTS_END
+    )
 }

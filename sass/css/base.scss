@@ -1,4 +1,6 @@
-/* 基础排版：SEP 羊皮纸 + cardinal 渐变 + 中文正文 */
+// 基础排版：SEP 羊皮纸 + cardinal 渐变 + 中文正文
+
+@use "mixins" as *;
 
 *,
 *::before,
@@ -54,9 +56,7 @@ a:hover {
 }
 
 :focus-visible {
-  outline: none;
-  box-shadow: var(--sep-ring);
-  border-radius: var(--sep-radius);
+  @include focus-ring;
 }
 
 ::selection {
@@ -193,7 +193,7 @@ td {
 
 /* 包装层里的表格**不再**追求最大内容宽（原写法 width: max-content 会把列压成
    不折行的单行，见上）。只在窄屏允许按内容放宽，以便滚动查看密集短列。 */
-@media (max-width: 59.99rem) {
+@include media-down($bp-max-md) {
   .sep-table-wrap > table {
     width: max-content;
     min-width: 100%;
@@ -203,7 +203,7 @@ td {
 /* MathJax 4 给 SVG 容器写了 min-width=公式宽度，max-width 压不下去；
    窄屏上让外层 .sep-math 成为滚动容器：display 公式块级、行内公式行内块，
    宽公式在自身容器内横向滚动，不裁切也不撑破页面。 */
-@media (max-width: 59.99rem) {
+@include media-down($bp-max-md) {
   .sep-entry-body .sep-math {
     display: inline-block;
     max-width: 100%;
@@ -219,7 +219,7 @@ td {
 
 /* 窄屏无 JS 兜底：宽表格（多列、内容不可压缩）在正文列内横向滚动，不撑破页面。
    display:block 让 overflow 生效，tbody 仍按表格布局渲染。 */
-@media (max-width: 59.99rem) {
+@include media-down($bp-max-md) {
   .sep-entry-body > table {
     display: block;
     overflow-x: auto;
@@ -294,14 +294,7 @@ figcaption {
 }
 
 .sep-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  @include visually-hidden;
 }
 
 .sep-skip {

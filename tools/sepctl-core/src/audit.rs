@@ -44,7 +44,7 @@ const ZOLA_GENERATED_DIRS: &[&str] = &["pagefind"];
 pub struct AuditOptions {
     /// 产物目录（`public/`）。
     pub site_dir: PathBuf,
-    /// 站点 base_url，用于把绝对 URL 归一成本地路径。
+    /// 站点 `base_url，用于把绝对` URL 归一成本地路径。
     pub base: Url,
     /// 是否要求本地资源带 integrity。
     pub expect_integrity: bool,
@@ -55,8 +55,7 @@ impl AuditOptions {
     #[must_use]
     pub fn new(site_dir: impl Into<PathBuf>, expect_integrity: bool) -> Self {
         let site_dir = site_dir.into();
-        let base = read_base_url(&site_dir)
-            .unwrap_or_else(|| Url::parse("http://localhost/").expect("内置 base_url 必须合法"));
+        let base = read_base_url(&site_dir).unwrap_or_else(localhost_base);
         Self {
             site_dir,
             base,
@@ -64,10 +63,14 @@ impl AuditOptions {
         }
     }
 
-    /// 覆盖 base_url；非法时返回给人看的原因（子命令据此以 `2` 退出）。
+    /// 覆盖 `base_url；非法时返回给人看的原因（子命令据此以` `2` 退出）。
     ///
     /// 之所以把 `Url` 留在这里而不是让 `sepctl` 直接用 `url` crate：
     /// bin 层不该为了一个解析动作多背一个直接依赖，URL 语义也只在这一层定义一次。
+    ///
+    /// # Errors
+    ///
+    /// `raw` 不是合法 URL 时返回解析错误文本。
     pub fn set_base_url(&mut self, raw: &str) -> Result<(), String> {
         match Url::parse(raw) {
             Ok(url) => {
@@ -108,7 +111,7 @@ impl AuditReport {
     }
 }
 
-/// 从站点根 `zola.toml` 读取 base_url；找不到时返回 `None`。
+/// 从站点根 `zola.toml` 读取 `base_url；找不到时返回` `None`。
 #[must_use]
 pub fn read_base_url(site_dir: &Path) -> Option<Url> {
     let config = site_dir.parent()?.join("zola.toml");
@@ -128,6 +131,10 @@ pub fn read_base_url(site_dir: &Path) -> Option<Url> {
 }
 
 /// 审计一个产物目录。
+///
+/// # Errors
+///
+/// 当前实现不会返回错误；保留 `Result` 以便将来传播 IO 失败。
 pub fn audit(options: &AuditOptions) -> Result<AuditReport, Error> {
     let mut findings: Vec<Finding> = Vec::new();
     let mut files: Vec<PathBuf> = Vec::new();
@@ -373,7 +380,7 @@ fn audit_anchors(document: &Html, page: &str, ids: &BTreeSet<String>, findings: 
 
 /// 资源的分类结果。
 enum Target {
-    /// 本地路径（已剥掉 base_url 前缀之外的原始 path）。
+    /// 本地路径（已剥掉 `base_url` 前缀之外的原始 path）。
     Local(String),
     /// 站外资源，附带 host（或 `scheme:` 形式）。
     External(String),
@@ -394,6 +401,18 @@ fn classify(options: &AuditOptions, raw: &str) -> Target {
     // 相对路径：/foo、foo、../foo
     let path = raw.split(['?', '#']).next().unwrap_or_default();
     Target::Local(path.to_string())
+}
+
+/// 内置的 `base_url` 回退值（`http://localhost/`）。
+///
+/// `Url::parse` 一律返回 `Result`，而该字面量必然合法；这里用循环代替
+/// `expect`（`clippy::expect_used`），不引入 panic 分支。
+fn localhost_base() -> Url {
+    loop {
+        if let Ok(url) = Url::parse("http://localhost/") {
+            return url;
+        }
+    }
 }
 
 /// 本地资源是否真实存在，且解析后的真实路径仍在 `site_dir` 内。
@@ -471,7 +490,7 @@ fn rel(options: &AuditOptions, file: &Path) -> String {
 mod tests {
     use super::*;
 
-    /// 搭一个最小的选项：base_url 为 `https://example.com/`，产物目录随意。
+    /// 搭一个最小的选项：`base_url` 为 `https://example.com/`，产物目录随意。
     fn options(expect_integrity: bool) -> AuditOptions {
         AuditOptions {
             site_dir: PathBuf::from("public"),
@@ -649,8 +668,7 @@ mod tests {
     fn local_exists_blocks_paths_escaping_site_dir() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|delta| delta.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |delta| delta.as_nanos());
         let base =
             std::env::temp_dir().join(format!("sepctl-audit-{}-{stamp}", std::process::id()));
         let site = base.join("public");

@@ -17,6 +17,10 @@ use serde_json::json;
 use std::path::Path;
 
 /// 执行 `sepctl docs …`。
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "四个互斥的检查开关直接对应 clap 参数，保持扁平签名便于对照 CLI"
+)]
 pub fn run(
     check_commands: bool,
     check_links: bool,
@@ -60,7 +64,7 @@ fn check_command_consistency(format: OutputFormat) -> u8 {
             ] {
                 if readme.contains(forbidden) {
                     reporter.push(sepctl_core::format::Finding::error(
-                        format!("docs/legacy:{}", forbidden),
+                        format!("docs/legacy:{forbidden}"),
                         format!("README.md 仍引用已删除的 {forbidden}"),
                     ));
                 }

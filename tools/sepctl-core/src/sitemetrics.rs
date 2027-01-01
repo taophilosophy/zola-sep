@@ -16,6 +16,7 @@
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -30,7 +31,7 @@ enum Metric {
 impl Metric {
     fn as_f64(&self) -> f64 {
         match self {
-            Metric::Int(v) => *v as f64,
+            Metric::Int(v) => u64_to_f64(*v),
             Metric::Float(v) => *v,
             Metric::Str(_) => 0.0,
         }
@@ -55,12 +56,28 @@ fn render_float(v: f64) -> String {
     }
 }
 
+/// 把 `u64` 精确转成 `f64`（经十进制字符串解析，结果与标准转换一致且无 `as` 截断）。
+fn u64_to_f64(value: u64) -> f64 {
+    value.to_string().parse::<f64>().unwrap_or(0.0)
+}
+
+/// 把 `f64` 截断成 `usize`，语义与 Rust 的饱和 `as` 转换一致（NaN／负数 → 0，溢出 → 上限）。
+fn f64_to_usize(value: f64) -> usize {
+    let truncated = value.trunc();
+    if !truncated.is_finite() || truncated <= 0.0 {
+        return 0;
+    }
+    format!("{truncated:.0}")
+        .parse::<usize>()
+        .unwrap_or(usize::MAX)
+}
+
 fn kb(size: u64) -> f64 {
-    round1(size as f64 / 1024.0)
+    round1(u64_to_f64(size) / 1024.0)
 }
 
 fn mb(size: u64) -> f64 {
-    round1(size as f64 / 1048576.0)
+    round1(u64_to_f64(size) / 1_048_576.0)
 }
 
 /// Python `round(x, 1)`：十进制一位，中点取偶。
@@ -73,8 +90,10 @@ fn percentille(mut values: Vec<u64>, ratio: f64) -> u64 {
         return 0;
     }
     values.sort_unstable();
-    let index = ((values.len() as f64 * ratio) as usize).min(values.len() - 1);
-    values[index]
+    let len = values.len();
+    let scaled = u64_to_f64(u64::try_from(len).unwrap_or(u64::MAX)) * ratio;
+    let index = f64_to_usize(scaled).min(len.saturating_sub(1));
+    values.get(index).copied().unwrap_or(0)
 }
 
 /// 读一个文件并把换行统一成 LF。
@@ -88,6 +107,10 @@ fn percentille(mut values: Vec<u64>, ratio: f64) -> u64 {
 /// 451.7 KB，E17 在 CI 上连红三次，本地却「通过」——两侧都不该依赖检出行尾。
 ///
 /// 只对文本资产归一：字体等二进制文件原样返回，不能碰（gzip 前改字节会毁字体）。
+///
+/// # Errors
+///
+/// 读取文件失败时返回错误文本。
 pub fn read_uniform(path: &Path) -> Result<Vec<u8>, String> {
     let data = fs::read(path).map_err(|e| format!("读取失败 {}: {e}", path.display()))?;
     if is_text_asset(path) && data.contains(&b'\r') {
@@ -111,17 +134,25 @@ fn is_text_asset(path: &Path) -> bool {
 }
 
 /// 一段字节 gzip 后的大小（best 级别）。
+///
+/// # Errors
+///
+/// gzip 压缩过程失败时返回错误文本。
 pub fn gzip_bytes(data: &[u8]) -> Result<u64, String> {
     let mut enc = GzEncoder::new(Vec::new(), Compression::best());
     enc.write_all(data).map_err(|e| format!("gzip 失败: {e}"))?;
     let out = enc.finish().map_err(|e| format!("gzip 失败: {e}"))?;
-    Ok(out.len() as u64)
+    Ok(u64::try_from(out.len()).unwrap_or(u64::MAX))
 }
 
 /// 单文件 gzip 后的大小（best 级别）。
 ///
 /// 公开给 `weights` 复用：开关体积表与站点指标用同一把尺子，否则两张表对不上。
 /// 输入先过 [`read_uniform`]，所以同一份资产在 LF 与 CRLF 检出的机器上量出同值。
+///
+/// # Errors
+///
+/// 读取文件或 gzip 压缩失败时返回错误文本。
 pub fn gzip_size(path: &Path) -> Result<u64, String> {
     gzip_bytes(&read_uniform(path)?)
 }
@@ -138,7 +169,7 @@ fn walk_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
         .map_err(|e| format!("读取目录失败 {}: {e}", dir.display()))?
         .collect::<Result<_, _>>()
         .map_err(|e| format!("读取目录项失败 {}: {e}", dir.display()))?;
-    entries.sort_by_key(|e| e.file_name());
+    entries.sort_by_key(std::fs::DirEntry::file_name);
     for entry in entries {
         let path = entry.path();
         let meta = fs::symlink_metadata(&path)
@@ -156,6 +187,10 @@ fn walk_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
 }
 
 /// 读取站点预算文件（`[budgets]` 表，`键 = 数值` 行）。
+///
+/// # Errors
+///
+/// 读取文件失败或条目值不是数值时返回错误文本。
 pub fn load_limits(path: &Path) -> Result<Vec<(String, f64)>, String> {
     let text =
         fs::read_to_string(path).map_err(|e| format!("读取预算表失败 {}: {e}", path.display()))?;
@@ -180,12 +215,30 @@ pub fn load_limits(path: &Path) -> Result<Vec<(String, f64)>, String> {
 }
 
 /// `dir` 下匹配 `*.<ext>` 的一层文件，按文件名排序。
+/// 递归收集某扩展名文件（保留相对目录结构），供 `sass/css/sub/x.scss` 这类嵌套编译产物统计。
+fn glob_recursive_sorted(dir: &Path, ext: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return out;
+    };
+    for entry in entries.filter_map(std::result::Result::ok) {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(glob_recursive_sorted(&path, ext));
+        } else if path.extension().is_some_and(|e| e == ext) {
+            out.push(path);
+        }
+    }
+    out.sort();
+    out
+}
+
 fn glob_sorted(dir: &Path, ext: &str) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut out: Vec<PathBuf> = entries
-        .filter_map(|e| e.ok())
+        .filter_map(std::result::Result::ok)
         .map(|e| e.path())
         .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == ext))
         .collect();
@@ -193,10 +246,15 @@ fn glob_sorted(dir: &Path, ext: &str) -> Vec<PathBuf> {
     out
 }
 
+/// 站点内容级体积指标的一次计算结果。
 pub struct SiteMetricsReport {
+    /// 是否全部预算都未超出。
     pub ok: bool,
+    /// 指标 JSON 文本。
     pub json: String,
+    /// 供表格展示的（指标名, 渲染值）行。
     pub rows: Vec<(String, String)>,
+    /// 超预算项的说明。
     pub failures: Vec<String>,
 }
 
@@ -204,6 +262,14 @@ pub struct SiteMetricsReport {
 /// （父目录不存在则创建），`None` 时只返回报告、不落盘。
 ///
 /// 拒绝把报告写进 `public/`：产物目录会原样部署，指标属于构建期数据。
+///
+/// # Errors
+///
+/// 产物目录缺失、读取预算或文件失败、输出路径落在 `public/` 内或写出失败时返回错误文本。
+#[allow(
+    clippy::too_many_lines,
+    reason = "指标采集按产物目录一次遍历顺序展开，拆成多段反而反复传参与重算"
+)]
 pub fn run(
     public: &Path,
     theme: &Path,
@@ -231,11 +297,11 @@ pub fn run(
 
     let total: u64 = files
         .iter()
-        .map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+        .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
         .sum();
     let html_total: u64 = html
         .iter()
-        .map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+        .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
         .sum();
     let mut en_sizes = Vec::new();
     let mut other_sizes = Vec::new();
@@ -245,7 +311,7 @@ pub fn run(
             .map_err(|e| format!("路径不在产物目录内 {}: {e}", p.display()))?
             .to_string_lossy()
             .replace('\\', "/");
-        let size = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+        let size = fs::metadata(p).map_or(0, |m| m.len());
         if rel.starts_with("en/") {
             en_sizes.push(size);
         } else {
@@ -254,15 +320,31 @@ pub fn run(
     }
     let max_html = html
         .iter()
-        .map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+        .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
         .max()
         .unwrap_or(0);
 
-    // 主题源目录口径（与原 Node 版一致）：CSS/JS/MathJax 从 themes/<theme>/static 统计。
+    // CSS：优先统计产物里实际发布的 `public/css/`（由 `sass/css/*.scss` 构建期用 grass 编译压缩，
+    // 与用户下载的字节一致）；没有产物 CSS 时回退主题 `static/css`（旧主题或最小测试骨架）。
+    // 两者都缺失/为空必须报错，不能静默把 CSS 指标算成 0 让预算假通过。
+    // JS/MathJax 仍从 `themes/<theme>/static` 统计（主题直接复制，无编译）。
     let theme_static = theme.join("static");
-    let css_dir = theme_static.join("css");
+    let public_css = public.join("css");
+    let theme_css = theme_static.join("css");
+    let mut css_dir = public_css;
+    let mut css_files = glob_recursive_sorted(&css_dir, "css");
+    if css_files.is_empty() {
+        css_dir = theme_css;
+        css_files = glob_recursive_sorted(&css_dir, "css");
+    }
+    if css_files.is_empty() {
+        return Err(format!(
+            "找不到 CSS 产物：{} 与 {} 均不存在或为空（sass 编译产物不完整？）",
+            public.join("css").display(),
+            theme_static.join("css").display()
+        ));
+    }
     let js_dir = theme_static.join("js");
-    let css_files = glob_sorted(&css_dir, "css");
     let js_files = glob_sorted(&js_dir, "js");
     let fonts_css = if css_dir.join("fonts.css").is_file() {
         vec![css_dir.join("fonts.css")]
@@ -289,9 +371,9 @@ pub fn run(
     font_files.retain(|p| p.is_file());
 
     let sum_gzip = |paths: &[PathBuf]| -> Result<u64, String> {
-        let mut total = 0;
+        let mut total = 0u64;
         for p in paths {
-            total += gzip_size(p)?;
+            total = total.saturating_add(gzip_size(p)?);
         }
         Ok(total)
     };
@@ -309,7 +391,10 @@ pub fn run(
     let mut metrics: Vec<(&str, Metric)> = vec![
         ("public_mb", Metric::Float(mb(total))),
         ("html_mb", Metric::Float(mb(html_total))),
-        ("html_count", Metric::Int(html.len() as u64)),
+        (
+            "html_count",
+            Metric::Int(u64::try_from(html.len()).unwrap_or(u64::MAX)),
+        ),
         ("en_p95_kb", Metric::Float(kb(percentille(en_sizes, 0.95)))),
         (
             "other_p95_kb",
@@ -385,6 +470,10 @@ pub fn run(
 /// 目标文件可能还不存在，因此先取"最近的存在祖先"做 canonicalize 再把剩余
 /// 组件拼回去，避免符号链接或 Windows 短名绕过前缀比较；组件比较在小写化后
 /// 进行，保证 Windows 大小写不敏感。
+///
+/// # Errors
+///
+/// `out` 解析后落在 `public` 内时返回错误文本。
 pub fn ensure_out_outside_public(public: &Path, out: &Path) -> Result<(), String> {
     let public_real = canonicalize_nearest(&absolute(public));
     let out_real = canonicalize_nearest(&absolute(out));
@@ -402,9 +491,7 @@ fn absolute(path: &Path) -> PathBuf {
     if path.is_absolute() {
         path.to_path_buf()
     } else {
-        std::env::current_dir()
-            .map(|cwd| cwd.join(path))
-            .unwrap_or_else(|_| path.to_path_buf())
+        std::env::current_dir().map_or_else(|_| path.to_path_buf(), |cwd| cwd.join(path))
     }
 }
 
@@ -457,7 +544,7 @@ fn metrics_json(metrics: &[(&str, Metric)]) -> String {
             Metric::Float(v) => out.push_str(&render_float(*v)),
             Metric::Str(s) => out.push_str(&json_string(s)),
         }
-        if i + 1 != metrics.len() {
+        if i.saturating_add(1) != metrics.len() {
             out.push(',');
         }
         out.push('\n');
@@ -475,7 +562,9 @@ fn json_string(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if u32::from(c) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
             c => out.push(c),
         }
     }
@@ -486,6 +575,21 @@ fn json_string(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 足够大的 CSS 负载：gzip 后仍大于 0.1 KB，避免 `kb()` 一位小数取整把断言压成 0.0。
+    fn css_payload(tag: &str) -> String {
+        let mut out = String::new();
+        for i in 0..512u32 {
+            let _ = writeln!(
+                out,
+                ".{tag}-{i}{{color:#{:06x};margin:{}px;padding:{}px}}",
+                i.wrapping_mul(2_654_435_761) & 0x00ff_ffff,
+                i.saturating_mul(3),
+                i.saturating_mul(5)
+            );
+        }
+        out
+    }
 
     #[test]
     fn percentille_matches_python() {
@@ -509,8 +613,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         fs::write(
             &path,
@@ -535,8 +638,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         fs::create_dir_all(&dir).expect("建临时目录");
 
@@ -578,8 +680,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         let public = base.join("public");
         fs::create_dir_all(public.join("en")).expect("建产物目录");
@@ -588,7 +689,11 @@ mod tests {
         let theme = base.join("themes").join("zola-sep");
         fs::create_dir_all(theme.join("static").join("css")).expect("建主题 static");
         fs::write(theme.join("theme.toml"), "name = \"zola-sep\"\n").expect("写 theme.toml");
-        fs::write(theme.join("static").join("css").join("a.css"), "a{}").expect("写 css");
+        fs::write(
+            theme.join("static").join("css").join("a.css"),
+            css_payload("theme"),
+        )
+        .expect("写 css");
         let budgets = base.join("site-budgets.toml");
         fs::write(&budgets, "# c\n[budgets]\npublic_mb = 900.0\n").expect("写预算");
         (public, theme, budgets)
@@ -632,14 +737,13 @@ mod tests {
     #[test]
     fn out_inside_public_is_rejected() {
         let (public, theme, budgets) = sample_site("guard");
-        let err = match run(
+        let Err(err) = run(
             &public,
             &theme,
             &budgets,
             Some(&public.join("metrics.json")),
-        ) {
-            Ok(_) => panic!("产物目录内的输出必须被拒绝"),
-            Err(error) => error,
+        ) else {
+            panic!("产物目录内的输出必须被拒绝");
         };
         assert!(err.contains("拒绝"), "{err}");
         assert!(!public.join("metrics.json").exists());
@@ -653,6 +757,54 @@ mod tests {
             )
             .is_err()
         );
+        let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
+    }
+
+    fn metric(report: &SiteMetricsReport, key: &str) -> f64 {
+        report
+            .rows
+            .iter()
+            .find(|(name, _)| name == key)
+            .and_then(|(_, value)| value.parse::<f64>().ok())
+            .unwrap_or(-1.0)
+    }
+
+    #[test]
+    fn public_css_is_preferred_and_nested_css_counted() {
+        let (public, theme, budgets) = sample_site("pubcss");
+        fs::create_dir_all(public.join("css/sub")).expect("建 public css");
+        fs::write(public.join("css/fonts.css"), css_payload("fonts")).expect("写 fonts");
+        fs::write(public.join("css/sub/nested.css"), css_payload("nested")).expect("写 nested");
+        let report = run(&public, &theme, &budgets, None).expect("算指标");
+        assert!(
+            metric(&report, "css_gzip_kb") > 0.0,
+            "public/css 应被统计：{:?}",
+            report.rows
+        );
+        assert!(
+            metric(&report, "fonts_css_gzip_kb") > 0.0,
+            "public/css/fonts.css 应被统计"
+        );
+        let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
+    }
+
+    #[test]
+    fn empty_public_css_falls_back_to_theme_static() {
+        let (public, theme, budgets) = sample_site("fallback");
+        fs::create_dir_all(public.join("css")).expect("建空 public css");
+        let report = run(&public, &theme, &budgets, None).expect("算指标");
+        assert!(metric(&report, "css_gzip_kb") > 0.0);
+        let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
+    }
+
+    #[test]
+    fn missing_css_everywhere_is_an_error() {
+        let (public, theme, budgets) = sample_site("nocss");
+        fs::remove_dir_all(theme.join("static/css")).expect("删主题 css");
+        let Err(error) = run(&public, &theme, &budgets, None) else {
+            panic!("找不到 CSS 必须报错，不能静默归零");
+        };
+        assert!(error.contains("找不到 CSS"), "{error}");
         let _ = fs::remove_dir_all(public.parent().expect("有父目录"));
     }
 }

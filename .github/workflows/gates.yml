@@ -154,8 +154,8 @@ jobs:
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: ${{ inputs.leg == 'windows' && 'stable-x86_64-pc-windows-gnullvm' || 'stable' }}
-          # clippy 门禁需要该组件；action 默认 minimal profile 不含 clippy。
-          components: clippy
+          # clippy/fmt 门禁需要这两个组件；action 默认 minimal profile 不含它们。
+          components: clippy, rustfmt
 
       - name: 安装 llvm-mingw（LLVM 原生）
         if: runner.os == 'Windows'

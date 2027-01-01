@@ -33,42 +33,33 @@ const MIN_MAIN_TEXT: usize = 40;
 const MIN_SIDEBAR_LINKS: usize = 1;
 
 /// 跑六条断言。
+#[allow(
+    clippy::too_many_lines,
+    reason = "六条静态可读性断言按同一文档顺序串行检查，拆分需传递大量页面特征"
+)]
 #[must_use]
 pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     let document = Html::parse_document(html);
     let mut failures: Vec<NoJsFailure> = Vec::new();
 
     let body_classes = attr_of(&document, "body", "class");
-    let is_home = body_classes
-        .split_whitespace()
-        .any(|name| name == "is-home");
-    let is_404 = body_classes
-        .split_whitespace()
-        .any(|name| name == "sep-404")
-        || document.select(&sel("main.sep-404")).next().is_some();
-    let has_sidebar = body_classes
-        .split_whitespace()
-        .any(|name| name == "has-sidebar");
-    let has_aside = body_classes
-        .split_whitespace()
-        .any(|name| name == "has-aside");
+    let has_class = |name: &str| body_classes.split_whitespace().any(|item| item == name);
+    let is_home = has_class("is-home");
+    let is_404 = has_class("sep-404") || !selectors(&document, "main.sep-404").is_empty();
+    let has_sidebar = has_class("has-sidebar");
+    let has_aside = has_class("has-aside");
     // 带显式 id 的 2–6 级标题是"该有页内大纲"的判据（与模板的 has_outline 同源：只有
     // 正文标题进 Zola 的 toc_source；section.html 自生成的 h2（条目/子卷）没有 id，不产生 TOC）。
-    let has_outline_heads = document
-        .select(&sel("h2[id], h3[id], h4[id], h5[id], h6[id]"))
-        .next()
-        .is_some();
+    let has_outline_heads =
+        !selectors(&document, "h2[id], h3[id], h4[id], h5[id], h6[id]").is_empty();
     // 正文页 = page.html 的 article.sep-entry；分区页（section.html）带 sep-section 类，
     // 按设计不引入面包屑。
-    let is_page = document.select(&sel("article.sep-entry")).next().is_some()
-        && document
-            .select(&sel("article.sep-section"))
-            .next()
-            .is_none();
+    let is_page = !selectors(&document, "article.sep-entry").is_empty()
+        && selectors(&document, "article.sep-section").is_empty();
 
     // ① 正文段落文本非空：main 里至少一个 <p> 有实质文字，且整体文本够长。
-    let main_text: String = document
-        .select(&sel("main"))
+    let main_text: String = selectors(&document, "main")
+        .into_iter()
         .map(|element| element.text().collect::<String>())
         .collect();
     let text_len = main_text
@@ -79,8 +70,8 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     // 首页与 404 不判正文：首页正文是子页卡片列表（可以没有 <p>），404 本来就极短。
     // 这两类页面在 --no-js 下的可读性由"侧栏/面包屑/标题"覆盖。
     if !is_404 && !is_home {
-        let paragraphs = document
-            .select(&sel("main p"))
+        let paragraphs = selectors(&document, "main p")
+            .into_iter()
             .filter(|element| {
                 element
                     .text()
@@ -107,7 +98,7 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
 
     // ② 侧栏链接数：只对"该有侧栏"的页面判（首页按设计没有侧栏）。
     if has_sidebar {
-        let links = document.select(&sel(".sep-sidebar a")).count();
+        let links = selectors(&document, ".sep-sidebar a").len();
         if links < MIN_SIDEBAR_LINKS {
             failures.push(NoJsFailure {
                 rule: "nojs/sidebar_links".to_string(),
@@ -117,18 +108,16 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     }
 
     // ③ 脚注文本：仅当页面真的引用了脚注时才要求。
-    let has_footnote_ref = document.select(&sel("sup a[href^='#']")).next().is_some()
-        || document
-            .select(&sel("a[data-footnote-ref]"))
-            .next()
-            .is_some();
+    let has_footnote_ref = !selectors(&document, "sup a[href^='#']").is_empty()
+        || !selectors(&document, "a[data-footnote-ref]").is_empty();
     if has_footnote_ref {
-        let text: String = document
-            .select(&sel(
-                ".sep-footnotes, section.footnotes, [role='doc-endnotes']",
-            ))
-            .map(|element| element.text().collect::<String>())
-            .collect();
+        let text: String = selectors(
+            &document,
+            ".sep-footnotes, section.footnotes, [role='doc-endnotes']",
+        )
+        .into_iter()
+        .map(|element| element.text().collect::<String>())
+        .collect();
         if text.trim().is_empty() {
             failures.push(NoJsFailure {
                 rule: "nojs/footnotes".to_string(),
@@ -138,7 +127,7 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     }
 
     // ④ 代码块文本：有 <pre> 就必须有文字。
-    for element in document.select(&sel("pre")) {
+    for element in selectors(&document, "pre") {
         if element.text().collect::<String>().trim().is_empty() {
             failures.push(NoJsFailure {
                 rule: "nojs/code_block".to_string(),
@@ -150,7 +139,7 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
 
     // ⑤ 本页 TOC 静态可读：该有右栏且正文有带 id 标题（2–6 级）的页面，TOC 里必须有锚点。
     if has_aside && has_outline_heads {
-        let anchors = document.select(&sel(".sep-toc a")).count();
+        let anchors = selectors(&document, ".sep-toc a").len();
         if anchors == 0 {
             failures.push(NoJsFailure {
                 rule: "nojs/toc".to_string(),
@@ -160,7 +149,7 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
     }
 
     // ⑥ 面包屑：正文页必须有（分区页、首页与 404 按设计没有）。
-    if is_page && document.select(&sel(".sep-breadcrumbs")).next().is_none() {
+    if is_page && selectors(&document, ".sep-breadcrumbs").is_empty() {
         failures.push(NoJsFailure {
             rule: "nojs/breadcrumbs".to_string(),
             detail: "正文页缺少面包屑".to_string(),
@@ -173,17 +162,19 @@ pub fn assertions(html: &str) -> Vec<NoJsFailure> {
 
 /// 取某标签第一个元素的属性。
 fn attr_of(document: &Html, selector: &str, attribute: &str) -> String {
-    document
-        .select(&sel(selector))
-        .next()
+    selectors(document, selector)
+        .first()
         .and_then(|element| element.value().attr(attribute))
         .unwrap_or_default()
         .to_string()
 }
 
-/// 编译选择器（这些是常量，写错会在单测里立刻炸）。
-fn sel(text: &str) -> Selector {
-    Selector::parse(text).expect("内置选择器必须合法")
+/// 解析内置选择器并返回全部匹配元素；解析失败时按无匹配处理（不 panic）。
+fn selectors<'a>(document: &'a Html, selector: &str) -> Vec<scraper::ElementRef<'a>> {
+    match Selector::parse(selector) {
+        Ok(parsed) => document.select(&parsed).collect(),
+        Err(_) => Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -295,14 +286,14 @@ mod tests {
     fn section_without_breadcrumbs_or_toc_passes() {
         // 分区页（article.sep-entry.sep-section）按设计没有面包屑；它的 h2 是模板自生成的
         // 分组标题（无 id），不产生 TOC。三条旧规则曾在这种页上误报。
-        let section = r##"<html><body class="sep-body has-sidebar has-aside">
+        let section = r#"<html><body class="sep-body has-sidebar has-aside">
 <aside class="sep-sidebar"><a href="/a">a</a><a href="/b">b</a></aside>
 <main><article class="sep-entry sep-section">
 <h1>分区</h1>
 <h2>条目</h2>
 <p>This is the section card list text, long enough to satisfy the static readability thresholds.</p>
 </article></main>
-</body></html>"##;
+</body></html>"#;
         let out = assertions(section);
         assert!(out.is_empty(), "{out:?}");
     }

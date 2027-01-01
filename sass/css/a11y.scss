@@ -1,5 +1,7 @@
-/* 无障碍补充样式：与主样式分开，避免与站点自定义样式相互覆盖。
-   prefers-reduced-motion 的通用规则在 base.css；这里只放强制颜色模式。 */
+// 无障碍补充样式：与主样式分开，避免与站点自定义样式相互覆盖。
+// prefers-reduced-motion 的通用规则在 base.scss；这里只放强制颜色模式。
+
+@use "mixins" as *;
 
 @media (forced-colors: active) {
   .sep-icon-btn,
@@ -8,7 +10,7 @@
   .sep-nav-caret,
   .sep-btn,
   .sep-lang-trigger {
-    border: 1px solid CanvasText;
+    @include forced-colors-border;
   }
 }
 
@@ -37,7 +39,7 @@
   code,
   pre,
   .sep-copy-code {
-    border: 1px solid CanvasText;
+    @include forced-colors-border;
   }
 
   .sep-copy-code {

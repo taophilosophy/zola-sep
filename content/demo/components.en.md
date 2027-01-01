@@ -2,6 +2,7 @@
 title = "Alerts, badges and images"
 description = "github_alerts blocks, the badge component, figure and dark/light images, external link icons."
 weight = 30
+date = 2026-12-05
 [extra]
 lang = "en"
 +++

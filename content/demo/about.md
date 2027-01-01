@@ -2,6 +2,7 @@
 title = "关于本主题"
 description = "主题定位、结构与非官方声明。"
 weight = 90
+date = 2026-12-10
 [extra]
 lang = "zh"
 +++

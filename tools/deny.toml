@@ -9,8 +9,12 @@ targets = [
 ]
 
 [advisories]
-# 安全公告默认 deny；yanked 版本告警。
-yanked = "warn"
+# 安全公告与 yanked 版本一律 deny；unmaintained/unsound 覆盖传递依赖；
+# unused-ignored-advisory = "deny" 防止 ignore 列表条目过期后静默失效。
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+unused-ignored-advisory = "deny"
 
 [licenses]
 # 覆盖 cargo metadata 实际解析出的全部依赖许可证表达式分支（含 OR 分支中的宽松项）。
@@ -28,7 +32,7 @@ allow = [
 ]
 confidence-threshold = 0.8
 
-# 不发布的工作区私有 crate（如 sepctl-site 未声明 license 且 publish = false）不参与第三方许可判定。
+# 不发布的工作区私有 crate（publish = false）不参与第三方许可判定。
 [licenses.private]
 ignore = true
 

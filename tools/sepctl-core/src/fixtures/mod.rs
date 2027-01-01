@@ -18,7 +18,7 @@
 //!    16 个 case × 复制 = 数百 MB、耗时数十秒。改为「一次复制 + 硬链接树」，
 //!    并把 `static/mathjax` 换成**一个 0 字节的 `tex-svg.js` 桩**——因为
 //!    `templates/partials/head.html:37` 会 `get_url('mathjax/tex-svg.js')`，
-//!    文件不存在构建立刻失败。夹具从不断言 MathJax 内容，桩不影响任何断言。
+//!    文件不存在构建立刻失败。夹具从不断言 `MathJax` 内容，桩不影响任何断言。
 
 pub mod site;
 
@@ -988,6 +988,17 @@ pub const CASES: &[CaseSpec] = &[
                         "F20-⑥",
                         Assert::NotContains("public/alpha/index.html", "class=\"sep-backlinks\"")
                     ),
+                    a(
+                        "F20-⑫",
+                        Assert::Contains(
+                            "public/beta/index.html",
+                            "sep-entry-reading\">约 1 分钟 · 4 字</p>"
+                        )
+                    ),
+                    a(
+                        "F20-⑬",
+                        Assert::NotContains("public/beta/index.html", "$NUMBER")
+                    ),
                 ]
             ),
             phase!(
@@ -1024,6 +1035,24 @@ pub const CASES: &[CaseSpec] = &[
                             "public/beta/index.html",
                             "<li><a href=\"https://example.com/gamma/\">Gamma Page</a></li>"
                         )
+                    ),
+                ]
+            ),
+            phase!(
+                &[text("zola.toml", site::F20_ZOLA_OFFICIAL)],
+                true,
+                [
+                    a(
+                        "F20-⑭",
+                        Assert::Contains("public/beta/index.html", "官方层 · 约 ")
+                    ),
+                    a(
+                        "F20-⑮",
+                        Assert::Contains("public/beta/index.html", "字（官方层）</p>")
+                    ),
+                    a(
+                        "F20-⑯",
+                        Assert::NotContains("public/beta/index.html", "L3层")
                     ),
                 ]
             ),
@@ -1137,7 +1166,7 @@ pub const CASES: &[CaseSpec] = &[
             ]
         )],
     },
-    // F22：Atom feed 与 head 自动发现（T-13）。feed_limit=2、卷分区 feed、include_in_feeds。
+    // F22：Atom/RSS feed 与 head 自动发现（T-13）。feed_limit=2、卷分区 feed、include_in_feeds。
     CaseSpec {
         suite: Suite::Fixtures,
         id: "F22",
@@ -1153,66 +1182,168 @@ pub const CASES: &[CaseSpec] = &[
             text("content/vol/skip.md", site::F22_SKIP),
             text("content/vol/nodate.md", site::F22_NODATE),
         ],
-        phases: &[phase!(
-            &[],
-            true,
-            [
-                a("F22-①", Assert::FileExists("public/atom.xml")),
-                a("F22-②", Assert::FileExists("public/vol/atom.xml")),
-                a(
-                    "F22-③",
-                    Assert::Contains("public/vol/atom.xml", "<title>New Entry</title>")
-                ),
-                a(
-                    "F22-④",
-                    Assert::Contains("public/vol/atom.xml", "<title>Mid Entry</title>")
-                ),
-                a(
-                    "F22-⑤",
-                    Assert::NotContains("public/vol/atom.xml", "<title>Old Entry</title>")
-                ),
-                a(
-                    "F22-⑥",
-                    Assert::NotContains("public/vol/atom.xml", "Skipped Entry")
-                ),
-                a(
-                    "F22-⑦",
-                    Assert::NotContains("public/vol/atom.xml", "No Date Entry")
-                ),
-                a(
-                    "F22-⑧",
-                    Assert::Contains("public/atom.xml", "https://example.com/vol/new/")
-                ),
-                a(
-                    "F22-⑨",
-                    Assert::Contains(
-                        "public/vol/index.html",
-                        "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/atom.xml\""
-                    )
-                ),
-                a(
-                    "F22-⑩",
-                    Assert::Contains(
-                        "public/vol/new/index.html",
-                        "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/atom.xml\""
-                    )
-                ),
-                a(
-                    "F22-⑪",
-                    Assert::Contains(
-                        "public/index.html",
-                        "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture\" href=\"https://example.com/atom.xml\""
-                    )
-                ),
-                a(
-                    "F22-⑫",
-                    Assert::Contains(
-                        "public/vol/atom.xml",
-                        "<author><name>Fixture Author</name></author>"
-                    )
-                ),
-            ]
-        )],
+        phases: &[
+            phase!(
+                &[],
+                true,
+                [
+                    a("F22-①", Assert::FileExists("public/atom.xml")),
+                    a("F22-②", Assert::FileExists("public/vol/atom.xml")),
+                    a(
+                        "F22-③",
+                        Assert::Contains("public/vol/atom.xml", "<title>New Entry</title>")
+                    ),
+                    a(
+                        "F22-④",
+                        Assert::Contains("public/vol/atom.xml", "<title>Mid Entry</title>")
+                    ),
+                    a(
+                        "F22-⑤",
+                        Assert::NotContains("public/vol/atom.xml", "<title>Old Entry</title>")
+                    ),
+                    a(
+                        "F22-⑥",
+                        Assert::NotContains("public/vol/atom.xml", "Skipped Entry")
+                    ),
+                    a(
+                        "F22-⑦",
+                        Assert::NotContains("public/vol/atom.xml", "No Date Entry")
+                    ),
+                    a(
+                        "F22-⑧",
+                        Assert::Contains("public/atom.xml", "https://example.com/vol/new/")
+                    ),
+                    a(
+                        "F22-⑨",
+                        Assert::Contains(
+                            "public/vol/index.html",
+                            "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/atom.xml\""
+                        )
+                    ),
+                    a(
+                        "F22-⑩",
+                        Assert::Contains(
+                            "public/vol/new/index.html",
+                            "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/atom.xml\""
+                        )
+                    ),
+                    a(
+                        "F22-⑪",
+                        Assert::Contains(
+                            "public/index.html",
+                            "rel=\"alternate\" type=\"application/atom+xml\" title=\"Feed Fixture\" href=\"https://example.com/atom.xml\""
+                        )
+                    ),
+                    a(
+                        "F22-⑫",
+                        Assert::Contains(
+                            "public/vol/atom.xml",
+                            "<author><name>Fixture Author</name></author>"
+                        )
+                    ),
+                    a("F22-⑬", Assert::FileExists("public/rss.xml")),
+                    a("F22-⑭", Assert::FileExists("public/vol/rss.xml")),
+                    a(
+                        "F22-⑮",
+                        Assert::Contains("public/vol/rss.xml", "<title>New Entry</title>")
+                    ),
+                    a(
+                        "F22-⑯",
+                        Assert::NotContains("public/vol/rss.xml", "<title>Old Entry</title>")
+                    ),
+                    a(
+                        "F22-⑰",
+                        Assert::Contains(
+                            "public/vol/rss.xml",
+                            "<dc:creator>Fixture Author</dc:creator>"
+                        )
+                    ),
+                    a(
+                        "F22-⑱",
+                        Assert::Contains(
+                            "public/vol/rss.xml",
+                            "<link>https://example.com/vol/new/</link>"
+                        )
+                    ),
+                    a(
+                        "F22-⑲",
+                        Assert::Contains(
+                            "public/vol/index.html",
+                            "rel=\"alternate\" type=\"application/rss+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/rss.xml\""
+                        )
+                    ),
+                    a(
+                        "F22-⑳",
+                        Assert::Contains(
+                            "public/index.html",
+                            "rel=\"alternate\" type=\"application/rss+xml\" title=\"Feed Fixture\" href=\"https://example.com/rss.xml\""
+                        )
+                    ),
+                    // 无 description 站点：RSS 2.0 仍必须有 channel <description>（回退 title）。
+                    a(
+                        "F22-㉑",
+                        Assert::Contains(
+                            "public/vol/rss.xml",
+                            "<description>Feed Fixture</description>"
+                        )
+                    ),
+                    a(
+                        "F22-㉒",
+                        Assert::Contains("public/vol/rss.xml", "<title>Mid Entry</title>")
+                    ),
+                    a(
+                        "F22-㉓",
+                        Assert::Contains("public/vol/rss.xml", "<language>zh</language>")
+                    ),
+                    a(
+                        "F22-㉔",
+                        Assert::Contains(
+                            "public/vol/rss.xml",
+                            "<guid isPermaLink=\"true\">https://example.com/vol/new/</guid>"
+                        )
+                    ),
+                    a(
+                        "F22-㉕",
+                        Assert::Contains(
+                            "public/vol/rss.xml",
+                            "<atom:link rel=\"self\" type=\"application/rss+xml\" href=\"https://example.com/vol/rss.xml\"/>"
+                        )
+                    ),
+                    a(
+                        "F22-㉖",
+                        Assert::NotContains("public/vol/rss.xml", "Skipped Entry")
+                    ),
+                    a(
+                        "F22-㉗",
+                        Assert::NotContains("public/vol/rss.xml", "No Date Entry")
+                    ),
+                    a(
+                        "F22-㉘",
+                        Assert::Contains(
+                            "public/vol/new/index.html",
+                            "rel=\"alternate\" type=\"application/rss+xml\" title=\"Feed Fixture - 卷一\" href=\"https://example.com/vol/rss.xml\""
+                        )
+                    ),
+                ]
+            ),
+            phase!(
+                &[text("zola.toml", site::F22_ZOLA_EMPTY)],
+                true,
+                [
+                    a(
+                        "F22-㉙",
+                        Assert::NotContains("public/index.html", "type=\"application/atom+xml\"")
+                    ),
+                    a(
+                        "F22-㉚",
+                        Assert::NotContains(
+                            "public/vol/index.html",
+                            "type=\"application/rss+xml\""
+                        )
+                    ),
+                ]
+            ),
+        ],
     },
     // F23：作者单页 /authors/（T-15）。A–Z 锚点齐全、作者/中文名/词条链接、空数据兜底。
     CaseSpec {
@@ -1332,11 +1463,11 @@ pub const CASES: &[CaseSpec] = &[
                     ),
                     a(
                         "F24-⑤",
-                        Assert::Contains("public/css/components.css", "content: \"Note\"")
+                        Assert::Contains("public/css/components.css", "content:\"Note\"")
                     ),
                     a(
                         "F24-⑥",
-                        Assert::Contains("public/css/components.css", "content: \"注意\"")
+                        Assert::Contains("public/css/components.css", "content:\"注意\"")
                     ),
                 ]
             ),
@@ -1690,9 +1821,14 @@ impl CaseOutcome {
 /// 把 `templates/`、`static/`（除 `static/mathjax`）、`theme.toml` 复制到 `<tmp>/_theme`。
 ///
 /// 只做一次：后续每个 case 用硬链接树从这里"复制"主题，避免 16 × 23 MB 的复制。
+///
+/// # Errors
+///
+/// 复制主题文件或写 `MathJax` 桩失败时返回 IO 错误。
 pub fn materialize_theme(root: &Path, tmp: &Path) -> Result<PathBuf, crate::Error> {
     let target = tmp.join("_theme");
     copy_tree(&root.join("templates"), &target.join("templates"), &[])?;
+    copy_tree(&root.join("sass"), &target.join("sass"), &[])?;
     // MathJax 17 MB 且夹具从不断言它的内容；只留 head.html:37 需要的那个入口文件。
     copy_tree(&root.join("static"), &target.join("static"), &["mathjax"])?;
     let stub = target.join("static").join("mathjax").join("tex-svg.js");
@@ -1707,6 +1843,10 @@ pub fn materialize_theme(root: &Path, tmp: &Path) -> Result<PathBuf, crate::Erro
 }
 
 /// 建一个 case 的站点目录：硬链接树铺主题 + 写 setup 文件。
+///
+/// # Errors
+///
+/// 建目录、链接主题或写 setup 文件失败时返回 IO 错误。
 pub fn provision_site(tmp: &Path, theme: &Path, case: &CaseSpec) -> Result<PathBuf, crate::Error> {
     let site = tmp.join(case.name);
     let theme_dir = site.join("themes").join(case.theme_name);
@@ -1718,6 +1858,10 @@ pub fn provision_site(tmp: &Path, theme: &Path, case: &CaseSpec) -> Result<PathB
 }
 
 /// 施加一个阶段的写入。
+///
+/// # Errors
+///
+/// 写阶段文件失败时返回 IO 错误。
 pub fn apply_phase(site: &Path, phase: &Phase) -> Result<(), crate::Error> {
     write_all(site, phase.writes)
 }
@@ -1942,6 +2086,10 @@ fn link_tree(src: &Path, dst: &Path) -> Result<(), crate::Error> {
 }
 
 /// 创建一个受管理的临时目录。
+///
+/// # Errors
+///
+/// 创建临时目录失败时返回错误。
 pub fn scratch_dir() -> Result<TempDir, crate::Error> {
     tempfile::Builder::new()
         .prefix("sepctl-fixtures-")
@@ -1964,8 +2112,8 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// stub 页面必须从 sitemap 排除，同时仍渲染并带 `noindex, follow`。
 /// 086 任务（W1/W2）加 **F17「head 元数据」**（11 断言）与 **F18「代码块属性」**（3 断言）；
 /// W3 加 **F19「配置 fail-fast」**（3 阶段 / 3 断言 / 3 build）、**F20「backlinks 与
-/// reading_time」**（3 阶段 / 11 断言 / 3 build）、**F21「hidden 双读与 noindex」**
-/// （17 断言 / 1 build）、**F22「Atom feed 与自动发现」**（12 断言 / 1 build）、
+/// `reading_time`」**（4 阶段 / 16 断言 / 4 build）、**F21「hidden 双读与 noindex」**
+/// （17 断言 / 1 build）、**F22「Atom/RSS feed 与自动发现」**（2 阶段 / 30 断言 / 2 build）、
 /// **F23「作者单页」**（2 阶段 / 13 断言 / 2 build）；W4 加 **F24「CSP 分档」**
 /// （3 阶段 / 8 断言 / 3 build）；W5 加 **F25「404 搜索入口」**（2 阶段 / 7 断言 / 2 build）、
 /// **F26「响应式图片」**（8 断言 / 1 build）；T-30 加 **F27「正文组件 markdown-safe」**
@@ -1973,13 +2121,13 @@ pub fn scratch_dir() -> Result<TempDir, crate::Error> {
 /// 2026-12-29 加 **F29「宽版布局」**（4 断言 / 1 build）。
 pub const FIXTURES_CASE_COUNT: usize = 32;
 /// ARCH §3.1：`fixtures` 断言合计。
-pub const FIXTURES_ASSERTION_COUNT: usize = 172;
+pub const FIXTURES_ASSERTION_COUNT: usize = 195;
 /// ARCH §3.1：`jsonld` use case 数。
 pub const JSONLD_CASE_COUNT: usize = 1;
 /// ARCH §3.1：`jsonld` 断言数。
 pub const JSONLD_ASSERTION_COUNT: usize = 4;
 /// ARCH §3.1：合计 `zola build` 次数。
-pub const TOTAL_BUILD_COUNT: usize = 40;
+pub const TOTAL_BUILD_COUNT: usize = 42;
 
 #[cfg(test)]
 mod tests {
@@ -1992,7 +2140,7 @@ mod tests {
         assert_eq!(cases_of(Suite::Jsonld).len(), JSONLD_CASE_COUNT);
         assert_eq!(assertion_total(Suite::Jsonld), JSONLD_ASSERTION_COUNT);
         assert_eq!(
-            CASES.iter().map(|case| case.build_count()).sum::<usize>(),
+            CASES.iter().map(CaseSpec::build_count).sum::<usize>(),
             TOTAL_BUILD_COUNT
         );
     }
@@ -2046,7 +2194,7 @@ mod tests {
         // 主题必须带 templates/ theme.toml 与 static/，且 mathjax 只剩桩。
         assert!(theme.join("templates/base.html").is_file());
         assert!(theme.join("theme.toml").is_file());
-        assert!(theme.join("static/css/tokens.css").is_file());
+        assert!(theme.join("sass/css/tokens.scss").is_file());
         let mathjax = theme.join("static/mathjax");
         let count = std::fs::read_dir(&mathjax).expect("mathjax 目录").count();
         assert_eq!(

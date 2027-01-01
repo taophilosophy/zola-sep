@@ -37,14 +37,10 @@ pub struct Node {
     pub key: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keys: Vec<String>,
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub collapsed: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Node>,
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 /// 一个已暂存的页面：用于构造兜底分组与别名解析。
@@ -80,16 +76,16 @@ impl PageRef {
 /// 索引名（如 `agency: shared`），`slug` 是目标词条。
 ///
 /// 两级索引，与 1.1 阶段（`tools/check_summary.py`）口径一致：
-/// - `by_text`：`href_text` 归一化后精确匹配；
-/// - `by_title`：标题归一化后匹配，同题多命中记为歧义（1.1 要求人工裁定）。
+/// - `text_lookup`：`href_text` 归一化后精确匹配；
+/// - `title_hits`：标题归一化后匹配，同题多命中记为歧义（1.1 要求人工裁定）。
 ///
 /// 不做相似度打分、不做“后缀包含”之类的模糊匹配。
 pub struct AliasIndex {
-    by_text: BTreeMap<String, String>,
-    by_title: BTreeMap<String, Hits>,
+    text_lookup: BTreeMap<String, String>,
+    title_hits: BTreeMap<String, Hits>,
     /// 逐条裁定表（`baseline/alias-rulings.json`）：兜住 catalog 与页面标题
     /// 都判不出的历史别名（含已归档条目）。最高优先级，因为它经过人工复核。
-    by_ruling: BTreeMap<String, String>,
+    rulings: BTreeMap<String, String>,
 }
 
 impl AliasIndex {
@@ -99,9 +95,9 @@ impl AliasIndex {
         let by_ruling = BTreeMap::new();
         if !path.is_file() {
             return Ok(Self {
-                by_text,
-                by_title,
-                by_ruling,
+                text_lookup: by_text,
+                title_hits: by_title,
+                rulings: by_ruling,
             });
         }
         let text = std::fs::read_to_string(path)
@@ -110,9 +106,9 @@ impl AliasIndex {
             serde_json::from_str(&text).map_err(|e| format!("解析 catalog 失败: {e}"))?;
         let Some(rows) = value.get("alias_rows").and_then(|r| r.as_array()) else {
             return Ok(Self {
-                by_text,
-                by_title,
-                by_ruling,
+                text_lookup: by_text,
+                title_hits: by_title,
+                rulings: by_ruling,
             });
         };
         for row in rows {
@@ -138,9 +134,9 @@ impl AliasIndex {
             }
         }
         Ok(Self {
-            by_text,
-            by_title,
-            by_ruling,
+            text_lookup: by_text,
+            title_hits: by_title,
+            rulings: by_ruling,
         })
     }
 
@@ -156,7 +152,7 @@ impl AliasIndex {
         let Some(rows) = value.get("rows").and_then(|r| r.as_array()) else {
             return Ok(0);
         };
-        let mut count = 0;
+        let mut count: usize = 0;
         for row in rows {
             let (Some(see), Some(slug)) = (
                 row.get("see").and_then(|v| v.as_str()),
@@ -167,8 +163,8 @@ impl AliasIndex {
             if see.is_empty() || slug.is_empty() {
                 continue;
             }
-            self.by_ruling.insert(see.to_string(), slug.to_string());
-            count += 1;
+            self.rulings.insert(see.to_string(), slug.to_string());
+            count = count.saturating_add(1);
         }
         Ok(count)
     }
@@ -211,15 +207,15 @@ impl AliasIndex {
 
     fn resolve_one(&self, part: &str) -> PartResolution {
         // 0. 逐条裁定表最高优先：它经过机器复算 + 人工复核。
-        if let Some(slug) = self.by_ruling.get(part.trim()) {
+        if let Some(slug) = self.rulings.get(part.trim()) {
             return PartResolution::Found(slug.clone());
         }
         let key = normalize_lookup(part);
-        if let Some(slug) = self.by_text.get(&key) {
+        if let Some(slug) = self.text_lookup.get(&key) {
             return PartResolution::Found(slug.clone());
         }
         // 1.1 口径：标题归一化后唯一命中；同题多命中即歧义，交人工。
-        match self.by_title.get(&normalize_title(part)) {
+        match self.title_hits.get(&normalize_title(part)) {
             Some(Hits::One(slug)) => PartResolution::Found(slug.clone()),
             Some(Hits::Many) => PartResolution::Ambiguous,
             None => PartResolution::Unresolved,
@@ -264,7 +260,7 @@ fn normalize_title(text: &str) -> String {
     text.to_lowercase()
         .replace(['’', '\''], "")
         .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
+        .filter(char::is_ascii_alphanumeric)
         .collect()
 }
 
@@ -294,10 +290,7 @@ pub fn parse_summary_line(line: &str) -> SummaryLine {
     if let Some(alias) = rest.strip_prefix("\\*") {
         let alias = alias.trim();
         if let Some((head, see)) = split_last_see(alias) {
-            let label = head
-                .split_once("——见")
-                .map(|(left, _)| left)
-                .unwrap_or(head);
+            let label = head.split_once("——见").map_or(head, |(left, _)| left);
             return SummaryLine::Alias {
                 label: clean_title(label.trim()),
                 see: see.trim().to_string(),
@@ -325,7 +318,7 @@ fn split_last_see(text: &str) -> Option<(&str, &str)> {
     let marker = " — see ";
     let index = text.rfind(marker)?;
     // 偏移必须用 marker 的字节长度，不能用字面量 7（` — see ` 是 8 字节）。
-    Some((&text[..index], &text[index + marker.len()..]))
+    Some((&text[..index], &text[index.saturating_add(marker.len())..]))
 }
 
 fn split_link(text: &str) -> Option<(String, String)> {
@@ -333,7 +326,7 @@ fn split_link(text: &str) -> Option<(String, String)> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find("](")?;
     let label = rest[..close].to_string();
-    let after = &rest[close + 2..];
+    let after = &rest[close.saturating_add(2)..];
     let end = after.find(')')?;
     Some((label, after[..end].trim().to_string()))
 }
@@ -341,7 +334,7 @@ fn split_link(text: &str) -> Option<(String, String)> {
 /// 去掉标题里的强调/代码标记与作者括注之外的空白，保留 `see` 之外的完整文字。
 pub fn clean_title(text: &str) -> String {
     text.replace("**", "")
-        .replace("`", "")
+        .replace('`', "")
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
@@ -373,8 +366,8 @@ pub fn catalog_groups(markdown: &str) -> CatalogGroups {
             let raw = trimmed[hashes..].trim();
             // 标题可带显式锚点 `{#name}`：它同时是侧栏分组的跳转目标。
             let (title_text, anchor) = match (raw.find("{#"), raw.rfind('}')) {
-                (Some(start), Some(end)) if end > start + 2 => {
-                    let anchor = raw[start + 2..end].trim().to_string();
+                (Some(start), Some(end)) if end > start.saturating_add(2) => {
+                    let anchor = raw[start.saturating_add(2)..end].trim().to_string();
                     (raw[..start].trim(), anchor)
                 }
                 _ => (raw, String::new()),
@@ -405,7 +398,7 @@ pub fn catalog_groups(markdown: &str) -> CatalogGroups {
                 .trim_start()
                 .trim_start_matches("* ")
                 .trim_start_matches("- "),
-        ) && href.ends_with(".md")
+        ) && href.strip_suffix(".md").is_some()
             && let Some(last) = out.last_mut()
         {
             last.1.push((clean_title(&text), href));
@@ -419,6 +412,10 @@ pub fn catalog_groups(markdown: &str) -> CatalogGroups {
 /// `pages` 是该语言该卷的全部页面（含未列入 SUMMARY 的），用于：
 /// 1. 别名目标解析后的链接；
 /// 2. 卷末兜底分组。
+#[allow(
+    clippy::too_many_lines,
+    reason = "SUMMARY 行到嵌套节点/别名归属的完整状态机，拆分会显著增加状态传递成本"
+)]
 pub fn build_summary_toc(
     book: &str,
     lang: &str,
@@ -457,7 +454,7 @@ pub fn build_summary_toc(
                     .trim()
                     .chars()
                     .next()
-                    .filter(|c| c.is_ascii_alphanumeric())
+                    .filter(char::is_ascii_alphanumeric)
                     .map(|c| c.to_ascii_lowercase().to_string())
                     .filter(|_| title.trim().chars().count() == 1);
                 let href = current_group_letter
@@ -489,18 +486,15 @@ pub fn build_summary_toc(
                     continue;
                 }
                 let indent = line.chars().take_while(|c| c.is_whitespace()).count();
-                let node = match key.as_deref().and_then(|k| page_by_key.get(k)) {
-                    Some(page) => {
-                        listed.insert(page.key.clone());
-                        page.node()
-                    }
-                    None => {
-                        // SUMMARY 列了但当前卷没有：保留标题、不产生死链。
-                        report.missing_pages += 1;
-                        Node {
-                            title,
-                            ..Node::default()
-                        }
+                let node = if let Some(page) = key.as_deref().and_then(|k| page_by_key.get(k)) {
+                    listed.insert(page.key.clone());
+                    page.node()
+                } else {
+                    // SUMMARY 列了但当前卷没有：保留标题、不产生死链。
+                    report.missing_pages = report.missing_pages.saturating_add(1);
+                    Node {
+                        title,
+                        ..Node::default()
                     }
                 };
                 if let Some(group) = current.as_mut() {
@@ -528,7 +522,7 @@ pub fn build_summary_toc(
                 let slugs = match aliases.resolve(&see) {
                     Resolution::Found(slugs) => slugs,
                     Resolution::Ambiguous => {
-                        report.aliases_ambiguous += 1;
+                        report.aliases_ambiguous = report.aliases_ambiguous.saturating_add(1);
                         let node = Node {
                             title: label,
                             ..Node::default()
@@ -539,7 +533,7 @@ pub fn build_summary_toc(
                         continue;
                     }
                     Resolution::Unresolved => {
-                        report.aliases_unresolved += 1;
+                        report.aliases_unresolved = report.aliases_unresolved.saturating_add(1);
                         let node = Node {
                             title: label,
                             ..Node::default()
@@ -563,7 +557,7 @@ pub fn build_summary_toc(
                     let mut title = None;
                     let mut all_found = true;
                     for slug in &slugs {
-                        let key_candidate = format!("{}/{}", book, slug);
+                        let key_candidate = format!("{book}/{slug}");
                         match page_by_key.get(key_candidate.as_str()) {
                             Some(page) => {
                                 href = Some(page.href.clone());
@@ -581,26 +575,23 @@ pub fn build_summary_toc(
                         None
                     }
                 };
-                let node = match resolved {
-                    Some((href, key, title)) => {
-                        report.aliases_resolved += 1;
-                        if let Some(k) = &key {
-                            listed.insert(k.clone());
-                        }
-                        Node {
-                            title: format!("{} — {}", label, title.unwrap_or_default()),
-                            href,
-                            key,
-                            keys: Vec::new(),
-                            ..Node::default()
-                        }
+                let node = if let Some((href, key, title)) = resolved {
+                    report.aliases_resolved = report.aliases_resolved.saturating_add(1);
+                    if let Some(k) = &key {
+                        listed.insert(k.clone());
                     }
-                    None => {
-                        report.aliases_unresolved += 1;
-                        Node {
-                            title: label,
-                            ..Node::default()
-                        }
+                    Node {
+                        title: format!("{} — {}", label, title.unwrap_or_default()),
+                        href,
+                        key,
+                        keys: Vec::new(),
+                        ..Node::default()
+                    }
+                } else {
+                    report.aliases_unresolved = report.aliases_unresolved.saturating_add(1);
+                    Node {
+                        title: label,
+                        ..Node::default()
                     }
                 };
                 if let Some(group) = current.as_mut() {
@@ -658,31 +649,9 @@ pub fn build_catalog_toc(
     // 把「分组路径 + 条目」折叠成嵌套节点：同路径前缀合并。
     let mut roots: Vec<Node> = Vec::new();
     for (path, items) in outline {
-        let mut slot: &mut Vec<Node> = &mut roots;
-        for (title, anchor) in &path {
-            let position = match slot.iter().position(|n| &n.title == title) {
-                Some(index) => index,
-                None => {
-                    // 分组标题对应 mu-lu-s 的一个标题锚点：给它 href，侧栏才可点击
-                    // （原来只有 <span>，读者点不动，2.2）。
-                    //
-                    // 锚点已在 `catalog_groups` 里按 Zola 的 slug 规则换算完毕
-                    // （显式 `{#id}` 优先，否则 `heading_slug(标题)`）。
-                    //
-                    // **必须带页面路径**：同一份分类目录会渲染在**所有**卷页上，
-                    // 而 `#西方哲学史` 这类锚点只存在于分类目录页内。只写
-                    // 纯 `#` 时，词条页上的分组链接指向本页不存在的锚点
-                    // （linkcheck 实测 116,058 条「锚点不存在」）。
-                    slot.push(Node {
-                        title: title.clone(),
-                        href: Some(format!("/{catalog_page}/#{anchor}")),
-                        ..Node::default()
-                    });
-                    slot.len() - 1
-                }
-            };
-            slot = &mut slot[position].children;
-        }
+        let Some(slot) = ensure_catalog_slot(&mut roots, &path, catalog_page) else {
+            continue;
+        };
         for (title, href) in items {
             let key = href_to_key(&href);
             if let Some(k) = &key
@@ -690,17 +659,14 @@ pub fn build_catalog_toc(
             {
                 continue;
             }
-            let node = match key.as_deref().and_then(|k| page_by_key.get(k)) {
-                Some(page) => {
-                    listed.insert(page.key.clone());
-                    page.node()
-                }
-                None => {
-                    report.missing_pages += 1;
-                    Node {
-                        title,
-                        ..Node::default()
-                    }
+            let node = if let Some(page) = key.as_deref().and_then(|k| page_by_key.get(k)) {
+                listed.insert(page.key.clone());
+                page.node()
+            } else {
+                report.missing_pages = report.missing_pages.saturating_add(1);
+                Node {
+                    title,
+                    ..Node::default()
                 }
             };
             slot.push(node);
@@ -720,6 +686,39 @@ pub fn build_catalog_toc(
     };
     fill_keys(&mut toc.groups);
     (toc, report)
+}
+
+/// 在分类目录树中按分组路径找到（必要时创建）对应子节点列表。
+fn ensure_catalog_slot<'a>(
+    nodes: &'a mut Vec<Node>,
+    path: &[(String, String)],
+    catalog_page: &str,
+) -> Option<&'a mut Vec<Node>> {
+    let Some(((title, anchor), rest)) = path.split_first() else {
+        return Some(nodes);
+    };
+    let position = if let Some(index) = nodes.iter().position(|n| &n.title == title) {
+        index
+    } else {
+        // 分组标题对应 mu-lu-s 的一个标题锚点：给它 href，侧栏才可点击
+        // （原来只有 <span>，读者点不动，2.2）。
+        //
+        // 锚点已在 `catalog_groups` 里按 Zola 的 slug 规则换算完毕
+        // （显式 `{#id}` 优先，否则 `heading_slug(标题)`）。
+        //
+        // **必须带页面路径**：同一份分类目录会渲染在**所有**卷页上，
+        // 而 `#西方哲学史` 这类锚点只存在于分类目录页内。只写
+        // 纯 `#` 时，词条页上的分组链接指向本页不存在的锚点
+        // （linkcheck 实测 116,058 条“锚点不存在”）。
+        nodes.push(Node {
+            title: title.clone(),
+            href: Some(format!("/{catalog_page}/#{anchor}")),
+            ..Node::default()
+        });
+        nodes.len().saturating_sub(1)
+    };
+    let node = nodes.get_mut(position)?;
+    ensure_catalog_slot(&mut node.children, rest, catalog_page)
 }
 
 /// slug → 所在卷：首字符小写字母or数字；非 ASCII 归 `1`
@@ -810,10 +809,14 @@ pub struct BuildReport {
 }
 
 /// 稳定 JSON：2 空格缩进、末尾换行。
-pub fn to_json(toc: &Toc) -> String {
-    let mut text = serde_json::to_string_pretty(toc).expect("TOC 序列化失败");
+///
+/// # Errors
+///
+/// `serde_json` 序列化失败时返回错误信息（正常 `Toc` 不会失败）。
+pub fn to_json(toc: &Toc) -> Result<String, String> {
+    let mut text = serde_json::to_string_pretty(toc).map_err(|e| format!("TOC 序列化失败: {e}"))?;
     text.push('\n');
-    text
+    Ok(text)
 }
 
 #[cfg(test)]
@@ -845,9 +848,9 @@ mod tests {
         let summary =
             "## A\n\n* [阿尔法 Alpha](a/alpha.md)\n* \\*乙——见 Alpha\n* [贝塔 Beta](a/beta.md)\n";
         let aliases = AliasIndex {
-            by_text: BTreeMap::from([("alpha".to_string(), "alpha".to_string())]),
-            by_title: BTreeMap::new(),
-            by_ruling: BTreeMap::new(),
+            text_lookup: BTreeMap::from([("alpha".to_string(), "alpha".to_string())]),
+            title_hits: BTreeMap::new(),
+            rulings: BTreeMap::new(),
         };
         let (toc, report) = build_summary_toc("a", "zh", summary, &pages(), &aliases);
         assert_eq!(toc.version, 1);
@@ -878,9 +881,9 @@ mod tests {
     fn unresolved_alias_stays_plain() {
         let summary = "## A\n\n* \\*甲——见查无此条\n";
         let aliases = AliasIndex {
-            by_text: BTreeMap::new(),
-            by_title: BTreeMap::new(),
-            by_ruling: BTreeMap::new(),
+            text_lookup: BTreeMap::new(),
+            title_hits: BTreeMap::new(),
+            rulings: BTreeMap::new(),
         };
         let (toc, report) = build_summary_toc("a", "zh", summary, &pages(), &aliases);
         let node = &toc.groups[0].children[0];
@@ -892,9 +895,9 @@ mod tests {
     fn missing_page_keeps_title_without_link() {
         let summary = "## A\n\n* [不存在](a/missing.md)\n";
         let aliases = AliasIndex {
-            by_text: BTreeMap::new(),
-            by_title: BTreeMap::new(),
-            by_ruling: BTreeMap::new(),
+            text_lookup: BTreeMap::new(),
+            title_hits: BTreeMap::new(),
+            rulings: BTreeMap::new(),
         };
         let (toc, report) = build_summary_toc("a", "zh", summary, &pages(), &aliases);
         let node = &toc.groups[0].children[0];
@@ -919,9 +922,9 @@ mod tests {
             title: "版权说明".into(),
         });
         let aliases = AliasIndex {
-            by_text: BTreeMap::new(),
-            by_title: BTreeMap::new(),
-            by_ruling: BTreeMap::new(),
+            text_lookup: BTreeMap::new(),
+            title_hits: BTreeMap::new(),
+            rulings: BTreeMap::new(),
         };
         let (toc, report) = build_summary_toc("", "zh", summary, &all, &aliases);
         let pre = &toc.groups[0];
@@ -992,11 +995,11 @@ mod tests {
     fn output_is_stable() {
         let summary = "## A\n\n* [阿尔法](a/alpha.md)\n";
         let aliases = AliasIndex {
-            by_text: BTreeMap::new(),
-            by_title: BTreeMap::new(),
-            by_ruling: BTreeMap::new(),
+            text_lookup: BTreeMap::new(),
+            title_hits: BTreeMap::new(),
+            rulings: BTreeMap::new(),
         };
         let (toc, _) = build_summary_toc("a", "zh", summary, &pages(), &aliases);
-        assert_eq!(to_json(&toc), to_json(&toc));
+        assert_eq!(to_json(&toc).unwrap(), to_json(&toc).unwrap());
     }
 }

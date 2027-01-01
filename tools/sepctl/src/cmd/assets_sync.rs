@@ -20,7 +20,7 @@ pub fn run(root: Option<&Path>, format: OutputFormat) -> u8 {
     let mut reporter = Reporter::new(format);
     reporter.extend(report.findings.clone());
     let ok_line = format!(
-        "静态资源同步：{} 个模板 / {} 条模板引用 / {} 条 CSS 引用，全部命中 static/",
+        "静态资源同步：{} 个模板 / {} 条模板引用 / {} 条 CSS 引用，全部命中 static/ 或 sass/css/",
         report.templates, report.references, report.css_references
     );
     let fail_line = format!("\n静态资源同步失败：{} 项", reporter.error_count());

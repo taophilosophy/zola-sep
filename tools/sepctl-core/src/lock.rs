@@ -1,6 +1,6 @@
 //! 第三方产物完整性校验（迁移自 `scripts/verify-third-party-lock.py`）。
 //!
-//! 把随主题分发的 MathJax / SRE / littlefoot / 字体等第三方文件的 SHA-256
+//! 把随主题分发的 `MathJax` / SRE / littlefoot / 字体等第三方文件的 SHA-256
 //! 钉进 `THIRD-PARTY.lock`，比对工作树，发现被改动或替换。
 //!
 //! 设计上照搬原脚本的两条硬约束：
@@ -17,6 +17,7 @@ use crate::Error;
 use crate::format::Finding;
 use regex::Regex;
 use sha2::{Digest, Sha256};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// 一个第三方组的定义。
@@ -107,7 +108,7 @@ pub const GROUPS: &[Group] = &[
         version: "4.1.4",
         license: "MIT",
         source: "https://github.com/davidchambers/littlefoot/releases/tag/v4.1.4",
-        patterns: &["static/css/littlefoot.css"],
+        patterns: &["sass/css/littlefoot.scss"],
     },
     Group {
         name: "medium-zoom",
@@ -177,6 +178,10 @@ pub struct LockReport {
 }
 
 /// 校验仓库根 `root` 下的 `THIRD-PARTY.lock`。
+///
+/// # Errors
+///
+/// 锁文件缺失或读取/哈希计算失败时返回错误。
 pub fn verify(root: &Path) -> Result<LockReport, Error> {
     verify_with(root, &root.join("THIRD-PARTY.lock"))
 }
@@ -185,6 +190,10 @@ pub fn verify(root: &Path) -> Result<LockReport, Error> {
 ///
 /// 拆成两个入口是因为 `--lock FILE` 可以让锁文件不在仓库根，
 /// 但 `static/…` 的 glob 必须始终相对仓库根，否则聚合值会全变。
+///
+/// # Errors
+///
+/// 锁文件缺失、读取失败或组内文件哈希计算失败时返回错误。
 pub fn verify_with(root: &Path, lock_path: &Path) -> Result<LockReport, Error> {
     if !lock_path.is_file() {
         return Err(Error::Other(format!(
@@ -261,7 +270,9 @@ pub fn parse_lock(text: &str) -> std::collections::BTreeMap<String, LockEntry> {
         if !block.contains(']') {
             continue;
         }
-        let (header, body) = block.split_once(']').expect("已确认含 ]");
+        let Some((header, body)) = block.split_once(']') else {
+            continue;
+        };
         let name = header.trim();
         if name.is_empty() {
             continue;
@@ -302,6 +313,7 @@ fn missing_literals(root: &Path, patterns: &[&str]) -> Vec<String> {
 }
 
 /// 按 glob 收集文件，按 posix 相对路径排序。
+#[must_use]
 pub fn files_of(root: &Path, patterns: &[&str]) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = Vec::new();
     for pattern in patterns {
@@ -370,6 +382,10 @@ fn regex_escape(text: &str) -> String {
 }
 
 /// 聚合值：对"每文件 sha256 + 两个空格 + posix 相对路径 + `\n`"排序拼接后再取 sha256。
+///
+/// # Errors
+///
+/// 读取文件失败时返回 IO 错误。
 pub fn aggregate(root: &Path, files: &[PathBuf]) -> Result<String, Error> {
     let mut hasher = Sha256::new();
     for file in files {
@@ -391,9 +407,9 @@ pub fn hash_bytes(bytes: &[u8]) -> Vec<u8> {
 /// 小写十六进制编码。
 #[must_use]
 pub fn hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
+    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes {
-        out.push_str(&format!("{byte:02x}"));
+        let _ = write!(out, "{byte:02x}");
     }
     out
 }
@@ -408,6 +424,10 @@ pub fn relative_posix(root: &Path, path: &Path) -> String {
 }
 
 /// 渲染整份锁文件内容（`--print`）。
+///
+/// # Errors
+///
+/// 计算聚合哈希失败时返回 IO 错误。
 pub fn render(root: &Path) -> Result<String, Error> {
     let mut lines: Vec<String> = vec![
         "# THIRD-PARTY.lock —— 随主题分发的第三方产物完整性清单。".to_string(),
@@ -476,7 +496,7 @@ mod tests {
     #[test]
     fn glob_of_missing_file_is_empty() {
         let root = scratch_dir("glob-missing");
-        assert!(glob(&root, "static/nope.js").is_empty());
+        assert_eq!(glob(&root, "static/nope.js"), Vec::<PathBuf>::new());
     }
 
     #[test]
@@ -515,8 +535,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|d| d.as_nanos())
         ));
         std::fs::create_dir_all(&base).expect("建临时目录");
         base

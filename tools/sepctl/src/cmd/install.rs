@@ -5,7 +5,7 @@
 //! 且 PATH 里没有 node/npm/bun/python 时，仍然构建成功"。
 //!
 //! 五条断言（TASKS T07）+ 三条加固：
-//!   ① `public/css/tokens.css` 存在（主题样式被复制）；
+//!   ① `public/css/tokens.css` 存在（主题 `sass/` 被 Zola 构建期编译输出）；
 //!   ② `public/js/theme.js` 存在（主题脚本被复制）；
 //!   ③ 字体文件存在（`static/fonts/` 被整体复制）；
 //!   ④ 正文页带 `has-sidebar`（主题默认值在"未被站点覆盖"时生效）；
@@ -22,7 +22,7 @@
 //! 与 `math` 开关无关。实测证据：演示站 `zola.toml` 里 `math = true` 与
 //! `sepctl prune` 无关，`ls public/mathjax` 任何情况下都有内容。
 //! 因此这里断言的是**可满足且有意义**的那一半：`math = false` 时页面不引用
-//! `js/math.js`（MathJax 不会被加载）。真要清掉 17 MB，用 `sepctl prune --mathjax`。
+//! `js/math.js`（`MathJax` 不会被加载）。真要清掉 17 MB，用 `sepctl prune --mathjax`。
 
 use crate::proc;
 use sepctl_core::exit::{EXIT_FAIL, EXIT_OK, EXIT_SKIPPED, EXIT_USAGE};
@@ -61,6 +61,10 @@ const PAGE_A: &str = "+++\ntitle = \"甲\"\n+++\n## 小节\n\n正文甲。\n";
 const PAGE_B: &str = "+++\ntitle = \"乙\"\n+++\n## 小节\n\n正文乙。\n";
 
 /// 执行 `sepctl install-check`。
+#[allow(
+    clippy::too_many_lines,
+    reason = "安装侧验收按 PATH 净化、两次构建、断言与收尾顺序展开，整体流程需一处看全"
+)]
 pub fn run(
     theme_src: Option<PathBuf>,
     keep: bool,
@@ -164,31 +168,33 @@ pub fn run(
     };
 
     let code = build(&mut reporter, "zola.toml");
+    let mut failed = code != EXIT_OK;
 
     // ── ⑦ 第二次构建：config.toml ─────────────────────────────────────────────
-    if code == EXIT_OK {
+    if !failed {
         if let Err(message) = rename_config(&site) {
             eprintln!("error: {message}");
             return EXIT_FAIL;
         }
-        let second = build(&mut reporter, "config.toml");
         // 两次构建的结论合并：任一次失败即整体失败。
-        if second != EXIT_OK {
-            reporter.finish(
-                "",
-                &format!(
-                    "
-安装侧验收失败：{} 项",
-                    reporter.error_count()
-                ),
-                None,
-            );
-        }
+        failed = build(&mut reporter, "config.toml") != EXIT_OK;
     }
 
     if keep {
         let kept = tmp.keep();
         eprintln!("保留安装侧站点：{}", kept.display());
+    }
+
+    if failed {
+        return reporter.finish(
+            "",
+            &format!(
+                "
+安装侧验收失败：{} 项",
+                reporter.error_count()
+            ),
+            None,
+        );
     }
 
     reporter.finish(
@@ -230,11 +236,11 @@ fn scaffold(site: &Path, theme_src: &Path, config_names: &[&str]) -> Result<(), 
         } else {
             SITE_ZOLA
         };
-        write(site.join(name), body)?;
+        write(&site.join(name), body)?;
     }
-    write(site.join("content/_index.md"), HOME)?;
-    write(site.join("content/a.md"), PAGE_A)?;
-    write(site.join("content/b.md"), PAGE_B)?;
+    write(&site.join("content/_index.md"), HOME)?;
+    write(&site.join("content/a.md"), PAGE_A)?;
+    write(&site.join("content/b.md"), PAGE_B)?;
     Ok(())
 }
 
@@ -282,12 +288,12 @@ fn rename_config(site: &Path) -> Result<(), String> {
 }
 
 /// 写文件（父目录自动建）。
-fn write(path: PathBuf, body: &str) -> Result<(), String> {
+fn write(path: &Path, body: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|error| format!("建 {} 失败：{error}", parent.display()))?;
     }
-    std::fs::write(&path, body).map_err(|error| format!("写 {} 失败：{error}", path.display()))
+    std::fs::write(path, body).map_err(|error| format!("写 {} 失败：{error}", path.display()))
 }
 
 /// 五条 + 三条断言。
@@ -306,7 +312,7 @@ fn assert_site(site: &Path, config_name: &str) -> Vec<(String, String)> {
         if !public.join(rel).is_file() {
             problems.push((
                 format!("install-check/{tag}-{index}"),
-                format!("{config_name}：缺少 public/{rel}（主题资源没有被复制到安装侧）"),
+                format!("{config_name}：缺少 public/{rel}（主题资源没有被复制/编译到安装侧）"),
             ));
         }
     }
@@ -385,8 +391,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(&dir).expect("建目录");
         #[cfg(unix)]
@@ -406,8 +411,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(&dir).expect("建目录");
         let problems = assert_site(&dir, "zola.toml");

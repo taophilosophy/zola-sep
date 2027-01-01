@@ -1,5 +1,13 @@
 //! SEC-084-01 回归：GitBook 暂存拒绝含反斜杠文件名，禁止写出 content/ 之外。
 #![cfg(unix)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "集成测试中允许直接使用断言与固定偏移"
+)]
 
 use std::fs;
 use std::path::PathBuf;

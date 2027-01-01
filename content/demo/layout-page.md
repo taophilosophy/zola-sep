@@ -2,6 +2,7 @@
 title = "整页布局"
 description = "layout = page：只保留正文，无侧栏、无右栏、无文末区。"
 weight = 50
+date = 2026-12-09
 [extra]
 lang = "zh"
 layout = "page"

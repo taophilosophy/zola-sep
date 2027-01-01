@@ -61,31 +61,56 @@
 {%- endif -%}
 {# 配置校验统一放到 fm_parent 计算之后（partials/i18n-config-check.html）。 -#}
 {#- Feed 自动发现（specs/086 T-13）：分区页自身或页面最近祖先分区开了 generate_feeds 且分区有
-    正文页（空分区 feed 不输出链接，避免指向空 feed）→ 指向该分区 feed；否则当前语言站点
+    可入 feed 的页面（有 date 且 include_in_feeds 为真；空分区 feed 不输出链接，避免指向空 feed）
+    → 指向该分区 feed；taxonomy term 页（taxonomy.feed = true）→ term feed；否则当前语言站点
     开了 config.generate_feeds → 站点当前语言 feed（get_url 显式传 lang，非默认语言才是 /en/atom.xml）。
-    文件名取当前语言 options 的 config.feed_filenames[0]。 -#}
-{%- set feed_name = "atom.xml" -%}
-{%- if config.feed_filenames is defined and config.feed_filenames | length > 0 -%}{%- set feed_name = config.feed_filenames[0] -%}{%- endif -%}
+    文件名取当前语言 options 的 config.feed_filenames；head.html 按该列表逐个输出（默认只有
+    atom.xml，站点可同时列 rss.xml；显式空数组表示不产出 feed，不回退默认）。
+    feed_base_url 非空时表示分区/term feed 的目录前缀，为空表示站点级 feed
+    （由 head.html 按语言用 get_url 拼每个文件名）。feed_url 仅保留为首个 feed 的兼容别名。 -#}
+{%- set feed_filenames = ["atom.xml"] -%}
+{%- if config.feed_filenames is defined -%}{%- set feed_filenames = config.feed_filenames -%}{%- endif -%}
+{%- set feed_name = "" -%}
+{%- if feed_filenames | length > 0 -%}{%- set feed_name = feed_filenames[0] -%}{%- endif -%}
+{%- set feed_base_url = "" -%}
 {%- set feed_url = "" -%}
 {%- set feed_title = config.title | default(value="") -%}
-{%- if section is defined and section.generate_feeds and section.pages is defined and section.pages | length > 0 -%}
-  {%- set feed_url = section.permalink ~ feed_name -%}
-  {%- if section.title %}{%- set feed_title = feed_title ~ " - " ~ section.title -%}{%- endif -%}
+{%- set_global feed_section_feedable = false -%}
+{%- if term is defined and term and taxonomy is defined and taxonomy.feed and feed_filenames | length > 0 -%}
+  {%- set feed_base_url = term.permalink -%}
+  {%- set feed_url = feed_base_url ~ feed_name -%}
+  {%- if term.name %}{%- set feed_title = feed_title ~ " - " ~ term.name -%}{%- endif -%}
+{%- elif section is defined and section.generate_feeds and section.pages is defined -%}
+  {%- for sp in section.pages -%}
+    {%- if sp.date and sp.include_in_feeds -%}{%- set_global feed_section_feedable = true -%}{%- endif -%}
+  {%- endfor -%}
+  {%- if feed_section_feedable and feed_filenames | length > 0 -%}
+    {%- set feed_base_url = section.permalink -%}
+    {%- set feed_url = feed_base_url ~ feed_name -%}
+    {%- if section.title %}{%- set feed_title = feed_title ~ " - " ~ section.title -%}{%- endif -%}
+  {%- endif -%}
 {%- elif page is defined and page.ancestors is defined and page.ancestors | length > 0 -%}
   {%- set feed_found = false -%}
   {%- for feed_anc in page.ancestors | reverse -%}
     {%- if not feed_found -%}
       {%- set feed_anc_path = feed_anc | replace(from="." ~ html_lang ~ ".md", to=".md") -%}
       {%- set feed_ancestor = get_section(path=feed_anc_path, lang=html_lang, allow_missing=true) -%}
-      {%- if feed_ancestor is map and feed_ancestor.generate_feeds and feed_ancestor.pages is defined and feed_ancestor.pages | length > 0 -%}
-        {%- set_global feed_url = feed_ancestor.permalink ~ feed_name -%}
-        {%- set_global feed_found = true -%}
-        {%- if feed_ancestor.title %}{%- set_global feed_title = feed_title ~ " - " ~ feed_ancestor.title -%}{%- endif -%}
+      {%- if feed_ancestor is map and feed_ancestor.generate_feeds and feed_ancestor.pages is defined -%}
+        {%- set_global feed_ancestor_feedable = false -%}
+        {%- for ap in feed_ancestor.pages -%}
+          {%- if ap.date and ap.include_in_feeds -%}{%- set_global feed_ancestor_feedable = true -%}{%- endif -%}
+        {%- endfor -%}
+        {%- if feed_ancestor_feedable and feed_filenames | length > 0 -%}
+          {%- set_global feed_base_url = feed_ancestor.permalink -%}
+          {%- set_global feed_url = feed_base_url ~ feed_name -%}
+          {%- set_global feed_found = true -%}
+          {%- if feed_ancestor.title %}{%- set_global feed_title = feed_title ~ " - " ~ feed_ancestor.title -%}{%- endif -%}
+        {%- endif -%}
       {%- endif -%}
     {%- endif -%}
   {%- endfor -%}
 {%- endif -%}
-{%- if feed_url == "" and config.generate_feeds -%}
+{%- if feed_url == "" and config.generate_feeds and feed_filenames | length > 0 -%}
   {%- set feed_url = get_url(path=feed_name, lang=html_lang) -%}
 {%- endif -%}
 {# 最近父分区的 [extra]：outline 支持“页面 → 父分区 → 主题配置”三级覆盖。

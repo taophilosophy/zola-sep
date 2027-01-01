@@ -1,0 +1,55 @@
+// 主题 SCSS 抽象层：断点令牌与通用 mixin（下划线前缀 = Sass partial，不单独编译成 CSS）。
+// 由 sass/css/*.scss 通过 `@use "mixins" as *;` 引入；断点与 tokens.scss 的版面令牌一致：
+// 40 / 48 / 60 / 75 / 80 / 90 / 120 / 160rem。
+$bp-phone: 40rem;
+$bp-sm: 48rem;
+$bp-md: 60rem;
+$bp-lg: 75rem;
+$bp-nav: 80rem;
+$bp-xl: 90rem;
+$bp-xxl: 120rem;
+$bp-xxxl: 160rem;
+
+// max-width 沿用原 CSS 的 .99 边界，避免与 min-width 断点重叠。
+$bp-max-sm: 47.99rem;
+$bp-max-md: 59.99rem;
+$bp-max-nav: 79.99rem;
+
+@mixin media-up($breakpoint) {
+  @media (min-width: $breakpoint) {
+    @content;
+  }
+}
+
+@mixin media-down($breakpoint) {
+  @media (max-width: $breakpoint) {
+    @content;
+  }
+}
+
+@mixin media-between($min, $max) {
+  @media (min-width: $min) and (max-width: $max) {
+    @content;
+  }
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@mixin focus-ring {
+  outline: none;
+  box-shadow: var(--sep-ring);
+  border-radius: var(--sep-radius);
+}
+
+@mixin forced-colors-border {
+  border: 1px solid CanvasText;
+}

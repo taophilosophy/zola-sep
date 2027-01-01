@@ -5,7 +5,7 @@
 （`preset = "sep-cn"`）可选启用；默认零 SEP 耦合。
 
 - 演示：<https://taophilosophy.github.io/zola-sep/>
-- 最低要求：**Zola 0.23.6**（Tera 2）；构建工具 `sepctl` 需要 Rust stable（Windows 为 LLVM 原生 `x86_64-pc-windows-gnullvm` + [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)，不用 MSVC、不引入 GNU 工具；见 `tools/.cargo/config.toml`）
+- 最低要求：**Zola 0.23.6**（Tera 2）；构建工具 `sepctl` 需要 Rust stable（Windows 为 LLVM 原生 `x86_64-pc-windows-gnullvm` + [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)，不用 MSVC、不引入 GNU 工具；见 `.cargo/config.toml` 与 `rust-toolchain.toml`）
 - 非官方主题，与斯坦福大学 / 《斯坦福哲学百科全书》无隶属关系
 
 ## 特性（常用）
@@ -16,6 +16,7 @@
 - Pagefind 搜索（按需加载，需安装 extended 构建）、MathJax 4 数学（自托管字形）
 - 深/浅色主题跟随系统；无障碍：跳过链接、焦点陷阱、`aria-current`、键盘可滚动宽表
 - 内容组件：`badge`、`image`、`figure`；GitHub 提示块 `> [!NOTE]` 等
+- SCSS 样式源（`sass/css/`，Zola 内置 grass 构建期压缩输出）、Atom + RSS 摘要 feed
 - 本地 CSS/JS + SRI（可选）、meta CSP（可选）、字体自托管、零 Node 构建依赖
 - 选项齐全的 `sepctl` 工具：`site build`（GitBook 暂存 + Zola + Pagefind）、
   `site init`、`browser`、`linkcheck`、`smoke`、`a11y`/axe、`i18n`、`theme-contract`
@@ -126,7 +127,7 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚 GitHub/反馈/许可信息 |
 | `[extra.sep].backlinks` | 布尔/字符串 | `"auto"` | 「被以下条目引用」区块（`page.backlinks`，空则不输出）；`"auto"` 跟随预设（sep-cn 开） |
 | `[extra.sep].backlinks_limit` | 整数 | `50` | 被引用列表最多列几条；超出给「其余 N 条略」 |
-| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 阅读时长（`page.reading_time`）；`"auto"` 跟随预设（sep-cn 开） |
+| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 阅读时长与字数（`page.reading_time` + `page.word_count`）；`"auto"` 跟随预设（sep-cn 开） |
 | `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别；`false` 关闭 |
 | `[extra.sep].sidebar` | 布尔 | `true` | 左栏目录 |
 | `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏大纲；`"left"` 放左侧 |
@@ -147,6 +148,7 @@ labels = { zh = "首页", en = "Home" }
 | `[extra.sep].integrity` | 布尔 | `true` | 本地 CSS/JS 的 SRI |
 | `[extra.sep].pagefind` | 布尔 | `false` | Pagefind 搜索入口与弹窗 |
 | `[extra.sep].i18n.<lang>` | 表 | — | 按语言覆盖界面文案（键须在词典中） |
+| `[translations]`／`[languages.<code>.translations]` | 表 | — | Zola 官方翻译层（可选）：默认语言写顶层、其余写各自语言段，作为最高优先覆盖层（主题只消费词典已知键；未知键仅 warn；默认语言不要同时写两层） |
 | `[extra.sep].i18n_defaults` | 表 | — | 主题 L0 默认词典（zh/en），仅供内部/回退；站点用 `i18n/<lang>.toml` 或 `i18n` 覆盖 |
 | `[extra.sep].preset_i18n_defaults` | 表 | — | 预设 L0 默认文案表（如 `sep-cn`），用于主题默认层 |
 
@@ -183,8 +185,9 @@ Windows 本地构建工具链（见 SEP-CN 仓 ADR-0134，2026-12-26）：`rustu
 后 `rustup toolchain install stable`，并把 llvm-mingw 的 `bin` 加入 `PATH`（钉版 `20261104`，
 SHA-256 `552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f`）。链接器与 C/C++
 编译用 `x86_64-w64-mingw32-clang`（clang 驱动 + lld），不使用 MSVC 工具链，也不引入 GNU 工具；
-`tools/Cargo.toml` 已用 edition 2024 / resolver 3，`tools/.cargo/config.toml` 固定了 linker、
-`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm`。CI 的 Windows 腿同口径。
+`tools/Cargo.toml` 已用 edition 2024 / resolver 3，仓库根 `.cargo/config.toml` 固定了 linker、
+`-Wl,/Brepro`、`-C control-flow-guard`、Linux Full RELRO 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm`；
+`rust-toolchain.toml` 同样在仓库根（rustup 按 cwd 向上发现，CI 与本地下发同一口径）。CI 的 Windows 腿同口径。
 
 ## 兼容与许可
 

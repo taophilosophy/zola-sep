@@ -54,6 +54,10 @@ impl Report {
 /// 执行语言完整性检查。
 ///
 /// `config` 是站点 `zola.toml` 的解析结果（`languages` 与 `default_language` 都在顶层）。
+///
+/// # Errors
+///
+/// 遍历 `content/` 目录失败时返回错误。
 pub fn check(root: &Path, config: &toml::Value) -> Result<Report, Error> {
     let mut declared: BTreeSet<String> = BTreeSet::new();
     let default_language = config
@@ -95,10 +99,10 @@ pub fn check(root: &Path, config: &toml::Value) -> Result<Report, Error> {
         let Some(name) = entry.path().file_name().and_then(|value| value.to_str()) else {
             continue;
         };
-        if !name.ends_with(".md") {
+        if name.strip_suffix(".md").is_none() {
             continue;
         }
-        files += 1;
+        files = files.saturating_add(1);
         match language_suffix(name, &declared) {
             Some(code) => {
                 covered.insert(code);
@@ -152,6 +156,7 @@ fn language_suffix(name: &str, declared: &BTreeSet<String>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
 
     fn scratch(tag: &str) -> std::path::PathBuf {
         let root = std::env::temp_dir().join(format!(
@@ -159,8 +164,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         std::fs::create_dir_all(root.join("content")).expect("建 content");
         root
@@ -170,7 +174,7 @@ mod tests {
         let mut text =
             String::from("base_url = \"https://example.com/\"\ndefault_language = \"zh\"\n");
         for code in languages {
-            text.push_str(&format!("[languages.{code}]\ntitle = \"{code}\"\n"));
+            let _ = write!(text, "[languages.{code}]\ntitle = \"{code}\"\n");
         }
         toml::from_str(&text).expect("配置可解析")
     }

@@ -26,13 +26,13 @@ impl Overrides {
     fn resolve(&self) -> Paths {
         let mut paths = Paths::under(Path::new("."));
         if let Some(theme) = &self.theme {
-            paths.theme = theme.clone();
+            paths.theme.clone_from(theme);
         }
         if let Some(templates) = &self.templates {
-            paths.templates = templates.clone();
+            paths.templates.clone_from(templates);
         }
         if let Some(readme) = &self.readme {
-            paths.readme = readme.clone();
+            paths.readme.clone_from(readme);
         }
         paths
     }
@@ -42,7 +42,7 @@ impl Overrides {
 ///
 /// 三个路径旗标是**真生效**的：QA 抓到过它们被解构成 `_` 丢弃，于是传一个
 /// 不存在的路径也能 exit 0——校验的是默认文件，绿的是"你没指定"。
-pub fn run(overrides: Overrides, format: OutputFormat) -> u8 {
+pub fn run(overrides: &Overrides, format: OutputFormat) -> u8 {
     let paths = overrides.resolve();
     // 生成模式：只重写文档里的扩展契约段，随后照常跑一遍校验（生成后应当全绿）。
     if overrides.update_extension_contract {

@@ -79,6 +79,49 @@ pub struct ParsedProfile {
     pub self_by_leaf: BTreeMap<(String, String, u32), u64>,
 }
 
+/// 解析单个调用树节点。
+fn parse_node(node: &Value) -> Result<(i64, NodeInfo), String> {
+    let id = node
+        .get("id")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| "Profile 节点缺 id".to_string())?;
+    let call_frame = node
+        .get("callFrame")
+        .ok_or_else(|| format!("节点 {id} 缺 callFrame"))?;
+    let raw_function = call_frame
+        .get("functionName")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let function = if raw_function.is_empty() {
+        "(anonymous)".to_string()
+    } else {
+        raw_function.to_string()
+    };
+    let raw_url = call_frame.get("url").and_then(Value::as_str).unwrap_or("");
+    let raw_line = call_frame
+        .get("lineNumber")
+        .and_then(Value::as_i64)
+        .unwrap_or(-1);
+    let line = if raw_line >= 0 {
+        raw_line
+            .checked_add(1)
+            .and_then(|value| u32::try_from(value).ok())
+            .unwrap_or(u32::MAX)
+    } else {
+        0
+    };
+    let frame = Frame {
+        function,
+        file: short_file(raw_url),
+        line,
+    };
+    let children = node
+        .get("children")
+        .and_then(Value::as_array)
+        .map_or_default(|items| items.iter().filter_map(Value::as_i64).collect());
+    Ok((id, NodeInfo { frame, children }))
+}
+
 /// 解析一份 Profile JSON。
 ///
 /// # Errors
@@ -92,42 +135,8 @@ pub fn parse_profile(profile: &Value) -> Result<ParsedProfile, String> {
         .ok_or_else(|| "Profile 缺 nodes 数组".to_string())?;
     let mut nodes: BTreeMap<i64, NodeInfo> = BTreeMap::new();
     for node in nodes_value {
-        let id = node
-            .get("id")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| "Profile 节点缺 id".to_string())?;
-        let call_frame = node
-            .get("callFrame")
-            .ok_or_else(|| format!("节点 {id} 缺 callFrame"))?;
-        let raw_function = call_frame
-            .get("functionName")
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        let function = if raw_function.is_empty() {
-            "(anonymous)".to_string()
-        } else {
-            raw_function.to_string()
-        };
-        let raw_url = call_frame.get("url").and_then(Value::as_str).unwrap_or("");
-        let raw_line = call_frame
-            .get("lineNumber")
-            .and_then(Value::as_i64)
-            .unwrap_or(-1);
-        let frame = Frame {
-            function,
-            file: short_file(raw_url),
-            line: if raw_line >= 0 {
-                u32::try_from(raw_line + 1).unwrap_or(u32::MAX)
-            } else {
-                0
-            },
-        };
-        let children = node
-            .get("children")
-            .and_then(Value::as_array)
-            .map(|items| items.iter().filter_map(Value::as_i64).collect())
-            .unwrap_or_default();
-        nodes.insert(id, NodeInfo { frame, children });
+        let (id, info) = parse_node(node)?;
+        nodes.insert(id, info);
     }
     let mut parent: BTreeMap<i64, i64> = BTreeMap::new();
     for (id, info) in &nodes {
@@ -180,18 +189,19 @@ pub fn parse_profile(profile: &Value) -> Result<ParsedProfile, String> {
 
     for (node_id, us) in self_by_node {
         let frames = stack_of(node_id, &nodes, &parent);
-        if frames.is_empty() {
+        let Some(leaf) = frames.last() else {
             continue;
-        }
+        };
         let labels: Vec<String> = frames.iter().map(Frame::label).collect();
         let stack = labels.join(";");
-        *parsed.folded.entry(stack).or_insert(0) += us;
-        let leaf = frames.last().expect("frames 非空");
+        let folded = parsed.folded.entry(stack).or_insert(0);
+        *folded = folded.saturating_add(us);
         if leaf.function == "(program)" {
             parsed.program_us = parsed.program_us.saturating_add(us);
         } else {
             let key = (leaf.function.clone(), leaf.file.clone(), leaf.line);
-            *parsed.self_by_leaf.entry(key).or_insert(0) += us;
+            let leaf_us = parsed.self_by_leaf.entry(key).or_insert(0);
+            *leaf_us = leaf_us.saturating_add(us);
         }
     }
     Ok(parsed)
@@ -223,7 +233,7 @@ fn stack_of(
             frames.push(info.frame.clone());
         }
         current = parent.get(&id).copied();
-        guard += 1;
+        guard = guard.saturating_add(1);
         if guard > 512 {
             break;
         }
@@ -243,22 +253,21 @@ struct FlameNode {
 
 impl FlameNode {
     fn insert(&mut self, frames: &[&str], self_us: u64) {
-        if frames.is_empty() {
+        let Some((head, rest)) = frames.split_first() else {
             self.self_us = self.self_us.saturating_add(self_us);
             return;
-        }
-        let head = frames[0];
+        };
         let node = self
             .children
-            .entry(head.to_string())
+            .entry((*head).to_string())
             .or_insert_with(|| FlameNode {
-                name: head.to_string(),
+                name: (*head).to_string(),
                 ..FlameNode::default()
             });
-        if frames.len() == 1 {
+        if rest.is_empty() {
             node.self_us = node.self_us.saturating_add(self_us);
         } else {
-            node.insert(&frames[1..], self_us);
+            node.insert(rest, self_us);
         }
     }
 
@@ -284,7 +293,7 @@ impl FlameNode {
             .map(FlameNode::max_depth)
             .max()
             .unwrap_or(0);
-        deepest + 1
+        deepest.saturating_add(1)
     }
 }
 
@@ -310,7 +319,7 @@ pub fn render_svg(folded: &BTreeMap<String, u64>, title: &str, subtitle: &str) -
     let row_h = 16.0_f64;
     let top = 46.0_f64;
     let depth = root.max_depth();
-    let height = top + (depth as f64) * row_h + 10.0;
+    let height = top + crate::usize_as_f64(depth) * row_h + 10.0;
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -336,19 +345,19 @@ pub fn render_svg(folded: &BTreeMap<String, u64>, title: &str, subtitle: &str) -
         0.0,
         0.0,
         width - 12.0,
-        total as f64,
+        crate::u64_as_f64(total),
         top,
         row_h,
         &mut frames,
     );
     for (x, y, w, node) in frames {
-        let share = node.total_us as f64 / total as f64 * 100.0;
+        let share = crate::u64_as_f64(node.total_us) / crate::u64_as_f64(total) * 100.0;
         let title_text = format!(
             "{} — 总计 {:.1} ms（{:.1}%），自耗 {:.1} ms",
             node.name,
-            node.total_us as f64 / 1000.0,
+            crate::u64_as_f64(node.total_us) / 1000.0,
             share,
-            node.self_us as f64 / 1000.0
+            crate::u64_as_f64(node.self_us) / 1000.0
         );
         let _ = writeln!(
             out,
@@ -361,7 +370,7 @@ pub fn render_svg(folded: &BTreeMap<String, u64>, title: &str, subtitle: &str) -
             escape_xml(&title_text)
         );
         if w > 46.0 {
-            let keep = ((w / 6.4) as usize).max(3);
+            let keep = crate::f64_to_usize(w / 6.4).max(3);
             let chars: Vec<char> = node.name.chars().collect();
             let shown: String = if chars.len() <= keep {
                 node.name.clone()
@@ -383,7 +392,10 @@ pub fn render_svg(folded: &BTreeMap<String, u64>, title: &str, subtitle: &str) -
     out
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "递归布局需要同时传递坐标系、行高与输出缓冲，参数已尽量最小化"
+)]
 fn layout<'a>(
     node: &'a FlameNode,
     x: f64,
@@ -394,7 +406,7 @@ fn layout<'a>(
     row_h: f64,
     frames: &mut Vec<(f64, f64, f64, &'a FlameNode)>,
 ) {
-    let w = node.total_us as f64 / root_total.max(1.0) * width;
+    let w = crate::u64_as_f64(node.total_us) / root_total.max(1.0) * width;
     if node.total_us > 0 && node.name != "(root)" {
         frames.push((x, base_y + depth * row_h, w, node));
     }
@@ -407,7 +419,7 @@ fn layout<'a>(
     });
     let mut cursor = x;
     for child in children {
-        let child_w = child.total_us as f64 / root_total.max(1.0) * width;
+        let child_w = crate::u64_as_f64(child.total_us) / root_total.max(1.0) * width;
         if child_w >= 0.6 {
             layout(
                 child,
@@ -462,7 +474,7 @@ impl SelfEntry {
             "function": self.function,
             "file": self.file,
             "line": self.line,
-            "self_ms": self.self_us as f64 / 1000.0,
+            "self_ms": crate::u64_as_f64(self.self_us) / 1000.0,
             "runs": self.runs,
         })
     }
@@ -507,10 +519,10 @@ impl RunSummary {
             "throttle": self.throttle,
             "elapsed_ms": self.elapsed_ms,
             "samples": self.samples,
-            "total_ms": self.total_us as f64 / 1000.0,
-            "busy_ms": self.busy_us as f64 / 1000.0,
-            "idle_ms": self.idle_us as f64 / 1000.0,
-            "program_ms": self.program_us as f64 / 1000.0,
+            "total_ms": crate::u64_as_f64(self.total_us) / 1000.0,
+            "busy_ms": crate::u64_as_f64(self.busy_us) / 1000.0,
+            "idle_ms": crate::u64_as_f64(self.idle_us) / 1000.0,
+            "program_ms": crate::u64_as_f64(self.program_us) / 1000.0,
             "top_self": self.top_self.iter().map(SelfEntry::to_json).collect::<Vec<_>>(),
             "svg": svg_file,
             "folded": folded_file,
@@ -533,7 +545,7 @@ pub struct ViewportSummary {
     pub program_us: u64,
     /// 自耗时排行（跨运行聚合）。
     pub top_self: Vec<SelfEntry>,
-    /// 最忙的页面（按 busy_us 降序）。
+    /// 最忙的页面（按 `busy_us` 降序）。
     pub top_pages: Vec<(String, String, u64)>,
 }
 
@@ -542,12 +554,12 @@ impl ViewportSummary {
         json!({
             "viewport": self.viewport,
             "runs": self.runs,
-            "busy_ms": self.busy_us as f64 / 1000.0,
-            "idle_ms": self.idle_us as f64 / 1000.0,
-            "program_ms": self.program_us as f64 / 1000.0,
+            "busy_ms": crate::u64_as_f64(self.busy_us) / 1000.0,
+            "idle_ms": crate::u64_as_f64(self.idle_us) / 1000.0,
+            "program_ms": crate::u64_as_f64(self.program_us) / 1000.0,
             "top_self": self.top_self.iter().map(SelfEntry::to_json).collect::<Vec<_>>(),
             "top_pages": self.top_pages.iter().map(|(route, viewport, us)| json!({
-                "route": route, "viewport": viewport, "busy_ms": *us as f64 / 1000.0,
+                "route": route, "viewport": viewport, "busy_ms": crate::u64_as_f64(*us) / 1000.0,
             })).collect::<Vec<_>>(),
             "svg": svg_file,
             "folded": folded_file,
@@ -636,6 +648,14 @@ fn folded_text(folded: &BTreeMap<String, u64>) -> String {
     out
 }
 
+/// 按视口聚合用的累加器。
+#[derive(Default)]
+struct Agg {
+    folded: BTreeMap<String, u64>,
+    self_by_leaf: BTreeMap<(String, String, u32), u64>,
+    runs_by_leaf: BTreeMap<(String, String, u32), usize>,
+}
+
 /// 写出整套火焰图产物并返回汇总。
 ///
 /// 目录布局：
@@ -647,19 +667,16 @@ fn folded_text(folded: &BTreeMap<String, u64>) -> String {
 /// # Errors
 ///
 /// 输入为空、Profile 解析失败或写文件失败时返回错误。
+#[allow(
+    clippy::too_many_lines,
+    reason = "单次调用需顺序写出单页产物、按视口聚合产物与总汇总，拆分需传递大量中间结果"
+)]
 pub fn write_bundle(dir: &Path, inputs: &[FlameInput]) -> Result<FlameSummary, String> {
     if inputs.is_empty() {
         return Err("没有任何可写出的 CPU Profile（所有性能采样页都未采集成功）".to_string());
     }
     std::fs::create_dir_all(dir.join("profiles"))
         .map_err(|error| format!("建火焰图目录 {} 失败：{error}", dir.display()))?;
-
-    #[derive(Default)]
-    struct Agg {
-        folded: BTreeMap<String, u64>,
-        self_by_leaf: BTreeMap<(String, String, u32), u64>,
-        runs_by_leaf: BTreeMap<(String, String, u32), usize>,
-    }
 
     let mut summaries: Vec<RunSummary> = Vec::new();
     let mut aggregates: BTreeMap<String, Agg> = BTreeMap::new();
@@ -684,9 +701,9 @@ pub fn write_bundle(dir: &Path, inputs: &[FlameInput]) -> Result<FlameSummary, S
         let title = format!("{} · {} · {}", input.route, input.viewport, input.theme);
         let subtitle = format!(
             "busy {:.1} ms（idle {:.1} ms / program {:.1} ms）· throttle {} · elapsed {} ms · samples {}",
-            parsed.busy_us as f64 / 1000.0,
-            parsed.idle_us as f64 / 1000.0,
-            parsed.program_us as f64 / 1000.0,
+            crate::u64_as_f64(parsed.busy_us) / 1000.0,
+            crate::u64_as_f64(parsed.idle_us) / 1000.0,
+            crate::u64_as_f64(parsed.program_us) / 1000.0,
             input.throttle,
             input.elapsed_ms,
             parsed.samples
@@ -713,12 +730,15 @@ pub fn write_bundle(dir: &Path, inputs: &[FlameInput]) -> Result<FlameSummary, S
 
         let aggregate = aggregates.entry(input.viewport.clone()).or_default();
         for (stack, us) in &parsed.folded {
-            *aggregate.folded.entry(stack.clone()).or_insert(0) += *us;
+            let entry = aggregate.folded.entry(stack.clone()).or_insert(0);
+            *entry = entry.saturating_add(*us);
         }
         for (key, us) in &parsed.self_by_leaf {
-            *aggregate.self_by_leaf.entry(key.clone()).or_insert(0) += *us;
+            let entry = aggregate.self_by_leaf.entry(key.clone()).or_insert(0);
+            *entry = entry.saturating_add(*us);
             if *us > 0 {
-                *aggregate.runs_by_leaf.entry(key.clone()).or_insert(0) += 1;
+                let runs = aggregate.runs_by_leaf.entry(key.clone()).or_insert(0);
+                *runs = runs.saturating_add(1);
             }
         }
     }
@@ -752,9 +772,9 @@ pub fn write_bundle(dir: &Path, inputs: &[FlameInput]) -> Result<FlameSummary, S
         let title = format!("聚合火焰图 · {viewport} · {run_count} 次采样");
         let subtitle = format!(
             "busy {:.1} ms（idle {:.1} ms / program {:.1} ms）",
-            busy_us as f64 / 1000.0,
-            idle_us as f64 / 1000.0,
-            program_us as f64 / 1000.0
+            crate::u64_as_f64(busy_us) / 1000.0,
+            crate::u64_as_f64(idle_us) / 1000.0,
+            crate::u64_as_f64(program_us) / 1000.0
         );
         std::fs::write(
             dir.join(&svg_file),
@@ -818,7 +838,7 @@ pub fn write_bundle(dir: &Path, inputs: &[FlameInput]) -> Result<FlameSummary, S
 /// 让 `toc.js` / `theme.js` 的滚动处理与懒加载进入采样窗口。
 #[must_use]
 pub fn scroll_script() -> &'static str {
-    r#"(async () => {
+    r"(async () => {
   const step = Math.max(400, Math.round(window.innerHeight * 0.8));
   const doc = document.documentElement;
   const body = document.body;
@@ -830,7 +850,7 @@ pub fn scroll_script() -> &'static str {
   window.scrollTo(0, 0);
   await new Promise((resolve) => setTimeout(resolve, 60));
   return true;
-})()"#
+})()"
 }
 
 #[cfg(test)]
@@ -917,8 +937,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|delta| delta.as_nanos())
-                .unwrap_or_default()
+                .map_or_default(|delta| delta.as_nanos())
         ));
         let inputs = vec![
             FlameInput {

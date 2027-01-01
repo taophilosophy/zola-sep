@@ -2,6 +2,7 @@
 title = "逐页开关"
 description = "演示 [extra] 里的 sidebar / aside / outline / prev / next / edit_link / last_updated 开关。"
 weight = 40
+date = 2026-12-08
 [extra]
 lang = "zh"
 sidebar = false

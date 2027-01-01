@@ -58,6 +58,10 @@ pub fn list_cases(suite: Suite, format: OutputFormat) -> u8 {
 }
 
 /// 跑一个 suite。
+#[allow(
+    clippy::too_many_lines,
+    reason = "夹具运行流程按准备、执行、汇总顺序线性展开，拆分会割裂阶段上下文"
+)]
 pub fn run_suite(
     suite: Suite,
     only: Option<&str>,
@@ -113,8 +117,8 @@ pub fn run_suite(
 
     let mut outcomes: Vec<CaseOutcome> = Vec::new();
     for case in selected {
-        let site = match fixtures::provision_site(tmp.path(), &theme, case) {
-            Ok(site) => site,
+        let case_site = match fixtures::provision_site(tmp.path(), &theme, case) {
+            Ok(case_site) => case_site,
             Err(error) => {
                 eprintln!("error: {error}");
                 return error.exit_code();
@@ -122,7 +126,7 @@ pub fn run_suite(
         };
         let mut findings: Vec<Finding> = Vec::new();
         for phase in case.phases {
-            if let Err(error) = fixtures::apply_phase(&site, phase) {
+            if let Err(error) = fixtures::apply_phase(&case_site, phase) {
                 eprintln!("error: {error}");
                 return error.exit_code();
             }
@@ -135,10 +139,15 @@ pub fn run_suite(
             let mut build_failed = false;
             let mut build_stderr = String::new();
             if phase.build {
-                match proc::run_with_timeout(&site, &zola, &["build".to_string()], BUILD_TIMEOUT) {
+                match proc::run_with_timeout(
+                    &case_site,
+                    &zola,
+                    &["build".to_string()],
+                    BUILD_TIMEOUT,
+                ) {
                     Ok(output) if !output.success() => {
                         build_failed = true;
-                        build_stderr = output.stderr.clone();
+                        build_stderr.clone_from(&output.stderr);
                         if !tolerable {
                             findings.push(Finding::error(
                                 format!("fixtures/{}-build", case.id),
@@ -161,7 +170,8 @@ pub fn run_suite(
                 }
             }
             findings.extend(
-                fixtures::evaluate_with_output(&site, phase, build_failed, &build_stderr).findings,
+                fixtures::evaluate_with_output(&case_site, phase, build_failed, &build_stderr)
+                    .findings,
             );
         }
         outcomes.push(CaseOutcome {
@@ -231,7 +241,7 @@ fn suite_name(suite: Suite) -> &'static str {
 const _: () = {
     // 编译期提醒：期望值与 core 必须同源，改一处忘另一处会在这里红。
     assert!(fixtures::FIXTURES_CASE_COUNT == 32);
-    assert!(fixtures::FIXTURES_ASSERTION_COUNT == 172);
+    assert!(fixtures::FIXTURES_ASSERTION_COUNT == 195);
     assert!(fixtures::JSONLD_ASSERTION_COUNT == 4);
     assert!(EXIT_SKIPPED == 3 && EXIT_INTERNAL == 4);
 };

@@ -2,6 +2,7 @@
 title = "演示：公式（构建器标记）"
 description = "span.sep-math 是构建器与运行期的契约；本页没有美元符，只能靠类名触发 MathJax。"
 weight = 20
+date = 2026-12-06
 
 [extra]
 lang = "zh"

@@ -1,15 +1,19 @@
 base_url = "https://taophilosophy.github.io/zola-sep/"
 default_language = "zh"
 
-# 本主题无 sass/ 目录，无需编译 Sass；Zola 0.23.6 只要主题存在 sass/ 目录便无视该开关编译主题 Sass。
-compile_sass = false
+# 样式源码在 sass/（SCSS），由 Zola 内置编译器（grass）构建期压缩输出到 public/css/。
+# Zola 对主题 sass/ 无条件编译；站点自身 sass/ 由本开关控制，演示站与生产站都开。
+compile_sass = true
 # 演示站保留可读的产物，便于对照结构与调试；生产站可改为 true。
 minify_html = false
 # 搜索由 Pagefind 在构建后生成（支持中文分词）；Zola 官方预编译包默认未启用 elasticlunr 的 indexing-zh feature（需自行编译开启 jieba），故不用内置搜索索引。
 build_search_index = false
-# 阅读站不提供 feed。0.23.6 顶层 generate_feeds = true 只并入默认语言；非默认语言须在各自
-# [languages.xx] 写 generate_feeds = true。默认 feed_filenames = ["atom.xml"]，只产 Atom 不自动产 RSS。
-generate_feeds = false
+# 演示站与生产站都产出 Atom + RSS（feed_filenames 同时列出两个模板）。0.23.6 顶层
+# generate_feeds = true 只并入默认语言；非默认语言须在各自 [languages.xx] 写 generate_feeds = true。
+# 演示正文页已补 date：Zola 只把带 date 的页面放进 feed（无 date 的页面不进）。
+generate_feeds = true
+feed_filenames = ["atom.xml", "rss.xml"]
+feed_limit = 50
 generate_sitemap = true
 generate_robots_txt = true
 # 构建期 TOC/authors 数据（推荐放站点根 data/，或过渡期 static/ 与 content/）只供模板
@@ -40,7 +44,7 @@ dark_theme = "github-dark"
 # 在文档站里很难被发现，构建期报错是唯一可靠的发现时机。
 error_on_missing_language = true
 # 把 data-lang / data-name 挂在 <pre> 上（默认在 <code>）：主题的代码块语言标签
-# 与文件名条读 pre 的这两个属性（static/css/components.css）。
+# 与文件名条读 pre 的这两个属性（sass/css/components.scss 编译产物）。
 data_attr_position = "pre"
 
 [slugify]
@@ -54,10 +58,15 @@ external_level = "warn"
 [languages.zh]
 title = "SEP CN 主题"
 description = "Zola 版 SEP 阅读站主题：顶部导航、左栏目录、右页内 TOC 与 SEP 配色。"
+generate_feeds = true
 
 [languages.en]
 title = "SEP CN Theme"
 description = "A Zola theme for the SEP-CN reading site: top navigation, left catalog, right in-page TOC, SEP palette."
+generate_feeds = true
+# 非默认语言的 feed 文件名不继承顶层 feed_filenames（0.23.6 只把顶层合并进 default_language），
+# 要同时产出 Atom 与 RSS 必须在这里也列一次。
+feed_filenames = ["atom.xml", "rss.xml"]
 
 # 主题的全部行为选项（演示站完整列出；未写出的键取 theme.toml 的 [extra.sep] 默认值）。
 [extra.sep]

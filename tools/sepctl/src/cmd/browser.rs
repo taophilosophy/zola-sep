@@ -23,7 +23,14 @@ use std::path::PathBuf;
 ///
 /// `target` / `profile` 仍只保留 CLI 形状：它们是 T16 的分档（full/smoke）与
 /// 目标（local/demo/reading）切换，本轮固定 local + 全矩阵。
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "Args 保留完整 CLI 形状，部分字段仅由 browser 特性路径读取"
+)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Args 直接映射 clap 的布尔开关，扁平字段比引入额外包装类型更易对照"
+)]
 #[derive(Debug, Clone)]
 pub struct Args {
     /// 目标：local / demo / reading（本轮只用 local）。
@@ -64,7 +71,7 @@ pub struct Args {
     pub axe: Option<PathBuf>,
     /// 浏览器 allowlist 路径；默认 tests/browser/allowlist.toml。
     pub allowlist: Option<PathBuf>,
-    /// 线上目标 base_url。
+    /// 线上目标 `base_url`。
     pub base_url: Option<String>,
     /// 线上页面清单（sitemap XML 或每行一个 URL/路径）。
     pub urls_file: Option<PathBuf>,
@@ -79,20 +86,24 @@ pub struct Args {
 }
 
 /// 执行 `sepctl browser`。
-pub fn run(args: Args, format: OutputFormat) -> u8 {
+pub fn run(args: &Args, format: OutputFormat) -> u8 {
     #[cfg(not(feature = "browser"))]
     {
-        let _ = (&args, format);
+        let _ = (args, format);
         let _: u8 = _UNUSED_EXIT_USAGE;
         super::feature_missing("browser", "browser")
     }
     #[cfg(feature = "browser")]
     {
-        run_impl(&args, format)
+        run_impl(args, format)
     }
 }
 
 #[cfg(feature = "browser")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "浏览器入口按预检、参数校验、目标准备、运行与报告输出顺序线性展开"
+)]
 fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     use sepctl_browser::{launch, matrix};
 
@@ -142,13 +153,14 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
     };
     let themes = match &args.theme {
         None => vec![matrix::Theme::Light, matrix::Theme::Dark],
-        Some(text) => match matrix::Theme::parse(text) {
-            Some(theme) => vec![theme],
-            None => {
+        Some(text) => {
+            if let Some(theme) = matrix::Theme::parse(text) {
+                vec![theme]
+            } else {
                 eprintln!("error: --theme 只接受 light / dark；收到 {text:?}");
                 return EXIT_USAGE;
             }
-        },
+        }
     };
 
     // ── 目标模式 ────────────────────────────────────────────────────────────
@@ -464,7 +476,7 @@ fn run_impl(args: &Args, format: OutputFormat) -> u8 {
         }
     }
     let effective_failed = if args.profile_only {
-        failed + failed_perf
+        failed.saturating_add(failed_perf)
     } else {
         failed
     };
@@ -594,18 +606,24 @@ fn write_reports(
 
 /// 人读的汇总。
 #[cfg(feature = "browser")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "汇总 Markdown 逐段对应固定报告结构，顺序展开便于与报告字段核对"
+)]
 fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
+    use std::fmt::Write as _;
     let mut out = String::new();
     out.push_str("# 浏览器测试报告\n\n");
-    out.push_str(&format!(
-        "- Chrome：`{}`（`{}`）\n- base_url：`{}`\n- 失败阈值：`{}`\n- 加载：{} 次，失败 {} 次\n",
+    let _ = writeln!(
+        out,
+        "- Chrome：`{}`（`{}`）\n- base_url：`{}`\n- 失败阈值：`{}`\n- 加载：{} 次，失败 {} 次",
         report.chrome_version,
         report.chrome_path,
         report.base_url,
         report.fail_on,
         report.loads.len(),
         report.failed_loads()
-    ));
+    );
     // 服务器侧计数是「浏览器没发请求 / 发了没到 / 到了没回」三者的分辨依据：
     // 页面停在 `readyState=loading` 且只有 theme-init.js 在途时，若这里 theme-init
     // 计数低于加载次数，问题在浏览器/连接层；若计数齐全但 respond_errors 非 0，问题
@@ -616,13 +634,14 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
         .get("/js/theme-init.js")
         .copied()
         .unwrap_or(0);
-    out.push_str(&format!(
-        "- 服务器：respond_errors={}；收到 {} 个路径 / {} 次请求（theme-init.js {} 次）\n\n",
+    let _ = writeln!(
+        out,
+        "- 服务器：respond_errors={}；收到 {} 个路径 / {} 次请求（theme-init.js {} 次）\n",
         report.server_respond_errors,
         report.server_received.len(),
         received_total,
         theme_init_seen
-    ));
+    );
     out.push_str(
         "| 页面@视口@主题 | 请求 | 耗时 ms | console | log | csp | 网络 | DOM | noJS | 对比度 | axe(c/s/m) |\n",
     );
@@ -643,8 +662,9 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             .iter()
             .filter(|item| item.impact == "moderate")
             .count();
-        out.push_str(&format!(
-            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |\n",
+        let _ = writeln!(
+            out,
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{}/{} |",
             load.id,
             load.requests,
             load.elapsed_ms,
@@ -658,7 +678,7 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
             critical,
             serious,
             moderate
-        ));
+        );
     }
     let failing: Vec<&sepctl_browser::LoadResult> = report
         .loads
@@ -668,55 +688,52 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
     if !failing.is_empty() {
         out.push_str("\n## 失败明细\n");
         for load in failing {
-            out.push_str(&format!("\n### `{}`\n", load.id));
+            let _ = writeln!(out, "\n### `{}`", load.id);
             if let Some(error) = &load.navigation_error {
-                out.push_str(&format!("- 导航/axe 错误：{error}\n"));
+                let _ = writeln!(out, "- 导航/axe 错误：{error}");
             }
             if let Some(state) = &load.ready_state {
-                out.push_str(&format!("- readyState：{state}\n"));
+                let _ = writeln!(out, "- readyState：{state}");
             }
             if !load.pending.is_empty() {
-                out.push_str(&format!(
-                    "- 在途未响应请求（{}）：{}\n",
+                let _ = writeln!(
+                    out,
+                    "- 在途未响应请求（{}）：{}",
                     load.pending.len(),
                     load.pending.join(", ")
-                ));
+                );
             }
             for entry in &load.verdict.csp_violations {
-                out.push_str(&format!("- CSP：{}\n", entry.text));
+                let _ = writeln!(out, "- CSP：{}", entry.text);
             }
             for entry in &load.verdict.console_errors {
-                out.push_str(&format!("- console.{}：{}\n", entry.kind, entry.text));
+                let _ = writeln!(out, "- console.{}：{}", entry.kind, entry.text);
             }
             for failure in &load.verdict.network_failures {
-                out.push_str(&format!(
-                    "- 网络（{}）：{} {}\n",
+                let _ = writeln!(
+                    out,
+                    "- 网络（{}）：{} {}",
                     failure.rule, failure.error_text, failure.url
-                ));
+                );
             }
             for item in &load.dom {
-                out.push_str(&format!("- DOM（{}）：{}\n", item.rule, item.detail));
+                let _ = writeln!(out, "- DOM（{}）：{}", item.rule, item.detail);
             }
             for failure in &load.nojs {
-                out.push_str(&format!(
-                    "- 静态可读性（{}）：{}\n",
-                    failure.rule, failure.detail
-                ));
+                let _ = writeln!(out, "- 静态可读性（{}）：{}", failure.rule, failure.detail);
             }
             for failure in &load.layout {
-                out.push_str(&format!("- 布局（{}）：{}\n", failure.rule, failure.detail));
+                let _ = writeln!(out, "- 布局（{}）：{}", failure.rule, failure.detail);
             }
             for failure in &load.contrast {
-                out.push_str(&format!(
-                    "- 对比度（{}）：{}\n",
-                    failure.rule, failure.detail
-                ));
+                let _ = writeln!(out, "- 对比度（{}）：{}", failure.rule, failure.detail);
             }
             for item in &load.axe {
-                out.push_str(&format!(
-                    "- axe（{}）：{} @ `{}` ×{}\n",
+                let _ = writeln!(
+                    out,
+                    "- axe（{}）：{} @ `{}` ×{}",
                     item.impact, item.rule, item.target, item.occurrences
-                ));
+                );
             }
         }
     }
@@ -726,45 +743,49 @@ fn summary_markdown(report: &sepctl_browser::RunReport) -> String {
         );
         for load in &report.perf {
             match &load.perf {
-                Some(sample) => out.push_str(&format!(
-                    "| `{}` | {} | {:.4} | {:.1} | {} | {} | {} |\n",
-                    load.id,
-                    sample
-                        .lcp_ms
-                        .map(|value| format!("{value:.1}"))
-                        .unwrap_or_else(|| "null".to_string()),
-                    sample.cls,
-                    sample.tbt_ms,
-                    sample.long_tasks,
-                    sample.shifts,
-                    sample.window_ms
-                )),
-                None => out.push_str(&format!(
-                    "| `{}` | 采样缺失 | — | — | — | — | — |\n",
-                    load.id
-                )),
+                Some(sample) => {
+                    let _ = writeln!(
+                        out,
+                        "| `{}` | {} | {:.4} | {:.1} | {} | {} | {} |",
+                        load.id,
+                        sample
+                            .lcp_ms
+                            .map_or_else(|| "null".to_string(), |value| format!("{value:.1}")),
+                        sample.cls,
+                        sample.tbt_ms,
+                        sample.long_tasks,
+                        sample.shifts,
+                        sample.window_ms
+                    );
+                }
+                None => {
+                    let _ = writeln!(out, "| `{}` | 采样缺失 | — | — | — | — | — |", load.id);
+                }
             }
         }
     }
     if !report.mime_fallbacks.is_empty() {
-        out.push_str(&format!(
-            "\n## MIME fallback\n\n{}\n",
+        let _ = writeln!(
+            out,
+            "\n## MIME fallback\n\n{}",
             report.mime_fallbacks.join(", ")
-        ));
+        );
     }
     out
 }
 
-/// JUnit XML（CI 直接消费）。
+/// `JUnit` XML（CI 直接消费）。
 #[cfg(feature = "browser")]
 fn junit_xml(report: &sepctl_browser::RunReport) -> String {
+    use std::fmt::Write as _;
     let failures = report.failed_loads();
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    out.push_str(&format!(
-        "<testsuite name=\"sepctl-browser\" tests=\"{}\" failures=\"{}\" errors=\"0\">\n",
+    let _ = writeln!(
+        out,
+        "<testsuite name=\"sepctl-browser\" tests=\"{}\" failures=\"{}\" errors=\"0\">",
         report.loads.len(),
         failures
-    ));
+    );
     for load in &report.loads {
         let name = format!("{}@{}@{}", load.route, load.viewport, load.theme);
         if report.load_failed(load) {
@@ -772,7 +793,8 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
             if let Some(error) = &load.navigation_error {
                 message.push_str(error);
             } else {
-                message.push_str(&format!(
+                let _ = write!(
+                    message,
                     "console={} log={} csp={} network={} dom={} nojs={} layout={} contrast={} axe={}",
                     load.verdict.console_errors.len(),
                     load.verdict.log_errors.len(),
@@ -783,41 +805,52 @@ fn junit_xml(report: &sepctl_browser::RunReport) -> String {
                     load.layout.len(),
                     load.contrast.len(),
                     load.axe.len()
-                ));
+                );
             }
-            out.push_str(&format!(
-                "  <testcase name=\"{}\" time=\"{:.3}\">\n    <failure message=\"{}\">{}\n复现：sepctl browser --only=\"{}\" --viewport {} --theme {}</failure>\n  </testcase>\n",
+            let _ = writeln!(
+                out,
+                "  <testcase name=\"{}\" time=\"{}\">\n    <failure message=\"{}\">{}\n复现：sepctl browser --only=\"{}\" --viewport {} --theme {}</failure>\n  </testcase>",
                 xml_escape(&name),
-                load.elapsed_ms as f64 / 1000.0,
+                seconds_text(load.elapsed_ms),
                 xml_escape(&message),
                 xml_escape(&message),
                 xml_escape(&load.route),
                 xml_escape(&load.viewport),
                 xml_escape(&load.theme)
-            ));
+            );
         } else {
-            out.push_str(&format!(
-                "  <testcase name=\"{}\" time=\"{:.3}\"/>\n",
+            let _ = writeln!(
+                out,
+                "  <testcase name=\"{}\" time=\"{}\"/>",
                 xml_escape(&name),
-                load.elapsed_ms as f64 / 1000.0
-            ));
+                seconds_text(load.elapsed_ms)
+            );
         }
     }
     for load in &report.perf {
         if load.perf.is_none() {
-            out.push_str(&format!(
-                "  <testcase name=\"perf {}@{}@{} \">\n    <failure message=\"性能采样缺失（观测器未装上或导航失败）\">复现：sepctl browser --only=\"{}\" --viewport {} --theme {}</failure>\n  </testcase>\n",
+            let _ = writeln!(
+                out,
+                "  <testcase name=\"perf {}@{}@{} \">\n    <failure message=\"性能采样缺失（观测器未装上或导航失败）\">复现：sepctl browser --only=\"{}\" --viewport {} --theme {}</failure>\n  </testcase>",
                 xml_escape(&load.route),
                 xml_escape(&load.viewport),
                 xml_escape(&load.theme),
                 xml_escape(&load.route),
                 xml_escape(&load.viewport),
                 xml_escape(&load.theme)
-            ));
+            );
         }
     }
     out.push_str("</testsuite>\n");
     out
+}
+
+/// 把毫秒格式化为三位小数的秒文本（与 `{:.3}` 输出逐字一致）。
+#[cfg(feature = "browser")]
+fn seconds_text(elapsed_ms: u64) -> String {
+    let seconds = elapsed_ms.checked_div(1000).unwrap_or(0);
+    let millis = elapsed_ms.checked_rem(1000).unwrap_or(0);
+    format!("{seconds}.{millis:03}")
 }
 
 /// XML 转义。

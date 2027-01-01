@@ -2,6 +2,7 @@
 title = "Per-page switches"
 description = "Demonstrates the sidebar / aside / outline / prev / next / edit_link / last_updated switches in [extra]."
 weight = 40
+date = 2026-12-08
 [extra]
 lang = "en"
 sidebar = false

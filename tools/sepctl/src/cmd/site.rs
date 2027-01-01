@@ -29,9 +29,8 @@ pub fn run(file: &Path, format: OutputFormat) -> u8 {
     if site_file.is_file() && legacy_file.is_file() {
         eprintln!("warn: site.toml 与 sep-site.toml 同时存在，按 site.toml 校验");
     }
-    let zola_has_site = std::fs::read_to_string(&zola_file)
-        .map(|text| site::zola_has_site(&text))
-        .unwrap_or(false);
+    let zola_has_site =
+        std::fs::read_to_string(&zola_file).is_ok_and(|text| site::zola_has_site(&text));
     if zola_has_site && (site_file.is_file() || legacy_file.is_file()) {
         eprintln!(
             "warn: [extra.sep.site] 与旧 site.toml/sep-site.toml 并存，按 [extra.sep.site] 校验（旧文件不再生效）"

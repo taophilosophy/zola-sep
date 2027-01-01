@@ -44,8 +44,7 @@ pub const FALLBACK_MIME: &str = "application/octet-stream";
 pub fn content_type(path: &str) -> (&'static str, bool) {
     let extension = std::path::Path::new(path)
         .extension()
-        .map(|value| value.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|value| value.to_string_lossy().to_ascii_lowercase());
     if extension.is_empty() {
         return (FALLBACK_MIME, true);
     }

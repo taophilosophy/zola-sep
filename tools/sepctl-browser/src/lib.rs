@@ -1,3 +1,11 @@
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::arithmetic_side_effects,
+        reason = "测试代码允许直接算术运算，便于构造断言数据"
+    )
+)]
 //! sepctl 浏览器子系统：静态服务器 + Chrome CDP + 事件采集 + 就绪判定。
 //!
 //! 本轮（T10/T11）交付"能真跑一页"的完整链路：起静态服务器 → 启动本机 Chrome →
@@ -38,7 +46,7 @@ use matrix::{LoadTask, PageRoute, Theme, Viewport};
 ///
 /// 区分两类不是为了好看：**启动失败是环境问题，不是页面不达标**。两者都报
 /// exit 1 的话，CI 上 Chrome 起不来会被读成"主题有缺陷"，排查方向一开始就错。
-/// 内部错误走 4（与 sepctl-core 的 EXIT_INTERNAL 对齐），判定失败走 1。
+/// 内部错误走 4（与 sepctl-core 的 `EXIT_INTERNAL` 对齐），判定失败走 1。
 #[derive(Debug, Clone)]
 pub enum RunError {
     /// 环境/内部问题（浏览器起不来、端口占用等）。
@@ -115,17 +123,53 @@ use chromiumoxide::cdp::js_protocol::runtime::{
     EnableParams as RuntimeEnable, EventConsoleApiCalled, EventExceptionThrown,
 };
 use futures_util::StreamExt;
+use futures_util::stream::PollNext;
+
+/// 把 `u64` 按 IEEE-754 最近舍入转成 `f64`（不触发 `cast_precision_loss`）。
+pub(crate) fn u64_as_f64(value: u64) -> f64 {
+    serde_json::Number::from(value).as_f64().unwrap_or_default()
+}
+
+/// 把 `i64` 按 IEEE-754 最近舍入转成 `f64`（不触发 `cast_precision_loss`）。
+pub(crate) fn i64_as_f64(value: i64) -> f64 {
+    serde_json::Number::from(value).as_f64().unwrap_or_default()
+}
+
+/// 把 `usize` 转成 `f64`（不触发 `cast_precision_loss`）。
+pub(crate) fn usize_as_f64(value: usize) -> f64 {
+    u64_as_f64(u64::try_from(value).unwrap_or(u64::MAX))
+}
+
+/// 把 `f64` 四舍五入并饱和到 `0..=255`（替代可能截断/丢失符号的裸 `as u8`）。
+pub(crate) fn f64_to_u8_round(value: f64) -> u8 {
+    let clamped = value.round().clamp(0.0, 255.0);
+    format!("{clamped:.0}").parse::<u8>().unwrap_or(0)
+}
+
+/// 把 `f64` 按向零截断并饱和到 `usize` 范围（替代裸 `as usize`）。
+pub(crate) fn f64_to_usize(value: f64) -> usize {
+    if !value.is_finite() || value < 0.0 {
+        return 0;
+    }
+    format!("{:.0}", value.trunc())
+        .parse::<usize>()
+        .unwrap_or(usize::MAX)
+}
 
 /// 线上目标输入（`--target online`）。
 #[derive(Debug, Clone)]
 pub struct OnlineTarget {
-    /// 规范化后的站点 base_url（以 `/` 结尾）。
+    /// 规范化后的站点 `base_url（以` `/` 结尾）。
     pub base_url: String,
     /// 页面清单（`matrix::parse_urls` 解析结果）。
     pub pages: Vec<PageRoute>,
 }
 
 /// 一次运行的全部输入。
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "CLI 开关按原样映射为独立布尔字段，拆子结构会改变公共 API 形状"
+)]
 #[derive(Debug, Clone)]
 pub struct BrowserOptions {
     /// 服务根（产物目录；线上模式忽略）。
@@ -228,7 +272,7 @@ pub struct LoadResult {
 pub struct RunReport {
     /// 运行模式（`local` / `online`）。
     pub mode: String,
-    /// 目标 base_url。
+    /// 目标 `base_url`。
     pub base_url: String,
     /// Chrome 版本。
     pub chrome_version: String,
@@ -294,6 +338,10 @@ impl RunReport {
     }
 
     /// 序列化为报告 JSON（ARCH §4.8 的字段子集）。
+    #[allow(
+        clippy::too_many_lines,
+        reason = "报告 JSON 字段映射需保持单一结构，拆分函数会割裂字段对应关系"
+    )]
     #[must_use]
     pub fn to_json(&self) -> Value {
         let console_total: usize = self
@@ -454,11 +502,37 @@ pub fn theme_mismatch(load: &LoadResult) -> bool {
         .is_some_and(|actual| actual != load.theme)
 }
 
+/// 网络事件合并流里的统一事件类型。
+enum NetEvent {
+    /// 请求将发出。
+    Request(Arc<EventRequestWillBeSent>),
+    /// 收到响应。
+    Response(Arc<EventResponseReceived>),
+    /// 请求失败。
+    Failed(Arc<EventLoadingFailed>),
+    /// 请求完成。
+    Finished(Arc<EventLoadingFinished>),
+}
+
+/// 合并流偏置策略：优先左侧事件（保持 request → response → failed → finished 顺序）。
+fn prefer_left(_: &mut ()) -> PollNext {
+    PollNext::Left
+}
+
 /// 跑一次浏览器测试。
 ///
 /// 跑完整矩阵。并发由 `--concurrency` 控制（每个任务一个独立 Target 与独立
 /// 累加器，因此不需要共享可变状态）；性能采样阶段强制串行，避免互相争 CPU
 /// 把 LCP/TBT 测成噪声。
+///
+/// # Errors
+///
+/// 线上页面清单为空、本地产物缺失、筛选后无任务、找不到 Chrome、浏览器启动失败、
+/// 火焰图写出失败，或 `--profile-only` 下性能采样无任务时返回 [`RunError`]。
+#[allow(
+    clippy::too_many_lines,
+    reason = "浏览器运行主流程按阶段顺序编排，拆分需在函数间传递大量生命周期与状态"
+)]
 pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     let (pages, base_url, allowed_hosts, server) = if let Some(online) = &options.online {
         if online.pages.is_empty() {
@@ -513,7 +587,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     // 配置在循环内重建：BrowserConfig 不保证 Clone，重建比依赖实现细节稳。
     let mut launched = None;
     let mut last_error = String::new();
-    for attempt in 0..2 {
+    for attempt in 0..2usize {
         let config = BrowserConfig::builder()
             .chrome_executable(&chrome.path)
             // 显式指定独立 profile，避免 chromiumoxide 的默认共享
@@ -532,7 +606,10 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
                 break;
             }
             Err(error) => {
-                last_error = format!("启动 Chrome 失败（第 {} 次）：{error}", attempt + 1);
+                last_error = format!(
+                    "启动 Chrome 失败（第 {} 次）：{error}",
+                    attempt.saturating_add(1)
+                );
                 if attempt == 0 {
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                 }
@@ -546,8 +623,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     let version = browser
         .version()
         .await
-        .map(|value| value.product)
-        .unwrap_or_else(|_| "unknown".to_string());
+        .map_or_else(|_| "unknown".to_string(), |value| value.product);
 
     // 冷启动预热：Chrome 刚启动时，矩阵首批 Target 会停在 `readyState=loading`、
     // 唯一在途请求即首屏同步脚本 `js/theme-init.js`（带 SRI；历史 CI 多次复现，
@@ -571,9 +647,10 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
                     serde_json::to_string(&base_url).unwrap_or_else(|_| format!("'{base_url}'"))
                 );
                 let _ = page.evaluate(jump).await;
-                let deadline = Instant::now() + std::time::Duration::from_secs(75);
+                let warm_started = Instant::now();
+                let warm_timeout = std::time::Duration::from_secs(75);
                 let mut ready = false;
-                while Instant::now() < deadline {
+                while warm_started.elapsed() < warm_timeout {
                     if let Ok(evaluation) = page
                         .evaluate("[document.readyState, typeof window.sepSyncHighlight].join('|')")
                         .await
@@ -613,13 +690,19 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     let total = tasks.len();
     let groups: Vec<Vec<usize>> = {
         let mut groups: Vec<Vec<usize>> = Vec::new();
-        let mut index = 0;
+        let mut index = 0usize;
         while index < tasks.len() {
-            let route = &tasks[index].page.route;
+            let Some(first) = tasks.get(index) else {
+                break;
+            };
+            let route = &first.page.route;
             let mut group = Vec::new();
-            while index < tasks.len() && &tasks[index].page.route == route {
+            while let Some(task) = tasks.get(index) {
+                if &task.page.route != route {
+                    break;
+                }
                 group.push(index);
-                index += 1;
+                index = index.saturating_add(1);
             }
             groups.push(group);
         }
@@ -646,17 +729,18 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
                 if group_index >= groups.len() {
                     break;
                 }
-                for task_index in &groups[group_index] {
-                    let load = load_one(
-                        browser,
-                        base_url,
-                        allowed_hosts,
-                        &tasks[*task_index],
-                        options,
-                    )
-                    .await;
-                    if let Ok(mut guard) = slots.lock() {
-                        guard[*task_index] = Some(load);
+                let Some(group) = groups.get(group_index) else {
+                    break;
+                };
+                for task_index in group {
+                    let Some(task) = tasks.get(*task_index) else {
+                        continue;
+                    };
+                    let load = load_one(browser, base_url, allowed_hosts, task, options).await;
+                    if let Ok(mut guard) = slots.lock()
+                        && let Some(slot) = guard.get_mut(*task_index)
+                    {
+                        *slot = Some(load);
                     }
                 }
             }
@@ -665,8 +749,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     futures_util::future::join_all(workers).await;
     let mut loads: Vec<LoadResult> = slots
         .lock()
-        .map(|mut guard| guard.drain(..).flatten().collect())
-        .unwrap_or_default();
+        .map_or_default(|mut guard| guard.drain(..).flatten().collect());
     loads.sort_by(|left, right| left.id.cmp(&right.id));
 
     // 性能阶段：**必须串行**（ARCH §4.6）。并发会让同一台机器的 CPU 争抢
@@ -707,8 +790,7 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
                     throttle: load
                         .perf
                         .as_ref()
-                        .map(|sample| sample.throttle.clone())
-                        .unwrap_or_default(),
+                        .map_or_default(|sample| sample.throttle.clone()),
                     elapsed_ms: load.elapsed_ms,
                     profile,
                 })
@@ -723,12 +805,10 @@ pub async fn run(options: &BrowserOptions) -> Result<RunReport, RunError> {
     handler_task.abort();
     let mime_fallbacks = server
         .as_ref()
-        .map(server::StaticServer::mime_fallbacks)
-        .unwrap_or_default();
+        .map_or_default(server::StaticServer::mime_fallbacks);
     let server_received = server
         .as_ref()
-        .map(server::StaticServer::received)
-        .unwrap_or_default();
+        .map_or_default(server::StaticServer::received);
     let server_respond_errors = server
         .as_ref()
         .map_or(0, server::StaticServer::respond_errors);
@@ -762,14 +842,17 @@ pub(crate) fn profile_dir() -> Result<std::path::PathBuf, String> {
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|delta| delta.as_nanos())
-            .unwrap_or_default()
+            .map_or_default(|delta| delta.as_nanos())
     ));
     std::fs::create_dir_all(&dir).map_err(|error| format!("建 profile 目录失败：{error}"))?;
     Ok(dir)
 }
 
 /// 加载一页并采集。
+#[allow(
+    clippy::too_many_lines,
+    reason = "单页采集按 CDP 阶段顺序执行（导航/就绪/axe/对比度/DOM/汇总），拆分需传递大量跨阶段状态"
+)]
 async fn load_one(
     browser: &Browser,
     base_url: &str,
@@ -936,7 +1019,7 @@ async fn load_one(
                     .stack_trace
                     .as_ref()
                     .and_then(|trace| trace.call_frames.first());
-                let url = frame.map(|frame| frame.url.clone()).unwrap_or_default();
+                let url = frame.map_or_default(|frame| frame.url.clone());
                 let line = frame.map_or(0, |frame| u32::try_from(frame.line_number).unwrap_or(0));
                 if let Ok(mut guard) = sink.lock() {
                     guard.push(ConsoleEntry {
@@ -974,10 +1057,19 @@ async fn load_one(
                 // 本工具从 about:blank 用 location.href 跳转，Chrome 会把这次起始
                 // 导航记成 NavigationEntryMarkedSkippable；它是测量方式的产物，
                 // 不是站点问题，不计入 issues。
-                let setup_artifact = value["code"].as_str() == Some("GenericIssue")
-                    && value["details"]["genericIssueDetails"]["errorType"].as_str()
+                let generic_details = value
+                    .get("details")
+                    .and_then(|details| details.get("genericIssueDetails"));
+                let setup_artifact = value.get("code").and_then(Value::as_str)
+                    == Some("GenericIssue")
+                    && generic_details
+                        .and_then(|details| details.get("errorType"))
+                        .and_then(Value::as_str)
                         == Some("NavigationEntryMarkedSkippable")
-                    && value["details"]["genericIssueDetails"]["request"]["url"].as_str()
+                    && generic_details
+                        .and_then(|details| details.get("request"))
+                        .and_then(|request| request.get("url"))
+                        .and_then(Value::as_str)
                         == Some("about:blank");
                 if !setup_artifact && let Ok(mut guard) = sink.lock() {
                     guard.push(value);
@@ -1015,12 +1107,6 @@ async fn load_one(
     // 留下永不回收的在途条目、白等 10 s L2 超时）。改用一个合并流：按嵌套顺序
     // request → response → failed → finished 轮询，且各通道内部保序，CDP 的到达
     // 顺序因此被完整保留。
-    enum NetEvent {
-        Request(Arc<EventRequestWillBeSent>),
-        Response(Arc<EventResponseReceived>),
-        Failed(Arc<EventLoadingFailed>),
-        Finished(Arc<EventLoadingFinished>),
-    }
     match (
         page.event_listener::<EventRequestWillBeSent>().await,
         page.event_listener::<EventResponseReceived>().await,
@@ -1034,10 +1120,6 @@ async fn load_one(
             let counter = Arc::clone(&outstanding);
             let seen = Arc::clone(&requests_seen);
             let doc_status = Arc::clone(&document_status);
-            use futures_util::stream::PollNext;
-            fn prefer_left(_: &mut ()) -> PollNext {
-                PollNext::Left
-            }
             let mut merged = futures_util::stream::select_with_strategy(
                 request_stream.map(NetEvent::Request),
                 futures_util::stream::select_with_strategy(
@@ -1061,10 +1143,8 @@ async fn load_one(
                             if let Ok(mut guard) = meta.lock() {
                                 guard.insert(key.clone(), (url.clone(), resource_type));
                             }
-                            let is_new_flight = flight
-                                .lock()
-                                .map(|mut guard| guard.insert(key))
-                                .unwrap_or(false);
+                            let is_new_flight =
+                                flight.lock().is_ok_and(|mut guard| guard.insert(key));
                             if is_new_flight {
                                 counter.fetch_add(1, Ordering::Relaxed);
                             }
@@ -1088,10 +1168,8 @@ async fn load_one(
                             // 在部分 Chrome 版本不回 `loadingFinished`（实测 4 个 pending：
                             // 3 个 woff2 + 1 个 data:image/svg+xml），旧实现因此每次
                             // 白等 10 s 的 L2 超时。`loadingFinished` 仍用于清理映射。
-                            let was_flight = flight
-                                .lock()
-                                .map(|mut guard| guard.remove(&key))
-                                .unwrap_or(false);
+                            let was_flight =
+                                flight.lock().is_ok_and(|mut guard| guard.remove(&key));
                             if was_flight {
                                 counter.fetch_sub(1, Ordering::Relaxed);
                             }
@@ -1109,10 +1187,8 @@ async fn load_one(
                         NetEvent::Failed(event) => {
                             let key = format!("{:?}", event.request_id);
                             let resource_type = format!("{:?}", event.r#type);
-                            let was_flight = flight
-                                .lock()
-                                .map(|mut guard| guard.remove(&key))
-                                .unwrap_or(false);
+                            let was_flight =
+                                flight.lock().is_ok_and(|mut guard| guard.remove(&key));
                             if was_flight {
                                 counter.fetch_sub(1, Ordering::Relaxed);
                             }
@@ -1124,8 +1200,7 @@ async fn load_one(
                             let blocked = event
                                 .blocked_reason
                                 .as_ref()
-                                .map(|reason| format!("{reason:?}"))
-                                .unwrap_or_default();
+                                .map_or_default(|reason| format!("{reason:?}"));
                             let failure = RawFailure {
                                 url,
                                 error_text: event.error_text.clone(),
@@ -1138,10 +1213,8 @@ async fn load_one(
                         }
                         NetEvent::Finished(event) => {
                             let key = format!("{:?}", event.request_id);
-                            let was_flight = flight
-                                .lock()
-                                .map(|mut guard| guard.remove(&key))
-                                .unwrap_or(false);
+                            let was_flight =
+                                flight.lock().is_ok_and(|mut guard| guard.remove(&key));
                             if was_flight {
                                 counter.fetch_sub(1, Ordering::Relaxed);
                             }
@@ -1212,9 +1285,7 @@ async fn load_one(
             20_000,
         )
         .await;
-        if !started_navigation {
-            result.navigation_error = Some(format!("导航未发出任何请求（{url}）"));
-        } else {
+        if started_navigation {
             let _ = wait_network_idle(
                 &Arc::clone(&outstanding),
                 ready::L2_IDLE_MS,
@@ -1239,6 +1310,8 @@ async fn load_one(
                     }
                 }
             }
+        } else {
+            result.navigation_error = Some(format!("导航未发出任何请求（{url}）"));
         }
     }
 
@@ -1344,9 +1417,16 @@ async fn load_one(
     if result.navigation_error.is_none() && !options.no_dom {
         match outer_html(&page).await {
             Ok(html) => {
-                let base = url::Url::parse(base_url)
-                    .unwrap_or_else(|_| url::Url::parse("http://127.0.0.1/").expect("兜底 base"));
-                result.dom = dom::check_html(&task.page.artifact, &html, &base);
+                let base =
+                    url::Url::parse(base_url).or_else(|_| url::Url::parse("http://127.0.0.1/"));
+                match base {
+                    Ok(base) => {
+                        result.dom = dom::check_html(&task.page.artifact, &html, &base);
+                    }
+                    Err(error) => {
+                        result.navigation_error = Some(format!("base_url 非法：{error}"));
+                    }
+                }
                 if options.no_js {
                     result.nojs = nojs::assertions(&html);
                 }
@@ -1376,7 +1456,7 @@ async fn load_one(
     let _ = page.close().await;
 
     if let Ok(guard) = console.lock() {
-        result.verdict.console_all = guard.clone();
+        result.verdict.console_all.clone_from(&guard);
         result.verdict.console_errors = guard
             .iter()
             .filter(|entry| matches!(entry.kind.as_str(), "error" | "warning" | "assert"))
@@ -1384,7 +1464,7 @@ async fn load_one(
             .collect();
     }
     if let Ok(guard) = logs.lock() {
-        result.verdict.log_all = guard.clone();
+        result.verdict.log_all.clone_from(&guard);
         for entry in guard.iter() {
             let is_csp =
                 entry.source == "security" && entry.text.contains("Content Security Policy");
@@ -1398,7 +1478,7 @@ async fn load_one(
         }
     }
     if let Ok(guard) = issues.lock() {
-        result.verdict.issues = guard.clone();
+        result.verdict.issues.clone_from(&guard);
     }
     if let Ok(guard) = samples.lock() {
         result.requests = guard.requested.len();
@@ -1417,10 +1497,10 @@ async fn load_one(
         result.document_status = *guard;
     }
     if let Ok(guard) = exceptions.lock() {
-        result.verdict.exceptions = guard.clone();
+        result.verdict.exceptions.clone_from(&guard);
     }
     if let Ok(guard) = dialogs.lock() {
-        result.verdict.dialogs = guard.clone();
+        result.verdict.dialogs.clone_from(&guard);
     }
 
     // 环境挂起分类（只为诊断，不改判定）：在途请求非空、且文档没解析完（下游断言
@@ -1440,19 +1520,23 @@ async fn load_one(
 /// （`失败 …：console 0 / log 0 / csp 0 / network 0 / dom 0 / nojs 0 / layout 0`）。
 /// 它们只在 `stall` 的 `defects` 字段里出现，不改变失败判定本身。
 fn verdict_defects(load: &LoadResult) -> usize {
-    load.verdict.console_errors.len()
-        + load.verdict.log_errors.len()
-        + load.verdict.csp_violations.len()
-        + load.verdict.network_failures.len()
-        + load.verdict.exceptions.len()
-        + load.verdict.dialogs.len()
-        + usize::from(load.navigation_error.is_some())
-        + load.dom.len()
-        + load.nojs.len()
-        + load.layout.len()
-        + load.contrast.len()
-        + usize::from(theme_mismatch(load))
-        + load.axe.len()
+    [
+        load.verdict.console_errors.len(),
+        load.verdict.log_errors.len(),
+        load.verdict.csp_violations.len(),
+        load.verdict.network_failures.len(),
+        load.verdict.exceptions.len(),
+        load.verdict.dialogs.len(),
+        usize::from(load.navigation_error.is_some()),
+        load.dom.len(),
+        load.nojs.len(),
+        load.layout.len(),
+        load.contrast.len(),
+        usize::from(theme_mismatch(load)),
+        load.axe.len(),
+    ]
+    .into_iter()
+    .fold(0usize, usize::saturating_add)
 }
 
 /// 轮询"是否已发出第一个请求"，兼容响应快到 evaluate 返回前就完成的情况。

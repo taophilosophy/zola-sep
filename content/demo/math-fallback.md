@@ -2,6 +2,7 @@
 title = "演示：公式（美元符兜底）"
 description = "独立使用主题、没有构建器标记时，$...$ 仍应触发 MathJax。"
 weight = 21
+date = 2026-12-07
 
 [extra]
 lang = "zh"

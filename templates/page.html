@@ -13,7 +13,9 @@
   <header class="sep-entry-header">
     <h1 class="sep-entry-title" data-pagefind-meta="title">{{ page.title }}</h1>
     {% if preset == "sep-cn" %}{% include "presets/sep-cn/entry-meta.html" %}{% endif %}
-    {# 阅读时长（specs/086 T-12）：`page.reading_time` 由 Zola 按语言语速算。
+    {# 阅读时长与字数（specs/086 T-12）：`page.reading_time` 由 Zola 按语言语速算，`page.word_count`
+       由 Zola 计算（zh/ja 按字符数、其余按 unicode 词数）；随 reading_time 开关同排输出
+       “约 N 分钟 · M 字”/“N min read · M words”。
        取值 true／false／"auto"（默认 auto：跟随预设，sep-cn 开、通用站关）。
        Tera 2 没有 as_str／slice 过滤器，数字转字符串用 set 捕获。 #}
     {% set reading_default %}{{<sep.default key="reading_time" />}}{% endset %}
@@ -22,7 +24,7 @@
     {% set reading_s = reading_s | trim %}
     {% set reading_on = reading_s == "true" %}
     {% if reading_s == "auto" %}{% set reading_on = (preset == "sep-cn") %}{% endif %}
-    {% if reading_on and page.reading_time %}{% set reading_n %}{{ page.reading_time }}{% endset %}{% set reading_n = reading_n | trim %}<p class="sep-entry-reading">{{ i18n.reading_time | replace(from="$NUMBER", to=reading_n) }}</p>{% endif %}
+    {% if reading_on and page.reading_time %}{% set reading_n %}{{ page.reading_time }}{% endset %}{% set reading_n = reading_n | trim %}{% set reading_text = i18n.reading_time | replace(from="$NUMBER", to=reading_n) %}{% if page.word_count %}{% set words_n %}{{ page.word_count }}{% endset %}{% set words_n = words_n | trim %}{% set reading_text = reading_text ~ " · " ~ (i18n.word_count | replace(from="$NUMBER", to=words_n)) %}{% endif %}<p class="sep-entry-reading">{{ reading_text }}</p>{% endif %}
   </header>
 
   {# 搜索索引（T-10）：hidden／noindex／stub 页面不送 Pagefind（无 data-pagefind-body，

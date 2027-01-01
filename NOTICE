@@ -26,7 +26,7 @@ of Philosophy, SEP）的正文、译文或图片。演示内容为自写占位�
 
 5. littlefoot 4.1.4
    - 许可：MIT
-   - 用途：脚注气泡；`static/js/littlefoot.js` 与 `static/css/littlefoot.css` 随主题分发。
+   - 用途：脚注气泡；`static/js/littlefoot.js` 与 `sass/css/littlefoot.scss`（构建期输出 `public/css/littlefoot.css`）随主题分发。
 
 6. medium-zoom 1.1.2
    - 许可：MIT（全文见 `static/js/medium-zoom.LICENSE.txt`）

@@ -41,7 +41,9 @@ impl Output {
     pub fn stderr_tail(&self) -> String {
         let lines: Vec<&str> = self.stderr.lines().collect();
         let start = lines.len().saturating_sub(20);
-        lines[start..].join("\n")
+        lines
+            .get(start..)
+            .map_or_else(String::new, |tail| tail.join("\n"))
     }
 }
 
@@ -177,8 +179,7 @@ fn collect(handle: Option<Reader>) -> String {
         None => String::new(),
         Some(handle) => handle
             .join()
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-            .unwrap_or_default(),
+            .map_or_default(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
     }
 }
 

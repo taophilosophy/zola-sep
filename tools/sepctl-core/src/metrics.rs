@@ -1,6 +1,6 @@
 //! 产物体积度量与预算。
 //!
-//! 为什么按桶分而不是只看总量：主题自身的 CSS/JS 只有几十 KB，而 MathJax 一家
+//! 为什么按桶分而不是只看总量：主题自身的 CSS/JS 只有几十 KB，而 `MathJax` 一家
 //! 就 16.8 MB。只报总量的话，往主题里塞 200 KB 脚本也淹没在噪声里；反过来，
 //! 只看主题桶也不行——MathJax 升级一次多带 3 MB，同样该有人管。
 //!
@@ -32,7 +32,7 @@ pub struct Metrics {
     pub fonts: u64,
     /// 图片字节。
     pub images: u64,
-    /// MathJax 字节（含其 JS、字形、SRE）。
+    /// `MathJax` 字节（含其 JS、字形、SRE）。
     pub mathjax: u64,
     /// Pagefind 索引字节。
     pub pagefind: u64,
@@ -42,31 +42,31 @@ impl Metrics {
     /// 以 MB 表示总字节。
     #[must_use]
     pub fn total_mb(&self) -> f64 {
-        self.total as f64 / 1_048_576.0
+        u64_to_f64(self.total) / 1_048_576.0
     }
 
-    /// 以 MB 表示 MathJax。
+    /// 以 MB 表示 `MathJax`。
     #[must_use]
     pub fn mathjax_mb(&self) -> f64 {
-        self.mathjax as f64 / 1_048_576.0
+        u64_to_f64(self.mathjax) / 1_048_576.0
     }
 
     /// 以 MB 表示字体。
     #[must_use]
     pub fn fonts_mb(&self) -> f64 {
-        self.fonts as f64 / 1_048_576.0
+        u64_to_f64(self.fonts) / 1_048_576.0
     }
 
     /// 以 KB 表示主题 CSS（gzip）。
     #[must_use]
     pub fn css_gzip_kb(&self) -> f64 {
-        self.css_gzip as f64 / 1024.0
+        u64_to_f64(self.css_gzip) / 1024.0
     }
 
     /// 以 KB 表示主题 JS（gzip）。
     #[must_use]
     pub fn js_gzip_kb(&self) -> f64 {
-        self.js_gzip as f64 / 1024.0
+        u64_to_f64(self.js_gzip) / 1024.0
     }
 
     /// 序列化为报告 JSON。
@@ -75,17 +75,22 @@ impl Metrics {
         json!({
             "files": self.files,
             "total_mb": round2(self.total_mb()),
-            "html_kb": round2(self.html as f64 / 1024.0),
-            "css_kb": round2(self.css as f64 / 1024.0),
+            "html_kb": round2(u64_to_f64(self.html) / 1024.0),
+            "css_kb": round2(u64_to_f64(self.css) / 1024.0),
             "css_gzip_kb": round2(self.css_gzip_kb()),
-            "js_kb": round2(self.js as f64 / 1024.0),
+            "js_kb": round2(u64_to_f64(self.js) / 1024.0),
             "js_gzip_kb": round2(self.js_gzip_kb()),
             "fonts_mb": round2(self.fonts_mb()),
-            "images_kb": round2(self.images as f64 / 1024.0),
+            "images_kb": round2(u64_to_f64(self.images) / 1024.0),
             "mathjax_mb": round2(self.mathjax_mb()),
-            "pagefind_mb": round2(self.pagefind as f64 / 1_048_576.0),
+            "pagefind_mb": round2(u64_to_f64(self.pagefind) / 1_048_576.0),
         })
     }
+}
+
+/// 把 `u64` 精确转成 `f64`（经十进制字符串解析，结果与标准转换一致且无 `as` 截断）。
+fn u64_to_f64(value: u64) -> f64 {
+    value.to_string().parse::<f64>().unwrap_or(0.0)
 }
 
 fn round2(value: f64) -> f64 {
@@ -121,8 +126,8 @@ pub fn collect(root: &Path) -> Result<Metrics, String> {
                 .metadata()
                 .map_err(|error| format!("取 {} 元数据失败：{error}", path.display()))?
                 .len();
-            metrics.files += 1;
-            metrics.total += size;
+            metrics.files = metrics.files.saturating_add(1);
+            metrics.total = metrics.total.saturating_add(size);
             let relative = path
                 .strip_prefix(root)
                 .unwrap_or(&path)
@@ -138,29 +143,32 @@ fn classify(metrics: &mut Metrics, path: &Path, relative: &str, size: u64) -> Re
     // MathJax 与 Pagefind 优先归属：它们内部也有 .js/.css/.woff2，
     // 按扩展名先判会把 16.8 MB 记到"主题 JS"头上。
     if relative.starts_with("mathjax/") || relative.contains("/mathjax/") {
-        metrics.mathjax += size;
+        metrics.mathjax = metrics.mathjax.saturating_add(size);
         return Ok(());
     }
     if relative.starts_with("pagefind/") {
-        metrics.pagefind += size;
+        metrics.pagefind = metrics.pagefind.saturating_add(size);
         return Ok(());
     }
     let extension = path
         .extension()
-        .map(|value| value.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|value| value.to_string_lossy().to_ascii_lowercase());
     match extension.as_str() {
-        "html" => metrics.html += size,
+        "html" => metrics.html = metrics.html.saturating_add(size),
         "css" => {
-            metrics.css += size;
-            metrics.css_gzip += gzip_len(path)?;
+            metrics.css = metrics.css.saturating_add(size);
+            metrics.css_gzip = metrics.css_gzip.saturating_add(gzip_len(path)?);
         }
         "js" => {
-            metrics.js += size;
-            metrics.js_gzip += gzip_len(path)?;
+            metrics.js = metrics.js.saturating_add(size);
+            metrics.js_gzip = metrics.js_gzip.saturating_add(gzip_len(path)?);
         }
-        "woff2" | "woff" | "ttf" | "otf" => metrics.fonts += size,
-        "png" | "jpg" | "jpeg" | "webp" | "avif" | "gif" | "svg" => metrics.images += size,
+        "woff2" | "woff" | "ttf" | "otf" => {
+            metrics.fonts = metrics.fonts.saturating_add(size);
+        }
+        "png" | "jpg" | "jpeg" | "webp" | "avif" | "gif" | "svg" => {
+            metrics.images = metrics.images.saturating_add(size);
+        }
         _ => {}
     }
     Ok(())
@@ -374,7 +382,7 @@ mod tests {
         let budgets = parse("[budgets]\ntotal_mb = 23.08\n").expect("解析");
         let metrics = Metrics {
             files: 0,
-            total: (23.08 * 1_048_576.0) as u64 - 1,
+            total: 24_201_133,
             html: 0,
             css: 0,
             css_gzip: 0,
@@ -385,6 +393,6 @@ mod tests {
             mathjax: 0,
             pagefind: 0,
         };
-        assert!(check(&metrics, &budgets.budgets).is_empty());
+        assert_eq!(check(&metrics, &budgets.budgets), Vec::<Violation>::new());
     }
 }

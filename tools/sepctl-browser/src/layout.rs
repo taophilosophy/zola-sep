@@ -49,7 +49,7 @@ pub struct Metrics {
 /// `body { overflow-x: hidden }` 把溢出藏起来、内容实际被裁掉的情形。
 #[must_use]
 pub fn assertions(metrics: Metrics) -> Vec<LayoutFailure> {
-    let limit = metrics.client_width + OVERFLOW_TOLERANCE_PX;
+    let limit = metrics.client_width.saturating_add(OVERFLOW_TOLERANCE_PX);
     let mut failures = Vec::new();
     if metrics.html_scroll_width > limit {
         failures.push(LayoutFailure {
@@ -58,7 +58,9 @@ pub fn assertions(metrics: Metrics) -> Vec<LayoutFailure> {
                 "html.scrollWidth {} > 布局视口 {}（超出 {} px）",
                 metrics.html_scroll_width,
                 metrics.client_width,
-                metrics.html_scroll_width - metrics.client_width
+                metrics
+                    .html_scroll_width
+                    .saturating_sub(metrics.client_width)
             ),
         });
     }
@@ -69,7 +71,9 @@ pub fn assertions(metrics: Metrics) -> Vec<LayoutFailure> {
                 "body.scrollWidth {} > 布局视口 {}（超出 {} px）",
                 metrics.body_scroll_width,
                 metrics.client_width,
-                metrics.body_scroll_width - metrics.client_width
+                metrics
+                    .body_scroll_width
+                    .saturating_sub(metrics.client_width)
             ),
         });
     }
@@ -125,13 +129,19 @@ mod tests {
 
     #[test]
     fn exact_fit_passes() {
-        assert!(assertions(metrics(375, 375, 375)).is_empty());
+        assert_eq!(
+            assertions(metrics(375, 375, 375)),
+            Vec::<LayoutFailure>::new()
+        );
     }
 
     #[test]
     fn one_pixel_rounding_passes() {
         // 设备像素比取整会稳定造出 1 px 差；这不是破版。
-        assert!(assertions(metrics(375, 376, 376)).is_empty());
+        assert_eq!(
+            assertions(metrics(375, 376, 376)),
+            Vec::<LayoutFailure>::new()
+        );
     }
 
     #[test]
@@ -209,7 +219,10 @@ mod tests {
             "layout": { "clientWidth": 390, "htmlScrollWidth": 390, "bodyScrollWidth": 390 }
         });
         assert!(skipped_reason(&value).is_none(), "完成解析不得判为跳过");
-        assert!(assertions(from_l3(&value).expect("应有度量")).is_empty());
+        assert_eq!(
+            assertions(from_l3(&value).expect("应有度量")),
+            Vec::<LayoutFailure>::new()
+        );
     }
 
     #[test]

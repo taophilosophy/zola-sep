@@ -213,7 +213,7 @@ mod tests {
         let me = std::env::current_exe().expect("当前可执行文件");
         let preflight = resolve(Some(&me));
         assert!(preflight.ok());
-        assert!(preflight.hint().is_empty());
+        assert_eq!(preflight.hint(), String::new());
         let chrome = preflight.chrome.expect("必须有");
         assert_eq!(chrome.source, "--chrome-path");
         assert_eq!(chrome.path, me);

@@ -8,14 +8,33 @@
 //! 所以合并必须能失败：
 //! - 两个分片的视口集合有交集 → 失败（说明分片规则写错了）
 //! - 同一 `(route, viewport, theme)` 出现两次 → 失败（说明有片重复跑）
-//! - `environment` 不一致（Chrome 版本 / base_url / fail_on）→ 失败（说明两片
+//! - `environment` 不一致（Chrome 版本 / `base_url` / `fail_on`）→ 失败（说明两片
 //!   不是同一套条件，合并后的数字没有意义）
 //!
 //! 合并后的 `summary` 全部重算，不做加法：加法会把"重复的失败"算两遍。
 
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::path::Path;
+
+/// 把 `u64` 精确转成 `f64`（经十进制字符串解析，结果与标准转换一致且无 `as` 截断）。
+fn u64_to_f64(value: u64) -> f64 {
+    value.to_string().parse::<f64>().unwrap_or(0.0)
+}
+
+/// 页面是否标记为失败（`failed == true`）。
+fn is_failed(page: &Value) -> bool {
+    page.get("failed") == Some(&Value::Bool(true))
+}
+
+/// 取 `page.axe.<key>` 的计数（缺失按 0）。
+fn axe_field(page: &Value, key: &str) -> u64 {
+    page.get("axe")
+        .and_then(|axe| axe.get(key))
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+}
 
 /// 合并结果。
 #[derive(Debug, Clone)]
@@ -28,94 +47,107 @@ impl Merged {
     /// 渲染 Markdown 摘要。
     #[must_use]
     pub fn summary_md(&self) -> String {
-        let summary = &self.report["summary"];
+        let summary = self.report.get("summary");
         let mut out = String::from("# 浏览器全量报告（合并）\n\n");
         out.push_str("| 分片 | 加载 | 失败 |\n| --- | --- | --- |\n");
-        if let Some(shards) = self.report["shards"].as_array() {
+        if let Some(shards) = self.report.get("shards").and_then(Value::as_array) {
             for shard in shards {
-                out.push_str(&format!(
-                    "| `{}` | {} | {} |\n",
-                    shard["path"].as_str().unwrap_or("?"),
-                    shard["loads"].as_u64().unwrap_or(0),
-                    shard["failed"].as_u64().unwrap_or(0)
-                ));
+                let _ = writeln!(
+                    out,
+                    "| `{}` | {} | {} |",
+                    shard.get("path").and_then(Value::as_str).unwrap_or("?"),
+                    shard.get("loads").and_then(Value::as_u64).unwrap_or(0),
+                    shard.get("failed").and_then(Value::as_u64).unwrap_or(0)
+                );
             }
         }
         out.push_str("\n## 汇总\n\n| 指标 | 值 |\n| --- | --- |\n");
-        if let Some(map) = summary.as_object() {
+        if let Some(map) = summary.and_then(Value::as_object) {
             for (key, value) in map {
-                out.push_str(&format!("| `{key}` | {value} |\n"));
+                let _ = writeln!(out, "| `{key}` | {value} |");
             }
         }
-        let failed: Vec<&Value> = self.report["pages"]
-            .as_array()
-            .map(|pages| {
-                pages
-                    .iter()
-                    .filter(|page| page["failed"] == json!(true))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let failed: Vec<&Value> = self
+            .report
+            .get("pages")
+            .and_then(Value::as_array)
+            .map_or_default(|pages| pages.iter().filter(|page| is_failed(page)).collect());
         if failed.is_empty() {
             out.push_str("\n没有失败的加载。\n");
         } else {
-            out.push_str(&format!("\n## 失败的 {} 次加载\n\n", failed.len()));
+            let _ = writeln!(out, "\n## 失败的 {} 次加载\n", failed.len());
             for page in failed {
-                out.push_str(&format!(
-                    "- `{}`：console {} / log {} / network {} / dom {} / nojs {} / layout {} / axe {}\n",
-                    page["id"].as_str().unwrap_or("?"),
+                let network_failed = page
+                    .get("network")
+                    .and_then(|network| network.get("failed"))
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len);
+                let axe_total = axe_field(page, "critical")
+                    .saturating_add(axe_field(page, "serious"))
+                    .saturating_add(axe_field(page, "moderate"));
+                let _ = writeln!(
+                    out,
+                    "- `{}`：console {} / log {} / network {} / dom {} / nojs {} / layout {} / axe {}",
+                    page.get("id").and_then(Value::as_str).unwrap_or("?"),
                     count(page, "console"),
                     count(page, "log_entries"),
-                    page["network"]["failed"].as_array().map_or(0, Vec::len),
+                    network_failed,
                     count(page, "dom"),
                     count(page, "nojs"),
                     count(page, "layout"),
-                    page["axe"]["critical"].as_u64().unwrap_or(0)
-                        + page["axe"]["serious"].as_u64().unwrap_or(0)
-                        + page["axe"]["moderate"].as_u64().unwrap_or(0)
-                ));
+                    axe_total
+                );
             }
         }
         out
     }
 
-    /// 渲染 JUnit XML（一个 testsuite 覆盖全部分片）。
+    /// 渲染 `JUnit` XML（一个 testsuite 覆盖全部分片）。
     #[must_use]
     pub fn junit_xml(&self) -> String {
-        let pages = self.report["pages"].as_array().cloned().unwrap_or_default();
-        let failures = pages
-            .iter()
-            .filter(|page| page["failed"] == json!(true))
-            .count();
+        let pages = self
+            .report
+            .get("pages")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let failures = pages.iter().filter(|page| is_failed(page)).count();
         let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        out.push_str(&format!(
-            "<testsuite name=\"sepctl-browser-merged\" tests=\"{}\" failures=\"{}\">\n",
+        let _ = writeln!(
+            out,
+            "<testsuite name=\"sepctl-browser-merged\" tests=\"{}\" failures=\"{}\">",
             pages.len(),
             failures
-        ));
+        );
         for page in &pages {
-            let id = xml_escape(page["id"].as_str().unwrap_or("?"));
-            let elapsed = page["elapsed_ms"].as_u64().unwrap_or(0) as f64 / 1000.0;
-            if page["failed"] == json!(true) {
+            let id = xml_escape(page.get("id").and_then(Value::as_str).unwrap_or("?"));
+            let elapsed =
+                u64_to_f64(page.get("elapsed_ms").and_then(Value::as_u64).unwrap_or(0)) / 1000.0;
+            if is_failed(page) {
+                let network_failed = page
+                    .get("network")
+                    .and_then(|network| network.get("failed"))
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len);
+                let axe_total =
+                    axe_field(page, "critical").saturating_add(axe_field(page, "serious"));
                 let message = xml_escape(&format!(
                     "console={} log={} csp={} network={} dom={} nojs={} layout={} axe={}",
                     count(page, "console"),
                     count(page, "log_entries"),
                     0,
-                    page["network"]["failed"].as_array().map_or(0, Vec::len),
+                    network_failed,
                     count(page, "dom"),
                     count(page, "nojs"),
                     count(page, "layout"),
-                    page["axe"]["critical"].as_u64().unwrap_or(0)
-                        + page["axe"]["serious"].as_u64().unwrap_or(0)
+                    axe_total
                 ));
-                out.push_str(&format!(
-                    "  <testcase name=\"{id}\" time=\"{elapsed:.3}\">\n    <failure message=\"{message}\">见合并报告 pages[]</failure>\n  </testcase>\n"
-                ));
+                let _ = writeln!(
+                    out,
+                    "  <testcase name=\"{id}\" time=\"{elapsed:.3}\">\n    <failure message=\"{message}\">见合并报告 pages[]</failure>\n  </testcase>"
+                );
             } else {
-                out.push_str(&format!(
-                    "  <testcase name=\"{id}\" time=\"{elapsed:.3}\" />\n"
-                ));
+                let _ = writeln!(out, "  <testcase name=\"{id}\" time=\"{elapsed:.3}\" />");
             }
         }
         out.push_str("</testsuite>\n");
@@ -140,7 +172,7 @@ fn xml_escape(text: &str) -> String {
 }
 
 fn count(page: &Value, key: &str) -> usize {
-    page[key].as_array().map_or(0, Vec::len)
+    page.get(key).and_then(Value::as_array).map_or(0, Vec::len)
 }
 
 /// 合并若干报告文件。
@@ -205,8 +237,8 @@ pub fn merge(paths: &[std::path::PathBuf]) -> Result<Merged, String> {
                     "视口 {viewport} 同时出现在两个分片（{previous} 与 {shard_name}），分片规则重叠"
                 ));
             }
-            if page.get("failed") == Some(&json!(true)) {
-                shard_failed += 1;
+            if is_failed(page) {
+                shard_failed = shard_failed.saturating_add(1);
             }
             if pages.insert(id.to_string(), page.clone()).is_some() {
                 return Err(format!("页面 {id} 在合并输入里出现了两次"));
@@ -217,7 +249,11 @@ pub fn merge(paths: &[std::path::PathBuf]) -> Result<Merged, String> {
             for item in items {
                 // 性能采样不按分片切：每个分片都会采同一批页面。合并时按 id 去重，
                 // 否则同一页会被算两次，perf_samples 直接翻倍。
-                let id = item["id"].as_str().unwrap_or_default().to_string();
+                let id = item
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
                 if perf_ids.insert(id) {
                     perf.push(item.clone());
                 }
@@ -247,18 +283,19 @@ pub fn merge(paths: &[std::path::PathBuf]) -> Result<Merged, String> {
 }
 
 fn file_stem(path: &Path) -> String {
-    path.file_stem()
-        .map(|stem| stem.to_string_lossy().to_string())
-        .unwrap_or_else(|| path.display().to_string())
+    path.file_stem().map_or_else(
+        || path.display().to_string(),
+        |stem| stem.to_string_lossy().to_string(),
+    )
 }
 
 fn sort_pages(report: &mut Value) {
-    if let Some(pages) = report["pages"].as_array_mut() {
+    if let Some(pages) = report.get_mut("pages").and_then(Value::as_array_mut) {
         pages.sort_by(|left, right| {
-            left["id"]
-                .as_str()
+            left.get("id")
+                .and_then(Value::as_str)
                 .unwrap_or("")
-                .cmp(right["id"].as_str().unwrap_or(""))
+                .cmp(right.get("id").and_then(Value::as_str).unwrap_or(""))
         });
     }
 }
@@ -266,47 +303,68 @@ fn sort_pages(report: &mut Value) {
 /// 从页面明细重算 summary。**不做加法**：失败要按页面重数一遍。
 #[must_use]
 pub fn recompute_summary(pages: &[Value], perf: &[Value]) -> Value {
-    let mut console = 0;
-    let mut log_errors = 0;
-    let mut csp = 0;
-    let mut network = 0;
-    let mut dom = 0;
-    let mut nojs = 0;
-    let mut layout = 0;
-    let mut contrast = 0;
-    let mut theme_mismatch = 0;
-    let mut failed = 0;
-    let mut axe = [0usize; 4];
+    let mut console = 0usize;
+    let mut log_errors = 0usize;
+    let mut csp = 0usize;
+    let mut network = 0usize;
+    let mut dom = 0usize;
+    let mut nojs = 0usize;
+    let mut layout = 0usize;
+    let mut contrast = 0usize;
+    let mut theme_mismatch = 0usize;
+    let mut failed = 0usize;
+    let mut axe = [0u64; 4];
 
     for page in pages {
-        if page["failed"] == json!(true) {
-            failed += 1;
+        if is_failed(page) {
+            failed = failed.saturating_add(1);
         }
-        console += count(page, "console");
-        if let Some(entries) = page["log_entries"].as_array() {
+        console = console.saturating_add(count(page, "console"));
+        if let Some(entries) = page.get("log_entries").and_then(Value::as_array) {
             for entry in entries {
-                if entry["source"] == json!("security") {
-                    csp += 1;
+                if entry.get("source").and_then(Value::as_str) == Some("security") {
+                    csp = csp.saturating_add(1);
                 } else {
-                    log_errors += 1;
+                    log_errors = log_errors.saturating_add(1);
                 }
             }
         }
-        network += page["network"]["failed"].as_array().map_or(0, Vec::len);
-        dom += count(page, "dom");
-        nojs += count(page, "nojs");
-        layout += count(page, "layout");
-        contrast += count(page, "contrast");
-        if let (Some(actual), Some(theme)) = (page["theme_actual"].as_str(), page["theme"].as_str())
-            && actual != theme
+        network = network.saturating_add(
+            page.get("network")
+                .and_then(|value| value.get("failed"))
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len),
+        );
+        dom = dom.saturating_add(count(page, "dom"));
+        nojs = nojs.saturating_add(count(page, "nojs"));
+        layout = layout.saturating_add(count(page, "layout"));
+        contrast = contrast.saturating_add(count(page, "contrast"));
+        if let (Some(actual), Some(theme)) = (
+            page.get("theme_actual").and_then(Value::as_str),
+            page.get("theme").and_then(Value::as_str),
+        ) && actual != theme
         {
-            theme_mismatch += 1;
+            theme_mismatch = theme_mismatch.saturating_add(1);
         }
-        axe[0] += page["axe"]["critical"].as_u64().unwrap_or(0) as usize;
-        axe[1] += page["axe"]["serious"].as_u64().unwrap_or(0) as usize;
-        axe[2] += page["axe"]["moderate"].as_u64().unwrap_or(0) as usize;
-        axe[3] += page["axe"]["minor"].as_u64().unwrap_or(0) as usize;
+        axe[0] = axe[0].saturating_add(axe_field(page, "critical"));
+        axe[1] = axe[1].saturating_add(axe_field(page, "serious"));
+        axe[2] = axe[2].saturating_add(axe_field(page, "moderate"));
+        axe[3] = axe[3].saturating_add(axe_field(page, "minor"));
     }
+
+    let lcp_at = |item: &Value| -> Option<bool> {
+        item.get("perf")
+            .and_then(|perf| perf.get("lcp_ms"))
+            .map(Value::is_null)
+    };
+    let perf_samples = perf
+        .iter()
+        .filter(|item| lcp_at(item) == Some(false))
+        .count();
+    let perf_missing = perf
+        .iter()
+        .filter(|item| lcp_at(item) != Some(false))
+        .count();
 
     json!({
         "loads": pages.len(),
@@ -320,8 +378,8 @@ pub fn recompute_summary(pages: &[Value], perf: &[Value]) -> Value {
         "layout_failed": layout,
         "contrast_failed": contrast,
         "theme_mismatch": theme_mismatch,
-        "perf_samples": perf.iter().filter(|item| !item["perf"]["lcp_ms"].is_null()).count(),
-        "perf_missing": perf.iter().filter(|item| item["perf"]["lcp_ms"].is_null()).count(),
+        "perf_samples": perf_samples,
+        "perf_missing": perf_missing,
         "axe_critical": axe[0],
         "axe_serious": axe[1],
         "axe_moderate": axe[2],
@@ -345,7 +403,7 @@ mod tests {
         })
     }
 
-    fn report(pages: Vec<Value>) -> Value {
+    fn report(pages: &[Value]) -> Value {
         json!({
             "schema": 1,
             "environment": { "chrome_version": "Chrome/158", "base_url": "http://127.0.0.1:8899/", "fail_on": "serious" },
@@ -363,12 +421,12 @@ mod tests {
         let second = dir.join("desktop.json");
         std::fs::write(
             &first,
-            report(vec![page("/@375", "375x667", false)]).to_string(),
+            report(&[page("/@375", "375x667", false)]).to_string(),
         )
         .expect("写");
         std::fs::write(
             &second,
-            report(vec![page("/@1280", "1280x900", true)]).to_string(),
+            report(&[page("/@1280", "1280x900", true)]).to_string(),
         )
         .expect("写");
         let merged = merge(&[first, second]).expect("应能合并");
@@ -395,12 +453,12 @@ mod tests {
         let second = dir.join("b.json");
         std::fs::write(
             &first,
-            report(vec![page("/x@375", "375x667", false)]).to_string(),
+            report(&[page("/x@375", "375x667", false)]).to_string(),
         )
         .expect("写");
         std::fs::write(
             &second,
-            report(vec![page("/x@375", "375x667", false)]).to_string(),
+            report(&[page("/x@375", "375x667", false)]).to_string(),
         )
         .expect("写");
         let error = merge(&[first, second]).expect_err("重复三元组必须失败");
@@ -416,12 +474,12 @@ mod tests {
         let second = dir.join("b.json");
         std::fs::write(
             &first,
-            report(vec![page("/a@375", "375x667", false)]).to_string(),
+            report(&[page("/a@375", "375x667", false)]).to_string(),
         )
         .expect("写");
         std::fs::write(
             &second,
-            report(vec![page("/b@375", "375x667", false)]).to_string(),
+            report(&[page("/b@375", "375x667", false)]).to_string(),
         )
         .expect("写");
         let error = merge(&[first, second]).expect_err("视口重叠必须失败");
@@ -437,10 +495,10 @@ mod tests {
         let second = dir.join("b.json");
         std::fs::write(
             &first,
-            report(vec![page("/a@375", "375x667", false)]).to_string(),
+            report(&[page("/a@375", "375x667", false)]).to_string(),
         )
         .expect("写");
-        let mut drifted = report(vec![page("/b@1280", "1280x900", false)]);
+        let mut drifted = report(&[page("/b@1280", "1280x900", false)]);
         drifted["environment"]["chrome_version"] = json!("Chrome/159");
         std::fs::write(&second, drifted.to_string()).expect("写");
         let error = merge(&[first, second]).expect_err("环境不一致必须失败");
@@ -473,10 +531,7 @@ mod tests {
         let id = "/a&b<c>\"d'e@375";
         let ok_id = "ok&<>\"'";
         let merged = Merged {
-            report: report(vec![
-                page(id, "375x667", true),
-                page(ok_id, "1280x900", false),
-            ]),
+            report: report(&[page(id, "375x667", true), page(ok_id, "1280x900", false)]),
         };
         let xml = merged.junit_xml();
         assert!(

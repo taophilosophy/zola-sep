@@ -6,20 +6,26 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://taophilosophy.github.io/zola-sep/docs/reference/"
+readme.workspace = true
+keywords = ["zola", "cli", "site-builder", "linter", "accessibility"]
+categories = ["command-line-utilities", "development-tools::build-utils"]
+publish = false
 
 [lints]
 workspace = true
 
 [dependencies]
-sepctl-core = { path = "../sepctl-core" }
-sepctl-site = { path = "../sepctl-site" }
-sepctl-browser = { path = "../sepctl-browser", optional = true }
-clap = { version = "4.6.10", features = ["derive"] }
-serde_json = "1.0.157"
-tempfile = "3.27.0"
-tokio = { version = "1.55.0", features = ["rt-multi-thread"], optional = true }
-toml = "1.2.3"
-walkdir = "3.1.1"
+sepctl-core = { workspace = true }
+sepctl-site = { workspace = true }
+sepctl-browser = { workspace = true, optional = true }
+clap = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread"], optional = true }
+toml = { workspace = true }
+walkdir = { workspace = true }
 
 [features]
 default = []

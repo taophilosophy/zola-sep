@@ -50,8 +50,10 @@ csp_extra = ""           # 需要追加指令时只写单引号与空格
 ### 1.3 CSP 分档与提示块静态文案（specs/086 T-16）
 
 - 提示块（`> [!NOTE]` 等）的标题文案从 `head.html` 的内联 `<style>` 改为
-  `static/css/components.css` 的静态规则：默认英文（Note／Tip／Important／Warning／
-  Caution）兜底，`:lang(zh)` 覆盖中文（注意／提示／重要／警告／谨慎）。其它语言回退英文。
+  `sass/css/components.scss`（3.2.0 时位于 `static/css/components.css`，未发布 3.2.x 已迁入
+  `sass/css/`，构建输出仍为 `public/css/components.css`）的静态规则：默认英文
+  （Note／Tip／Important／Warning／Caution）兜底，`:lang(zh)` 覆盖中文（注意／提示／重要／警告／谨慎）。
+  其它语言回退英文。
 - `templates/partials/head.html` 不再输出内联 `<style>`；i18n 词典的 `alert_note`／
   `alert_tip`／`alert_important`／`alert_warning`／`alert_caution` 五个键已移除。若站点
   在 `[extra.sep.i18n.<lang>]` 里覆盖过这些键，需改为在站点 CSS 里覆盖

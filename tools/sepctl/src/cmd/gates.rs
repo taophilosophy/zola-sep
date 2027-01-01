@@ -52,16 +52,15 @@ pub fn execute(leg: Leg, except: &[String], only: Option<&str>, format: OutputFo
     let mut ran = 0usize;
     let mut failed: Vec<String> = Vec::new();
     for gate in gates {
-        if gate.run.is_empty() {
+        let Some((program, args)) = gate.run.split_first() else {
             eprintln!("error: {} 的 run 为空", gate.id);
             return EXIT_USAGE;
-        }
+        };
         let minutes = gate.timeout_min.unwrap_or(10);
-        let timeout = std::time::Duration::from_secs(u64::from(minutes) * 60);
+        let timeout = std::time::Duration::from_secs(u64::from(minutes).saturating_mul(60));
         println!("▶ {}（上限 {minutes} 分钟）", gate.id);
-        let outcome =
-            crate::proc::run_with_timeout(Path::new("."), &gate.run[0], &gate.run[1..], timeout);
-        ran += 1;
+        let outcome = crate::proc::run_with_timeout(Path::new("."), program, args, timeout);
+        ran = ran.saturating_add(1);
         match outcome {
             Ok(output) if output.success() => println!("✓ {}", gate.id),
             Ok(output) => {
@@ -168,7 +167,7 @@ pub fn run(
     }
 }
 
-/// `--verify`：条数 / timeout_min / 可执行文件白名单 / id 合法且唯一 / run 无 shell 元字符 / 腿非空。
+/// `--verify`：条数 / `timeout_min` / 可执行文件白名单 / id 合法且唯一 / run 无 shell 元字符 / 腿非空。
 fn verify_manifest(manifest: &Manifest, format: OutputFormat) -> u8 {
     let mut reporter = Reporter::new(format);
     reporter.extend(manifest.verify());

@@ -2,6 +2,7 @@
 title = "Code blocks"
 description = "Demonstrates the copy button, language label and inline code provided by the theme."
 weight = 50
+date = 2026-12-04
 [extra]
 lang = "en"
 +++

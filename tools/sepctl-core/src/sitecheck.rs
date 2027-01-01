@@ -17,6 +17,7 @@ use url::Url;
 // ---------------------------------------------------------------------------
 
 /// 把每页正文（`data-pagefind-body` 之后）第一张图的 `loading=lazy` 改成 eager。
+#[must_use]
 pub fn fix_page(html: &str) -> String {
     let Some(body) = html.find("data-pagefind-body") else {
         return html.to_string();
@@ -37,20 +38,23 @@ pub fn fix_page(html: &str) -> String {
 fn find_img_tag(s: &str, from: usize) -> Option<(usize, usize)> {
     let b = s.as_bytes();
     let mut i = from;
-    while i + 3 < b.len() {
-        if b[i] == b'<'
-            && b[i + 1].eq_ignore_ascii_case(&b'i')
-            && b[i + 2].eq_ignore_ascii_case(&b'm')
-            && b[i + 3].eq_ignore_ascii_case(&b'g')
+    while i.saturating_add(3) < b.len() {
+        if b.get(i) == Some(&b'<')
+            && b.get(i.saturating_add(1))
+                .is_some_and(|c| c.eq_ignore_ascii_case(&b'i'))
+            && b.get(i.saturating_add(2))
+                .is_some_and(|c| c.eq_ignore_ascii_case(&b'm'))
+            && b.get(i.saturating_add(3))
+                .is_some_and(|c| c.eq_ignore_ascii_case(&b'g'))
         {
-            let after = i + 4;
-            let boundary = after >= b.len() || !is_word_byte(b[after]);
+            let after = i.saturating_add(4);
+            let boundary = b.get(after).is_none_or(|c| !is_word_byte(*c));
             if boundary {
-                let gt = b[after..].iter().position(|&c| c == b'>')?;
-                return Some((i, after + gt + 1));
+                let gt = b.get(after..)?.iter().position(|&c| c == b'>')?;
+                return Some((i, after.saturating_add(gt).saturating_add(1)));
             }
         }
-        i += 1;
+        i = i.saturating_add(1);
     }
     None
 }
@@ -59,6 +63,11 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
 }
 
+/// 对 `root` 下全部 HTML 执行 [`fix_page`]，返回（页面总数, 改动数）。
+///
+/// # Errors
+///
+/// 目录缺失、遍历失败、读写文件失败时返回错误文本。
 pub fn eager_first_image(root: &Path) -> Result<(usize, usize), String> {
     if !root.is_dir() {
         return Err(format!("目录不存在: {}", root.display()));
@@ -73,7 +82,7 @@ pub fn eager_first_image(root: &Path) -> Result<(usize, usize), String> {
         let fixed = fix_page(&text);
         if fixed != text {
             fs::write(path, fixed).map_err(|e| format!("写入失败 {}: {e}", path.display()))?;
-            changed += 1;
+            changed = changed.saturating_add(1);
         }
     }
     Ok((htmls.len(), changed))
@@ -112,7 +121,7 @@ fn collect_by_extension(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result
 /// 对访客毫无用处，却会被 GitHub Pages 当成公开文件（实测 `toc.doc.a.zh.json`
 /// 单文件 58 KB、全站 115 个约 11 MB，线上均返回 200）。
 fn is_build_only_asset(name: &str) -> bool {
-    if !name.ends_with(".json") {
+    if name.strip_suffix(".json").is_none() {
         return false;
     }
     // `toc.json` 本身也以 `toc.` 开头，同一条件即覆盖全部形态。
@@ -127,6 +136,10 @@ fn is_build_only_asset(name: &str) -> bool {
 ///   既不跟随也不删除——产物中出现链接本身即异常，跟随可能把删除带出 `root`；
 /// * 遍历只进入真实目录，不越过 `root`；
 /// * 逐个 `remove_file`，不用 `remove_dir_all`（目录绝不在清理范围内）。
+///
+/// # Errors
+///
+/// 产物目录缺失、含符号链接、遍历或删除失败时返回错误文本。
 pub fn purge_build_only_assets(root: &Path) -> Result<Vec<String>, String> {
     if !root.is_dir() {
         return Err(format!("缺少产物目录: {}", root.display()));
@@ -193,6 +206,10 @@ struct SmokeFile {
 }
 
 /// 数据驱动烟雾断言：每条 case 的 path 命中文件并检查 contains / absent。
+///
+/// # Errors
+///
+/// 读取或解析 smoke 用例文件失败时返回错误文本。
 pub fn check_smoke(root: &Path, cases_path: &Path) -> Result<(usize, Vec<String>), String> {
     let text = fs::read_to_string(cases_path)
         .map_err(|e| format!("读取 {} 失败: {e}", cases_path.display()))?;
@@ -200,7 +217,7 @@ pub fn check_smoke(root: &Path, cases_path: &Path) -> Result<(usize, Vec<String>
         toml::from_str(&text).map_err(|e| format!("解析 {} 失败: {e}", cases_path.display()))?;
     let mut errors = Vec::new();
     for case in &file.case {
-        let rel = case.path.trim_start_matches("/");
+        let rel = case.path.trim_start_matches('/');
         // 路径解析：空路径＝首页；明确指向文件的（尾部不是 `/` 且直接命中文件，或
         // 以 `.html` 结尾）按文件读；其余按目录拼 `index.html`。支持 `.xml` 等非 HTML
         // 产物（如 `/sitemap.xml`），否则 smoke 无法断言 sitemap 内容。
@@ -210,7 +227,7 @@ pub fn check_smoke(root: &Path, cases_path: &Path) -> Result<(usize, Vec<String>
             root.join(rel).join("index.html")
         } else {
             let direct = root.join(rel);
-            if direct.is_file() || rel.ends_with(".html") {
+            if direct.is_file() || rel.strip_suffix(".html").is_some() {
                 direct
             } else {
                 direct.join("index.html")
@@ -240,13 +257,23 @@ pub fn check_smoke(root: &Path, cases_path: &Path) -> Result<(usize, Vec<String>
 // linkcheck
 // ---------------------------------------------------------------------------
 
+/// `linkcheck` 的结果汇总。
 pub struct LinkcheckReport {
+    /// 检查的页面数。
     pub pages: usize,
+    /// 检查的链接数。
     pub links: usize,
+    /// 按忽略表跳过的断链数。
     pub ignored: usize,
+    /// 断链明细：（页面 URL、原始链接、原因）。
     pub broken: Vec<(String, String, &'static str)>,
 }
 
+/// 校验 `root` 下全部 HTML 的站内链接与锚点。
+///
+/// # Errors
+///
+/// 遍历目录、读取页面或收集 HTML 失败时返回错误文本。
 pub fn linkcheck(root: &Path, ignore_path: &Path) -> Result<LinkcheckReport, String> {
     linkcheck_with_base(root, ignore_path, None)
 }
@@ -270,12 +297,11 @@ pub fn link_checker_skips(config_root: &Path) -> (Vec<String>, Vec<String>) {
         let get = |key: &str| -> Vec<String> {
             lc.get(key)
                 .and_then(toml::Value::as_array)
-                .map(|arr| {
+                .map_or_default(|arr| {
                     arr.iter()
                         .filter_map(|x| x.as_str().map(str::to_string))
                         .collect()
                 })
-                .unwrap_or_default()
         };
         return (get("skip_prefixes"), get("skip_anchor_prefixes"));
     }
@@ -285,6 +311,10 @@ pub fn link_checker_skips(config_root: &Path) -> (Vec<String>, Vec<String>) {
 /// 带可选 `base_url` 的 linkcheck：站点部署在子路径时，站内根相对链接与同源绝对
 /// 链接必须带 base 路径前缀（否则浏览器会解析到域名根而 404），校验前把前缀剥掉
 /// 再映射到 `public/` 文件系统。
+///
+/// # Errors
+///
+/// 遍历目录、读取页面或收集 HTML 失败时返回错误文本。
 pub fn linkcheck_with_base(
     root: &Path,
     ignore_path: &Path,
@@ -295,6 +325,14 @@ pub fn linkcheck_with_base(
 
 /// 完整版 linkcheck：额外应用站点 `[link_checker]` 的 `skip_prefixes`／
 /// `skip_anchor_prefixes`（与 `zola check` 同口径；由 `link_checker_skips` 读出）。
+///
+/// # Errors
+///
+/// 遍历目录、读取页面、忽略表或 canonicalize 站点根失败时返回错误文本。
+#[allow(
+    clippy::too_many_lines,
+    reason = "链接分类、路径归一化与锚点缓存共用同一遍历状态，拆分反而增加参数传递"
+)]
 pub fn linkcheck_full(
     root: &Path,
     ignore_path: &Path,
@@ -346,15 +384,16 @@ pub fn linkcheck_full(
             }
             if raw.is_empty() || raw.starts_with('#') {
                 if raw.starts_with('#') && raw.len() > 1 {
-                    checked += 1;
+                    checked = checked.saturating_add(1);
                     let frag = percent_decode(&raw[1..]);
                     if !id_cache.contains_key(page) {
                         let ids: HashSet<String> =
                             attr_values(&text, &["id"]).into_iter().collect();
                         id_cache.insert(page.clone(), ids);
                     }
-                    let ids = id_cache.get(page).expect("刚插入");
-                    if !ids.contains(&frag) {
+                    if let Some(ids) = id_cache.get(page)
+                        && !ids.contains(&frag)
+                    {
                         broken.push((page_url.clone(), raw, "锚点不存在"));
                     }
                 }
@@ -378,7 +417,7 @@ pub fn linkcheck_full(
                 let normalized = match normalize_internal_path(&path, &base_path) {
                     Ok(value) => value,
                     Err(reason) => {
-                        checked += 1;
+                        checked = checked.saturating_add(1);
                         broken.push((page_url.clone(), raw, reason));
                         continue;
                     }
@@ -395,13 +434,13 @@ pub fn linkcheck_full(
                 match normalize_internal_path(&raw, &base_path) {
                     Ok(value) => value,
                     Err(reason) => {
-                        checked += 1;
+                        checked = checked.saturating_add(1);
                         broken.push((page_url.clone(), raw, reason));
                         continue;
                     }
                 }
             };
-            checked += 1;
+            checked = checked.saturating_add(1);
             let (candidates, fragment) = match resolve(root, &page_url, &target_raw) {
                 Ok(value) => value,
                 Err(reason) => {
@@ -429,8 +468,9 @@ pub fn linkcheck_full(
                     let ids: HashSet<String> = attr_values(&text, &["id"]).into_iter().collect();
                     id_cache.insert(target.clone(), ids);
                 }
-                let ids = id_cache.get(&target).expect("刚插入");
-                if !ids.contains(&fragment) {
+                if let Some(ids) = id_cache.get(&target)
+                    && !ids.contains(&fragment)
+                {
                     broken.push((page_url.clone(), raw, "锚点不存在"));
                 }
             }
@@ -439,7 +479,7 @@ pub fn linkcheck_full(
 
     let before = broken.len();
     broken.retain(|(page, raw, _)| !ignored.contains(&(page.clone(), raw.clone())));
-    let skipped = before - broken.len();
+    let skipped = before.saturating_sub(broken.len());
 
     Ok(LinkcheckReport {
         pages: pages.len(),
@@ -451,10 +491,10 @@ pub fn linkcheck_full(
 
 fn base_parts(base_url: Option<&str>) -> (String, String) {
     let Some(raw) = base_url else {
-        return ("".to_string(), "".to_string());
+        return (String::new(), String::new());
     };
     let Ok(url) = Url::parse(raw) else {
-        return ("".to_string(), "".to_string());
+        return (String::new(), String::new());
     };
     (
         url.host_str().unwrap_or_default().to_string(),
@@ -534,57 +574,64 @@ fn starts_with_skip_scheme(raw: &str) -> bool {
 fn attr_values(text: &str, names: &[&str]) -> Vec<String> {
     let b = text.as_bytes();
     let mut out = Vec::new();
-    let mut i = 0;
+    let mut i = 0usize;
     while i < b.len() {
         let mut matched: Option<(&str, usize)> = None;
         for name in names {
             let n = name.as_bytes();
-            if i + n.len() <= b.len()
-                && b[i..i + n.len()].eq_ignore_ascii_case(n)
-                && (i == 0 || !is_word_byte(b[i - 1]))
+            let end = i.saturating_add(n.len());
+            if end <= b.len()
+                && b.get(i..end)
+                    .is_some_and(|slice| slice.eq_ignore_ascii_case(n))
+                && (i == 0 || b.get(i.saturating_sub(1)).is_none_or(|c| !is_word_byte(*c)))
             {
-                matched = Some((name, i + n.len()));
+                matched = Some((name, end));
                 break;
             }
         }
         let Some((_, mut j)) = matched else {
-            i += 1;
+            i = i.saturating_add(1);
             continue;
         };
-        while j < b.len() && b[j].is_ascii_whitespace() {
-            j += 1;
+        while j < b.len() && b.get(j).is_some_and(u8::is_ascii_whitespace) {
+            j = j.saturating_add(1);
         }
-        if j >= b.len() || b[j] != b'=' {
-            i += 1;
+        if b.get(j) != Some(&b'=') {
+            i = i.saturating_add(1);
             continue;
         }
-        j += 1;
-        while j < b.len() && b[j].is_ascii_whitespace() {
-            j += 1;
+        j = j.saturating_add(1);
+        while j < b.len() && b.get(j).is_some_and(u8::is_ascii_whitespace) {
+            j = j.saturating_add(1);
         }
         if j >= b.len() {
             break;
         }
-        let (value, next) = match b[j] {
-            q @ (b'"' | b'\'') => {
-                let start = j + 1;
-                let mut k = start;
-                while k < b.len() && b[k] != q {
-                    k += 1;
-                }
-                (&text[start..k.min(b.len())], (k + 1).min(b.len()))
+        let quote = b.get(j).copied().filter(|c| matches!(c, b'"' | b'\''));
+        let (value, next) = if let Some(q) = quote {
+            let start = j.saturating_add(1);
+            let mut k = start;
+            while k < b.len() && b.get(k) != Some(&q) {
+                k = k.saturating_add(1);
             }
-            _ => {
-                let start = j;
-                let mut k = j;
-                while k < b.len() && !b[k].is_ascii_whitespace() && b[k] != b'>' {
-                    k += 1;
-                }
-                (&text[start..k], k)
+            let end = k.min(b.len());
+            (
+                text.get(start..end).unwrap_or_default(),
+                k.saturating_add(1).min(b.len()),
+            )
+        } else {
+            let start = j;
+            let mut k = j;
+            while k < b.len()
+                && b.get(k)
+                    .is_some_and(|c| !c.is_ascii_whitespace() && *c != b'>')
+            {
+                k = k.saturating_add(1);
             }
+            (text.get(start..k).unwrap_or_default(), k)
         };
         out.push(html_unescape(value));
-        i = next.max(i + 1);
+        i = next.max(i.saturating_add(1));
     }
     out
 }
@@ -602,15 +649,12 @@ fn html_unescape(s: &str) -> String {
         };
         let entity = &tail[1..semi];
         let decoded = decode_entity(entity);
-        match decoded {
-            Some(ch) => {
-                out.push(ch);
-                rest = &tail[semi + 1..];
-            }
-            None => {
-                out.push('&');
-                rest = &tail[1..];
-            }
+        if let Some(ch) = decoded {
+            out.push(ch);
+            rest = tail.get(semi.saturating_add(1)..).unwrap_or_default();
+        } else {
+            out.push('&');
+            rest = &tail[1..];
         }
     }
     out.push_str(rest);
@@ -653,6 +697,10 @@ pub(crate) fn percent_decode(s: &str) -> String {
 /// 它们只是普通字符，但同一路径到 Windows 上会变成目录分隔符、盘符（`C:foo`）
 /// 或 ADS 形态；最后按组件复核，只允许 `Component::Normal`。空路径或仅分隔符
 /// 返回空路径，由调用方映射到站点根（如 `index.html`）。
+///
+/// # Errors
+///
+/// 路径含控制字符、反斜杠、冒号、非法组件或越出站点根时返回错误原因。
 pub fn safe_relative_path(
     decoded: &str,
     allow_dot_segments: bool,
@@ -666,8 +714,8 @@ pub fn safe_relative_path(
     let mut parts: Vec<&str> = Vec::new();
     for segment in decoded.split('/') {
         match segment {
-            "" => continue,
-            "." if allow_dot_segments => continue,
+            "" => {}
+            "." if allow_dot_segments => {}
             ".." if allow_dot_segments => {
                 if parts.pop().is_none() {
                     return Err("路径越出站点根");
@@ -714,8 +762,10 @@ fn resolve(
     page_url: &str,
     target: &str,
 ) -> Result<(Vec<PathBuf>, String), &'static str> {
-    let base = Url::parse(&format!("http://sep.invalid{page_url}"))
-        .unwrap_or_else(|_| Url::parse("http://sep.invalid/").expect("合法基址"));
+    let base = match Url::parse(&format!("http://sep.invalid{page_url}")) {
+        Ok(url) => url,
+        Err(_) => Url::parse("http://sep.invalid/").map_err(|_| "合法基址无法解析")?,
+    };
     let joined = base.join(target).unwrap_or(base);
     let fragment = percent_decode(joined.fragment().unwrap_or(""));
     let full = percent_decode(joined.path());
@@ -756,8 +806,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         let public = dir.join("public");
         fs::create_dir_all(public.join("js")).expect("建产物目录");
@@ -797,8 +846,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         let public = dir.join("public");
         fs::create_dir_all(&public).expect("建产物目录");
@@ -837,7 +885,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::needless_borrow)]
+    #[allow(
+        clippy::needless_borrow,
+        reason = "显式借用 Path 以固定 url_of 的调用形态"
+    )]
     fn linkcheck_url_mapping_shapes() {
         let root = Path::new("public");
         assert_eq!(url_of(&root, &root.join("index.html")).unwrap(), "/");
@@ -855,8 +906,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_nanos())
         ));
         fs::create_dir_all(dir.join("a")).expect("建目录");
         fs::write(dir.join("a/index.html"), "<p>ScholarlyArticle ok</p>").expect("写页");
@@ -946,7 +996,7 @@ mod tests {
         assert_eq!(fragment, "sec");
         let (candidates, fragment) = resolve(root, "/", "/").expect("站点根");
         assert_eq!(candidates, vec![PathBuf::from("/srv/public/index.html")]);
-        assert!(fragment.is_empty());
+        assert_eq!(fragment, "");
         let (candidates, _) = resolve(root, "/a/", "/b/").expect("目录候选");
         assert_eq!(
             candidates,
@@ -970,8 +1020,7 @@ mod tests {
     fn linkcheck_blocks_windows_backslash_escape_with_fragment() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|delta| delta.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |delta| delta.as_nanos());
         let base =
             std::env::temp_dir().join(format!("sepctl-linkcheck-{}-{stamp}", std::process::id()));
         let root = base.join("root");
@@ -1005,8 +1054,7 @@ mod tests {
     fn link_checker_skips_are_read_and_applied() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|delta| delta.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |delta| delta.as_nanos());
         let base = std::env::temp_dir().join(format!(
             "sepctl-linkcheck-skips-{}-{stamp}",
             std::process::id()
@@ -1025,7 +1073,7 @@ mod tests {
         .expect("写页面");
         let (prefixes, anchors) = link_checker_skips(&root);
         assert_eq!(prefixes, vec!["https://dead.example/".to_string()]);
-        assert!(anchors.is_empty());
+        assert_eq!(anchors, Vec::<String>::new());
         let report = linkcheck_full(
             &root,
             &base.join("ignore.txt"),

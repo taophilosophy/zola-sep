@@ -2,6 +2,7 @@
 title = "参考手册"
 description = "zola-sep 主题完整参考：功能、目录结构、配置、i18n、侧栏数据、组件、安全边界与开发命令。"
 weight = 5
+date = 2026-11-05
 +++
 
 > 本文是主题的完整参考手册（3.x 权威版），覆盖功能、目录结构、配置、i18n、侧栏数据、
@@ -50,9 +51,11 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 | 响应式图片 | `image`／`figure` 支持 `widths={[480, 960, 1440]}` 与 `format="webp"`：逐档 `resize_image` 输出 `srcset`，WebP 另给 `<source>`（外层 `<picture>`）。**默认关闭**（不传 `widths` 即单图，行为与 3.1 一致）；超过原图宽度的档位自动跳过；SVG 与远端 URL 一律走单图——`resize_image` 对它们会**直接让构建失败**（实测）。多尺寸 × 大量图会显著拉长构建并放大磁盘，按需启用 |
 | 外链图标 | 依赖 `[markdown] external_links_class = "external-link"`（Zola 官方选项）；纯 CSS `::after`＋mask 画图标 |
 | 文末区 | 编辑此页、翻译项目最后更新、上一篇/下一篇（`page.lower`/`page.higher`），三项均可逐页关闭 |
-| 被引用 | 文末「被以下条目引用」区块读 Zola 0.23 的 `page.backlinks`（空则不输出）；`backlinks` 取 `true`／`false`／`"auto"`（默认跟随预设），`backlinks_limit` 默认 50，超出显示「其余 N 条略」 |
-| 阅读时长 | 标题下输出 `page.reading_time`（按语言语速）；`reading_time` 取 `true`／`false`／`"auto"`（默认跟随预设），文案 `reading_time` 用 `$NUMBER` 占位 |
-| Atom feed | 卷分区 `_index.md` 设 `generate_feeds = true` → 该卷 `/atom.xml`，卷首页与卷内页的 head 输出 `<link rel="alternate" type="application/atom+xml">`（卷分区 feed 优先）；站点 `generate_feeds = true` → 全站 feed（`feed_limit` 限流）。`templates/atom.xml` 覆盖内置模板：作者优先读 `[extra].authors`（SEP-CN 构建器写法），回退顶层 `authors` 与 `config.author`；link/id 用绝对 URL；条目用纯文本摘要（去标签截断 280 字；有 `<!-- more -->` 时用其 HTML 摘要）而非整页 HTML，控制 feed 体积 |
+| 被引用 | 文末「被以下条目引用」区块读 Zola 0.23 的 `page.backlinks`（空则不输出）；`backlinks` 取 `true`／`false`／`"auto"`（默认跟随预设），`backlinks_limit` 默认 50，超出显示「其余 N 条略」。SEP-CN 构建器把站内页面链接写成 `@/<staged>.md`（目标页不存在的锚点回退为原站内 URL，避免 `zola check` 锚点校验失败）；站点级导航/目录页（隐藏的 SUMMARY 与分类目录 `mu-lu-s.md`）不改写成 `@/`，不作为反链来源；只有 `@/` 链接计入反链 |
+| 阅读时长与字数 | 标题下输出 `page.reading_time`（按语言语速）与 `page.word_count`（zh/ja 按字符数、其余按 unicode 词数），格式如“约 3 分钟 · 1200 字”/“3 min read · 1200 words”；`reading_time` 取 `true`／`false`／`"auto"`（默认跟随预设），文案 `reading_time`／`word_count` 用 `$NUMBER` 占位 |
+| Atom / RSS feed | 卷分区 `_index.md` 设 `generate_feeds = true` → 该卷 `/atom.xml` 与 `/rss.xml`，卷首页与卷内页的 head 输出两条 `<link rel="alternate">`（卷分区 feed 优先）；站点 `generate_feeds = true` → 全站 feed（`feed_limit` 限流）。`feed_filenames = ["atom.xml", "rss.xml"]` 同时产出两种格式（非默认语言的 `feed_filenames` 不继承顶层，须在 `[languages.xx]` 也写一次）。`templates/atom.xml` 与 `templates/rss.xml` 覆盖内置模板：作者优先读 `[extra].authors`（SEP-CN 构建器写法），回退顶层 `authors` 与 `config.author`（RSS 用 `<dc:creator>` 承载作者名，避免 RSS 2.0 `<author>` 要求邮箱的规范冲突）；link/id 用绝对 URL；条目用纯文本摘要（去标签截断 280 字；有 `<!-- more -->` 时用其 HTML 摘要）而非整页 HTML，控制 feed 体积 |
+| 样式（Sass） | 样式源在 `sass/css/*.scss`（tokens/base/layout/components/a11y/print/fonts/littlefoot + `_mixins.scss` 断点与通用 mixin）；Zola 内置 grass 构建期以 `OutputStyle::Compressed` 输出 `public/css/*.css`，无 Node／npm 打包；`compile_sass` 只控制站点自身 `sass/`，主题 `sass/` 总会被 Zola 无条件编译；站点仍可用 `static/css/<同名>.css` 覆盖（Zola 最后复制 static，静态文件优先于编译产物） |
+| sitemap 阈值预警 | `sepctl sitemap-budget [DIR] [--content content]` 统计内容条目数（解析 front matter 的 hidden/render/draft，与 Zola 拆分判据一致；无内容目录时退回 `sitemap.xml` 的 `<loc>`，注意主题模板会过滤 stub 导致低估）：≥24,000 报 warn、≥30,000 或出现 `sitemap1.xml`（Zola 拆分态）报 error；独立 gate（带 `--content content`）与 `sepctl site build --check` 都会跑 |
 | 作者索引 | 单页 `/authors/`（对齐 SEP 上游 `authors.html`，不启 taxonomy、不建 per-author 页）：`templates/authors.html` 读构建器聚合的 `content/authors.json`（zh 词条 `extra.authors`＋`zh/ren-ming-biao.md` 归一/中文译名），按姓氏 A–Z 分节（26 节锚点齐全）、每作者列其词条；数据缺失时给空状态提示 |
 | 搜索 | Pagefind 按需加载；`data-pagefind-body` 限定索引范围，语言按 `<html lang>` 自动分索引；结果列表 `aria-live="polite"`，↑↓ 选择、回车打开、Esc 关闭 |
 | 深浅色 | `data-theme` 切换并记忆；演示站与站点共用令牌 |
@@ -76,11 +79,11 @@ Zola 版文档阅读主题：结构对齐三栏阅读站版式：**顶部导航 
 <!-- switch-weights:start -->
 | 开关 | 控制的 JS（原始 / gzip，KB） | 控制的 CSS（原始 / gzip，KB） | 文件 |
 | ---- | ---- | ---- | ---- |
-| **基础**（不可关） | 80.9 / 32.8 | 460.9 / 143.1 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
-| `math` | 17.9 / 7.9 | 0.0 / 0.0 | `js/math.js` |
-| `lightbox` | 19.9 / 7.8 | 0.0 / 0.0 | `js/medium-zoom.min.js`、`js/zoom.js` |
-| `copy_code` | 4.6 / 2.3 | 0.0 / 0.0 | `js/copy-code.js` |
-| `pagefind` | 30.7 / 10.8 | 0.0 / 0.0 | `js/search.js` |
+| **基础**（不可关） | 40.4 / 16.4 | 189.7 / 55.9 | `js/a11y.js`、`js/catalog.js`、`js/footnotes.js`、`js/nav.js`、`js/theme-init.js`、`js/theme.js`、`js/toc.js`、`css/a11y.css`、`css/base.css`、`css/components.css`、`css/fonts.css`、`css/layout.css`、`css/littlefoot.css`、`css/print.css`、`css/tokens.css` |
+| `math` | 8.9 / 4.0 | 0.0 / 0.0 | `js/math.js` |
+| `lightbox` | 10.0 / 3.9 | 0.0 / 0.0 | `js/medium-zoom.min.js`、`js/zoom.js` |
+| `copy_code` | 2.3 / 1.2 | 0.0 / 0.0 | `js/copy-code.js` |
+| `pagefind` | 15.4 / 5.4 | 0.0 / 0.0 | `js/search.js` |
 
 <!-- switch-weights:end -->
 
@@ -93,7 +96,7 @@ zola-sep/
 ├─ templates/
 │  ├─ base.html                # 有导航骨架；布局开关计算与扩展 block
 │  ├─ base-bare.html           # 无导航骨架（404 等独立页）
-│  ├─ index.html  page.html  section.html  authors.html  404.html  anchor-link.html  atom.xml
+│  ├─ index.html  page.html  section.html  authors.html  404.html  anchor-link.html  atom.xml  rss.xml
 │  ├─ components/              # Tera 组件库
 │  │  ├─ util.html             # rel_path / nav_label / nav_href / nav_active
 │  │  ├─ nav.html              # menu_items / nav_bar / nav_screen
@@ -105,15 +108,19 @@ zola-sep/
 │  │  └─ error.html            # not_found
 │  └─ partials/                # head/head-assets/scripts/header/local-nav/sidebar/toc/
 │                              # entry-meta/doc-footer/footer/search
+├─ sass/
+│  └─ css/                     # SCSS 源（构建期由 Zola 内置 grass 压缩输出 public/css/）
+│     ├─ {tokens,base,layout,components,a11y,print,fonts,littlefoot}.scss
+│     └─ _mixins.scss          # 断点令牌与通用 mixin（partial，不单独编译）
 ├─ static/
-│  ├─ css/{fonts,tokens,base,layout,components,littlefoot,print}.css
 │  ├─ js/{theme,a11y,nav,toc,search,math,footnotes,littlefoot,copy-code,zoom}.js
 │  ├─ js/medium-zoom.min.js    # 图片缩放（medium-zoom 1.1.2，MIT）
 │  ├─ fonts/                   # 霞鹜文楷 GB／等宽 GB、Source Sans Pro 子集 + OFL.txt
 │  └─ mathjax/tex-svg.js
 ├─ contracts/hooks.md          # 主题内容钩子契约（构建器输出的类/属性）
 ├─ tools/Cargo.toml            # Rust 工具链 workspace（sepctl）
-├─ tools/.cargo/config.toml    # Windows LLVM 原生 linker / -Wl,/Brepro / CC·CXX·AR（ADR-0134）
+├─ .cargo/config.toml          # 仓库根 Cargo 配置：Windows LLVM 原生 linker / Brepro / CFG / Linux Full RELRO / CC·CXX·AR（ADR-0134）
+├─ rust-toolchain.toml         # stable 滚动 + components + gnullvm target
 ├─ tools/sepctl/               # check-site/i18n/theme-contract/fixtures/snapshot/
 │                              # audit/metrics/budgets/site-metrics/browser 等子命令
 ├─ tests/                      # 浏览器 allowlist、夹具与 vendor axe
@@ -168,7 +175,8 @@ csp = false
 主题使用不需要 Node、npm 或 Bun：CSS 与 JS 都是原生静态文件，没有打包步骤，站点只需要
 Zola 0.23.6。主题的校验与浏览器测试都在 `tools/sepctl`（Rust），只在维护主题或站点 CI 时运行。
 Windows 上维护工具链使用 LLVM 原生 `x86_64-pc-windows-gnullvm` + llvm-mingw（clang 驱动 + lld），
-不使用 MSVC 工具链，也不引入 GNU 工具；`tools/.cargo/config.toml` 已固定 linker 与 `/Brepro`。
+不使用 MSVC 工具链，也不引入 GNU 工具；仓库根 `.cargo/config.toml` 已固定 linker、`/Brepro`、
+`-C control-flow-guard` 与 Linux Full RELRO，`rust-toolchain.toml` 声明 stable 滚动通道。
 
 搜索框在构建后读取 Pagefind 索引。在 `zola build` 之后运行 Pagefind 二进制即可：
 
@@ -297,14 +305,24 @@ labels = { zh = "分类目录" }
 4. 站点旧 `sep-i18n/presets/<preset>/<lang>.toml`（1.x 兼容）
 5. 站点 `i18n/<lang>.toml`
 6. 站点 `i18n/presets/<preset>/<lang>.toml`
-7. `[extra.sep.i18n.<lang>]`（最高优先）
+7. `[extra.sep.i18n.<lang>]`
+8. **Zola 官方 `[translations]`（默认语言）与 `[languages.<lang>.translations]`（最高优先覆盖层）**
 
 语言链固定为 `en → default_language → 语言主标签 → 完整语言码`，按此顺序逐层合并。
-`anchor-link.html` 的上下文没有 `config`，但它从站点根 `zola.toml` 读到同一份 `[extra.sep]`。
+第 8 层按 Zola 配置语义取值：顶层 `[translations]` 只作用于默认语言，各语言取自己的
+`[languages.<code>.translations]`。注意 Zola 0.23.6 不允许默认语言同时写顶层 `[translations]`
+与 `[languages.<default>.translations]`（构建会报 `specified twice`）；模板层同时读取两者仅作防御性合并。
+模板仍消费本 helper 合并后的词典，不裸调 `trans()`——Zola 的 `trans()` 缺键直接报错、无回退，
+主题也无法通过 `theme.toml` 随包携带默认译文（Zola 只合并 `[extra]`）。
+`anchor-link.html` 的上下文没有 `config`，但它从站点根 `zola.toml`（缺失时回退 `config.toml`）
+读到同一份 `[extra.sep]` 与 `[translations]`／`[languages.*.translations]`。
 
-约束：词典值不得含双引号、反斜杠或换行（沿用旧 CSS 注入防线；模板输出由 Tera 转义）；
-`sepctl i18n` 会校验键集完整性与这条约束。提示块标题已改静态 CSS（`components.css` 的
-`:lang(zh)` 与默认英文），不再读取 i18n 词典的 `alert_*` 键（3.2 移除）。
+约束：与主题词典同名的文案值（含官方 `[translations]` 层）不得含双引号、反斜杠或换行（沿用旧
+CSS 注入防线；模板输出由 Tera 转义）；官方层中不属于主题词典的键允许存在（Zola 官方层是通用
+翻译表，站点自有模板可用），`sepctl i18n` 只报 warn 不阻断。`sepctl i18n` 会校验主题词典的
+键集完整性、值约束与官方层类型（`translations` 必须是表），并同时支持 `zola.toml` 与 `config.toml` 回退。
+提示块标题已改静态 CSS（`components.css` 的 `:lang(zh)` 与默认英文），不再读取 i18n 词典的
+`alert_*` 键（3.2 移除）。
 
 ## 配置
 
@@ -326,7 +344,7 @@ labels = { zh = "分类目录" }
 | `[extra.sep].footer_meta` | 布尔 | `true` | 页脚附加信息（GitHub／问题反馈／许可）；`false` 只留 tagline |
 | `[extra.sep].backlinks` | 布尔/字符串 | `"auto"` | 文末「被以下条目引用」区块（Zola 0.23 的 `page.backlinks`，空则不输出）；`true` 开、`false` 关、`"auto"` 跟随预设（`sep-cn` 开、通用站关） |
 | `[extra.sep].backlinks_limit` | 整数 | `50` | 被引用列表最多列几条；超出部分只显示「其余 N 条略」（i18n 键 `backlinks_more`） |
-| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 标题下阅读时长（`page.reading_time`，按语言语速；i18n 键 `reading_time`，`$NUMBER` 占位）；`"auto"` 跟随预设 |
+| `[extra.sep].reading_time` | 布尔/字符串 | `"auto"` | 标题下阅读时长与字数（`page.reading_time` + `page.word_count`；i18n 键 `reading_time`／`word_count`，`$NUMBER` 占位）；`"auto"` 跟随预设 |
 | `[extra.sep].outline` | 布尔/整数/数组/字符串 | `[2, 3]` | 页内大纲级别：`false`、数字、`[min, max]` 或 `"deep"`；逐页 `[extra].outline` 优先 |
 | `[extra.sep].sidebar` | 布尔 | `true` | 全站关闭左栏目录；逐页 `[extra].sidebar = false` 关闭单页 |
 | `[extra.sep].aside` | 布尔/字符串 | `true` | 右栏页内大纲；`"left"` 放到正文左侧，`false` 关闭 |
@@ -348,7 +366,8 @@ labels = { zh = "分类目录" }
 | `[extra.sep].pagefind` | 布尔 | `false` | 未生成 Pagefind 索引的站点设为 `false`，不渲染搜索框与搜索脚本 |
 | `[extra.sep].i18n.<lang>` | 表 | — | 词典之上的最高优先文案层；键必须是词典已知键（`sepctl i18n` 校验） |
 | `[languages.<code>].title/description` | 字符串 | — | 每语言站点名与描述；**不要再设顶层 `title`**，否则与默认语言冲突 |
-| `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典。`zola.toml` 不需要 `[translations]` |
+| `i18n/<code>.toml` | 文件 | — | 站点差量覆盖；不用整份复制，缺键自动取主题词典 |
+| `[translations]`／`[languages.<code>.translations]` | 表 | — | Zola 官方翻译层（可选）：默认语言写顶层，其余写各自语言段；作为最高优先覆盖层合并。主题只消费词典已知键（同名键值不得含引号/反斜杠/换行，`sepctl i18n` 校验；未知键仅 warn）；默认语言不要同时写顶层与语言段（Zola 会报重复定义） |
 
 主题自带翻译键见 `theme.toml` 的 `[extra.sep.i18n_defaults.zh]`（与 `en` 同键集）。
 新增语言时在该表加一份 `<code>` 子表并整份翻译（主题层必须完整；站点层可只写差量）。
@@ -573,7 +592,8 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
 
 <!-- extension-contract:end -->
 
-子模板覆盖时可用 `{% raw %}{{ super() }}{% endraw %}` 保留父内容。改样式优先在站点加 `static/css/site.css`
+子模板覆盖时可用 `{% raw %}{{ super() }}{% endraw %}` 保留父内容。改主题样式改 `sass/css/*.scss`
+（`_mixins.scss` 是断点/mixin 抽象）；站点级覆盖优先在站点加 `static/css/site.css`
 并在覆盖后的 `templates/partials/head.html` 里引入，不要直接改主题子模块。
 
 ## 已知取舍
@@ -589,6 +609,26 @@ Zola 按站点 `templates/` → 主题 `templates/` 的顺序解析，站点同�
   需要默认折叠的分组可在数据里写 `collapsed: true`，或在分区 `_index.md` 写 `[extra] sidebar = "closed"`。
 - 提示块标题为静态 CSS 文案（`components.css`：`:lang(zh)` 中文，默认英文兜底）；
   `math = false` 时 CSP 的 `style-src` 只有 `'self'`，`math = true` 才带 `'unsafe-inline'`。
+
+### Zola 内置能力取舍（2027-01-01 审计）
+
+| 内置能力 | 状态 | 理由 |
+| ---- | ---- | ---- |
+| Sass（`compile_sass`） | 启用 | 样式源迁到 `sass/css/*.scss`，构建期由 Zola 内置 grass 以压缩模式输出 `public/css/`；无 Node／npm 打包 |
+| Atom / RSS（`generate_feeds`、`feed_filenames`） | 启用 | 主题覆盖 `atom.xml` 与 `rss.xml`（摘要版，不输出全文）；演示站与生产站都开；演示正文补 `date` 让 feed 有真实条目 |
+| Zola 官方 `[translations]` / `trans()` | 接收配置层，不裸调 `trans()` | 保留自建分层词典（默认值／预设／回退链），官方翻译表作 L4 最高优先覆盖层；`trans()` 缺键直接报错、无回退，主题也无法随包携带默认译文 |
+| 内置搜索索引（`build_search_index`／`[search]`／`in_search_index`） | 关闭 | 官方预编译二进制无中文分词；Pagefind extended 已覆盖 CJK 分词、按语言分索引与按需加载 |
+| Taxonomies（`taxonomies`／`taxonomy_root`／分类模板／`get_taxonomy*`） | 不启用 | 内容无分类数据；作者索引保持 SEP 上游单页 `authors.html`，不生成 per-author 页 |
+| 分页（`paginate_by`／`paginator`） | 不启用 | 阅读站靠目录／侧栏／上下一篇导航；分页拆 URL 并需 sitemap 排除 |
+| `smart_punctuation` | 关闭 | 生产 SEP-CN 暂存内容（非本仓演示内容）约 122 万 ASCII 双引号、700 处省略号/破折号；开启属全站排印迁移，需独立对比、快照、视觉、预算与 roundtrip 回归 |
+| `render_emoji`／`definition_list` | 关闭 | 内容未使用，无收益 |
+| `external_links_target_blank`／`no_follow`／`no_referrer` | 关闭 | 同页打开 + 外链图标 + 默认 `rel="external"`；符合可访问性与学术引用语义 |
+| `extra_grammars`／`extra_themes` | 空 | Giallo 内置语言覆盖（`error_on_missing_language = true` 已开）；配色固定双主题 |
+| 内置外链检查 | CI 不跑 | `zola check --skip-external-links`；外链由 SEP-CN 的 lychee 月任务负责 |
+| `load_data` 远程读取、`now()`、`get_env()`、`get_random` | 不用 | 保持可复现构建与供应链边界 |
+| 资源共置（asset colocation） | 不用 | 图片集中在 `static/`；`@/` 仅用于内容内部链接（并用于计算反链） |
+| 未用 front matter 与函数/滤镜/CLI | 不用 | `draft`、`render=false`、`redirect_to`、`transparent`、`page_template`、`slug`、分区 `insert_anchor_links`、`in_search_index`、`get_taxonomy*`、`before`/`after`、`--drafts`/`--output-dir`/`--force` 等按 2027-01-01 审计逐条确认无场景，需要时再启用 |
+| shortcodes | 不存在 | Zola 0.23.0 已移除，由 Tera components 替代；archive 页也非 Zola 内置 |
 
 ## 从旧版本迁移：0.23 常见错
 
@@ -623,7 +663,8 @@ specs/086 §10.2）。它们的共同点是**报错信息不指向真原因**，
 | 站点引擎 | Zola **0.23.6**（Tera 2；`theme.toml` 的 `min_version`） |
 | 维护工具链 | Rust stable 滚动（当前 1.101.0）；edition 2024、workspace resolver 3 |
 | Windows 工具链 | **LLVM 原生**：`x86_64-pc-windows-gnullvm` + llvm-mingw（clang 驱动 + lld）；**不使用 MSVC 工具链，不引入 GNU 工具**（gcc／binutils／MSYS2） |
-| 链接器与复现 | `tools/.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang`、`-Wl,/Brepro` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm` |
+| 链接器与复现 | 仓库根 `.cargo/config.toml` 固定 `x86_64-w64-mingw32-clang`、`-Wl,/Brepro`、`-C control-flow-guard`、Linux `-Wl,-z,relro,-z,now` 与 `CC/CXX/AR_x86_64_pc_windows_gnullvm`；`rust-toolchain.toml` 声明工具链/组件/target |
+| 构建与 lint | release：`lto = "fat"`、`codegen-units = 1`、`overflow-checks = true`、`trim-paths = "all"`、`strip = "symbols"`；dev：`debug = "line-tables-only"`、`incremental = false`；workspace.lints 启用 `unsafe_code = "forbid"` 与 clippy `all`/`pedantic`/`cargo` 及 5 项安全 lint（测试豁免见 `tools/clippy.toml` 与 crate 根属性） |
 | 搜索 | Pagefind **1.6.0** extended（SHA-256 钉值由 `sepctl vendor-pins --check` 守） |
 | 产物 | 零 Node／零 Python 依赖：只依赖 `cargo`、`zola`、`pagefind`、`git`（Windows 另需 llvm-mingw 的 `bin` 在 `PATH`） |
 | 可复现构建 | 模板**不调用** `Tera` 的 `now()`（`grep -R "now()" templates/` 为空），产物里没有构建时间戳；配合 `SOURCE_DATE_EPOCH` 与 `minify_html` 的确定性规则，**同一提交两次构建逐字节一致**（实测：整树文件 SHA-256 汇总哈希相同） |
@@ -657,14 +698,17 @@ $S smoke public --cases tests/deploy-smoke.toml   # 数据驱动烟雾断言（p
 $S linkcheck public --ignore tools/linkcheck-ignore.txt  # 渲染后链接与锚点检查（同时应用站点 zola.toml [link_checker] 的 skip_prefixes）
 $S site-metrics --public public --theme themes/zola-sep --budgets tests/site-budgets.toml --out reports/metrics.json  # 站点内容级体积指标（禁止写进 public/）
 $S snapshot                      # 结构片段快照（--update 重写）
-$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 20 个用例
+$S fixtures                      # 改名/无身份/单语/RTL/开关/数据侧栏/sitemap/head 元数据/代码块属性等 32 个用例（195 断言 / 42 次构建）
 $S jsonld                        # JSON-LD 转义
 $S theme-contract                # theme.toml ⇄ 模板 ⇄ README 单一真源（含 E16 扩展契约、E17 开关体积表、E18 @/ 字面量）
-$S assets-sync                   # 模板与 CSS 引用的静态资源存在性（get_url 不报错，故需旁证）
+$S assets-sync                   # 模板与 sass/css 引用的静态资源存在性（get_url 不报错，故需旁证）
+$S sitemap-budget public --content content  # sitemap 内容条目数 → Zola 30k 拆分阈值预警（2.4 万 warn、3 万 error）
 $S gallery-check                 # 官方画廊收录条件（README、2000×1000 截图、theme.toml 必需字段）
 $S weights                       # 开关 → 页面下载量表（--update-docs 写回本文件的标记段）
 $S install-check                 # 临时站点装主题并构建两次（安装侧验收）
 $S docs                          # 文档与门禁清单一致性检查
+# doc 门禁：cargo doc --locked --manifest-path tools/Cargo.toml --workspace --no-deps --features sepctl/browser
+# （.cargo/config.toml 的 rustdocflags = ["-D", "warnings"] 让文档告警即红）
 $S version-check                 # CHANGELOG / CITATION / tag 三处版本一致
 $S audit public --expect-integrity
 $S lock                          # 第三方产物完整性
@@ -677,8 +721,9 @@ $S visual                                     # 视觉回归＋性能预算（�
 
 ### 本地预览（`zola serve`）
 
-主题不做打包，没有「未压缩脚本」这回事：`static/js`、`static/css` 就是源文件，改动直接
-刷新即可。需要留意的是 `zola serve` 与 `zola build` 的**两处行为差异**：
+主题不做前端打包：JS 源文件在 `static/js`，样式源文件在 `sass/css/*.scss`（构建期由 Zola
+内置 grass 压缩输出到 `public/css/*.css`），改动后 `zola serve` 会重新编译并刷新。
+需要留意的是 `zola serve` 与 `zola build` 的**两处行为差异**：
 
 ```sh
 zola serve                       # 默认：HTML 只在内存里，不落 public/；改文件自动重建刷新
