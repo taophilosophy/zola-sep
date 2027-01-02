@@ -10,8 +10,8 @@
 
 | 主题版本 | 需要的最低 Zola | 支持窗口 | 相对上一版的 Zola 依赖变化 |
 | --- | --- | --- | --- |
-| 3.2.x（当前，Unreleased） | 0.23.6 | 现行维护版 | 新增：`resize_image`（T-22 响应式图片）、`ignored_static`（T-21）、`sass/css/*.scss` 样式源（grass 编译）、`templates/rss.xml` 摘要版 RSS、官方 `[translations]` 覆盖层；行为变更见 `MIGRATION-3.2.md` |
-| 3.1.x | 0.23.6 | 仍可用，只接安全修复 | `[markdown.highlighting]` class 模式、`get_hash`、原生 `hidden`、`page.backlinks`／`reading_time` |
+| 3.3.x（当前，2027-01-02 发布） | 0.23.6 | 现行维护版 | 新增：`resize_image`（T-22 响应式图片）、`ignored_static`（T-21）、`sass/css/*.scss` 样式源（grass 编译；Zola 无条件编译主题 `sass/`，站点无需开 `compile_sass`）、`templates/rss.xml` 摘要版 RSS、官方 `[translations]` 覆盖层、`page.word_count` 字数行、sitemap 阈值预警；3.2 的行为变更见 `MIGRATION-3.2.md` |
+| 3.2.x | 0.23.6 | 仍可用，只接安全修复 | `resize_image`（T-22）、`ignored_static`（T-21）、`hidden`、`page.backlinks`／`reading_time` 消费 |
 | 3.0.x | 0.23.6 | 已停止功能更新 | Tera 2 组件语法（`{% component %}`）、`load_data` |
 | 2.x | 0.19.x–0.22.x | 已停止维护 | 无 Tera 2 组件；`zola.toml` 用 `site.toml`／`sep-site.toml` 声明站点身份 |
 | 1.x | 0.19.x 及更早 | 归档 | 早期 GitBook 布局适配 |

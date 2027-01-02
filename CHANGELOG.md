@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [3.3.0] - 2027-01-02
+
+本版是**向后兼容的特性版**（SemVer minor）：新增 RSS feed、字数行、官方 `[translations]`
+覆盖层、sitemap 阈值预警与站内反链，并把样式源迁到 Sass、完成 Rust 工具链加固。
+
+已实测确认 **Sass 迁移不是破坏性变更**：Zola 无条件编译主题 `sass/`（站点写
+`compile_sass = false`、甚至完全不写该键，构建后 `public/css/*.css` 依然全部产出；
+站点 `static/css/<同名>.css` 仍按 Zola 的复制顺序优先覆盖），故下游无需任何迁移动作。
+`MIGRATION-3.2.md` 对 3.2 的说明仍然有效，本版不新增迁移文档。
+
 ### 工具链
 
 - **Rust TOML 配置全面加固（workspace 版本 1.0.0 → 2.0.0）**：
